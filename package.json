@@ -3,26 +3,26 @@
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
-    "@astryxdesign/core": "^0.5.2",
-    "@astryxdesign/theme-gothic": "^0.5.2",
+    "@astryxdesign/core": "^0.5.4",
+    "@astryxdesign/theme-gothic": "^0.5.4",
     "@fontsource/press-start-2p": "^5.3.0",
-    "@onrails/pattern": "^0.3.3",
-    "@stylexjs/stylex": "^0.19.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "typegpu": "^0.12.4"
+    "@onrails/pattern": "^0.3.5",
+    "@stylexjs/stylex": "^0.19.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typegpu": "^0.12.12"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-    "@webgpu/types": "^0.1.72",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@webgpu/types": "^0.1.74",
     "bun-plugin-tailwind": "^0.1.2",
-    "bun-types": "^1.4.2",
-    "playwright": "^1.63.0",
-    "tailwindcss": "^4.3.3",
+    "bun-types": "^1.4.5",
+    "playwright": "^1.65.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vgpu": "^0.4.0"
+    "vgpu": "^0.4.1"
   },
   "scripts": {
     "dev": "bun --hot src/server.ts",
