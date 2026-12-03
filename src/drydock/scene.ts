@@ -554,6 +554,18 @@ const packSwarm = (
   return { counts, plumeCount: packPlumes(swarmPlumeData, ships) };
 };
 
+const writeUniforms = (
+  device: GPUDevice,
+  uniformBuffer: GPUBuffer,
+  w: number,
+  h: number,
+  t: number,
+): void => {
+  const data = new Float32Array(24);
+  data.set([w, h, t, 0, ...orthoPixels(w, h, DEPTH_SCALE)]);
+  device.queue.writeBuffer(uniformBuffer, 0, data);
+};
+
 const runLoop = (
   device: GPUDevice,
   context: GPUCanvasContext,
@@ -578,11 +590,7 @@ const runLoop = (
     const w = canvas.width;
     const h = canvas.height;
     const cellPx = 3 * Math.min(devicePixelRatio || 1, 2);
-    device.queue.writeBuffer(
-      uniformBuffer,
-      0,
-      new Float32Array([w, h, view.t, 0, ...orthoPixels(w, h, DEPTH_SCALE)]),
-    );
+    writeUniforms(device, uniformBuffer, w, h, view.t);
 
     const { counts: swarmCounts, plumeCount: swarmPlumeCount } = packSwarm(
       swarm,
@@ -689,8 +697,8 @@ const wireOrbitDrag = (canvas: HTMLCanvasElement): void => {
 export const startScene = async (canvas: HTMLCanvasElement): Promise<void> => {
   const { device, context, format } = await acquireGpu(canvas);
   const uniformBuffer = device.createBuffer({
-    // resolution + time + pad, then the shared view-projection mat4x4f.
-    size: 80,
+    // resolution + time + pad (16) + viewProj mat4x4f (64) + camera + pad2 (16) = 96.
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const passes = createPasses(device, format, uniformBuffer);
@@ -718,8 +726,8 @@ export const startScene = async (canvas: HTMLCanvasElement): Promise<void> => {
   let depthTexture: GPUTexture | null = null;
   const resize = (): void => {
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(canvas.clientWidth * dpr);
-    canvas.height = Math.floor(canvas.clientHeight * dpr);
+    canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     depthTexture?.destroy();
     depthTexture = device.createTexture({
       size: [canvas.width, canvas.height],
