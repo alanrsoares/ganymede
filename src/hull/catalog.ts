@@ -67,88 +67,87 @@ const ORB: PrimDef = { kind: "orb" };
 // mass with only the acid lip protruding. Big → medium → small rhythm:
 // one dominant mass, secondary pods/wings, then greebles.
 
-/** scout — "Lamprey": jawless eel-dart, ventral sucker maw, dorsal eye. */
+/** scout — "Lamprey": Naboo N-1 style — sleek crescent wings, twin needle nacelles, long central tail spire. */
 const SCOUT: PartDef[] = [
+  // Sleek teardrop forward fuselage
   {
-    prim: SLAB(0.18, 0.42, 0.1),
-    scale: [0.36, 1.68, 0.26],
-    rot: [deg(-2), 0, 0],
-    pos: [0, 0.14, 0],
+    prim: SLAB(0.28, 0.45, 0.14),
+    scale: [0.34, 0.92, 0.24],
+    pos: [0, 0.42, 0],
     color: "bone",
-    seg: 6,
   },
+  // Rounded nose cap
   {
-    prim: SLAB(0.55, 0.68, 0.12),
-    scale: [0.46, 1.0, 0.3],
-    pos: [0, -0.5, 0.02],
+    prim: SLAB(0.18, 0.3, 0.12),
+    scale: [0.24, 0.34, 0.18],
+    pos: [0, 0.94, -0.01],
     color: "carapace",
-    seg: 3,
   },
+  // Long signature N-1 needle tail spire
   {
-    prim: SLAB(0.16, 0.32, 0.08),
-    scale: [0.24, 1.12, 0.16],
-    pos: [0, -0.1, 0.15],
-    color: "bone",
-    seg: 5,
+    prim: SLAB(0.06, 0.12, 0.06),
+    scale: [0.16, 1.15, 0.14],
+    rot: [deg(180), 0, 0],
+    pos: [0, -0.58, 0],
+    color: "carapace",
+    seg: 4,
   },
-  {
-    prim: SLAB(0.45, 0.4, 0.06),
-    scale: [0.2, 0.42, 0.14],
-    pos: [0, 0.72, -0.07],
-    color: "maw",
-  },
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.05, 0.24, 0.05],
-    rot: [deg(-72), 0, deg(-8)],
-    pos: [0.08, 0.88, -0.08],
-    color: "fang",
-    mirror: true,
-  },
-  // Centred cyclopean eye orb, socketed into the dorsal brow
+  // Centred cockpit eye orb + sleek canopy fairing
   {
     prim: ORB,
-    scale: [0.16, 0.16, 0.16],
-    pos: [0, 0.44, 0.11],
+    scale: [0.17, 0.22, 0.16],
+    pos: [0, 0.42, 0.12],
     color: "eye",
   },
-  // Arrowhead delta-dart fins (wider sweep than interceptor's needle)
   {
-    prim: SLAB(0.14, 0.45, 0.08),
-    scale: [1.22, 0.3, 0.1],
-    rot: [0, deg(10), deg(-38)],
-    pos: [0.28, -0.22, 0.01],
-    color: "carapace",
-    mirror: true,
+    prim: SLAB(0.35, 0.4, 0.08),
+    scale: [0.22, 0.26, 0.1],
+    rot: [deg(-10), 0, 0],
+    pos: [0, 0.2, 0.12],
+    color: "sinew",
   },
+  // Swept crescent inner wing roots
   {
-    prim: SLAB(0.1, 0.42, 0.06),
-    scale: [0.92, 0.22, 0.08],
-    rot: [0, deg(14), deg(-46)],
-    pos: [0.3, -0.56, 0.05],
+    prim: SLAB(0.26, 0.42, 0.08),
+    scale: [1.08, 0.3, 0.09],
+    rot: [0, deg(8), deg(14)],
+    pos: [0.34, 0.24, 0],
     color: "bone",
     mirror: true,
   },
-  // Symmetric swept dorsal barbs
+  // Outer curved wingtips sweeping slightly back from the nacelles
   {
-    prim: SLAB(0.08, 0.08),
-    scale: [0.05, 0.44, 0.06],
-    rot: [deg(-28), 0, deg(-8)],
-    pos: [0.08, -0.36, 0.21],
+    prim: SLAB(0.12, 0.38, 0.06),
+    scale: [0.56, 0.22, 0.08],
+    rot: [0, deg(10), deg(-26)],
+    pos: [0.76, 0.18, 0],
+    color: "carapace",
+    mirror: true,
+  },
+  // Twin N-1 forward-mounted wing nacelles
+  {
+    prim: HEX(0.68),
+    scale: [0.2, 0.78, 0.2],
+    pos: [0.54, 0.18, 0],
+    color: "carapace",
+    mirror: true,
+  },
+  // Long needle-tapered tail spikes trailing behind each nacelle
+  {
+    prim: SLAB(0.05, 0.05),
+    scale: [0.1, 0.64, 0.1],
+    rot: [deg(180), 0, 0],
+    pos: [0.54, -0.46, 0],
     color: "fang",
     mirror: true,
   },
+  // Twin glowing acid exhaust rings at the nacelle exits
   {
-    prim: HEX(0.7),
-    scale: [0.18, 0.48, 0.18],
-    pos: [0, -0.94, 0],
-    color: "sinew",
-  },
-  {
-    prim: HEX(0.9),
+    prim: HEX(0.88),
     scale: [0.12, 0.14, 0.12],
-    pos: [0, -1.16, 0],
+    pos: [0.54, -0.22, 0],
     color: "acid",
+    mirror: true,
   },
 ];
 
@@ -276,122 +275,112 @@ const FIGHTER: PartDef[] = [
   },
 ];
 
-/** heavy — "Leviathan": Battlestar-inspired dreadnought — armoured prow, ribbed neck, twin flight pods, 4-nacelle thruster cluster. */
+/** heavy — "Leviathan": armoured twin-tank fuel barge — giant flanking silos, central core, twin-pod tail boom. */
 const HEAVY: PartDef[] = [
-  // Bulky chamfered alligator prow ("head")
+  // Compact armoured central command hull nestled between the two giant fuel tanks
   {
-    prim: SLAB(0.62, 0.65, 0.18),
-    scale: [0.68, 0.54, 0.36],
-    pos: [0, 0.78, 0.02],
+    prim: SLAB(0.82, 0.78, 0.14),
+    scale: [0.48, 0.94, 0.3],
+    pos: [0, 0.24, 0],
     color: "carapace",
   },
-  // Armoured dorsal prow cap
+  // Dorsal armoured command deck plate
   {
-    prim: SLAB(0.58, 0.55, 0.12),
-    scale: [0.5, 0.44, 0.14],
-    pos: [0, 0.78, 0.2],
+    prim: SLAB(0.76, 0.65, 0.1),
+    scale: [0.36, 0.78, 0.14],
+    pos: [0, 0.28, 0.18],
     color: "bone",
+    seg: 3,
   },
-  // Recessed dark prow intake / maw
+  // Recessed dark forward brow intake
   {
-    prim: SLAB(0.6, 0.45, 0.06),
-    scale: [0.42, 0.22, 0.18],
-    pos: [0, 1.0, -0.02],
+    prim: SLAB(0.7, 0.5, 0.06),
+    scale: [0.28, 0.16, 0.14],
+    pos: [0, 0.74, -0.02],
     color: "maw",
   },
-  // Ribbed armoured neck / spine connecting prow to engine cluster
-  {
-    prim: SLAB(0.75, 0.7, 0.1),
-    scale: [0.42, 0.92, 0.28],
-    pos: [0, 0.16, 0],
-    color: "sinew",
-  },
-  {
-    prim: SLAB(0.78, 0.62, 0.1),
-    scale: [0.5, 0.78, 0.16],
-    pos: [0, 0.18, 0.16],
-    color: "bone",
-    seg: 4,
-  },
-  // Centred cyclopean bridge eye nestled at the prow-neck junction
+  // Centred bridge eye orb on the command deck
   {
     prim: ORB,
-    scale: [0.22, 0.2, 0.2],
-    pos: [0, 0.58, 0.24],
+    scale: [0.2, 0.2, 0.2],
+    pos: [0, 0.44, 0.24],
     color: "eye",
   },
-  // Twin structural pylons suspending the side flight pods
+  // Heavy structural saddle clamping the two giant tanks to the core
   {
-    prim: SLAB(0.85, 0.7, 0.06),
-    scale: [0.95, 0.14, 0.12],
-    pos: [0, 0.28, -0.02],
+    prim: SLAB(0.85, 0.7, 0.08),
+    scale: [1.18, 0.22, 0.18],
+    pos: [0, 0.34, -0.02],
     color: "sinew",
   },
+  // TWO MASSIVE FLANKING FUEL TANKS (front & rear tapered drum halves + central collar)
   {
-    prim: SLAB(0.85, 0.7, 0.06),
-    scale: [0.95, 0.14, 0.12],
-    pos: [0, -0.04, -0.02],
-    color: "sinew",
-  },
-  // Massive side flight pods (beveled capital decks flanking the neck)
-  {
-    prim: SLAB(0.72, 0.68, 0.16),
-    scale: [0.34, 1.04, 0.26],
-    pos: [0.64, 0.14, -0.02],
+    prim: HEX(0.72),
+    scale: [0.56, 0.66, 0.52],
+    pos: [0.62, 0.58, 0],
     color: "bone",
     mirror: true,
   },
-  // Recessed dark hangar bay mouths on the aft end of each flight pod
   {
-    prim: SLAB(0.75, 0.65, 0.06),
-    scale: [0.22, 0.24, 0.18],
-    pos: [0.64, -0.34, -0.02],
+    prim: HEX(0.72),
+    scale: [0.56, 0.66, 0.52],
+    rot: [deg(180), 0, 0],
+    pos: [0.62, -0.04, 0],
+    color: "bone",
+    mirror: true,
+  },
+  // Dark clamping collar ring wrapping each fuel tank's waist
+  {
+    prim: HEX(1),
+    scale: [0.6, 0.11, 0.56],
+    pos: [0.62, 0.27, 0],
+    color: "sinew",
+    mirror: true,
+  },
+  // Recessed dark rear bulkhead cap on each tank
+  {
+    prim: HEX(0.85),
+    scale: [0.32, 0.08, 0.3],
+    pos: [0.62, -0.37, 0],
     color: "maw",
     mirror: true,
   },
-  // Central aft propulsion core block
+  // Long central aft tail boom (forming the Y-silhouette behind the twin tanks)
   {
-    prim: SLAB(0.72, 0.72, 0.14),
-    scale: [0.64, 0.88, 0.4],
-    pos: [0, -0.58, 0],
-    color: "carapace",
-  },
-  // Clustered 4-nacelle aft thruster array (2 upper-inner + 2 outer-flank pods)
-  {
-    prim: HEX(0.76),
-    scale: [0.28, 0.94, 0.26],
-    pos: [0.22, -0.66, 0.14],
-    color: "bone",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.76),
-    scale: [0.28, 0.88, 0.26],
-    pos: [0.46, -0.68, -0.04],
-    color: "carapace",
-    mirror: true,
-  },
-  // Glowing acid exhaust bells inside all 4 clustered nacelles
-  {
-    prim: HEX(0.9),
-    scale: [0.16, 0.16, 0.16],
-    pos: [0.22, -1.12, 0.14],
-    color: "acid",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.16, 0.16, 0.16],
-    pos: [0.46, -1.1, -0.04],
-    color: "acid",
-    mirror: true,
-  },
-  // Ventral keel / lower propulsion belly for strong 3D bank profile
-  {
-    prim: SLAB(0.68, 0.55, 0.12),
-    scale: [0.46, 0.92, 0.22],
-    pos: [0, -0.5, -0.2],
+    prim: SLAB(0.75, 0.72, 0.1),
+    scale: [0.3, 0.96, 0.24],
+    pos: [0, -0.56, -0.02],
     color: "sinew",
+    seg: 3,
+  },
+  // Twin dorsal fuel/mine canisters mounted atop the tail boom
+  {
+    prim: HEX(0.62),
+    scale: [0.16, 0.68, 0.16],
+    pos: [0.14, -0.58, 0.14],
+    color: "carapace",
+    mirror: true,
+  },
+  // Twin glowing acid auxiliary nozzles at the canister tails
+  {
+    prim: HEX(0.9),
+    scale: [0.1, 0.12, 0.1],
+    pos: [0.14, -0.94, 0.14],
+    color: "acid",
+    mirror: true,
+  },
+  // Single massive central thruster bell at the tail boom tip
+  {
+    prim: HEX(0.78),
+    scale: [0.24, 0.28, 0.24],
+    pos: [0, -1.04, -0.02],
+    color: "carapace",
+  },
+  {
+    prim: HEX(0.92),
+    scale: [0.18, 0.16, 0.18],
+    pos: [0, -1.2, -0.02],
+    color: "acid",
   },
 ];
 
@@ -512,16 +501,18 @@ export interface EngineAnchor {
 // Nozzle exits per class, matching each recipe's acid nozzle parts (mirrored
 // pairs listed explicitly so the plume pass needs no mirror logic).
 export const ENGINES: Record<keyof typeof RECIPES, readonly EngineAnchor[]> = {
-  scout: [{ pos: [0, -1.22, 0], w: 0.17 }],
+  scout: [
+    { pos: [0.54, -0.28, 0], w: 0.13 },
+    { pos: [-0.54, -0.28, 0], w: 0.13 },
+  ],
   fighter: [
     { pos: [0.2, -1.24, 0], w: 0.14 },
     { pos: [-0.2, -1.24, 0], w: 0.14 },
   ],
   heavy: [
-    { pos: [0.22, -1.18, 0.14], w: 0.17 },
-    { pos: [-0.22, -1.18, 0.14], w: 0.17 },
-    { pos: [0.46, -1.16, -0.04], w: 0.17 },
-    { pos: [-0.46, -1.16, -0.04], w: 0.17 },
+    { pos: [0, -1.26, -0.02], w: 0.24 },
+    { pos: [0.14, -1.0, 0.14], w: 0.12 },
+    { pos: [-0.14, -1.0, 0.14], w: 0.12 },
   ],
   interceptor: [
     { pos: [0.13, -1.25, -0.02], w: 0.12 },
