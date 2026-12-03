@@ -183,11 +183,15 @@ export interface StageFlip {
   // can't hang the run forever; it should be generous enough never to fire in
   // a fight that is going normally.
   readonly maxGens: number;
+  /** Offer a 3-choice augment when the pilot wipes this beat's ambush. */
+  readonly offer?: boolean;
 }
 
 /** A whole stage: entries in ascending `at` order. */
 export interface StageScript {
   readonly name: string;
+  /** Distance (cells) past which clearing all remaining enemies wins the stage. */
+  readonly length?: number;
   readonly entries: readonly StageEntry[];
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
@@ -224,6 +228,7 @@ export interface FlipState {
   // alive — tracked by id rather than by counting hostiles so a stray survivor
   // from the corridor can't hold act two open.
   readonly ids: readonly number[];
+  readonly offer?: boolean;
 }
 
 // The arcade wave director (null outside arcade). Everything here is about

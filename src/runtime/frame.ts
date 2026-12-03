@@ -250,18 +250,31 @@ export const updateScreenShake = (
       : "";
 };
 
+const stageProgressTag = (world: World): string => {
+  const stage = world.config.run?.stage;
+  if (!stage) return "";
+  if (world.flip?.phase === "fight") {
+    return `${stage.name} · ${world.flip.banner.toLowerCase()} · `;
+  }
+  if (!stage.length) return `${stage.name} · `;
+  const pct = Math.min(100, Math.round((-world.scrollY / stage.length) * 100));
+  return `${stage.name} ${pct}% · `;
+};
+
 // The HUD status/phase line for the current world (arcade wave/lives, autobattle
 // reinforce/sudden-death, or endless).
 const getRunPhaseText = (world: World, a: RunState): string => {
-  if (a.over) return "game over";
+  if (a.over) {
+    return world.winner === world.config.run?.playerTeam
+      ? "stage clear"
+      : "game over";
+  }
   const tier = augmentTier(a.augments);
   const mk = tier > 0 ? ` · Mk ${tier}` : ""; // prestige readout past L5
   const w = a.waves;
   if (w) return `wave ${w.wave} · ${w.waveRemaining + w.pending} enemies${mk}`;
-  // No wave director (a scroll stage) → the wave counter has nothing to say,
-  // and with no scoreboard beside it the run's own points belong here.
   const points = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
-  return `${points} pts · ${a.kills} kills${mk}`;
+  return `${stageProgressTag(world)}${points} pts · ${a.kills} kills${mk}`;
 };
 
 const getHudPhaseText = (world: World): string => {

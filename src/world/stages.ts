@@ -26,18 +26,18 @@ import {
  */
 export const STAGE_ONE: StageScript = {
   name: "Approach",
+  length: 3850,
   entries: [
-    // Opening: one formation at a time, wide apart, all aimed. Room to learn
-    // that formations come from up-stage and that shooting back works.
-    { at: 240, x: 240, shape: "line", count: 3, hull: "scout", level: 1 },
-    { at: 520, x: 140, shape: "vee", count: 3, hull: "scout", level: 1 },
-    { at: 800, x: 340, shape: "vee", count: 3, hull: "scout", level: 1 },
-    { at: 1060, x: 240, shape: "line", count: 5, hull: "fighter", level: 2 },
+    // Opening: first formation enters within ~2s so the stage opens with action.
+    { at: 40, x: 240, shape: "line", count: 3, hull: "scout", level: 1 },
+    { at: 320, x: 140, shape: "vee", count: 3, hull: "scout", level: 1 },
+    { at: 600, x: 340, shape: "vee", count: 3, hull: "scout", level: 1 },
+    { at: 860, x: 240, shape: "line", count: 5, hull: "fighter", level: 2 },
 
     // First spread emitter, alone and dead centre, so the pattern is legible
     // before it ever arrives alongside anything else.
     {
-      at: 1340,
+      at: 1140,
       x: 240,
       shape: "column",
       count: 2,
@@ -46,13 +46,13 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
       drop: OVERCHARGE_KIND,
     },
-    { at: 1420, x: 90, shape: "echelon", count: 3, hull: "scout", level: 2 },
-    { at: 1420, x: 390, shape: "echelon", count: 3, hull: "scout", level: 2 },
+    { at: 1220, x: 90, shape: "echelon", count: 3, hull: "scout", level: 2 },
+    { at: 1220, x: 390, shape: "echelon", count: 3, hull: "scout", level: 2 },
 
     // Squeeze: two lanes held open by spread fire, with the gap between them
     // the only clean line through.
     {
-      at: 1760,
+      at: 1560,
       x: 110,
       shape: "column",
       count: 3,
@@ -61,7 +61,7 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
     },
     {
-      at: 1760,
+      at: 1560,
       x: 370,
       shape: "column",
       count: 3,
@@ -70,13 +70,13 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
       drop: SHIELD_KIND,
     },
-    { at: 1940, x: 240, shape: "vee", count: 5, hull: "interceptor", level: 3 },
+    { at: 1740, x: 240, shape: "vee", count: 5, hull: "interceptor", level: 3 },
 
     // Heavies: slow, tanky, and worth going around rather than through.
-    { at: 2280, x: 160, shape: "line", count: 2, hull: "heavy", level: 3 },
-    { at: 2280, x: 320, shape: "line", count: 2, hull: "heavy", level: 3 },
+    { at: 2080, x: 160, shape: "line", count: 2, hull: "heavy", level: 3 },
+    { at: 2080, x: 320, shape: "line", count: 2, hull: "heavy", level: 3 },
     {
-      at: 2480,
+      at: 2280,
       x: 240,
       shape: "line",
       count: 4,
@@ -87,10 +87,10 @@ export const STAGE_ONE: StageScript = {
     },
 
     // Last third: formations overlap, so there is no beat with nothing in it.
-    { at: 2760, x: 100, shape: "vee", count: 3, hull: "interceptor", level: 3 },
-    { at: 2820, x: 380, shape: "vee", count: 3, hull: "interceptor", level: 3 },
+    { at: 2560, x: 100, shape: "vee", count: 3, hull: "interceptor", level: 3 },
+    { at: 2620, x: 380, shape: "vee", count: 3, hull: "interceptor", level: 3 },
     {
-      at: 3040,
+      at: 2840,
       x: 240,
       shape: "echelon",
       count: 5,
@@ -99,10 +99,10 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
       drop: OVERCHARGE_KIND,
     },
-    { at: 3240, x: 150, shape: "column", count: 3, hull: "scout", level: 3 },
-    { at: 3240, x: 330, shape: "column", count: 3, hull: "scout", level: 3 },
+    { at: 3040, x: 150, shape: "column", count: 3, hull: "scout", level: 3 },
+    { at: 3040, x: 330, shape: "column", count: 3, hull: "scout", level: 3 },
     {
-      at: 3520,
+      at: 3320,
       x: 240,
       shape: "vee",
       count: 5,
@@ -112,7 +112,7 @@ export const STAGE_ONE: StageScript = {
       drop: DRONE_KIND,
     },
     {
-      at: 3800,
+      at: 3600,
       x: 240,
       shape: "line",
       count: 6,
@@ -129,9 +129,10 @@ export const STAGE_ONE: StageScript = {
   // is the one that gets you shot in the back. That is the lesson of act two.
   flips: [
     {
-      at: 2100,
+      at: 1900,
       banner: "ALL-RANGE MODE",
       maxGens: 2640, // ~60s failsafe; a wipe should land long before it
+      offer: true,
       spawns: [
         { x: 240, y: 50, shape: "vee", count: 5, hull: "fighter", level: 3 },
         {

@@ -201,6 +201,25 @@ const resolveDrops = (world: World): World => {
   };
 };
 
+/** Clear the stage once all scripted beats have passed `length` with no enemies left. */
+const checkStageClear = (world: World): World => {
+  const cfg = world.config.run;
+  const script = cfg?.stage;
+  if (!cfg || !script?.length || !world.run || world.run.over) return world;
+  if (stageTravelled(world) < script.length) return world;
+  if (world.stageCursor < script.entries.length) return world;
+  if (world.flipCursor < (script.flips?.length ?? 0)) return world;
+  const hostiles = world.ships.items.some(
+    (s) => s.colorName !== cfg.playerTeam,
+  );
+  if (hostiles) return world;
+  return {
+    ...world,
+    winner: cfg.playerTeam,
+    run: { ...world.run, over: true },
+  };
+};
+
 /**
  * Enter every formation the stage has now reached, then settle what the ones
  * already flying owe. Runs after the tick has committed, so the ships it adds
@@ -210,5 +229,5 @@ const resolveDrops = (world: World): World => {
 export const stageStep = (world: World): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  return resolveDrops(enterFormations(world));
+  return checkStageClear(resolveDrops(enterFormations(world)));
 };

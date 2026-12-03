@@ -18,6 +18,7 @@
 // brake *is* the camera ease; the audio crossfade and the banner hang off the
 // same three phases from the runtime side.
 
+import { rollOffer } from "./augments";
 import { inField } from "./math";
 import { FLIP_HALT_GENS, FLIP_RESUME_GENS, SCROLL_RATE } from "./scroll";
 import { buildFormation, stageTravelled } from "./stage";
@@ -71,6 +72,7 @@ const beginHalt = (world: World, beat: StageFlip): World => ({
     banner: beat.banner,
     spawns: beat.spawns,
     ids: [],
+    ...(beat.offer ? { offer: true } : {}),
   },
 });
 
@@ -104,6 +106,16 @@ const openFight = (world: World, live: FlipState): World => {
 const ambushWiped = (world: World, ids: readonly number[]): boolean =>
   !world.ships.items.some((s) => ids.includes(s.id));
 
+const endFight = (world: World, live: FlipState, wiped: boolean): World => {
+  const resumed: World = {
+    ...world,
+    flip: { ...live, phase: "resume", gens: 0 },
+  };
+  if (!wiped || !live.offer || !world.run || world.run.over) return resumed;
+  const { offer, seed } = rollOffer(world.seed, world.run.augments);
+  return { ...resumed, seed, run: { ...world.run, offer } };
+};
+
 /**
  * Carry a live beat forward one tick: run the clock on the current phase and
  * hand over to the next one when it is done.
@@ -117,10 +129,12 @@ const advanceBeat = (world: World, live: FlipState, steps: number): World => {
       return gens >= FLIP_HALT_GENS ? openFight(world, live) : stepped;
     // Wiped is the deal the pilot is playing to; the cap is only there so a
     // survivor that can't be reached never hangs the run.
-    case "fight":
-      return ambushWiped(world, live.ids) || gens >= live.maxGens
-        ? { ...world, flip: { ...live, phase: "resume", gens: 0 } }
+    case "fight": {
+      const wiped = ambushWiped(world, live.ids);
+      return wiped || gens >= live.maxGens
+        ? endFight(world, live, wiped)
         : stepped;
+    }
     // Back up to rate, and then the beat is simply over.
     case "resume":
       return gens >= FLIP_RESUME_GENS ? { ...world, flip: null } : stepped;

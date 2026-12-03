@@ -264,9 +264,15 @@ const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
         y: s.y + deltaY(s.y, t.y),
       };
   }
-  // No lock (no enemy in range): free directional aim, with the cone nudge on
-  // easy/normal.
-  const aim = manualAim(s, ctx.world.controlKeys);
+  // No lock (no enemy in range): in a scrolling corridor under direct flight,
+  // free-aim stays up-stage while strafing; otherwise follow the steering stick.
+  const corridorDirect =
+    ctx.world.config.format === "scroll" &&
+    ctx.world.flip?.phase !== "fight" &&
+    ctx.world.controlModel === "direct";
+  const aim = corridorDirect
+    ? { x: s.x, y: s.y - 100 }
+    : manualAim(s, ctx.world.controlKeys);
   const diff = ctx.world.config.run?.difficulty;
   return diff === "easy" || diff === "normal" ? assistAim(ctx, s, aim) : aim;
 };

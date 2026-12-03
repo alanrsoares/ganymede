@@ -182,11 +182,16 @@ const directVelocity = (
   // either end of a flip beat — a brake the pilot has to fight is not a stop.
   const drift = -scrollSpeed(world);
   const still = ix === 0 && iy === 0;
+  // While flying a scroll corridor (outside an all-range flip fight), keep the
+  // hull pointed up-stage so strafing/dodging never spins the nose away from
+  // incoming formations.
+  const corridor =
+    world.config.format === "scroll" && world.flip?.phase !== "fight";
   return {
     vx: ix * cruise,
     vy: iy * cruise + drift,
-    hx: still ? s.dx : ix,
-    hy: still ? s.dy : iy,
+    hx: corridor ? 0 : still ? s.dx : ix,
+    hy: corridor ? -1 : still ? s.dy : iy,
   };
 };
 

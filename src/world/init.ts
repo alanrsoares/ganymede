@@ -114,7 +114,9 @@ export function initWorld(
     flipCursor: 0,
     stageCursor: 0,
     stageDrops: [],
-    controlModel: "inertial",
+    // Scroll stages are vertical shmups: default to crisp direct stick so the
+    // pilot holds screen position when released; all-range arcade stays inertial.
+    controlModel: config.format === "scroll" ? "direct" : "inertial",
     controlledShipId: null,
     lockedTargetId: null,
     controlKeys: {
@@ -231,7 +233,9 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
     flipCursor: 0,
     stageCursor: 0,
     stageDrops: [],
-    controlModel: "inertial",
+    // Scroll stages are vertical shmups: default to crisp direct stick so the
+    // pilot holds screen position when released; all-range arcade stays inertial.
+    controlModel: config.format === "scroll" ? "direct" : "inertial",
     controlledShipId: playerId,
     lockedTargetId: null,
     controlKeys: { ...NO_KEYS },
