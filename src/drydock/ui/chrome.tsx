@@ -2,7 +2,7 @@
 // left inspection deck (01 / 02) and the right hull designer (02 / 02).
 import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Text } from "@astryxdesign/core/Text";
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 
 interface DeckHeaderProps {
   eyebrow: string;
@@ -11,33 +11,57 @@ interface DeckHeaderProps {
   subtitle: string;
 }
 
-/** Shared top header for both drydock glass panels. */
+const FOLD_SCROLL_Y = 36;
+const UNFOLD_SCROLL_Y = 10;
+
+/** Shared sticky top header for both drydock panels — folds into a compact
+ *  single-line bar as its enclosing `.panel` scrolls vertically. */
 export const DeckHeader = ({
   eyebrow,
   title,
   code,
   subtitle,
-}: DeckHeaderProps): ReactElement => (
-  <header className="deck-header">
-    <div className="drydock-eyebrow">
-      <span className="eyebrow-mark" aria-hidden="true" />
-      {eyebrow}
-    </div>
-    <div className="deck-title-row">
-      <Text
-        type="label"
-        as="p"
-        color="accent"
-        weight="semibold"
-        className="deck-title"
-      >
-        {title}
-      </Text>
-      <span className="header-code">{code}</span>
-    </div>
-    <p className="deck-subtitle">{subtitle}</p>
-  </header>
-);
+}: DeckHeaderProps): ReactElement => {
+  const ref = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const panel = ref.current?.closest(".panel");
+    if (!panel) return;
+    const onScroll = (): void => {
+      const y = panel.scrollTop;
+      setCompact((prev) => (prev ? y > UNFOLD_SCROLL_Y : y > FOLD_SCROLL_Y));
+    };
+    onScroll();
+    panel.addEventListener("scroll", onScroll, { passive: true });
+    return () => panel.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <header ref={ref} className={`deck-header${compact ? " is-compact" : ""}`}>
+      <div className="drydock-eyebrow">
+        <span className="eyebrow-mark" aria-hidden="true" />
+        <span className="drydock-eyebrow__text">{eyebrow}</span>
+      </div>
+      <div className="deck-title-row">
+        <div className="deck-title-group">
+          <span className="eyebrow-mark deck-title-mark" aria-hidden="true" />
+          <Text
+            type="label"
+            as="p"
+            color="accent"
+            weight="semibold"
+            className="deck-title"
+          >
+            {title}
+          </Text>
+        </div>
+        <span className="header-code">{code}</span>
+      </div>
+      <p className="deck-subtitle">{subtitle}</p>
+    </header>
+  );
+};
 
 /** Shared numbered section divider used across both panels. */
 export const SectionLabel = ({
