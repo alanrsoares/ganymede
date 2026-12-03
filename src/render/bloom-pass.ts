@@ -1,3 +1,4 @@
+import { prepareShader } from "@vgpu/wgsl/prepare";
 import {
   type Draw,
   draw,
@@ -12,6 +13,8 @@ import {
 import bloomWGSL from "~/shaders/bloom.wgsl" with { type: "text" };
 import type { CameraView } from "./gpu";
 import type { QualitySettings } from "./quality";
+
+const bloomShader = prepareShader(bloomWGSL, "bloom.wgsl");
 
 // How far below the scene resolution the blur chain runs, per bloom tier. "off"
 // still allocates (the composite always binds tex1) but at a size small enough
@@ -98,22 +101,22 @@ const createBloomDraws = (gpu: Gpu, targets: BloomTargets): BloomDraws => {
   });
   return {
     brightDraw: draw(gpu, {
-      shader: bloomWGSL,
+      shader: bloomShader,
       entry: { vertex: "vs", fragment: "fs_bright" },
       set: { samp: postSampler, tex0: targets.sceneTarget },
     }),
     blurHDraw: draw(gpu, {
-      shader: bloomWGSL,
+      shader: bloomShader,
       entry: { vertex: "vs", fragment: "fs_blur_h" },
       set: { samp: postSampler, tex0: targets.bloomA },
     }),
     blurVDraw: draw(gpu, {
-      shader: bloomWGSL,
+      shader: bloomShader,
       entry: { vertex: "vs", fragment: "fs_blur_v" },
       set: { samp: postSampler, tex0: targets.bloomB },
     }),
     compositeDraw: draw(gpu, {
-      shader: bloomWGSL,
+      shader: bloomShader,
       entry: { vertex: "vs", fragment: "fs_composite" },
       set: {
         samp: postSampler,
