@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ganymede</title>
+  <rect width="64" height="64" rx="14" fill="#050b0f" />
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#3fd8ff" stroke-opacity="0.24" stroke-width="2" />
+  <!-- Ganymede fighter silhouette: twin cannons, swept wings, dorsal spine, glowing canopy -->
+  <path d="M32 9 L37 24 L56 44 L51 47 L37 38 L36 51 L28 51 L27 38 L13 47 L8 44 L27 24 Z" fill="#183446" stroke="#3fd8ff" stroke-width="2" stroke-linejoin="round" />
+  <path d="M24 14 L26 26 M40 14 L38 26" stroke="#8fe6ff" stroke-width="2.2" stroke-linecap="round" />
+  <ellipse cx="32" cy="24" rx="3.4" ry="4.5" fill="#ff55e0" />
+  <circle cx="29" cy="53.5" r="2.2" fill="#8bff5c" />
+  <circle cx="35" cy="53.5" r="2.2" fill="#8bff5c" />
+</svg>
