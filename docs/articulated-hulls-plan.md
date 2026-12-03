@@ -9,7 +9,7 @@ picking are untouched.
 ## Approach in one paragraph
 
 Hulls are authored nose-along **+Y** within ±1.1 (`src/hull/catalog.ts`
-conventions comment), so `localPos.y` *is* the spine coordinate — no skeleton
+conventions comment), so `localPos.y` _is_ the spine coordinate — no skeleton
 or skinning needed. The deformation is a pure function `spineOffset(y)`
 applied in `ship.wgsl`'s vertex stage: a travelling sine wave (amplitude
 enveloped to zero at the head) plus a parabolic lean driven by turn rate.
@@ -75,10 +75,22 @@ floats (`_a`, `_b`) and grows by one vec4:
 
 ```ts
 export const SHIP_LAYOUT = instanceLayout([
-  "cx", "cy", "radius", "roll",
-  "heading", "tilt", "wavePhase", "bendCurve",   // _a, _b claimed
-  "amp", "freq", "headStiff", "segLen",          // NEW vec4 → @location(2)
-  "r", "g", "b", "alpha",                        // shifts to @location(3)
+  "cx",
+  "cy",
+  "radius",
+  "roll",
+  "heading",
+  "tilt",
+  "wavePhase",
+  "bendCurve", // _a, _b claimed
+  "amp",
+  "freq",
+  "headStiff",
+  "segLen", // NEW vec4 → @location(2)
+  "r",
+  "g",
+  "b",
+  "alpha", // shifts to @location(3)
 ]);
 ```
 
@@ -105,18 +117,18 @@ In `src/hull/catalog.ts` (pure data, no geometry — keep it that way):
 ```ts
 /** Spine articulation — cosmetic vertex-shader deformation, render-only. */
 export interface ArticulationDef {
-  amp: number;       // lateral wave amplitude in ship-local units (0 = rigid)
-  freq: number;      // spatial frequency along the spine
-  speed: number;     // temporal wave rate multiplier
+  amp: number; // lateral wave amplitude in ship-local units (0 = rigid)
+  freq: number; // spatial frequency along the spine
+  speed: number; // temporal wave rate multiplier
   headStiff: number; // y above which the hull is rigid
-  segLen: number;    // 0 = smooth; > 0 = hinged rigid segments
+  segLen: number; // 0 = smooth; > 0 = hinged rigid segments
 }
 
 export const ARTICULATION: Record<ShipClass, ArticulationDef> = {
-  scout:       { amp: 0.10, freq: 3.5, speed: 1.0, headStiff: 0.4,  segLen: 0 },
+  scout: { amp: 0.1, freq: 3.5, speed: 1.0, headStiff: 0.4, segLen: 0 },
   interceptor: { amp: 0.06, freq: 4.5, speed: 1.3, headStiff: 0.55, segLen: 0 },
-  fighter:     { amp: 0.03, freq: 3.0, speed: 0.8, headStiff: 0.3,  segLen: 0 },
-  heavy:       { amp: 0.015, freq: 2.0, speed: 0.4, headStiff: 0.2, segLen: 0 },
+  fighter: { amp: 0.03, freq: 3.0, speed: 0.8, headStiff: 0.3, segLen: 0 },
+  heavy: { amp: 0.015, freq: 2.0, speed: 0.4, headStiff: 0.2, segLen: 0 },
 };
 ```
 
@@ -128,8 +140,13 @@ New file `src/hull/articulation.ts` — the TypeScript mirror of
 
 ```ts
 export const spineOffset = (
-  y: number, phase: number, curve: number, a: ArticulationDef,
-): number => { /* exact same formula as the WGSL */ };
+  y: number,
+  phase: number,
+  curve: number,
+  a: ArticulationDef,
+): number => {
+  /* exact same formula as the WGSL */
+};
 ```
 
 Keep the WGSL and TS implementations textually adjacent in review; a comment
@@ -143,7 +160,7 @@ banking. Extend `ShipVisual` with:
 - `wavePhase = now * 0.004 * art.speed + cycle.id * 1.7` — stateless and
   deterministic from `now` + id, same pattern as the smoke/trail effects.
   Do **not** scale the phase rate by speed (rate changes cause phase jumps);
-  modulate the *amplitude* by drive instead.
+  modulate the _amplitude_ by drive instead.
 - `bendCurve = clamp(-turn * BEND_GAIN, -BEND_MAX, BEND_MAX)` — negated like
   `roll` (line ~82) because the heading negation x-mirrors the hull and flips
   handedness. Suggested `BEND_GAIN ≈ 0.5`, `BEND_MAX ≈ 0.35`.

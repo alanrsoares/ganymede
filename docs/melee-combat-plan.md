@@ -22,15 +22,15 @@ logic in `steering.ts`, `tick/ship-collisions.ts`, and `math.ts`.
 
 ## Gaps (vs AoE melee-machine strategy)
 
-| # | Gap | Evidence | Strategic cost |
-|---|-----|----------|----------------|
-| G1 | **No counter-web.** Archetypes differ by stats, no class-beats-class bonus | `ARCHETYPE_MODS` tuning.ts:233 | Best raw-stat class dominates all |
-| G2 | **Melee dmg hardcoded `1`.** Ram trades 1-for-1, no scaling | `dogfight` ship-collisions.ts:107 | Heavy tank rams same as scout; melee is noise |
-| G3 | **No armor / damage-type split.** hp+shield only; bolt and ram both flat-subtract | `applyHit` (math.ts) | Can't build "melee bruiser soaks arrows" |
-| G4 | **Cohesion = blob, not concave.** Squad drifts to center-of-mass; pursuit bores straight in | `steerAlignCohere` steering.ts:117, `steerPursuit`:170 | Ships stack; few reach enemy front |
-| G5 | **Focus-fire ranged-only; melee incidental.** dogfight is proximity, not chosen | `acquireTarget` factory.ts:334; dogfight has no target pick | Melee ships don't gang the wounded |
-| G6 | **Kite band per-level, not per-role.** Ranged + melee both kite at high rank | `KITE_DIST` tuning.ts:125, `steerPursuit` | Melee ship holds standoff instead of committing |
-| G7 | **No trade-awareness.** Ships engage any nearest enemy regardless of matchup | `nearestEnemyOffset` steering.ts:143 | Scout rams heavy and dies |
+| #   | Gap                                                                                         | Evidence                                                    | Strategic cost                                  |
+| --- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------- |
+| G1  | **No counter-web.** Archetypes differ by stats, no class-beats-class bonus                  | `ARCHETYPE_MODS` tuning.ts:233                              | Best raw-stat class dominates all               |
+| G2  | **Melee dmg hardcoded `1`.** Ram trades 1-for-1, no scaling                                 | `dogfight` ship-collisions.ts:107                           | Heavy tank rams same as scout; melee is noise   |
+| G3  | **No armor / damage-type split.** hp+shield only; bolt and ram both flat-subtract           | `applyHit` (math.ts)                                        | Can't build "melee bruiser soaks arrows"        |
+| G4  | **Cohesion = blob, not concave.** Squad drifts to center-of-mass; pursuit bores straight in | `steerAlignCohere` steering.ts:117, `steerPursuit`:170      | Ships stack; few reach enemy front              |
+| G5  | **Focus-fire ranged-only; melee incidental.** dogfight is proximity, not chosen             | `acquireTarget` factory.ts:334; dogfight has no target pick | Melee ships don't gang the wounded              |
+| G6  | **Kite band per-level, not per-role.** Ranged + melee both kite at high rank                | `KITE_DIST` tuning.ts:125, `steerPursuit`                   | Melee ship holds standoff instead of committing |
+| G7  | **No trade-awareness.** Ships engage any nearest enemy regardless of matchup                | `nearestEnemyOffset` steering.ts:143                        | Scout rams heavy and dies                       |
 
 ## Execution plan (phased, each independently playable)
 
@@ -42,8 +42,8 @@ Class beats class; ram damage means something.
    - `meleeDmg: number` — base ram damage (heavy high, scout low).
    - `counters: Archetype` — class this one gets a bonus vs. RPS loop e.g.
      scout→interceptor→heavy→fighter→scout.
-   Add `MELEE_COUNTER_MULT = 1.75` and helper
-   `meleeDamage(attacker, defender)` = `meleeDmg × (counters===defender ? MULT : 1) × levelScale`.
+     Add `MELEE_COUNTER_MULT = 1.75` and helper
+     `meleeDamage(attacker, defender)` = `meleeDmg × (counters===defender ? MULT : 1) × levelScale`.
 2. `ship-collisions.ts` `dogfight`: replace `hit(ctx,a,1)` /`hit(ctx,b,1)` with
    `meleeDamage(b,a)` / `meleeDamage(a,b)`. Keep `HIT_COOLDOWN` i-frames.
 3. Optional: apply the same `counters` bonus to `BULLET_DAMAGE` in `spawnBullet`
@@ -99,7 +99,7 @@ Squad surrounds instead of stacks; melee gangs the wounded.
 
 Implemented (steering.ts): `pickFoe(self, ships, rangeSq, focus)` replaces the
 nearest-only picker. `wantsFocus(self)` = rammer OR L≥COORDINATE_MIN_LEVEL → the
-ship pursues the *weakest* enemy in range (tiebreak nearest), matching the
+ship pursues the _weakest_ enemy in range (tiebreak nearest), matching the
 fire-target policy, so a squad piles onto one wounded target (emergent, no shared
 state). `steerPursuit` gained a **concave** term: a pressing ship drifts
 perpendicular to its approach, split to opposite flanks by ship-id parity
@@ -125,14 +125,15 @@ Original spec:
 Each class fires differently (tuning.ts `WEAPON_PROFILES` + `weaponFor`;
 interactions.ts `fireWeapon` → `spawnSalvo` / `applyFireCadence`; new ship field
 `burstCount`):
+
 - scout — single bolt, fastest cadence (harasser).
 - fighter — twin parallel barrels (balanced gunner).
 - heavy — 3-barrel wing volley abreast (wide hull), slowest cadence.
 - interceptor — 3-shot burst then a reload beat.
-Leveling raises range (`bulletLifeFor`: +13%/level bolt lifetime) and frequency
-(existing `fireCooldownForLevel`). `spawnBullet` gained a `lateral` offset for
-wing mounts. Verified via a real single-ship tick per archetype: bolt counts,
-parallel pairing/tripling, and the burst `6,6,<reload>` rhythm all confirmed.
+  Leveling raises range (`bulletLifeFor`: +13%/level bolt lifetime) and frequency
+  (existing `fireCooldownForLevel`). `spawnBullet` gained a `lateral` offset for
+  wing mounts. Verified via a real single-ship tick per archetype: bolt counts,
+  parallel pairing/tripling, and the burst `6,6,<reload>` rhythm all confirmed.
 
 ## Sequencing rationale
 

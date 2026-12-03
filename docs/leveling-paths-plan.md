@@ -1,18 +1,18 @@
 # Ship Leveling — Paths & Balance Plan
 
-Goal: make ranking up reward the *aggressive objective* (base-raid), not safe
+Goal: make ranking up reward the _aggressive objective_ (base-raid), not safe
 farming. Aggression stays balanced by survival (fuel/heal) and the leveling
 goal — leveling should not itself be a free sustain button. Keep the pure,
 data-driven shape: knobs in `tuning.ts`, promotion logic in `tick/context.ts`.
 
 ## Current state — level-up triggers
 
-| path | how | character |
-|---|---|---|
-| Rock XP (`awardXp`, context.ts) | shoot asteroids, +1 XP each; thresholds `XP_TO_LEVEL=[4,6,9,13]` auto-promote | safe PvE farm, no combat |
+| path                                                      | how                                                                              | character                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Rock XP (`awardXp`, context.ts)                           | shoot asteroids, +1 XP each; thresholds `XP_TO_LEVEL=[4,6,9,13]` auto-promote    | safe PvE farm, no combat                       |
 | Base-raid + center (`finishAtCenterPad`, interactions.ts) | hit every alive enemy base `level`× then cross center pad → promote, reset tally | aggressive, contested — the intended objective |
-| Rank-up pickup (kind 5, interactions.ts) | grab bubble → instant level | luck bonus |
-| ~~docked promote~~ | `BASE_LEVELUP_CHANCE` | DEAD — defined + commented, never wired |
+| Rank-up pickup (kind 5, interactions.ts)                  | grab bubble → instant level                                                      | luck bonus                                     |
+| ~~docked promote~~                                        | `BASE_LEVELUP_CHANCE`                                                            | DEAD — defined + commented, never wired        |
 
 Per-level curves (`tuning.ts`): hp `1+lvl`×mult, shield `1→5`, speed `0.65→2.0`,
 fire cadence `90→38`, bolt range `+13%/lvl`, fuel tank `+25%/lvl`, radius
@@ -44,7 +44,7 @@ past mid **require** the aggressive raid path. One-line guard.
 `heal` is true; caps (`maxHp`/`maxShield`/`maxMines`) always update. Raid-path
 (`finishAtCenterPad`) and the rank-up pickup keep the heal (reward reaching the
 contested center / a lucky grab). Rock-XP promotes with `heal: false` — the hull
-grows its cap but is *not* topped off, so farming no longer sustains.
+grows its cap but is _not_ topped off, so farming no longer sustains.
 
 ### P4 — delete dead knob (DONE)
 
@@ -52,7 +52,7 @@ Remove `BASE_LEVELUP_CHANCE` from tuning.
 
 ### FIX — leveling economy: kills grant XP (DONE)
 
-**Bug found:** XP was awarded *only* on rock shatter (`projectiles.ts`). Every
+**Bug found:** XP was awarded _only_ on rock shatter (`projectiles.ts`). Every
 ship-kill site credited `SCORE_KILL` but never `awardXp` — killing enemies gave
 zero XP. With 5 rocks on the field and 4 XP to reach L2, leveling stalled; even
 L2 was rare. Kills were never a leveling path.
@@ -61,7 +61,7 @@ L2 was rare. Kills were never a leveling path.
 
 - `hit(ctx, s, amt, type, attackerId?)` gained `attackerId`. When a ship dealt
   the damage (bolt/missile/blast/ram/force-field aura), it banks XP for the
-  *effective damage landed*, pro-rata over the victim's HP+shield pool
+  _effective damage landed_, pro-rata over the victim's HP+shield pool
   (`awardCombatXp` in context.ts). A solo kill ≈ the full matrix value; a shared
   kill splits by contribution; **chip-and-retreat still banks its slice**
   (partial-kill XP). Environmental hits (rocks, self-ram) pass no attacker → no XP.
@@ -96,7 +96,7 @@ L5 reached in **all 12 test matches** but hard-fought. Data-driven, not guessed.
 
 `targetPriority(ship) = level × TARGET_VETERAN_BOUNTY − hp` (tuning.ts), shared by
 `focusEnemy` (factory) and `pickFoe` (steering). Focus-fire now prefers wounded
-*and* high-level enemies, so a snowballing leader draws the squad's guns. Bounty
+_and_ high-level enemies, so a snowballing leader draws the squad's guns. Bounty
 (0.8) tuned so a wounded veteran is prized but a full-hp tank isn't dived (its hp
 still outweighs the bounty). Verified: wounded L5 > wounded L1; full-hp L5 tank <
 wounded L1. Combined with the kill-XP matrix, leveling past L4 is genuinely
@@ -110,7 +110,7 @@ One signature unlock per archetype at `MAX_LEVEL`, all reusing existing infra:
   blast) at L5 instead of a single-target missile.
 - **heavy → ram shockwave.** `detonateBlast` hoisted to context.ts; `maybeRamShock`
   fires an area blast (`RAM_SHOCK_DAMAGE`/`RAM_SHOCK_RADIUS`) on an L5 rammer's
-  ship *or* base slam — a veteran heavy becomes a melee area-bruiser.
+  ship _or_ base slam — a veteran heavy becomes a melee area-bruiser.
 - **fighter → third barrel.** `weaponFor(archetype, level)` adds a parallel barrel
   (2 → 3) for the L5 fighter, widening its abreast volley.
 - **scout → map-wide recon.** L5 scout shares finished-raid intel at `Infinity`

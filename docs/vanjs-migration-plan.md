@@ -14,7 +14,7 @@ the keystone primitive, verifies, and integrates.
 ## Global rules — apply to EVERY port task (T1–T4)
 
 **Style contract:** React inside `AstryxRoot`, hand-styled markup kept **1:1**.
-No task introduces an astryx *component* (astryx `Card`/`Badge` are pastel chips
+No task introduces an astryx _component_ (astryx `Card`/`Badge` are pastel chips
 that break the gothic look). Every Tailwind class string and inline tint carries
 over **verbatim**.
 
@@ -24,21 +24,23 @@ must change by **import path only** — a task that would force a call-site edit
 wrong; re-read the source instead.
 
 **Mechanical van→JSX mapping (the ONLY transformations allowed):**
-| VanJS | React |
-|---|---|
-| `const {div,span}=van.tags` + `div({class},kids)` | JSX `<div className=…>{kids}</div>` |
-| `van.tags("http://www.w3.org/2000/svg")` | plain JSX `<svg>`/`<path>` (React handles NS) |
-| `van.state<T>(x)` | `signal<T>(x)` from `~/ui/signal` |
-| reactive `class:()=>…` / `style:()=>…` | value derived in render from `useSignal(sig)` |
-| `van.add(document.body, root)` (dialog) | `mountReactDialog(<View/>)` |
-| `van.add(document.body, root)` (non-dialog overlay) | own root — see mount idiom below |
-| attr `class` | `className` |
-| attrs `stroke-width` `stroke-linejoin` `stroke-linecap` | `strokeWidth` `strokeLinejoin` `strokeLinecap` |
-| **`style: "left:1px;color:red"` (string)** | **`style={{ left: 1, color: "red" }}` (object — REQUIRED, React ignores style strings)** |
-| template-string style `` `color:${t}` `` | object `{{ color: t }}` |
+
+| VanJS                                                   | React                                                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `const {div,span}=van.tags` + `div({class},kids)`       | JSX `<div className=…>{kids}</div>`                                                      |
+| `van.tags("http://www.w3.org/2000/svg")`                | plain JSX `<svg>`/`<path>` (React handles NS)                                            |
+| `van.state<T>(x)`                                       | `signal<T>(x)` from `~/ui/signal`                                                        |
+| reactive `class:()=>…` / `style:()=>…`                  | value derived in render from `useSignal(sig)`                                            |
+| `van.add(document.body, root)` (dialog)                 | `mountReactDialog(<View/>)`                                                              |
+| `van.add(document.body, root)` (non-dialog overlay)     | own root — see mount idiom below                                                         |
+| attr `class`                                            | `className`                                                                              |
+| attrs `stroke-width` `stroke-linejoin` `stroke-linecap` | `strokeWidth` `strokeLinejoin` `strokeLinecap`                                           |
+| **`style: "left:1px;color:red"` (string)**              | **`style={{ left: 1, color: "red" }}` (object — REQUIRED, React ignores style strings)** |
+| template-string style `` `color:${t}` ``                | object `{{ color: t }}`                                                                  |
 
 **Non-dialog mount idiom** (shipCard, mobileControls, welcome splash — they append
 their own body container, they are NOT modals):
+
 ```tsx
 const container = document.createElement("div");
 document.body.appendChild(container);
@@ -91,7 +93,11 @@ export const signal = <T>(init: T): Signal<T> => {
 
 /** Subscribe a React component to a signal at leaf granularity. */
 export const useSignal = <T>(s: Signal<T>): T =>
-  useSyncExternalStore(s.subscribe, () => s.val, () => s.val);
+  useSyncExternalStore(
+    s.subscribe,
+    () => s.val,
+    () => s.val,
+  );
 ```
 Why this closes the "object-ref" gap: it reproduces van's `!==` dedup exactly, so
 no field's update behavior can change relative to today. **No further analysis of
@@ -190,10 +196,12 @@ COMMIT (main)                  # one conventional commit per phase or one squash
   loads the four large sources into its own context.
 
 ## Verify checklist (main, chrome-driver, post-T5)
+
 - **shipCard:** hover ship → card; stats/rank/traits render; scanline once per
   contact (not per cursor move); edge-flip near right edge; fades on `pointerleave`.
 - **mobile:** touch device → stick drives heading; fire/ability emit; hidden with no ship.
 - **welcome:** splash eases camera; launch reveals game; chrome hides cleanly.
 - **ui/HUD:** score/counts tick live at 60fps; banner + game-over show; no re-render jank.
 - **final:** `bun run check` green; full play-through both modes.
+```
 ```

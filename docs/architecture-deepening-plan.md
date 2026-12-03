@@ -13,16 +13,16 @@ phases ship (repo convention).
 
 ## Status
 
-| Phase | Commit | Status |
-|---|---|---|
-| 1 — delete whip module | `refactor(world): delete dead whip module` | ☑ |
-| 2 — offer-freeze guard in sim | `fix(arcade): enforce offer freeze inside update` | ☑ |
-| 3 — pilot-mods read model | `refactor(arcade): deepen augments behind pilotMods read model` | ☑ |
+| Phase                         | Commit                                                          | Status |
+| ----------------------------- | --------------------------------------------------------------- | ------ |
+| 1 — delete whip module        | `refactor(world): delete dead whip module`                      | ☑      |
+| 2 — offer-freeze guard in sim | `fix(arcade): enforce offer freeze inside update`               | ☑      |
+| 3 — pilot-mods read model     | `refactor(arcade): deepen augments behind pilotMods read model` | ☑      |
 
 ## Decisions (grilled 2026-07-23)
 
 1. Whip: **delete outright** — design survives in `docs/melee-combat-plan.md`
-   + git; a returning melee weapon would likely land as an augment anyway.
+   - git; a returning melee weapon would likely land as an augment anyway.
 2. `pilotMods`: **pure derived** function in `augments.ts`; no stored block on
    `ArcadeState` (derive, don't store — determinism is load-bearing).
 3. Block scope: **full** — six stat multipliers + `fanBarrels`, `novaRank`,
@@ -78,7 +78,7 @@ under the frozen dialog.
   `action` msgs are identity; `pickAugment` clears the offer and the next
   tick advances; generation counter proves no drift.
 
-Done when: the new test is the *only* thing that pins the freeze — deleting
+Done when: the new test is the _only_ thing that pins the freeze — deleting
 the `main.ts` predicate would change perf, not correctness.
 
 ## Phase 3 — pilot-mods read model

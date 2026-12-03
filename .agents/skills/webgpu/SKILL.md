@@ -1,4 +1,5 @@
 ---
+
 name: webgpu
 description: WebGPU/WGSL guidance for initialization, render/compute pipelines, shader authoring, debugging, and performance; use when building or troubleshooting WebGPU apps, GPU compute workloads, or WGSL shaders.
 ---

@@ -29,30 +29,30 @@ Or pilot one ship through escalating enemy waves.
 
 ## Controls
 
-| Input | Action |
-|-------|--------|
-| Click a ship | Take manual control |
-| `W` `A` `S` `D` / arrows | Steer the controlled ship |
-| `Space` | Boost |
-| `1`–`7` | Weapon / ability actions |
-| Right-click / Shift-click | Set a team rally point (autobattle) |
-| Click empty space | Release control, or drop a ship |
-| `Z` / `X` | Launch reinforcements |
-| `H` | Toggle HP bars |
-| `M` | Mute / unmute audio |
-| `.` | Skip to the next soundtrack variation |
-| `C` | Codex (pauses the game) |
+| Input                     | Action                                |
+| ------------------------- | ------------------------------------- |
+| Click a ship              | Take manual control                   |
+| `W` `A` `S` `D` / arrows  | Steer the controlled ship             |
+| `Space`                   | Boost                                 |
+| `1`–`7`                   | Weapon / ability actions              |
+| Right-click / Shift-click | Set a team rally point (autobattle)   |
+| Click empty space         | Release control, or drop a ship       |
+| `Z` / `X`                 | Launch reinforcements                 |
+| `H`                       | Toggle HP bars                        |
+| `M`                       | Mute / unmute audio                   |
+| `.`                       | Skip to the next soundtrack variation |
+| `C`                       | Codex (pauses the game)               |
 
 ## Ship classes
 
 Four hulls, each on its own stat and weapon path:
 
-| Hull | Class | Role | Weapon |
-|:---:|-------|------|--------|
-| <img src="docs/hulls/scout.png" alt="Scout hull" width="48" /> | **Scout** | Fastest and most fragile; shares base-raid progress with nearby allies | `vulcan` |
-| <img src="docs/hulls/fighter.png" alt="Fighter hull" width="48" /> | **Fighter** | Balanced gunner; extra barrel at max level | `vulcan` |
-| <img src="docs/hulls/heavy.png" alt="Heavy hull" width="48" /> | **Heavy** | Armored; lays mines and refuels allies | `proton` |
-| <img src="docs/hulls/interceptor.png" alt="Interceptor hull" width="48" /> | **Interceptor** | Nimble; fires seeking missiles | `plasma` |
+|                                    Hull                                    | Class           | Role                                                                   | Weapon   |
+| :------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- | -------- |
+|       <img src="docs/hulls/scout.png" alt="Scout hull" width="48" />       | **Scout**       | Fastest and most fragile; shares base-raid progress with nearby allies | `vulcan` |
+|     <img src="docs/hulls/fighter.png" alt="Fighter hull" width="48" />     | **Fighter**     | Balanced gunner; extra barrel at max level                             | `vulcan` |
+|       <img src="docs/hulls/heavy.png" alt="Heavy hull" width="48" />       | **Heavy**       | Armored; lays mines and refuels allies                                 | `proton` |
+| <img src="docs/hulls/interceptor.png" alt="Interceptor hull" width="48" /> | **Interceptor** | Nimble; fires seeking missiles                                         | `plasma` |
 
 Classes counter one another in a four-way cycle:
 
@@ -112,11 +112,11 @@ The simulation is a pure, seeded, Elm-style state machine. `update(msg, world)`
 returns a new immutable `World`; it never calls `Date.now()` or `Math.random()`,
 so runs are fully deterministic and testable.
 
-| Path | Responsibility |
-|------|----------------|
-| `src/world/` | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory |
-| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers |
-| `src/render/gpu.ts` | WebGPU renderer (raw WebGPU + `typegpu/data` for buffer layouts) |
-| `src/runtime/` | Imperative edges: DOM input and the fixed-timestep loop |
+| Path                  | Responsibility                                                                  |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory |
+| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                        |
+| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `typegpu/data` for buffer layouts)                |
+| `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                         |
 
 UI chrome is React, styled with Tailwind v4 and Astryx.

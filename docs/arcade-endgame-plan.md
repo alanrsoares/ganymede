@@ -14,15 +14,15 @@ and can't regress autobattle.
 
 ## Status — all phases shipped (branch `feat/arcade-endgame`)
 
-| Phase | Status | Commit |
-|---|---|---|
+| Phase                                                            | Status  | Commit    |
+| ---------------------------------------------------------------- | ------- | --------- |
 | 0 — field-cap fix (trickle waves, guard pilot, no phantom kills) | ✅ DONE | `793c308` |
-| 1a — augment stack sim core | ✅ DONE | `7ae74e6` |
-| 1b — offer dialog + freeze + prestige HUD | ✅ DONE | `2ece2f1` |
-| 2 — cone projectiles (Spread) | ✅ DONE | `66627ae` |
-| 3 — Nova AoE cone blast (R) | ✅ DONE | `55c5ed5` |
-| 4 — persistent escort wing (Wing) | ✅ DONE | `93af845` |
-| 5 — prestige capstones + offer weighting | ✅ DONE | `b0a93b1` |
+| 1a — augment stack sim core                                      | ✅ DONE | `7ae74e6` |
+| 1b — offer dialog + freeze + prestige HUD                        | ✅ DONE | `2ece2f1` |
+| 2 — cone projectiles (Spread)                                    | ✅ DONE | `66627ae` |
+| 3 — Nova AoE cone blast (R)                                      | ✅ DONE | `55c5ed5` |
+| 4 — persistent escort wing (Wing)                                | ✅ DONE | `93af845` |
+| 5 — prestige capstones + offer weighting                         | ✅ DONE | `b0a93b1` |
 
 Remaining is playtest/balance-by-feel against the open tuning knobs below.
 
@@ -31,12 +31,12 @@ Remaining is playtest/balance-by-feel against the open tuning knobs below.
 Measured map of the live arcade balance (Normal difficulty, Fighter hull, 52
 gen/s). Three player-side plateaus collide against one unbounded enemy lever:
 
-| Thing | Caps at | Source |
-|---|---|---|
-| Player level | **L5** | `MAX_LEVEL=5` (`world/types.ts:20`) — 6 HP, 5 shield, 38-gen cooldown, 1.6 bolt dmg. Frozen after. |
-| Enemy level | wave 12 | `levelCap(w,3)` reaches 5 → every enemy can roll up to L5 (`tuning.ts:761`) |
-| Handicap (the catch-up lever) | **wave 9** | `arcadeHandicap` wave term maxes at `min(w-1,8)` → h=1.40, then frozen (`tuning.ts:315`) |
-| Enemy **count** | never | `spawn(w).count = 1+floor(w*0.75)` climbs every wave (`tuning.ts:770-804`) |
+| Thing                         | Caps at    | Source                                                                                             |
+| ----------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| Player level                  | **L5**     | `MAX_LEVEL=5` (`world/types.ts:20`) — 6 HP, 5 shield, 38-gen cooldown, 1.6 bolt dmg. Frozen after. |
+| Enemy level                   | wave 12    | `levelCap(w,3)` reaches 5 → every enemy can roll up to L5 (`tuning.ts:761`)                        |
+| Handicap (the catch-up lever) | **wave 9** | `arcadeHandicap` wave term maxes at `min(w-1,8)` → h=1.40, then frozen (`tuning.ts:315`)           |
+| Enemy **count**               | never      | `spawn(w).count = 1+floor(w*0.75)` climbs every wave (`tuning.ts:770-804`)                         |
 
 **The felt wall is the field cap.** `MAX_SHIPS=12` (`tuning.ts:15`);
 `finalizeTick` trims the ship list to 12 with `cap()`, which drops the **oldest**
@@ -57,7 +57,7 @@ has been frozen since wave 9–12. Same cliff hits other tiers at easy ~w19, har
 
 **No permanent accumulation exists.** The only permanent gain is pickup kind 5
 (promote), itself capped at L5. Pickups (`tick/interactions/pickups.ts`) grant
-*timed* buffs (boost/overcharge/cloak/force-field) that don't survive death.
+_timed_ buffs (boost/overcharge/cloak/force-field) that don't survive death.
 Power ceiling is hard; pressure is unbounded. That gap is the wall.
 
 ### Two latent cap bugs (fix regardless)
@@ -76,15 +76,15 @@ The `cap()` = drop-oldest interaction with the wave machine is fragile:
 ## Design pillars
 
 1. **Accumulation, not a higher ceiling.** The primary fix is a stacking augment
-   system layered *on top* of L5 as multipliers — unbounded, survives death, no
-   enemy-side table edits. (gameplay-mechanics: *catch-up mechanics for late
-   content*, *add more reward sources*.)
+   system layered _on top_ of L5 as multipliers — unbounded, survives death, no
+   enemy-side table edits. (gameplay-mechanics: _catch-up mechanics for late
+   content_, _add more reward sources_.)
 2. **Relieve field pressure, then scale power.** Raising player power is moot if
    the field saturates and the cap evicts the pilot. Fix the cap first.
-3. **Choices, not a single ramp.** Augments are *offered as a choice* at each
+3. **Choices, not a single ramp.** Augments are _offered as a choice_ at each
    wave clear (pick 1 of 3), so runs diverge and no single line dominates.
-   (gameplay-mechanics: *avoid one dominant strategy — situational counters,
-   rock-paper-scissors*.)
+   (gameplay-mechanics: _avoid one dominant strategy — situational counters,
+   rock-paper-scissors_.)
 4. **Curve: early-fast, late-slow.** Early augments feel huge; later ones are
    incremental (%-multipliers), so power keeps climbing without trivialising.
 5. **Player-side only.** Enemies stay capped at L5. Everything here is additive
@@ -92,17 +92,17 @@ The `cap()` = drop-oldest interaction with the wave machine is fragile:
 
 ## Locked decisions
 
-| # | Topic | Choice |
-|---|--------|--------|
-| 1 | Accumulation vehicle | **Augment stack** on `World.arcade` — permanent, survives respawn |
-| 2 | How augments are earned | **Wave-clear offer**: pick 1 of 3 rolled augments (reuses the unimplemented intermission slot) |
-| 3 | Progression past L5 | **Augment ranks**, not a higher `MAX_LEVEL` — L5 stays the hull cap; augments scale on top |
-| 4 | Cone projectile | New `WEAPON_PROFILE` kind `fan` (shotgun spread), unlocked by a Spread augment |
-| 5 | AoE cone attack | New action key = forward-arc **nova**; unlocked by a Cone-Blast augment |
-| 6 | Special summons | Persistent escort wing that **accumulates** count/level across the run; extends existing drone infra |
-| 7 | Field cap | **Separate enemy cap from total**; guard `cap()` so the pilot + summons are never evicted; fix phantom kills |
-| 8 | Enemy changes | **None** — enemies untouched; all new power is player-side |
-| 9 | Autobattle | **Unaffected** — arcade-only branches, gated on `world.arcade` |
+| #   | Topic                   | Choice                                                                                                       |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 1   | Accumulation vehicle    | **Augment stack** on `World.arcade` — permanent, survives respawn                                            |
+| 2   | How augments are earned | **Wave-clear offer**: pick 1 of 3 rolled augments (reuses the unimplemented intermission slot)               |
+| 3   | Progression past L5     | **Augment ranks**, not a higher `MAX_LEVEL` — L5 stays the hull cap; augments scale on top                   |
+| 4   | Cone projectile         | New `WEAPON_PROFILE` kind `fan` (shotgun spread), unlocked by a Spread augment                               |
+| 5   | AoE cone attack         | New action key = forward-arc **nova**; unlocked by a Cone-Blast augment                                      |
+| 6   | Special summons         | Persistent escort wing that **accumulates** count/level across the run; extends existing drone infra         |
+| 7   | Field cap               | **Separate enemy cap from total**; guard `cap()` so the pilot + summons are never evicted; fix phantom kills |
+| 8   | Enemy changes           | **None** — enemies untouched; all new power is player-side                                                   |
+| 9   | Autobattle              | **Unaffected** — arcade-only branches, gated on `world.arcade`                                               |
 
 ## Core system — the augment stack
 
@@ -147,17 +147,17 @@ player — enemies never see `augMul`.
 
 ### The augment catalogue (initial)
 
-| Id | Kind | Effect per stack | Cap behaviour |
-|---|---|---|---|
-| `hull` | stat | maxHP ×1.18 | unbounded, compounding |
-| `plating` | stat | shield ×1.15 | unbounded |
-| `overclock` | stat | fire cooldown ×0.92 | floored at a min cadence |
-| `caliber` | stat | bolt damage ×1.15 | unbounded |
-| `nanofoam` | stat | regen +50% | unbounded |
-| `thrusters` | stat | speed ×1.08 | soft-capped (handling) |
-| `spread` | unlock | bolt weapon → `fan` (+1 barrel/stack, wider arc) | stacks add barrels |
-| `nova` | unlock | grants/º widens the AoE cone special | stacks widen arc + dmg |
-| `wing` | summon | +1 persistent escort drone (respawns) | stacks add drones, then level them |
+| Id          | Kind   | Effect per stack                                 | Cap behaviour                      |
+| ----------- | ------ | ------------------------------------------------ | ---------------------------------- |
+| `hull`      | stat   | maxHP ×1.18                                      | unbounded, compounding             |
+| `plating`   | stat   | shield ×1.15                                     | unbounded                          |
+| `overclock` | stat   | fire cooldown ×0.92                              | floored at a min cadence           |
+| `caliber`   | stat   | bolt damage ×1.15                                | unbounded                          |
+| `nanofoam`  | stat   | regen +50%                                       | unbounded                          |
+| `thrusters` | stat   | speed ×1.08                                      | soft-capped (handling)             |
+| `spread`    | unlock | bolt weapon → `fan` (+1 barrel/stack, wider arc) | stacks add barrels                 |
+| `nova`      | unlock | grants/º widens the AoE cone special             | stacks widen arc + dmg             |
+| `wing`      | summon | +1 persistent escort drone (respawns)            | stacks add drones, then level them |
 
 Rolling: at each wave clear, roll 3 distinct ids weighted so early offers favour
 the big-feel unlocks (spread/nova/wing) and stat augments fill later. Duplicate
@@ -165,11 +165,11 @@ offers of an owned augment are allowed (that's how you stack).
 
 ### gameplay-mechanics feedback layers
 
-| Layer | Augment implementation |
-|-------|------------------------|
-| Immediate (0–100ms) | Augment-pick card highlight + confirm sound; new-barrel muzzle flash; nova whoosh |
-| Short-term (100ms–1s) | Stat pips tick up on the HUD; summon drones fly in |
-| Long-term (1s+) | Visible run power-curve — clearing further because you're compounding |
+| Layer                 | Augment implementation                                                            |
+| --------------------- | --------------------------------------------------------------------------------- |
+| Immediate (0–100ms)   | Augment-pick card highlight + confirm sound; new-barrel muzzle flash; nova whoosh |
+| Short-term (100ms–1s) | Stat pips tick up on the HUD; summon drones fly in                                |
+| Long-term (1s+)       | Visible run power-curve — clearing further because you're compounding             |
 
 ## Feature specs
 
@@ -193,7 +193,7 @@ repurpose `q`, currently the disabled whip). `handleNova` in the action dispatch
 enemy inside a cone (angle from aim, radius/arc from `nova` stacks) through the
 one `hit()` choke point (`tick/context.ts:162`) — same resolution as ram
 shockwave / EMP, so armor/shield/cloak rules are respected for free. Fuel-gated
-(like the other specials) with a cooldown so it's a *clear button*, not spam.
+(like the other specials) with a cooldown so it's a _clear button_, not spam.
 This is the **direct counter to the wave-17 swarm** — one well-aimed nova thins
 a saturated front. Stacks widen the arc toward a full 360° panic-nova at high
 investment.
@@ -201,11 +201,11 @@ investment.
 ### C. Special summons — persistent escort wing
 
 Extend the existing muster/escort-drone infra (`MUSTER_DRONE_COUNT`, orbiting
-escort drones in `pickups.ts`) from *timed* to *persistent*. `wing` augment:
+escort drones in `pickups.ts`) from _timed_ to _persistent_. `wing` augment:
 each stack adds a permanent escort that **respawns** after death on a cooldown,
 orbits/screens the pilot, and auto-fires nearest enemy. Beyond a count cap,
 further stacks **level the wing** (drones fire faster / tougher) so investment
-never wastes. Summons live on the player team, count toward the *player* soft
+never wastes. Summons live on the player team, count toward the _player_ soft
 budget only (see cap fix) and are guarded from `cap()` eviction. gameplay-
 mechanics economy: summons are passive DPS + soak — the "steady late-game
 progress" band on the power curve.
@@ -214,7 +214,7 @@ progress" band on the power curve.
 
 No change to `MAX_LEVEL`. "Past L5" is expressed entirely through compounding
 stat augments (§core). HUD shows an **augment tier** (e.g. sum of stat stacks)
-as a prestige readout — "L5 · Mk III" — so the player *sees* unbounded growth
+as a prestige readout — "L5 · Mk III" — so the player _sees_ unbounded growth
 without a second level integer to balance against enemies. Optional later:
 capstone augments that only roll after N total augments (build-defining, e.g.
 "every 5th bolt pierces").
@@ -231,13 +231,13 @@ Blocking the whole redesign. Three targeted changes:
    stay dense but bounded, never overflowing the array.
 2. **Guard `cap()` against evicting protected ships.** `finalize.ts:146` — never
    trim the pilot (`controlledShipId`) or player-team summons. Trim oldest
-   *enemy* instead. Kills the pilot-eviction false-death.
+   _enemy_ instead. Kills the pilot-eviction false-death.
 3. **Fix phantom kills.** `advanceWave` (`arcade.ts:130`) must count only real
    deaths, not array shrinkage — track kills at the `hit()`/death site, not by
    diffing `waveRemaining - enemyCount`.
 
-gameplay-mechanics: this converts the wave-15+ *overflow* into controlled
-*density* — the screen stays threatening but the sim stops silently eating
+gameplay-mechanics: this converts the wave-15+ _overflow_ into controlled
+_density_ — the screen stays threatening but the sim stops silently eating
 ships and mis-advancing waves.
 
 ## Execution plan (phased)

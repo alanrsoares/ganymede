@@ -7,11 +7,11 @@ palette (counter-rotation still distinguishes the pair).
 
 ## Current state
 
-| Piece | Location | Today |
-|-------|----------|-------|
+| Piece         | Location                                      | Today                                                                                |
+| ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Vortex shader | `src/shaders/overlay.wgsl` (`in.shape > 8.5`) | Dark blue-black horizon; log-spiral arms heat to **white**; tint from instance color |
-| Portal draw | `src/overlay/field.ts` `drawPortals` | Cyan gate + magenta gate; `SHAPE.vortex` + `SHAPE.ring` contour |
-| Spin sign | `in.layer` on vortex instance | Gate 0 CW, gate 1 CCW |
+| Portal draw   | `src/overlay/field.ts` `drawPortals`          | Cyan gate + magenta gate; `SHAPE.vortex` + `SHAPE.ring` contour                      |
+| Spin sign     | `in.layer` on vortex instance                 | Gate 0 CW, gate 1 CCW                                                                |
 
 The vortex is procedural — no texture asset. Changes are shader constants + tint
 RGB in `drawPortals` only.
@@ -31,12 +31,12 @@ RGB in `drawPortals` only.
 
 ### D1 — Palette
 
-| Role | RGB (linear, approx) | Notes |
-|------|----------------------|-------|
-| Arm / body | `(0.15, 0.95, 0.12)` | Primary lime |
-| Highlight | `(0.55, 1.0, 0.25)` | Yellow-green hot bands |
-| Rim / ring | `(0.25, 1.0, 0.18, 0.95)` | Contour in `drawPortals` |
-| Void center | `(0.02, 0.06, 0.02)` | Dark green-black base |
+| Role        | RGB (linear, approx)      | Notes                    |
+| ----------- | ------------------------- | ------------------------ |
+| Arm / body  | `(0.15, 0.95, 0.12)`      | Primary lime             |
+| Highlight   | `(0.55, 1.0, 0.25)`       | Yellow-green hot bands   |
+| Rim / ring  | `(0.25, 1.0, 0.18, 0.95)` | Contour in `drawPortals` |
+| Void center | `(0.02, 0.06, 0.02)`      | Dark green-black base    |
 
 Both gates use the **same** tint. Spin direction (existing `layer` sign) is enough
 to tell them apart.
@@ -101,10 +101,10 @@ let rgb = base + highlight * arms * (0.4 + 0.6 * hole);
 
 ## Tuning knobs
 
-| Knob | Default | Effect |
-|------|---------|--------|
-| Arm count (`5.0 * theta`) | 5 | More/fewer spiral lobes |
-| Log pitch (`9.0 * log`) | 9 | Tighter/looser wind-in |
-| Spin speed (`1.2 * u.time`) | → 2.0 | Rotation rate |
-| Band thickness (`smoothstep` edges) | see sketch | Ribbon vs hairline |
-| Secondary helix weight | 0.5 | Depth / RM double-swirl |
+| Knob                                | Default    | Effect                  |
+| ----------------------------------- | ---------- | ----------------------- |
+| Arm count (`5.0 * theta`)           | 5          | More/fewer spiral lobes |
+| Log pitch (`9.0 * log`)             | 9          | Tighter/looser wind-in  |
+| Spin speed (`1.2 * u.time`)         | → 2.0      | Rotation rate           |
+| Band thickness (`smoothstep` edges) | see sketch | Ribbon vs hairline      |
+| Secondary helix weight              | 0.5        | Depth / RM double-swirl |

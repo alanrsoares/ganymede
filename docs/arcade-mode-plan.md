@@ -25,25 +25,25 @@ for **Commander (B)** and **Hybrid (C)** roles later without rewriting v1.
 
 ## Design decisions (locked)
 
-| # | Topic | Choice |
-|---|--------|--------|
-| 1 | Player role | **Pilot** first; extensible → Commander, Hybrid |
-| 2 | Defeat | **3 lives**; respawn at cyan base |
-| 3 | Win | **Score attack** — no formal win; run ends at 0 lives |
-| 4 | Pressure | **Discrete waves** + intermissions |
-| 5 | Death penalty | **Soft** — `level = max(1, level − 1)`, full HP/shield at base |
-| 6 | UI entry | **Welcome fork** → streamlined **arcade lobby** (archetype picker) |
-| 7 | Enemy bases | **Destructible** during wave; **full HP reset** between waves |
-| 8 | Player base | **Indestructible** — HP floors at 1 |
-| 9 | Progression | **Full raid → center pad** loop (unchanged) |
-| 10 | Persistence | **localStorage top 10** + run stats (score, waves, kills, time) |
-| 11 | Enemy factions | **2 fronts** — orange + emerald; pink inactive |
-| 12 | Intermission | **Hybrid** — 3s minimum, skip with Space |
+| #   | Topic          | Choice                                                             |
+| --- | -------------- | ------------------------------------------------------------------ |
+| 1   | Player role    | **Pilot** first; extensible → Commander, Hybrid                    |
+| 2   | Defeat         | **3 lives**; respawn at cyan base                                  |
+| 3   | Win            | **Score attack** — no formal win; run ends at 0 lives              |
+| 4   | Pressure       | **Discrete waves** + intermissions                                 |
+| 5   | Death penalty  | **Soft** — `level = max(1, level − 1)`, full HP/shield at base     |
+| 6   | UI entry       | **Welcome fork** → streamlined **arcade lobby** (archetype picker) |
+| 7   | Enemy bases    | **Destructible** during wave; **full HP reset** between waves      |
+| 8   | Player base    | **Indestructible** — HP floors at 1                                |
+| 9   | Progression    | **Full raid → center pad** loop (unchanged)                        |
+| 10  | Persistence    | **localStorage top 10** + run stats (score, waves, kills, time)    |
+| 11  | Enemy factions | **2 fronts** — orange + emerald; pink inactive                     |
+| 12  | Intermission   | **Hybrid** — 3s minimum, skip with Space                           |
 
 ## Vision
 
 **Autobattle** = watch/tune the sim. **Arcade** = fly one ship, survive waves,
-chase a high score. Arcade is a *mode*, not a different game.
+chase a high score. Arcade is a _mode_, not a different game.
 
 ## Gameplay loop
 
@@ -72,11 +72,11 @@ stateDiagram-v2
 
 ### Feedback layers (gameplay-mechanics)
 
-| Layer | Arcade implementation |
-|-------|----------------------|
-| Immediate (0–100ms) | Death explosion, muzzle flash, WAVE CLEARED banner |
-| Short-term (100ms–1s) | HP bar, life-lost pip, intermission countdown |
-| Long-term (1s+) | Score climb, level-up at center pad, high-score table |
+| Layer                 | Arcade implementation                                 |
+| --------------------- | ----------------------------------------------------- |
+| Immediate (0–100ms)   | Death explosion, muzzle flash, WAVE CLEARED banner    |
+| Short-term (100ms–1s) | HP bar, life-lost pip, intermission countdown         |
+| Long-term (1s+)       | Score climb, level-up at center pad, high-score table |
 
 ## Extensible config schema
 
@@ -156,15 +156,15 @@ ship is gone.
 
 Arcade phase machine (call from tick pipeline before/inside `finalize.ts`):
 
-| Concern | Behavior |
-|---------|----------|
-| Wave spawn | On wave start / intermission end → `waves.spawn(wave)` enemies across enemy bases |
-| Wave clear | `waveRemaining === 0` → `phase: "intermission"`, banner event |
-| Intermission | Tick counter; heal enemy bases to full; skip on msg or after min gens |
-| Base HP floor | If `format === "arcade"` && team === playerTeam → clamp base HP ≥ 1 |
-| Enemy base wipe | Allow HP → 0 during fight; reset on intermission |
-| Player death | Ship with `controlledShipId` dies → lives−1, respawn logic |
-| Autobattle replenish | **Disabled** in arcade (`reinforceUnderdog` no-op) |
+| Concern              | Behavior                                                                          |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Wave spawn           | On wave start / intermission end → `waves.spawn(wave)` enemies across enemy bases |
+| Wave clear           | `waveRemaining === 0` → `phase: "intermission"`, banner event                     |
+| Intermission         | Tick counter; heal enemy bases to full; skip on msg or after min gens             |
+| Base HP floor        | If `format === "arcade"` && team === playerTeam → clamp base HP ≥ 1               |
+| Enemy base wipe      | Allow HP → 0 during fight; reset on intermission                                  |
+| Player death         | Ship with `controlledShipId` dies → lives−1, respawn logic                        |
+| Autobattle replenish | **Disabled** in arcade (`reinforceUnderdog` no-op)                                |
 
 ### `world/tick/finalize.ts`
 
@@ -185,7 +185,7 @@ Default wave curve (tune in playtest):
 spawn: (wave) => ({
   count: 3 + wave,
   maxLevel: Math.min(5, 1 + Math.floor(wave / 2)),
-})
+});
 // Wave 1: 3 enemies L1 → wave N: (3+N) enemies, level cap rises every 2 waves
 ```
 
@@ -263,10 +263,10 @@ player base never fully destroyed.
 
 ## Future: Commander & Hybrid (not v1)
 
-| Mode | Delta from Pilot v1 |
-|------|---------------------|
-| **Commander (B)** | `playerRole: "commander"`; no manual control default; `victory: scoreTarget`; `defeat: baseDestroyed`; rally-centric UI |
-| **Hybrid (C)** | `playerRole: "hybrid"`; pilot + AI wingmen on cyan; death penalty only when controlled ship dies; wingmen respawn on intermission |
+| Mode              | Delta from Pilot v1                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Commander (B)** | `playerRole: "commander"`; no manual control default; `victory: scoreTarget`; `defeat: baseDestroyed`; rally-centric UI           |
+| **Hybrid (C)**    | `playerRole: "hybrid"`; pilot + AI wingmen on cyan; death penalty only when controlled ship dies; wingmen respawn on intermission |
 
 Same lobby shell, wave scheduler, and score store — different config builder +
 defeat/victory rules.

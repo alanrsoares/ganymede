@@ -1,4 +1,5 @@
 ---
+
 name: hull-design
 description: Authoring grammar for Ganymede's procedural 3D ship hulls (ship-parts.ts part recipes, palette semantics, drydock workflow). Use when creating or editing hull recipes, adding primitive kinds, tuning engine anchors, or making ships read better on screen.
 ---
@@ -13,13 +14,13 @@ kilobyte-scale footprint.
 
 ## File map
 
-| File | Role |
-|---|---|
-| `src/ship-parts.ts` | Prim builders, `PartDef` grammar, `PALETTE`, hull `RECIPES`, `ENGINES` anchors, `assembleShipMesh`, `pickPart` |
-| `src/shaders/ship.wgsl` | Instanced hull shading: key light + spec + rim, team tint, emissive bloom |
-| `src/mesh-pass.ts` | Generic instanced mesh pass (9 floats/vertex: pos, normal, rgb) |
-| `src/drydock/` | Hull designer tool — served at `/drydock` (run `bun src/server.ts`) |
-| `src/drydock/store.ts` | Designer state: working copies in localStorage, export/import JSON clipboard round-trip |
+| File                    | Role                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/ship-parts.ts`     | Prim builders, `PartDef` grammar, `PALETTE`, hull `RECIPES`, `ENGINES` anchors, `assembleShipMesh`, `pickPart` |
+| `src/shaders/ship.wgsl` | Instanced hull shading: key light + spec + rim, team tint, emissive bloom                                      |
+| `src/mesh-pass.ts`      | Generic instanced mesh pass (9 floats/vertex: pos, normal, rgb)                                                |
+| `src/drydock/`          | Hull designer tool — served at `/drydock` (run `bun src/server.ts`)                                            |
+| `src/drydock/store.ts`  | Designer state: working copies in localStorage, export/import JSON clipboard round-trip                        |
 
 ## Coordinate conventions
 
@@ -69,15 +70,15 @@ centre-outward normals hold), and:
 while soaking team hue. Components **> 1.0 mark emissive** — the shader lets
 them bloom.
 
-| Key | Material | Use |
-|---|---|---|
-| `bone` | pale structural | primary masses, spines |
-| `carapace` | void purple | shells, wings, plates |
-| `sinew` | dark connective | stalks, engine polyps, joins |
-| `fang` | pale ivory | spikes, barbs, teeth |
-| `acid` | **emissive** portal green | engine nozzles, mine sacs |
-| `eye` | **emissive** magenta | the cyclopean eye — one per hull |
-| `maw` | near-black | mouths, intakes, negative space |
+| Key        | Material                  | Use                              |
+| ---------- | ------------------------- | -------------------------------- |
+| `bone`     | pale structural           | primary masses, spines           |
+| `carapace` | void purple               | shells, wings, plates            |
+| `sinew`    | dark connective           | stalks, engine polyps, joins     |
+| `fang`     | pale ivory                | spikes, barbs, teeth             |
+| `acid`     | **emissive** portal green | engine nozzles, mine sacs        |
+| `eye`      | **emissive** magenta      | the cyclopean eye — one per hull |
+| `maw`      | near-black                | mouths, intakes, negative space  |
 
 ## Art direction
 

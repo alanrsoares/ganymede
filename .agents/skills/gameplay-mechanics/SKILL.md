@@ -1,33 +1,35 @@
 ---
+
 name: gameplay-mechanics
 version: "2.0.0"
 description: |
-  Core gameplay mechanics implementation, system interactions, feedback loops,
-  and iterative balance refinement for engaging player experiences.
+Core gameplay mechanics implementation, system interactions, feedback loops,
+and iterative balance refinement for engaging player experiences.
 sasmp_version: "1.3.0"
 bonded_agent: 01-game-designer
 bond_type: PRIMARY_BOND
 
 parameters:
-  - name: mechanic_type
-    type: string
-    required: false
-    validation:
-      enum: [combat, movement, puzzle, progression, economy]
-  - name: complexity
-    type: string
-    required: false
-    validation:
-      enum: [simple, moderate, complex]
+
+- name: mechanic_type
+  type: string
+  required: false
+  validation:
+  enum: [combat, movement, puzzle, progression, economy]
+- name: complexity
+  type: string
+  required: false
+  validation:
+  enum: [simple, moderate, complex]
 
 retry_policy:
-  enabled: true
-  max_attempts: 3
-  backoff: exponential
+enabled: true
+max_attempts: 3
+backoff: exponential
 
 observability:
-  log_events: [start, complete, error]
-  metrics: [engagement_time, action_frequency, balance_score]
+log_events: [start, complete, error]
+metrics: [engagement_time, action_frequency, balance_score]
 ---
 
 # Gameplay Mechanics Implementation
@@ -382,13 +384,13 @@ BALANCE SPREADSHEET FORMAT:
 
 ## Mechanic Comparison
 
-| Mechanic | Skill Floor | Skill Ceiling | Feedback Speed |
-|----------|-------------|---------------|----------------|
-| Button Mash | Low | Low | Instant |
-| Timing-Based | Medium | High | Instant |
-| Resource Management | Medium | High | Delayed |
-| Combo System | High | Very High | Instant |
-| Strategic | Medium | Very High | Delayed |
+| Mechanic            | Skill Floor | Skill Ceiling | Feedback Speed |
+| ------------------- | ----------- | ------------- | -------------- |
+| Button Mash         | Low         | Low           | Instant        |
+| Timing-Based        | Medium      | High          | Instant        |
+| Resource Management | Medium      | High          | Delayed        |
+| Combo System        | High        | Very High     | Instant        |
+| Strategic           | Medium      | Very High     | Delayed        |
 
 ---
 

@@ -15,11 +15,11 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   velocity/heading, and timers (fire, hit-flash, i-frames, boost, portal).
 - **Team**: a color-identified faction. Ships of a team flock, merge, and share a
   score.
-- **Rank / level**: a ship's tier (1–5). Drives stats *and* AI depth — higher
+- **Rank / level**: a ship's tier (1–5). Drives stats _and_ AI depth — higher
   ranks steer, hunt, kite, and seek objectives more capably (L1 is a brawler).
 - **Steering** (`flockSteer`): the per-ship acceleration = separation + alignment
-  + cohesion + wander + pursuit/kite + player rally + objective-seeking, each
-  weight gated by rank.
+  - cohesion + wander + pursuit/kite + player rally + objective-seeking, each
+    weight gated by rank.
 - **Bolt** (`Bullet`): an auto-aimed weapon projectile. **Mine**: an L3+ dropped
   proximity charge. **Shrapnel** (`Projectile`): fragments from a shattered rock.
 - **Asteroid**: a drifting 3D hazard with hp; shatters into shrapnel.

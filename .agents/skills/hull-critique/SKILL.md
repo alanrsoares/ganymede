@@ -1,4 +1,5 @@
 ---
+
 name: hull-critique
 description: Review checklist for Ganymede procedural ship hulls — silhouette, palette, shading, and in-game readability. Use when critiquing a hull recipe, reviewing drydock exports, or deciding whether a redesign actually improved the ship.
 ---
