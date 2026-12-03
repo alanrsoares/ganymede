@@ -3,12 +3,6 @@
 // Structural ops go through store actions; field edits mutate the hull draft
 // directly and re-bake via touchHull.
 
-import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Item } from "@astryxdesign/core/Item";
-import { VStack } from "@astryxdesign/core/Stack";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { type ReactElement, useState } from "react";
 import {
@@ -29,132 +23,81 @@ import {
   undoLabel,
   view,
 } from "~/drydock/store";
-import type { PartDef } from "~/hull/catalog";
+import { PALETTE, type PartDef } from "~/hull/catalog";
 import { ArticulationControls } from "./ArticulationControls";
 import { CodePreview } from "./CodePreview";
+import {
+  ConfirmConsoleButton,
+  ConsoleButton,
+  DeckHeader,
+  SectionLabel,
+} from "./chrome";
 import { EngineList } from "./EngineControls";
 import { PartControls } from "./PartControls";
-
-interface ConfirmButtonProps {
-  label: string;
-  variant?: "secondary" | "destructive";
-  isDisabled?: boolean;
-  tooltip?: string;
-  title: string;
-  description: string;
-  actionLabel: string;
-  onConfirm: () => void;
-}
-
-/** A button that gates a bulk discard behind a confirm dialog. */
-const ConfirmButton = ({
-  label,
-  variant,
-  isDisabled,
-  tooltip,
-  title,
-  description,
-  actionLabel,
-  onConfirm,
-}: ConfirmButtonProps): ReactElement => {
-  const dialog = useImperativeAlertDialog();
-  return (
-    <>
-      <Button
-        label={label}
-        size="sm"
-        variant={variant}
-        isDisabled={isDisabled}
-        tooltip={tooltip}
-        onClick={() =>
-          dialog.show({
-            title,
-            description,
-            actionLabel,
-            onAction: () => {
-              onConfirm();
-              dialog.hide();
-            },
-          })
-        }
-      />
-      {dialog.element}
-    </>
-  );
-};
 
 /** Save commits every dirty class — the store key holds all four together. */
 const saveLabel = (): string => {
   const count = dirtyClasses().length;
   if (count === 0) return "saved";
-  return count > 1 ? `save · ${count} hulls` : "save hull";
+  return count > 1 ? `save · ${count}` : "save hull";
 };
 
 const CommitRow = (): ReactElement => {
   const dirty = isDirty();
-  return (
-    <div className="designer-commit">
-      <Button
-        label={saveLabel()}
-        size="sm"
-        isDisabled={!dirty}
-        tooltip="Write the draft to browser storage"
-        onClick={saveHulls}
-      />
-      <ConfirmButton
-        label="revert"
-        variant="secondary"
-        isDisabled={!isDirty(view.cls)}
-        tooltip="Discard unsaved changes to this hull"
-        title={`Discard ${view.cls} changes?`}
-        description="Drops every unsaved edit to this hull and reloads the last saved version. The revert itself stays undoable."
-        actionLabel="revert"
-        onConfirm={revertClass}
-      />
-      <span className="designer-commit__state">
-        {dirty ? "unsaved changes" : "saved"}
-      </span>
-    </div>
-  );
-};
-
-const HistoryRow = (): ReactElement => {
   const undoNext = undoLabel();
   const redoNext = redoLabel();
   return (
-    <div className="designer-actions">
-      <Button
-        label={undoNext ? `undo ${undoNext}` : "undo"}
-        size="sm"
-        isDisabled={!undoNext}
-        tooltip={undoNext ? `Undo ${undoNext}` : "Nothing to undo"}
-        onClick={undo}
-      />
-      <Button
-        label={redoNext ? `redo ${redoNext}` : "redo"}
-        size="sm"
-        isDisabled={!redoNext}
-        tooltip={redoNext ? `Redo ${redoNext}` : "Nothing to redo"}
-        onClick={redo}
-      />
-      <ConfirmButton
-        label="reset hull"
-        variant="secondary"
-        title={`Reset ${view.cls} to the original?`}
-        description="Loads the original recipe into your draft. Nothing is written until you save."
-        actionLabel="reset hull"
-        onConfirm={resetClass}
-      />
+    <div className="designer-toolbar">
+      <div className="designer-commit">
+        <ConsoleButton
+          label={saveLabel()}
+          tone={dirty ? "accent" : "default"}
+          disabled={!dirty}
+          title="Write the draft to browser storage"
+          onClick={saveHulls}
+        />
+        <ConfirmConsoleButton
+          label="revert"
+          disabled={!isDirty(view.cls)}
+          tooltip="Discard unsaved changes to this hull"
+          title={`Discard ${view.cls} changes?`}
+          description="Drops every unsaved edit to this hull and reloads the last saved version. The revert itself stays undoable."
+          actionLabel="revert"
+          onConfirm={revertClass}
+        />
+        <ConfirmConsoleButton
+          label="reset"
+          title={`Reset ${view.cls} to the original?`}
+          description="Loads the original recipe into your draft. Nothing is written until you save."
+          actionLabel="reset hull"
+          onConfirm={resetClass}
+        />
+      </div>
+      <div className="designer-actions">
+        <ConsoleButton
+          label={undoNext ? `undo ${undoNext}` : "undo"}
+          disabled={!undoNext}
+          title={undoNext ? `Undo ${undoNext}` : "Nothing to undo"}
+          onClick={undo}
+        />
+        <ConsoleButton
+          label={redoNext ? `redo ${redoNext}` : "redo"}
+          disabled={!redoNext}
+          title={redoNext ? `Redo ${redoNext}` : "Nothing to redo"}
+          onClick={redo}
+        />
+      </div>
     </div>
   );
 };
 
+const swatchCss = (rgb: readonly number[]): string => {
+  const peak = Math.max(1, ...rgb);
+  return `rgb(${rgb.map((c) => Math.round((c / peak) * 255)).join(",")})`;
+};
+
 const partMeta = (part: PartDef): string =>
-  [
-    part.color,
-    part.mirror && "mirrored",
-    (part.seg ?? 1) > 1 && `seg ${part.seg}`,
-  ]
+  [part.color, part.mirror && "×2", (part.seg ?? 1) > 1 && `seg ${part.seg}`]
     .filter(Boolean)
     .join(" · ");
 
@@ -166,19 +109,34 @@ const PartList = (): ReactElement => {
         <span>hull parts</span>
         <span>{parts.length} parts</span>
       </div>
-      <VStack gap={0} className="part-list">
-        {parts.map((part, i) => (
-          <Item
-            // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
-            key={i}
-            density="compact"
-            label={`${String(i + 1).padStart(2, "0")} · ${part.prim.kind}`}
-            description={partMeta(part)}
-            isSelected={i === sel.part}
-            onClick={() => selectPart(i)}
-          />
-        ))}
-      </VStack>
+      <div className="part-list" role="listbox" aria-label="Hull parts">
+        {parts.map((part, i) => {
+          const active = i === sel.part;
+          const rgb = PALETTE[part.color];
+          return (
+            <button
+              // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
+              key={i}
+              type="button"
+              role="option"
+              aria-selected={active}
+              className={`part-row${active ? " is-selected" : ""}`}
+              onClick={() => selectPart(i)}
+            >
+              <span className="part-row__idx">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span
+                className="part-row__dot"
+                style={{ background: swatchCss(rgb) }}
+                aria-hidden="true"
+              />
+              <span className="part-row__kind">{part.prim.kind}</span>
+              <span className="part-row__meta">{partMeta(part)}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -187,19 +145,13 @@ const PartOps = (): ReactElement => {
   const parts = hulls[view.cls].parts;
   return (
     <div className="part-actions">
-      <Button label="add part" size="sm" onClick={addPart} />
-      <Button
-        label="duplicate"
-        size="sm"
-        variant="secondary"
-        onClick={dupPart}
-      />
-      <Button
+      <ConsoleButton label="+ add part" tone="accent" onClick={addPart} />
+      <ConsoleButton label="duplicate" onClick={dupPart} />
+      <ConsoleButton
         label="delete"
-        size="sm"
-        variant="destructive"
-        isDisabled={parts.length <= 1}
-        tooltip="A hull must keep one part"
+        tone="danger"
+        disabled={parts.length <= 1}
+        title="A hull must keep one part"
         onClick={delPart}
       />
     </div>
@@ -235,30 +187,6 @@ const DesignerStats = (): ReactElement => {
   );
 };
 
-const SelectedPart = ({ part }: { part?: PartDef }): ReactElement | null =>
-  !part ? null : (
-    <div className="selected-part">
-      <div className="selected-part__index">
-        {String(sel.part + 1).padStart(2, "0")}
-      </div>
-      <div className="selected-part__copy">
-        <span className="selected-part__eyebrow">selected part</span>
-        <strong>{part.prim.kind} assembly</strong>
-        <small>{partMeta(part) || "no finish set"}</small>
-      </div>
-      <span className="selected-part__chevron" aria-hidden="true">
-        ⌄
-      </span>
-    </div>
-  );
-
-const TAB_CONTEXT: Record<string, string> = {
-  parts: "Select a part to tune its shape.",
-  engines: "Place the plume anchors behind the hull.",
-  motion: "Tune the spine motion without rebuilding the mesh.",
-  code: "Copy this recipe back to the catalog.",
-};
-
 const DesignerTabContent = ({
   tab,
   part,
@@ -271,7 +199,6 @@ const DesignerTabContent = ({
       return (
         <>
           <PartList />
-          <SelectedPart part={part} />
           <PartOps />
           {part && <PartControls key={`${view.cls}:${sel.part}`} part={part} />}
         </>
@@ -293,45 +220,49 @@ export const DesignerPanel = (): ReactElement => {
   const [tab, setTab] = useState("parts");
   return (
     <div className="designer-shell">
-      <header className="designer-header">
-        <div className="drydock-eyebrow">
-          <span className="eyebrow-mark" aria-hidden="true" />
-          assembly bay / design
-        </div>
-        <div className="designer-title-row">
-          <div>
-            <Text
-              type="label"
-              as="p"
-              color="accent"
-              weight="semibold"
-              className="designer-title"
-            >
-              hull designer
-            </Text>
-            <p className="designer-subtitle">
-              {view.cls} / {isDirty(view.cls) ? "unsaved draft" : "saved"}
-            </p>
-          </div>
-          <Badge label={view.cls} variant="green" />
-        </div>
-      </header>
+      <DeckHeader
+        eyebrow="assembly bay"
+        title="hull designer"
+        code="02 / 02"
+        subtitle={`${view.cls} · ${isDirty(view.cls) ? "unsaved draft" : "synced with catalog"}`}
+      />
 
       <DesignerStats />
 
-      <CommitRow />
-      <HistoryRow />
+      <section className="control-section control-section--class">
+        <SectionLabel index="01">draft & history</SectionLabel>
+        <CommitRow />
+      </section>
 
-      <div className="designer-tabs">
-        <TabList value={tab} onChange={setTab} size="sm" layout="fill">
-          <Tab value="parts" label={`parts · ${hull.parts.length}`} />
-          <Tab value="engines" label={`engines · ${hull.engines.length}`} />
-          <Tab value="motion" label="motion" />
-          <Tab value="code" label="code" />
-        </TabList>
-      </div>
+      <section className="control-section">
+        <SectionLabel index="02">workspace</SectionLabel>
+        <div
+          className="designer-tabs"
+          role="tablist"
+          aria-label="Designer sections"
+        >
+          {(
+            [
+              ["parts", `parts ${hull.parts.length}`],
+              ["engines", `engines ${hull.engines.length}`],
+              ["motion", "motion"],
+              ["code", "code"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className={`designer-tab${tab === id ? " is-active" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
 
-      <div className="tab-context">{TAB_CONTEXT[tab]}</div>
       <DesignerTabContent tab={tab} part={part} />
     </div>
   );

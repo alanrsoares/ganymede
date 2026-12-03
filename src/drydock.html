@@ -139,9 +139,8 @@
         right: 1rem;
         width: 430px;
       }
-      .drydock-header,
-      .designer-header {
-        padding-bottom: 0.95rem;
+      .deck-header {
+        padding-bottom: 0.75rem;
       }
       .drydock-eyebrow {
         display: flex;
@@ -162,16 +161,14 @@
         background: var(--drydock-accent);
         box-shadow: 0 0 12px rgba(181, 240, 110, 0.85);
       }
-      .drydock-title-row,
-      .designer-title-row {
+      .deck-title-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
-        margin-top: 0.75rem;
+        margin-top: 0.65rem;
       }
-      .drydock-title,
-      .designer-title {
+      .deck-title {
         color: var(--drydock-ink);
         font-size: 16px;
         letter-spacing: 0.12em;
@@ -179,8 +176,7 @@
         text-transform: uppercase;
       }
       .header-code,
-      .designer-subtitle,
-      .drydock-lede {
+      .deck-subtitle {
         color: var(--drydock-muted);
         font-size: 10px;
         line-height: 1.5;
@@ -190,13 +186,9 @@
         font-size: 9px;
         letter-spacing: 0.1em;
       }
-      .drydock-lede {
-        margin-top: 0.55rem;
+      .deck-subtitle {
+        margin-top: 0.45rem;
         max-width: 24rem;
-      }
-      .designer-subtitle {
-        margin-top: 0.35rem;
-        text-transform: uppercase;
       }
       .status-rail {
         display: flex;
@@ -263,8 +255,61 @@
         color: var(--drydock-accent);
         font-variant-numeric: tabular-nums;
       }
-      .control-section-label > span:last-child {
-        flex: 1;
+      .control-section-meta {
+        margin-left: auto;
+        color: var(--drydock-accent);
+        font-size: 8px;
+        font-weight: 400;
+        letter-spacing: 0.06em;
+      }
+      .console-btn {
+        display: inline-flex;
+        flex: 1 1 0px;
+        min-width: 0;
+        min-height: 2rem;
+        align-items: center;
+        justify-content: center;
+        padding: 0.35rem 0.55rem;
+        border: 1px solid var(--drydock-line);
+        border-radius: 6px;
+        background: rgba(10, 26, 19, 0.56);
+        color: var(--drydock-soft);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.07em;
+        text-align: center;
+        text-transform: uppercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+      }
+      .console-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+      .console-btn:hover:not(:disabled) {
+        border-color: var(--drydock-line-strong);
+        background: rgba(24, 52, 32, 0.72);
+        color: var(--drydock-ink);
+      }
+      .console-btn.is-active,
+      .console-btn.is-accent {
+        border-color: rgba(181, 240, 110, 0.65);
+        background: linear-gradient(135deg, rgba(57, 99, 45, 0.62), rgba(14, 34, 22, 0.85));
+        color: var(--drydock-accent);
+      }
+      .console-btn.is-danger {
+        border-color: rgba(247, 130, 110, 0.42);
+        background: rgba(66, 20, 18, 0.48);
+        color: #f7a69b;
+      }
+      .console-btn.is-danger:hover:not(:disabled) {
+        border-color: rgba(247, 130, 110, 0.75);
+        background: rgba(92, 26, 22, 0.68);
+        color: #ffd0c9;
       }
       .class-grid {
         display: grid;
@@ -357,18 +402,31 @@
       }
       .presentation-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 1fr);
-        gap: 0.8rem;
-        align-items: end;
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
       }
       .presentation-control {
         min-width: 0;
       }
+      .field-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.45rem;
+      }
       .field-caption {
         display: block;
-        margin-bottom: 0.45rem;
         color: var(--drydock-muted);
-        font-size: 10px;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .tilt-control label,
+      .tilt-control output {
+        font-size: 9px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
       }
       .toggle-row {
         display: grid;
@@ -379,15 +437,26 @@
         width: 100%;
         min-height: 2rem;
         justify-content: center;
+        border: 1px solid var(--drydock-line);
+        border-radius: 6px;
+        background: rgba(10, 26, 19, 0.52);
+        font-size: 10px;
+        letter-spacing: 0.08em;
         text-align: center;
+        text-transform: uppercase;
       }
       /* The other button rows: share the width out instead of filling it.
          Kept up here with the rest of the bare-`button` rules so nothing more
          specific is declared above them. */
+      .designer-commit button,
+      .designer-actions button,
       .part-actions button,
       .engine-actions button,
       .code-actions button {
         flex: 1 1 auto;
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
       }
       /* Keep tab labels legible inside the narrow glass console. */
       .panel [role="tablist"] {
@@ -397,10 +466,10 @@
       .panel [role="tablist"] button {
         flex: 1 1 0px;
         min-width: 0;
-        padding-left: 2px;
-        padding-right: 2px;
-        font-size: 11px;
-        letter-spacing: -0.01em;
+        padding: 0.35rem 0.2rem;
+        font-size: 9px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -588,19 +657,18 @@
         color: var(--drydock-muted);
         text-shadow: none;
       }
+      .designer-toolbar {
+        display: grid;
+        gap: 0.4rem;
+      }
       .designer-commit,
       .designer-actions,
       .part-actions,
       .engine-actions,
       .code-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-      }
-      .designer-commit,
-      .designer-actions {
-        align-items: center;
-        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: 0.4rem;
       }
       .designer-commit__state {
         margin-right: auto;
@@ -615,24 +683,38 @@
         text-transform: uppercase;
       }
       .designer-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.2rem;
         margin-top: 0.05rem;
-        padding: 0.25rem;
+        padding: 0.22rem;
         border: 1px solid var(--drydock-line);
         border-radius: 8px;
         background: rgba(1, 8, 6, 0.62);
       }
-      .designer-tabs [role="tablist"] {
-        gap: 0.18rem;
-      }
-      .designer-tabs [role="tablist"] button {
+      .designer-tab {
+        padding: 0.42rem 0.2rem;
+        border: 1px solid transparent;
         border-radius: 5px;
+        background: transparent;
         color: var(--drydock-muted);
+        cursor: pointer;
+        font-family: inherit;
         font-size: 9px;
-        letter-spacing: 0.02em;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-align: center;
         text-transform: uppercase;
+        white-space: nowrap;
+        transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
       }
-      .designer-tabs [role="tablist"] button[aria-selected="true"] {
-        background: rgba(181, 240, 110, 0.13);
+      .designer-tab:hover {
+        color: var(--drydock-soft);
+        background: rgba(181, 240, 110, 0.06);
+      }
+      .designer-tab.is-active {
+        border-color: rgba(181, 240, 110, 0.35);
+        background: rgba(181, 240, 110, 0.14);
         color: var(--drydock-accent);
       }
       .tab-context {
@@ -668,13 +750,62 @@
         letter-spacing: 0.06em;
       }
       .part-list {
-        max-height: 13rem;
+        display: grid;
+        gap: 0.14rem;
+        max-height: 11.5rem;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding: 0.25rem 0;
+        padding: 0.3rem;
         scrollbar-color: rgba(181, 240, 110, 0.45) transparent;
         scrollbar-gutter: stable;
         scrollbar-width: thin;
+      }
+      .part-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.38rem 0.55rem;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--drydock-soft);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 10px;
+        text-align: left;
+        transition: background 120ms ease, border-color 120ms ease;
+      }
+      .part-row:hover {
+        background: rgba(181, 240, 110, 0.07);
+      }
+      .part-row.is-selected {
+        border-color: rgba(181, 240, 110, 0.55);
+        background: linear-gradient(90deg, rgba(50, 91, 42, 0.48), rgba(11, 28, 19, 0.7));
+        color: var(--drydock-ink);
+      }
+      .part-row__idx {
+        color: var(--drydock-accent);
+        font-size: 9px;
+        font-variant-numeric: tabular-nums;
+      }
+      .part-row__dot {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+      }
+      .part-row__kind {
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .part-row__meta {
+        margin-left: auto;
+        color: var(--drydock-muted);
+        font-size: 9px;
+        letter-spacing: 0.04em;
       }
       .selected-part {
         display: flex;

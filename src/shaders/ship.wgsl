@@ -125,55 +125,68 @@ fn noise3D(p: vec3f) -> f32 {
   return mix(mix(lx0, ly0, u.y), mix(lx1, ly1, u.y), u.z) * 2.0;
 }
 
-// Symmetric starfighter aztec armor paneling: returns vec2f(seamMask, panelTone)
-// where seamMask dips along recessed grooves and panelTone varies per plate.
-fn aztecPanels(p: vec2f) -> vec2f {
-  let scale = vec2f(6.5, 5.2);
-  let g = p * scale;
-  let row = floor(g.y);
-  let staggered = vec2f(g.x + (row - 2.0 * floor(row * 0.5)) * 0.5, g.y);
-  let cell = floor(staggered);
-  let f = fract(staggered);
-  let edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-  let seam = smoothstep(0.035, 0.085, edge);
-  let h = hash3(vec3f(cell, 3.7));
-  // Subtle per-plate tonal contrast (classic ILM starfighter aztecing)
-  let tone = 0.9 + h.x * 0.2;
-  return vec2f(seam, tone);
+// Multi-scale machined starfighter paneling: large primary armor sheets with
+// selective sub-panel hatches (avoids repetitive brick tiling). Returns:
+//   x = hairline seam AO (0 in groove, 1 on plate)
+//   y = subtle per-plate alloy tone variation
+//   z, w = local seam bevel gradient (for bump-mapped metallic edge glints)
+fn hullPlating(p: vec2f) -> vec4f {
+  let g1 = p * vec2f(2.4, 2.1);
+  let c1 = floor(g1);
+  let f1 = fract(g1);
+  let h1 = hash3(vec3f(c1, 1.3));
+
+  // Subdivide ~45% of primary sheets into smaller inspection hatches
+  let sub = step(0.55, h1.z);
+  let g2 = g1 * 2.0;
+  let c2 = floor(g2);
+  let f2 = fract(g2);
+  let h2 = hash3(vec3f(c2, 7.9));
+
+  let f = mix(f1, f2, sub);
+  let h = mix(h1, h2, sub);
+
+  let dx = min(f.x, 1.0 - f.x);
+  let dy = min(f.y, 1.0 - f.y);
+  let edge = min(dx, dy);
+  let seam = smoothstep(0.018, 0.048, edge);
+
+  // Directional bevel normal kick near panel grooves so key light catches edges
+  let bx = (step(0.5, f.x) * 2.0 - 1.0) * (1.0 - smoothstep(0.02, 0.08, dx));
+  let by = (step(0.5, f.y) * 2.0 - 1.0) * (1.0 - smoothstep(0.02, 0.08, dy));
+
+  // Subtle alloy tone shift per plate (±8%, never loud)
+  let tone = 0.92 + h.x * 0.16;
+  return vec4f(seam, tone, bx, by);
 }
 
-// Interlocking hex/diamond carapace micro-weave for armoured dark plates.
-fn hexWeave(p: vec2f) -> f32 {
-  let uv = p * vec2f(14.0, 12.0);
-  let r = vec2f(1.0, 1.732);
-  let h = r * 0.5;
-  let a = uv - r * floor(uv / r) - h;
-  let b = (uv - h) - r * floor((uv - h) / r) - h;
-  let d = min(dot(a, a), dot(b, b));
-  return smoothstep(0.14, 0.24, sqrt(d));
+// Fine longitudinal brushed-alloy micro-grain (reads like machined metal).
+fn brushedAlloy(sym: vec3f) -> f32 {
+  let streak = noise3D(vec3f(sym.x * 44.0, sym.y * 6.5, sym.z * 26.0));
+  let micro = noise3D(sym * 32.0 + vec3f(2.1, 4.3, 1.7)) * 0.45;
+  return 1.0 + (streak * 0.045 + micro * 0.03);
 }
 
-// Transverse radiator/vent louvers for exposed mechanical sinew sections.
+// Subtle recessed mechanical radiator ribs for dark sinew internals.
 fn mechanicalLouvers(p: vec2f) -> f32 {
-  let wave = abs(fract(p.y * 16.0) - 0.5);
-  let slot = smoothstep(0.14, 0.26, wave);
-  let side = smoothstep(0.05, 0.14, abs(fract(p.x * 5.0) - 0.5));
-  return mix(0.68, 1.06, slot * side);
+  let rib = smoothstep(0.18, 0.34, abs(fract(p.y * 14.0) - 0.5));
+  let frame = smoothstep(0.06, 0.16, abs(fract(p.x * 4.0) - 0.5));
+  return mix(0.76, 1.04, rib * frame);
 }
 
-// Symmetric squadron livery stripes on bright bone hull plates.
-fn liveryMask(sym: vec3f) -> f32 {
-  // Wing-stripe band + nose-collar chevron
-  let wingBand = smoothstep(0.42, 0.45, sym.x) * (1.0 - smoothstep(0.54, 0.57, sym.x));
-  let noseBand = smoothstep(0.46, 0.49, sym.y) * (1.0 - smoothstep(0.56, 0.59, sym.y))
-    * (1.0 - smoothstep(0.18, 0.22, sym.x));
-  return clamp(wingBand + noseBand, 0.0, 1.0);
+// Clean squadron trim accent (narrow machined stripe along wings / nose).
+fn squadronTrim(sym: vec3f) -> f32 {
+  let wingTrim = smoothstep(0.50, 0.525, sym.x) * (1.0 - smoothstep(0.57, 0.595, sym.x));
+  let spineTrim = (1.0 - smoothstep(0.07, 0.095, sym.x))
+    * smoothstep(0.35, 0.38, sym.y) * (1.0 - smoothstep(0.68, 0.72, sym.y));
+  return clamp(wingTrim + spineTrim * 0.65, 0.0, 1.0);
 }
 
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
-  let N = normalize(in.normal);
-  let L = normalize(vec3f(-0.4, -0.55, 0.75)); // same key light as rock.wgsl
+  let baseN = normalize(in.normal);
+  let L = normalize(vec3f(-0.42, -0.52, 0.74)); // same key light as rock.wgsl
+  let L2 = normalize(vec3f(0.55, 0.35, 0.45));  // cool fill/bounce light
   let V = vec3f(0.0, 0.0, 1.0);
 
   // Team tint: near-white multiply (k = 0.55), the same read the sprite
@@ -186,7 +199,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let emissive = max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b) > 1.0;
   if (emissive) {
     let n = noise3D(in.localPos * 10.0 + vec3f(0.0, u.time * 2.5, 0.0));
-    let pulse = 0.82 + 0.18 * sin(u.time * 2.6 + in.localPos.y * 3.0) + 0.1 * n;
+    let pulse = 0.84 + 0.16 * sin(u.time * 2.6 + in.localPos.y * 3.0) + 0.08 * n;
     return vec4f(in.baseCol * tint * pulse, in.color.a);
   }
 
@@ -194,49 +207,46 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let sym = vec3f(abs(in.localPos.x), in.localPos.y, in.localPos.z);
   let baseLum = dot(in.baseCol, vec3f(0.3, 0.59, 0.11));
 
-  // 1. Material-aware procedural surface patterns
-  let panel = aztecPanels(sym.xy);
-  let seamAO = mix(0.74, 1.0, panel.x);
-  let weave = mix(0.86, 1.04, hexWeave(sym.xy));
-  let louvers = mechanicalLouvers(sym.xy);
-
-  // Bright plates (bone/fang): aztec panel plating; mid (carapace): hex weave + seams;
-  // dark (sinew): mechanical radiator louvers; near-black (maw): clean recess.
   let isBone = smoothstep(0.58, 0.68, baseLum);
   let isCarapace = smoothstep(0.28, 0.36, baseLum) * (1.0 - isBone);
   let isSinew = smoothstep(0.14, 0.2, baseLum) * (1.0 - smoothstep(0.28, 0.36, baseLum));
 
-  let patternMod = mix(1.0, panel.y * seamAO, isBone)
-    * mix(1.0, weave * mix(0.84, 1.0, panel.x), isCarapace)
-    * mix(1.0, louvers, isSinew);
+  // 1. Multi-scale machined plating + bump-perturbed normal at seams
+  let plate = hullPlating(sym.xy);
+  let bumpStrength = (isBone * 0.22 + isCarapace * 0.16);
+  let N = normalize(baseN + vec3f(plate.z, plate.w, 0.0) * bumpStrength);
 
-  // Fine multi-scale grain
-  let n1 = noise3D(sym * 18.0);
-  let n2 = noise3D(sym * 40.0 + vec3f(1.7, 3.1, 0.5)) * 0.5;
-  let grain = 1.0 + (n1 + n2) * 0.05;
+  let seamAO = mix(0.84, 1.0, plate.x);
+  let alloy = brushedAlloy(sym);
+  let louvers = mechanicalLouvers(sym.xy);
 
-  // 2. Symmetric squadron livery accents in team colour on bone plating
-  let stripe = liveryMask(sym) * isBone * panel.x;
-  let baseWithLivery = mix(in.baseCol, mix(in.baseCol, in.color.rgb * 1.15, 0.65), stripe * 0.7);
+  let surfaceMod = mix(1.0, plate.y * seamAO, isBone)
+    * mix(1.0, mix(0.92, 1.04, plate.y) * mix(0.88, 1.0, plate.x), isCarapace)
+    * mix(1.0, louvers, isSinew)
+    * alloy;
 
-  // 3. Cavity depth ambient occlusion (subtle darkening in lower recesses)
-  let cavityAO = clamp(0.8 + 0.25 * (in.localPos.z + 0.2), 0.75, 1.05);
+  // 2. Subtle squadron trim painted onto bone armor (respects panel seams)
+  let trim = squadronTrim(sym) * isBone * plate.x;
+  let trimCol = mix(in.baseCol, in.color.rgb * 1.1, 0.52);
+  let albedo = mix(in.baseCol, trimCol, trim * 0.55) * surfaceMod;
 
-  // 4. Shading terms — panel tone also modulates metallic specular sheen
-  let diff = max(dot(N, L), 0.0);
-  let amb = 0.24;
-  let R_refl = reflect(-L, N);
-  let specPower = mix(16.0, 28.0, isBone);
-  let specGain = (0.3 + 0.16 * panel.y) * panel.x;
-  let spec = pow(max(dot(R_refl, V), 0.0), specPower) * specGain;
-  let rim = pow(1.0 - max(N.z, 0.0), 3.0) * 0.26;
+  // 3. Cavity depth AO + subtle weathering in lower recesses
+  let cavityAO = clamp(0.82 + 0.24 * (in.localPos.z + 0.2), 0.76, 1.06);
 
-  // 5. Subtle pearlescent / metallic specular sheen
-  let fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
-  let iridColor = 0.5 + 0.5 * cos(vec3f(0.0, 2.0, 4.0) + dot(N, V) * 6.28 + u.time * 0.3);
-  let iridSpecular = spec * (vec3f(1.0) + iridColor * 0.55 * fresnel);
+  // 4. Two-point metallic shading (warm key + cool bounce + crisp rim)
+  let diffKey = max(dot(N, L), 0.0);
+  let diffFill = max(dot(N, L2), 0.0) * 0.22;
+  let amb = 0.22;
 
-  let texturedBase = baseWithLivery * patternMod * grain * cavityAO;
-  let shade = texturedBase * tint * (amb + diff * 0.95) + vec3f(rim) + iridSpecular;
+  let H = normalize(L + V);
+  let roughSpec = mix(22.0, 42.0, isBone * clamp((plate.y - 0.9) * 5.0, 0.0, 1.0));
+  let specAmt = (0.24 + 0.18 * isBone) * plate.x;
+  let spec = pow(max(dot(N, H), 0.0), roughSpec) * specAmt;
+  let specTint = mix(vec3f(0.85, 0.92, 1.0), tint, 0.45);
+
+  let fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  let rim = fresnel * 0.28 * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
+
+  let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim;
   return vec4f(shade, in.color.a);
 }

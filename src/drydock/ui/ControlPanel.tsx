@@ -6,7 +6,6 @@ import { Kbd } from "@astryxdesign/core/Kbd";
 import { Slider } from "@astryxdesign/core/Slider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import type { ReactElement } from "react";
 import {
@@ -24,6 +23,7 @@ import {
 import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { TEAMS } from "~/world/types";
+import { ConsoleButton, DeckHeader, SectionLabel } from "./chrome";
 
 const ArchetypeGlyph = ({
   cls,
@@ -52,19 +52,19 @@ const ArchetypeGlyph = ({
 const GEAR: Record<ShipClass, { title: string; desc: string }> = {
   scout: {
     title: "scout · lamprey",
-    desc: "speed 1.3× · recon · shredder bolts · cyclopean eye, barbed spine",
+    desc: "speed 1.3× · recon · N-1 crescent wings, twin needle nacelles, tail spire",
   },
   fighter: {
     title: "fighter · ossuary",
-    desc: "cadence 1.39× · L5 arc lightning · bone-blade wings, tusk barrels",
+    desc: "cadence 1.39× · L5 arc lightning · X-wing S-foils, quad wingtip cannons",
   },
   heavy: {
     title: "heavy · leviathan",
-    desc: "hp 1.5× · rammer/carrier · mine barnacles · eye is off-centre. it watches",
+    desc: "hp 1.5× · rammer/carrier · twin fuel silos, central tail boom, mine pods",
   },
   interceptor: {
     title: "interceptor · stinger",
-    desc: "speed 1.12× · seeking missiles L3+ · egg-sac polyps about to hatch",
+    desc: "speed 1.12× · seeking missiles L3+ · H-wing twin booms, razor proboscis",
   },
 };
 
@@ -85,19 +85,6 @@ const DESIGN_SHORTCUTS: Array<[keys: string, action: string]> = [
   ["shift+left", "nudge part in view plane (any arrow)"],
   ["shift+alt+up", "nudge part depth · z (up/down)"],
 ];
-
-const SectionLabel = ({
-  index,
-  children,
-}: {
-  index: string;
-  children: string;
-}): ReactElement => (
-  <div className="control-section-label">
-    <span className="control-section-index">{index}</span>
-    <span>{children}</span>
-  </div>
-);
 
 const StatusRail = (): ReactElement => (
   <div className="status-rail" aria-live="polite">
@@ -138,52 +125,49 @@ const ClassPicker = (): ReactElement => (
 );
 
 const TeamSwatches = (): ReactElement => (
-  <div className="swatch-control">
-    <div className="swatch-row">
-      {TEAMS.map((team, i) => (
-        <Tooltip key={team.name} content={`team ${team.name}`}>
-          <button
-            type="button"
-            className={`swatch${i === view.team ? " on" : ""}`}
-            style={{
-              background: `rgb(${team.rgb.map((c) => Math.round(c * 255)).join(",")})`,
-            }}
-            aria-label={`team ${team.name}`}
-            aria-pressed={i === view.team}
-            onClick={() => setTeam(i)}
-          />
-        </Tooltip>
-      ))}
-    </div>
-    <span className="swatch-name">{TEAMS[view.team]?.name ?? "unknown"}</span>
+  <div className="swatch-row">
+    {TEAMS.map((team, i) => (
+      <Tooltip key={team.name} content={`team ${team.name}`}>
+        <button
+          type="button"
+          className={`swatch${i === view.team ? " on" : ""}`}
+          style={{
+            background: `rgb(${team.rgb.map((c) => Math.round(c * 255)).join(",")})`,
+          }}
+          aria-label={`team ${team.name}`}
+          aria-pressed={i === view.team}
+          onClick={() => setTeam(i)}
+        />
+      </Tooltip>
+    ))}
   </div>
 );
 
 const ViewToggles = (): ReactElement => (
   <div className="toggle-row">
-    <ToggleButton
+    <ConsoleButton
       label="spin"
-      size="sm"
-      isPressed={view.spin}
-      onPressedChange={toggleSpin}
+      active={view.spin}
+      ariaPressed={view.spin}
+      onClick={toggleSpin}
     />
-    <ToggleButton
+    <ConsoleButton
       label="bank sweep"
-      size="sm"
-      isPressed={view.bank}
-      onPressedChange={toggleBank}
+      active={view.bank}
+      ariaPressed={view.bank}
+      onClick={toggleBank}
     />
-    <ToggleButton
+    <ConsoleButton
       label="mono tint"
-      size="sm"
-      isPressed={view.mono}
-      onPressedChange={toggleMono}
+      active={view.mono}
+      ariaPressed={view.mono}
+      onClick={toggleMono}
     />
-    <ToggleButton
+    <ConsoleButton
       label={view.paused ? "resume" : "pause"}
-      size="sm"
-      isPressed={view.paused}
-      onPressedChange={togglePause}
+      active={view.paused}
+      ariaPressed={view.paused}
+      onClick={togglePause}
     />
   </div>
 );
@@ -243,27 +227,12 @@ export const ControlPanel = (): ReactElement => {
   const gear = GEAR[view.cls];
   return (
     <div className="control-column">
-      <header className="drydock-header">
-        <div className="drydock-eyebrow">
-          <span className="eyebrow-mark" aria-hidden="true" />
-          hull lab
-        </div>
-        <div className="drydock-title-row">
-          <Text
-            type="label"
-            as="p"
-            color="accent"
-            weight="semibold"
-            className="drydock-title"
-          >
-            drydock
-          </Text>
-          <span className="header-code">01 / 02</span>
-        </div>
-        <p className="drydock-lede">
-          Inspect the silhouette. Then make it strange.
-        </p>
-      </header>
+      <DeckHeader
+        eyebrow="hull lab"
+        title="drydock"
+        code="01 / 02"
+        subtitle="Inspect the silhouette. Then make it strange."
+      />
 
       <StatusRail />
       <DesignLaunch />
@@ -281,7 +250,12 @@ export const ControlPanel = (): ReactElement => {
         <SectionLabel index="02">presentation</SectionLabel>
         <div className="presentation-grid">
           <div className="presentation-control">
-            <span className="field-caption">team tint</span>
+            <div className="field-header">
+              <span className="field-caption">team tint</span>
+              <span className="swatch-name">
+                {TEAMS[view.team]?.name ?? "unknown"}
+              </span>
+            </div>
             <TeamSwatches />
           </div>
           <div className="presentation-control tilt-control">
