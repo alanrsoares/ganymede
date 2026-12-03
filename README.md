@@ -9,7 +9,7 @@ Or pilot one ship through escalating enemy waves.
 [![Play](https://img.shields.io/badge/▶%20play-live-3fd8ff?style=for-the-badge)](https://alanrsoares.github.io/ganymede/)
 &nbsp;
 [![Deploy](https://github.com/alanrsoares/ganymede/actions/workflows/deploy.yml/badge.svg)](https://github.com/alanrsoares/ganymede/actions/workflows/deploy.yml)
-[![Bun](https://img.shields.io/badge/Bun-1.3-fbf0df?logo=bun&logoColor=black)](https://bun.com)
+[![Bun](https://img.shields.io/badge/Bun-1.4-fbf0df?logo=bun&logoColor=black)](https://bun.com)
 [![WebGPU](https://img.shields.io/badge/WebGPU-enabled-005a9c)](https://caniuse.com/webgpu)
 
 <img src="docs/hero.png" alt="Ganymede: four AI fleets battling around the central gravity well" width="820" />
@@ -116,8 +116,10 @@ so runs are fully deterministic and testable.
 | Path                  | Responsibility                                                                  |
 | --------------------- | ------------------------------------------------------------------------------- |
 | `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory |
+| `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation      |
+| `src/drydock/`        | Interactive 3D hull inspector & editor (`/drydock.html`)                        |
 | `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                        |
-| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `typegpu/data` for buffer layouts)                |
+| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)       |
 | `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                         |
 
 UI chrome is React, styled with Tailwind v4 and Astryx.
