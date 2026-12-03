@@ -42,7 +42,7 @@ The historical failure mode. A hull reads "boxy" when:
 
 ## 3. Palette + emissives
 
-- [ ] Exactly one `eye` (emissive magenta), off-centre preferred.
+- [ ] Exactly one `eye` (emissive magenta), centred at `x = 0`.
 - [ ] `acid` only where light sources make sense (nozzles, sacs); every
       nozzle part has a matching `ENGINES` anchor (mirrored pairs = two
       anchors).
@@ -54,9 +54,8 @@ The historical failure mode. A hull reads "boxy" when:
 
 - [ ] Cosmic-horror read: does it look grown/ossified, not manufactured?
       Nicknames are the bar — Lamprey, Ossuary, Leviathan, Stinger.
-- [ ] At least one deliberately unmirrored part (eldritch asymmetry).
-- [ ] Not over-symmetric, not random: asymmetry should look intentional
-      (a lean, an off-centre eye), not like a mistake.
+- [ ] Clean bilateral symmetry: every off-centre part uses `mirror: true` and
+      centreline parts sit at `x = 0`.
 
 ## 5. Technical
 

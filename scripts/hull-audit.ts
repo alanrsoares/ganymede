@@ -47,30 +47,34 @@ const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
       msg: `eye uses ${p.prim.kind} instead of orb`,
     });
   }
-  if (Math.abs(p.pos[0]) < 0.01) {
+  if (Math.abs(p.pos[0]) >= 0.005) {
     out.push({
       level: "warn",
       cls,
       part: i,
-      msg: "eye is dead-centre (x=0); slight offset sells eldritch read",
+      msg: `eye is off-centre (x=${p.pos[0]}); hulls should be symmetric`,
     });
   }
   return out;
 };
 
-const checkAsymmetry = (
+const checkSymmetry = (
   cls: ShipClass,
   parts: readonly PartDef[],
 ): Finding[] => {
-  const hasAsym = parts.some((p) => !p.mirror && Math.abs(p.pos[0]) >= 0.02);
-  if (hasAsym) return [];
-  return [
-    {
-      level: "warn",
-      cls,
-      msg: "hull is fully symmetric — keep at least one unmirrored off-centre part",
-    },
-  ];
+  const out: Finding[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (!p.mirror && Math.abs(p.pos[0]) >= 0.005) {
+      out.push({
+        level: "warn",
+        cls,
+        part: i,
+        msg: `unmirrored off-centre part (x=${p.pos[0]}); set mirror: true or x=0`,
+      });
+    }
+  }
+  return out;
 };
 
 const checkPartShape = (cls: ShipClass, p: PartDef, i: number): Finding[] => {
@@ -163,7 +167,7 @@ const auditClass = (cls: ShipClass): Finding[] => {
   const parts = RECIPES[cls];
   const findings: Finding[] = [
     ...checkEyes(cls, parts),
-    ...checkAsymmetry(cls, parts),
+    ...checkSymmetry(cls, parts),
     ...checkBounds(cls),
     ...checkEngines(cls, parts),
   ];

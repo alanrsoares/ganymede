@@ -94,10 +94,10 @@ Rules that keep hulls readable:
   view before polishing.
 - **Greebles second.** Detail (barbs, pods, vents) sells role up close in the
   inspector and ship cards; it must not muddy the silhouette.
-- **Deliberate asymmetry.** A couple of parts per hull are intentionally NOT
-  mirrored — eldritch things are never quite symmetric. Keep at least one.
-- **One eye.** Every hull gets exactly one emissive `eye` orb, usually
-  off-centre. It watches.
+- **Bilateral symmetry.** Keep hulls cleanly symmetric about X: centreline
+  parts sit at `x = 0`, off-centre parts use `mirror: true`.
+- **One eye.** Every hull gets exactly one centred emissive `eye` orb (`x = 0`).
+  It watches.
 
 ## Engine anchors
 

@@ -26,7 +26,23 @@ export interface HullDef {
   articulation: ArticulationDef;
 }
 
-export const STORE_KEY = "drydock-hulls-v1";
+export const STORE_KEY = "drydock-hulls-v2";
+
+/** Fast deterministic FNV-1a 32-bit hash of a serialized hull, used to detect
+ *  when `src/hull/catalog.ts` has moved ahead of a saved localStorage draft. */
+export const hullHash = (hull: HullDef): string => {
+  const s = JSON.stringify(hull);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+};
+
+interface StoredHull extends HullDef {
+  readonly baseHash?: string;
+}
 
 /** The catalog recipe for a class — the factory default, deep-cloned. */
 export const stockHull = (cls: ShipClass): HullDef =>
@@ -77,24 +93,32 @@ export interface DraftApi {
   reset: (cls: ShipClass) => void;
 }
 
-/** Stock for every class, overlaid with whatever valid records are in storage. */
+const hydrateStored = (
+  cls: ShipClass,
+  stock: HullDef,
+  h: StoredHull | undefined,
+): HullDef => {
+  if (!h?.parts?.length || !h.engines) return stock;
+  // If catalog.ts changed since this draft was saved, prefer the new stock
+  // recipe rather than silently shadowing it with an older copy.
+  if (h.baseHash && h.baseHash !== hullHash(stock)) return stock;
+  const { baseHash: _, ...rest } = h;
+  return {
+    ...rest,
+    articulation: rest.articulation ?? structuredClone(ARTICULATION[cls]),
+  };
+};
+
+/** Stock for every class, overlaid with whatever valid, non-stale records are in storage. */
 const loadSaved = (kv: Kv): Record<ShipClass, HullDef> => {
   const out = {} as Record<ShipClass, HullDef>;
   for (const cls of SHIP_CLASSES) out[cls] = stockHull(cls);
   try {
     const raw = kv.getItem(STORE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw) as Partial<Record<ShipClass, HullDef>>;
-      for (const cls of SHIP_CLASSES) {
-        const h = saved[cls];
-        if (h?.parts?.length && h.engines) {
-          // Backfill articulation on pre-articulation saves — same store key.
-          out[cls] = {
-            ...h,
-            articulation: h.articulation ?? structuredClone(ARTICULATION[cls]),
-          };
-        }
-      }
+    if (!raw) return out;
+    const saved = JSON.parse(raw) as Partial<Record<ShipClass, StoredHull>>;
+    for (const cls of SHIP_CLASSES) {
+      out[cls] = hydrateStored(cls, out[cls], saved[cls]);
     }
   } catch {
     // corrupt store — fall back to stock
@@ -185,7 +209,17 @@ export const createDraft = ({
     dirtyClasses: () => SHIP_CLASSES.filter((cls) => dirty.has(cls)),
 
     save: () => {
-      kv.setItem(STORE_KEY, JSON.stringify(hulls));
+      // Only persist classes that differ from stock, stamped with the stock
+      // hash so unmodified classes (and future catalog updates) are never
+      // shadowed by stale localStorage snapshots.
+      const toStore: Partial<Record<ShipClass, StoredHull>> = {};
+      for (const cls of SHIP_CLASSES) {
+        const stock = stockHull(cls);
+        if (JSON.stringify(hulls[cls]) !== JSON.stringify(stock)) {
+          toStore[cls] = { ...hulls[cls], baseHash: hullHash(stock) };
+        }
+      }
+      kv.setItem(STORE_KEY, JSON.stringify(toStore));
       saved = structuredClone(hulls);
       dirty.clear();
       undoStack.length = 0;

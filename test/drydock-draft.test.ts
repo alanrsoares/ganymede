@@ -101,6 +101,18 @@ describe("persistence", () => {
     expect(draft.dirtyClasses()).toEqual([]);
     expect(draft.peekUndo()).toBeNull();
     expect(draft.peekRedo()).toBeNull();
+    // Unmodified classes are omitted so they never shadow future stock updates.
+    expect(JSON.parse(raw as string).fighter).toBeUndefined();
+  });
+
+  test("stale saves whose stock baseHash changed fall back to the new stock hull", () => {
+    const stale = stockHull("scout");
+    stale.parts[0].pos[0] = 0.77;
+    kv.map.set(
+      STORE_KEY,
+      JSON.stringify({ scout: { ...stale, baseHash: "deadbeef" } }),
+    );
+    expect(make().hulls.scout).toEqual(stockHull("scout"));
   });
 });
 
