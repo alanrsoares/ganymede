@@ -14,7 +14,11 @@ import {
 } from "./store";
 
 const selectClass = (i: number): boolean => {
-  setCls(SHIP_CLASSES[i]);
+  const cls = SHIP_CLASSES[i];
+  setCls(cls);
+  document
+    .querySelector<HTMLButtonElement>(`button[data-hull-class="${cls}"]`)
+    ?.focus();
   return true;
 };
 

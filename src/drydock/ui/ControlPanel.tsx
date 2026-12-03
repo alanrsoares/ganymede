@@ -94,6 +94,7 @@ const ClassPicker = (): ReactElement => (
         <button
           key={cls}
           type="button"
+          data-hull-class={cls}
           className={`class-card${selected ? " is-selected" : ""}`}
           aria-pressed={selected}
           onClick={() => setCls(cls)}
