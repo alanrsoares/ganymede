@@ -7,7 +7,6 @@
 // background using the same ship shader and 28° camera tilt as in-game.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { deflateSync } from "node:zlib";
 import { init as initNode } from "vgpu/node";
 import { makeShipMesh } from "~/hull/bake";
 import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
@@ -16,6 +15,7 @@ import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { TEAMS } from "~/world/types";
+import { downsampleRgba, encodePng } from "./lib/png";
 
 const OUT_DIR = "docs/hulls";
 const OUT_SIZE = 128;
@@ -67,35 +67,6 @@ const makeInstance = (radius: number): Float32Array => {
   return data;
 };
 
-const sampleCell = (
-  src: Uint8Array,
-  dst: Uint8Array,
-  x: number,
-  y: number,
-): void => {
-  let pr = 0;
-  let pg = 0;
-  let pb = 0;
-  let aSum = 0;
-  for (let sy = 0; sy < SS; sy++) {
-    const row = (y * SS + sy) * ROW_BYTES;
-    for (let sx = 0; sx < SS; sx++) {
-      const i = row + (x * SS + sx) * 4;
-      const a = (src[i + 3] ?? 0) / 255;
-      pr += (src[i] ?? 0) * a;
-      pg += (src[i + 1] ?? 0) * a;
-      pb += (src[i + 2] ?? 0) * a;
-      aSum += a;
-    }
-  }
-  if (aSum <= 0) return;
-  const o = (y * OUT_SIZE + x) * 4;
-  dst[o] = Math.round(pr / aSum);
-  dst[o + 1] = Math.round(pg / aSum);
-  dst[o + 2] = Math.round(pb / aSum);
-  dst[o + 3] = Math.round((aSum / (SS * SS)) * 255);
-};
-
 const alphaBounds = (rgba: Uint8Array) => {
   let minX = OUT_SIZE;
   let minY = OUT_SIZE;
@@ -134,73 +105,8 @@ const centerImage = (rgba: Uint8Array): Uint8Array => {
   return out;
 };
 
-// Box-filter 4x4 downsample with premultiplied alpha so edges stay crisp and
-// fringe-free against both light and dark README backgrounds.
-const downsample = (src: Uint8Array): Uint8Array => {
-  const dst = new Uint8Array(OUT_SIZE * OUT_SIZE * 4);
-  for (let y = 0; y < OUT_SIZE; y++) {
-    for (let x = 0; x < OUT_SIZE; x++) sampleCell(src, dst, x, y);
-  }
-  return centerImage(dst);
-};
-
-// Minimal RGBA8 PNG encoder using Bun.deflateSync (zero extra deps).
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-const crc32 = (buf: Uint8Array): number => {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) {
-    c = (CRC_TABLE[(c ^ (buf[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-};
-
-const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-};
-
-const encodePng = (rgba: Uint8Array, w: number, h: number): Uint8Array => {
-  const raw = new Uint8Array((w * 4 + 1) * h);
-  for (let y = 0; y < h; y++) {
-    raw[y * (w * 4 + 1)] = 0; // filter type: None
-    raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
-  }
-  const ihdr = new Uint8Array(13);
-  const iv = new DataView(ihdr.buffer);
-  iv.setUint32(0, w);
-  iv.setUint32(4, h);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const chunks = [
-    sig,
-    pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", new Uint8Array(deflateSync(raw))),
-    pngChunk("IEND", new Uint8Array(0)),
-  ];
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const png = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    png.set(c, off);
-    off += c.length;
-  }
-  return png;
-};
+const downsample = (src: Uint8Array): Uint8Array =>
+  centerImage(downsampleRgba(src, ROW_BYTES, OUT_SIZE, OUT_SIZE, SS));
 
 const renderHull = async (
   device: GPUDevice,

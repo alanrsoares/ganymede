@@ -13,10 +13,12 @@ zoomed-in is a failed hull.
 
 ## How to review
 
-Load the recipe in drydock (`/drydock`), or read the `PartDef[]` directly —
-the grammar is legible enough to critique from source (see `hull-design` for
-conventions). Score each section, worst finding first. Every finding names the
-offending part index and a concrete fix.
+Run the headless feedback loop first:
+
+- `bun run hull:audit` — automated checks for eye rules, asymmetry, boxiness, banking thickness, Y-bounds, and engine anchor sync.
+- `bun run hull:sheet [class]` — renders all 5 critique angles (top-down, 3/4, 72° bank, mono tint, tiny-scale strip) into `/tmp/hull-sheet.png` for visual inspection.
+
+Or load the recipe in drydock (`/drydock`), or read `src/hull/catalog.ts` directly. Score each section, worst finding first. Every finding names the offending part index and a concrete fix.
 
 ## 1. Silhouette (tiny scale — the one that matters)
 

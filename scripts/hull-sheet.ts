@@ -1,0 +1,258 @@
+// Render a multi-angle + tiny-scale hull critique contact sheet via headless
+// WebGPU (`vgpu/node`). Columns per row (matching `hull-critique` checks):
+//   1. Top-down (in-game 28° tilt, cyan tint)
+//   2. 3/4 Hero (44° tilt, 34° roll)
+//   3. Banked (24° tilt, 72° roll — checks edge-on thinness)
+//   4. Mono (28° tilt, neutral white tint — checks shape without palette)
+//   5. Tiny scale strip (16px / 24px / 36px — the in-game squint test)
+//
+//   bun run hull:sheet              # all 4 classes -> /tmp/hull-sheet.png
+//   bun run hull:sheet heavy        # single class
+//   OUT=docs/hull-sheet.png bun run hull:sheet
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { init as initNode } from "vgpu/node";
+import { makeShipMesh } from "~/hull/bake";
+import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
+import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
+import { SHIP_LAYOUT } from "~/render/overlay/frame";
+import { orthoPixels } from "~/render/view";
+import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import { TEAMS } from "~/world/types";
+import { blitRgba, downsampleRgba, encodePng } from "./lib/png";
+
+const CELL = 160;
+const PAD = 12;
+const SS = 2;
+const RENDER_SIZE = CELL * SS;
+const ROW_BYTES = Math.ceil((RENDER_SIZE * 4) / 256) * 256;
+const DEPTH_SCALE = 0.0016;
+const CYAN = TEAMS[0]?.rgb ?? [0.0, 0.78, 1.0];
+const MONO: readonly [number, number, number] = [1, 1, 1];
+const BG: readonly [number, number, number, number] = [7, 13, 18, 255];
+const CELL_BG: readonly [number, number, number, number] = [12, 22, 30, 255];
+
+const deg = (d: number) => (d * Math.PI) / 180;
+
+interface AngleSpec {
+  readonly tilt: number;
+  readonly roll: number;
+  readonly rgb: readonly [number, number, number];
+}
+
+const ANGLES: readonly AngleSpec[] = [
+  { tilt: deg(28), roll: deg(8), rgb: CYAN }, // Top-down in-game
+  { tilt: deg(44), roll: deg(34), rgb: CYAN }, // 3/4 hero
+  { tilt: deg(24), roll: deg(72), rgb: CYAN }, // Full bank edge check
+  { tilt: deg(28), roll: deg(12), rgb: MONO }, // Mono tint check
+];
+
+const TINY_RADII = [9, 14, 22] as const;
+
+const maxExtentOf = (data: Float32Array): number => {
+  let m = 0.001;
+  for (let i = 0; i < data.length; i += 9) {
+    const r = Math.max(
+      Math.abs(data[i] ?? 0),
+      Math.abs(data[i + 1] ?? 0),
+      Math.abs(data[i + 2] ?? 0),
+    );
+    if (r > m) m = r;
+  }
+  return m;
+};
+
+const packInstance = (
+  cx: number,
+  cy: number,
+  radius: number,
+  spec: AngleSpec,
+): Float32Array => {
+  const d = new Float32Array(SHIP_LAYOUT.floats);
+  const S = SHIP_LAYOUT.idx;
+  d[S.cx] = cx;
+  d[S.cy] = cy;
+  d[S.radius] = radius;
+  d[S.roll] = spec.roll;
+  d[S.heading] = Math.PI;
+  d[S.tilt] = spec.tilt;
+  d[S.headStiff] = 1;
+  d[S.r] = spec.rgb[0];
+  d[S.g] = spec.rgb[1];
+  d[S.b] = spec.rgb[2];
+  d[S.alpha] = 1;
+  return d;
+};
+
+const drawPass = async (
+  device: GPUDevice,
+  passObj: MeshPass,
+  colorTex: GPUTexture,
+  depthTex: GPUTexture,
+  instances: Float32Array,
+  count: number,
+): Promise<Uint8Array> => {
+  const enc = device.createCommandEncoder();
+  const rp = enc.beginRenderPass({
+    colorAttachments: [
+      {
+        view: colorTex.createView(),
+        loadOp: "clear",
+        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+        storeOp: "store",
+      },
+    ],
+    depthStencilAttachment: {
+      view: depthTex.createView(),
+      depthClearValue: 1,
+      depthLoadOp: "clear",
+      depthStoreOp: "store",
+    },
+  });
+  passObj.draw(rp, instances, count);
+  rp.end();
+
+  const staging = device.createBuffer({
+    size: ROW_BYTES * RENDER_SIZE,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  enc.copyTextureToBuffer(
+    { texture: colorTex },
+    { buffer: staging, bytesPerRow: ROW_BYTES },
+    [RENDER_SIZE, RENDER_SIZE],
+  );
+  device.queue.submit([enc.finish()]);
+  await staging.mapAsync(GPUMapMode.READ);
+  const raw = new Uint8Array(staging.getMappedRange()).slice();
+  staging.unmap();
+  staging.destroy();
+  return downsampleRgba(raw, ROW_BYTES, CELL, CELL, SS);
+};
+
+const fillRect = (
+  buf: Uint8Array,
+  w: number,
+  x0: number,
+  y0: number,
+  rw: number,
+  rh: number,
+  rgba: readonly [number, number, number, number],
+): void => {
+  for (let y = y0; y < y0 + rh; y++) {
+    for (let x = x0; x < x0 + rw; x++) {
+      const i = (y * w + x) * 4;
+      buf[i] = rgba[0];
+      buf[i + 1] = rgba[1];
+      buf[i + 2] = rgba[2];
+      buf[i + 3] = rgba[3];
+    }
+  }
+};
+
+const tinyStripInstances = (): Float32Array => {
+  const stride = SHIP_LAYOUT.floats;
+  const out = new Float32Array(stride * TINY_RADII.length);
+  const spec = ANGLES[0];
+  const ys = [RENDER_SIZE * 0.2, RENDER_SIZE * 0.48, RENDER_SIZE * 0.8];
+  for (let i = 0; i < TINY_RADII.length; i++) {
+    out.set(
+      packInstance(
+        RENDER_SIZE / 2,
+        ys[i] ?? RENDER_SIZE / 2,
+        TINY_RADII[i] * SS,
+        spec,
+      ),
+      i * stride,
+    );
+  }
+  return out;
+};
+
+const arg = process.argv[2] as ShipClass | undefined;
+const classes: readonly ShipClass[] =
+  arg && SHIP_CLASSES.includes(arg) ? [arg] : SHIP_CLASSES;
+const outPath = process.env.OUT ?? "/tmp/hull-sheet.png";
+
+const cols = ANGLES.length + 1;
+const sheetW = PAD + cols * (CELL + PAD);
+const sheetH = PAD + classes.length * (CELL + PAD);
+const sheet = new Uint8Array(sheetW * sheetH * 4);
+fillRect(sheet, sheetW, 0, 0, sheetW, sheetH, BG);
+
+const gpu = await initNode();
+const device = gpu.device.gpu;
+const view = orthoPixels(RENDER_SIZE, RENDER_SIZE, DEPTH_SCALE);
+const ub = device.createBuffer({
+  size: 80,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(
+  ub,
+  0,
+  new Float32Array([RENDER_SIZE, RENDER_SIZE, 0, 0, ...view]),
+);
+const depthTex = device.createTexture({
+  size: [RENDER_SIZE, RENDER_SIZE],
+  format: "depth24plus",
+  usage: GPUTextureUsage.RENDER_ATTACHMENT,
+});
+const colorTex = device.createTexture({
+  size: [RENDER_SIZE, RENDER_SIZE],
+  format: "rgba8unorm",
+  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+});
+
+for (let r = 0; r < classes.length; r++) {
+  const cls = classes[r];
+  const mesh = makeShipMesh(cls);
+  const pass = createMeshPass(device, {
+    format: "rgba8unorm",
+    uniformBuffer: ub,
+    mesh,
+    shader: shipWGSL,
+    layout: SHIP_LAYOUT,
+    maxInstances: TINY_RADII.length,
+    depthFormat: "depth24plus",
+    depthWrite: true,
+    depthCompare: "less",
+  });
+  const radius = (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data);
+  const cy = PAD + r * (CELL + PAD);
+
+  for (let c = 0; c < ANGLES.length; c++) {
+    const cx = PAD + c * (CELL + PAD);
+    fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
+    const tile = await drawPass(
+      device,
+      pass,
+      colorTex,
+      depthTex,
+      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, ANGLES[c]),
+      1,
+    );
+    blitRgba(sheet, sheetW, sheetH, tile, CELL, CELL, cx, cy);
+  }
+
+  const sx = PAD + ANGLES.length * (CELL + PAD);
+  fillRect(sheet, sheetW, sx, cy, CELL, CELL, CELL_BG);
+  const strip = await drawPass(
+    device,
+    pass,
+    colorTex,
+    depthTex,
+    tinyStripInstances(),
+    TINY_RADII.length,
+  );
+  blitRgba(sheet, sheetW, sheetH, strip, CELL, CELL, sx, cy);
+}
+
+await mkdir(dirname(outPath), { recursive: true });
+await writeFile(outPath, encodePng(sheet, sheetW, sheetH));
+console.log(
+  `hull sheet (${classes.join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
+);
+
+depthTex.destroy();
+colorTex.destroy();
+ub.destroy();
+gpu.dispose();

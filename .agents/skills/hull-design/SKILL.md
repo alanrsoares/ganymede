@@ -117,6 +117,10 @@ match — desync reads as flames from bare hull.
    Paste over the recipe in `src/ship-parts.ts` to make it stock. Import does
    the reverse.
 4. Toggle `mono` to check shape without palette; toggle `bank` to check roll.
+5. For a fast headless feedback loop without opening a browser:
+   - `bun run hull:audit` — checks eye count/offset, asymmetry, boxiness, banking thickness, hitbox Y-bounds, and engine anchor sync.
+   - `bun run hull:sheet [class]` — renders a 5-column contact sheet (top-down 28°, 3/4 hero, 72° bank, mono tint, and 16/24/36px squint strip) to `/tmp/hull-sheet.png` (or `OUT=...`).
+   - `bun run hulls` — updates the README icons in `docs/hulls/*.png`.
 
 Gates before shipping recipe changes: `bunx tsc --noEmit`, `bunx biome check`,
 `bun test`. Recipes are data — no sim determinism impact — but keep them

@@ -30,6 +30,8 @@
     "deploy": "bun run scripts/deploy.ts",
     "hero": "bun run scripts/capture-hero.ts",
     "hulls": "bun run scripts/capture-hulls.ts",
+    "hull:audit": "bun run scripts/hull-audit.ts",
+    "hull:sheet": "bun run scripts/hull-sheet.ts",
     "gen-audio": "bun run scripts/gen-audio.ts",
     "gen-music": "bun run scripts/gen-music.ts",
     "test": "bun test",
