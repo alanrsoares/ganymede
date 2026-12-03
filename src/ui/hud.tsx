@@ -17,13 +17,13 @@ const cx = (...xs: (string | false | undefined)[]) =>
   xs.filter(Boolean).join(" ");
 
 const PANEL_ACCENT = {
-  cyan: "border-signal/20",
-  amber: "border-gold/20",
+  cyan: "border-signal/25",
+  amber: "border-gold/25",
 } as const;
 
-/** Translucent bordered overlay panel. Shared chrome (rounded, hairline border,
- *  mono, blur); caller supplies surface fill/text, position, and padding — their
- *  opacities vary per panel, so they stay on the className to avoid conflicts. */
+/** Machined dark flight-deck bezel panel. Shared chrome (rounded, specular
+ *  top lip, subtle metallic gradient, mono, blur); caller supplies position
+ *  and padding via className. */
 export const HudPanel = ({
   accent = "cyan",
   className,
@@ -32,7 +32,7 @@ export const HudPanel = ({
 }: HTMLAttributes<HTMLDivElement> & { accent?: keyof typeof PANEL_ACCENT }) => (
   <div
     className={cx(
-      "rounded-lg border font-mono backdrop-blur-[4px]",
+      "rounded-lg border bg-gradient-to-b from-[#0c1a22]/90 via-[#061017]/92 to-[#040a0e]/95 font-mono shadow-[0_12px_32px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(190,245,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.55)] backdrop-blur-[6px]",
       PANEL_ACCENT[accent],
       className,
     )}
@@ -42,9 +42,24 @@ export const HudPanel = ({
   </div>
 );
 
-/** Cyan hairline pill — HUD toggles and openers. Sizing (padding, text size,
- *  standalone background) is caller-supplied via className so a larger opener
- *  and a compact chevron toggle share one identity without utility conflicts. */
+/** Recessed dark instrument well for telemetry readouts and score lists. */
+export const HudWell = ({
+  className,
+  children,
+  ...rest
+}: HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={cx(
+      "rounded border border-signal/15 bg-black/55 shadow-[inset_0_2px_6px_rgba(0,0,0,0.72),0_1px_0_rgba(255,255,255,0.03)]",
+      className,
+    )}
+    {...rest}
+  >
+    {children}
+  </div>
+);
+
+/** Tactile hardware console keycap — HUD toggles and openers. */
 export const HudButton = ({
   className,
   children,
@@ -54,7 +69,7 @@ export const HudButton = ({
   <button
     type={type ?? "button"}
     className={cx(
-      "cursor-pointer rounded border border-signal/30 uppercase tracking-[0.1em] text-frost transition-colors [touch-action:manipulation] hover:bg-signal/10",
+      "cursor-pointer rounded border border-signal/30 bg-gradient-to-b from-[#132530]/90 to-[#08131a]/95 uppercase tracking-[0.1em] text-frost shadow-[0_2px_4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.1)] transition-[background,border-color,color,transform,box-shadow] [touch-action:manipulation] hover:border-signal/55 hover:from-[#193342]/95 hover:to-[#0b1b24]/95 hover:text-mint active:translate-y-px active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.65)]",
       className,
     )}
     {...rest}

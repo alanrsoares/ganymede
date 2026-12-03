@@ -5,7 +5,13 @@
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Slider } from "@astryxdesign/core/Slider";
 import { HStack, StackItem } from "@astryxdesign/core/Stack";
-import type { CSSProperties, ReactElement } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+  useRef,
+} from "react";
 import { beginEdit, touchHull } from "~/drydock/store";
 
 export interface SliderFieldProps {
@@ -75,6 +81,105 @@ export interface KnobFieldProps {
   onChange: (value: number) => void;
 }
 
+const DRAG_PIXELS = 140;
+
+const snapToStep = (
+  raw: number,
+  min: number,
+  max: number,
+  step: number,
+): number => {
+  const clamped = Math.min(max, Math.max(min, raw));
+  if (step <= 0) return clamped;
+  const snapped = Math.round((clamped - min) / step) * step + min;
+  const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+  return Number(Math.min(max, Math.max(min, snapped)).toFixed(decimals));
+};
+
+const stepFromKey = (
+  key: string,
+  step: number,
+  shift: boolean,
+): number | null => {
+  const mult = shift ? 10 : 1;
+  if (key === "ArrowUp" || key === "ArrowRight") return step * mult;
+  if (key === "ArrowDown" || key === "ArrowLeft") return -step * mult;
+  return null;
+};
+
+const RotaryDial = ({
+  label,
+  min,
+  max,
+  step,
+  value,
+  onSet,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onSet: (next: number) => void;
+}): ReactElement => {
+  const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
+  const ratio = max > min ? (value - min) / (max - min) : 0;
+  const angle = -135 + ratio * 270;
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>): void => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { startY: e.clientY, startVal: value };
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>): void => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const scale = e.shiftKey ? DRAG_PIXELS * 4 : DRAG_PIXELS;
+    const delta = ((drag.startY - e.clientY) / scale) * (max - min);
+    onSet(snapToStep(drag.startVal + delta, min, max, step));
+  };
+
+  const endDrag = (): void => {
+    dragRef.current = null;
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const delta = stepFromKey(e.key, step, e.shiftKey);
+    if (delta === null) return;
+    e.preventDefault();
+    onSet(snapToStep(value + delta, min, max, step));
+  };
+
+  const handleDoubleClick = (): void => {
+    const neutral = min <= 0 && max >= 0 ? 0 : (min + max) / 2;
+    onSet(snapToStep(neutral, min, max, step));
+  };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      title="Drag up/down to turn (Shift for fine, double-click to center)"
+      className="axis-knob__dial"
+      style={{ "--knob-angle": `${angle}deg` } as CSSProperties}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onKeyDown={handleKeyDown}
+      onDoubleClick={handleDoubleClick}
+    >
+      <span className="axis-knob__cap" aria-hidden="true">
+        <span className="axis-knob__needle" />
+      </span>
+    </div>
+  );
+};
+
 export const KnobField = ({
   marker,
   label,
@@ -92,29 +197,21 @@ export const KnobField = ({
     onChange(Math.min(max, Math.max(min, next)));
     touchHull();
   };
-  const ratio = (value - min) / (max - min);
-  const angle = -135 + ratio * 270;
-  const knobStyle = { "--knob-angle": `${angle}deg` } as CSSProperties;
 
   return (
-    <div className="axis-knob" style={knobStyle}>
+    <div className="axis-knob">
       <div className="axis-knob__heading">
         <span className="axis-knob__title">{title ?? marker}</span>
         <span className="axis-knob__badge">{marker}</span>
       </div>
       <div className="axis-knob__visual">
-        <div className="axis-knob__dial">
-          <span className="axis-knob__needle" />
-        </div>
-        <input
-          className="axis-knob__range"
-          type="range"
-          aria-label={label}
+        <RotaryDial
+          label={label}
           min={min}
           max={max}
           step={step}
           value={value}
-          onChange={(event) => set(Number(event.target.value))}
+          onSet={set}
         />
       </div>
       <div className="axis-knob__meta">

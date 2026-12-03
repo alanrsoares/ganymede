@@ -51,7 +51,7 @@ const CommitRow = (): ReactElement => {
       <div className="designer-commit">
         <ConsoleButton
           label={saveLabel()}
-          tone={dirty ? "accent" : "default"}
+          tone={dirty ? "warn" : "default"}
           disabled={!dirty}
           title="Write the draft to browser storage"
           onClick={saveHulls}

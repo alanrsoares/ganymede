@@ -59,14 +59,14 @@ export const SectionLabel = ({
 interface ConsoleButtonProps {
   label: string;
   active?: boolean;
-  tone?: "default" | "accent" | "danger";
+  tone?: "default" | "accent" | "warn" | "danger";
   disabled?: boolean;
   title?: string;
   ariaPressed?: boolean;
   onClick: () => void;
 }
 
-/** Unified tactile dark-glass console key used for toggles and toolbar actions. */
+/** Unified tactile backlit hardware key used for toggles and toolbar actions. */
 export const ConsoleButton = ({
   label,
   active,
@@ -75,18 +75,27 @@ export const ConsoleButton = ({
   title,
   ariaPressed,
   onClick,
-}: ConsoleButtonProps): ReactElement => (
-  <button
-    type="button"
-    className={`console-btn${active ? " is-active" : ""}${tone !== "default" ? ` is-${tone}` : ""}`}
-    disabled={disabled}
-    title={title}
-    aria-pressed={ariaPressed}
-    onClick={onClick}
-  >
-    {label}
-  </button>
-);
+}: ConsoleButtonProps): ReactElement => {
+  const hasLed = ariaPressed !== undefined;
+  return (
+    <button
+      type="button"
+      className={`console-btn${active ? " is-active" : ""}${tone !== "default" ? ` is-${tone}` : ""}`}
+      disabled={disabled}
+      title={title}
+      aria-pressed={ariaPressed}
+      onClick={onClick}
+    >
+      {hasLed && (
+        <span
+          className={`console-btn__led${active ? " is-lit" : ""}`}
+          aria-hidden="true"
+        />
+      )}
+      <span className="console-btn__label">{label}</span>
+    </button>
+  );
+};
 
 interface ConfirmConsoleButtonProps {
   label: string;

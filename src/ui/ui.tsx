@@ -18,7 +18,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { AstryxRoot } from "~/astryx";
 import { hullSilhouettePath } from "~/hull/silhouette";
-import { HUD, HudButton, HudPanel } from "~/ui/hud";
+import { HUD, HudButton, HudPanel, HudWell } from "~/ui/hud";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { carriesMissiles } from "~/world/tuning";
@@ -109,7 +109,7 @@ export interface Ui {
   setScoreHidden: (hidden: boolean) => void;
 }
 
-const HUD_LIVE = "mt-1 text-[12px] text-[#a9e8d6]";
+const HUD_LIVE = "text-[11px] tabular-nums text-[#a9e8d6]";
 const CYAN = HUD.cyan;
 
 interface KnobRange {
@@ -122,9 +122,15 @@ interface KnobRange {
 const HudTitle = memo(function HudTitle({ title }: { title: Signal<string> }) {
   const val = useSignal(title);
   return (
-    <h1 className="text-[14px] font-semibold uppercase tracking-[0.08em] text-mint">
-      {val}
-    </h1>
+    <div className="flex items-center gap-2">
+      <span
+        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-signal shadow-[0_0_8px_#3fd8ff]"
+        aria-hidden="true"
+      />
+      <h1 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-mint">
+        {val}
+      </h1>
+    </div>
   );
 });
 
@@ -134,7 +140,11 @@ const HudStatus = memo(function HudStatus({
   status: Signal<string>;
 }) {
   const val = useSignal(status);
-  return <p className={HUD_LIVE}>{val}</p>;
+  return (
+    <HudWell className="mt-1.5 px-2 py-1">
+      <p className={HUD_LIVE}>{val}</p>
+    </HudWell>
+  );
 });
 
 const Hud = ({
@@ -148,11 +158,11 @@ const Hud = ({
   arcadeLives: Signal<number | null>;
   controlledShip: Signal<LightCycle | null>;
 }) => (
-  <div className="hud-status pointer-events-none absolute right-4 top-4 max-w-[430px] text-left font-mono [text-shadow:0_0_8px_#04070a]">
+  <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 max-w-[430px] px-3 py-2 text-left [text-shadow:0_0_8px_#04070a]">
     <HudTitle title={title} />
     <HudStatus status={status} />
     <LivesStrip lives={arcadeLives} ship={controlledShip} />
-  </div>
+  </HudPanel>
 );
 
 const GRID = "grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5";
@@ -205,7 +215,7 @@ const Knob = ({
           on(v);
         }}
       />
-      <span className="min-w-[54px] text-right tabular-nums opacity-70">
+      <span className="min-w-[56px] rounded border border-signal/15 bg-black/55 px-1.5 py-0.5 text-right text-[10px] tabular-nums text-signal shadow-[inset_0_1px_4px_rgba(0,0,0,0.7)]">
         {shown}
       </span>
     </>
@@ -240,19 +250,27 @@ const Toggle = memo(function Toggle({
         type="button"
         role="switch"
         aria-checked={val}
-        className={`w-[128px] cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] [touch-action:manipulation] transition-colors ${val ? "text-deep" : "text-frost opacity-70"}`}
-        style={
+        className={`flex w-[128px] cursor-pointer items-center justify-center gap-1.5 rounded border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] [touch-action:manipulation] transition-[background,border-color,color,box-shadow,transform] active:translate-y-px ${
           val
-            ? { background: accent, borderColor: accent }
-            : { borderColor: `${accent}66` }
-        }
+            ? "border-signal/65 bg-[radial-gradient(circle_at_50%_40%,rgba(63,216,255,0.28),rgba(8,26,36,0.92))] text-mint shadow-[0_0_12px_rgba(63,216,255,0.2),inset_0_1px_0_rgba(200,248,255,0.25)]"
+            : "border-signal/20 bg-gradient-to-b from-[#132530]/85 to-[#08131a]/95 text-frost/70 shadow-[0_2px_4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]"
+        }`}
         onClick={() => {
           state.val = !state.val;
         }}
       >
-        {val ? "shown" : "hidden"}
+        <span
+          className="inline-block h-1.5 w-1.5 rounded-full transition-[background,box-shadow]"
+          style={
+            val
+              ? { background: accent, boxShadow: `0 0 7px ${accent}` }
+              : { background: "rgba(143, 230, 255, 0.22)" }
+          }
+          aria-hidden="true"
+        />
+        <span>{val ? "shown" : "hidden"}</span>
       </button>
-      <span className="min-w-[54px] text-right tabular-nums opacity-70">
+      <span className="min-w-[56px] rounded border border-signal/15 bg-black/55 px-1.5 py-0.5 text-right text-[10px] uppercase tabular-nums text-frost/75 shadow-[inset_0_1px_4px_rgba(0,0,0,0.7)]">
         {val ? "on" : "off"}
       </span>
     </>
@@ -604,13 +622,15 @@ const ScoreBox = ({
         </HudButton>
       </div>
       {scoreOpen ? (
-        <ScoreRows
-          teams={cfg.teams}
-          score={score}
-          bump={bump}
-          counts={counts}
-          activeTeamCount={activeTeamCount}
-        />
+        <HudWell className="p-1">
+          <ScoreRows
+            teams={cfg.teams}
+            score={score}
+            bump={bump}
+            counts={counts}
+            activeTeamCount={activeTeamCount}
+          />
+        </HudWell>
       ) : (
         <div />
       )}
