@@ -9,7 +9,6 @@ import { Text } from "@astryxdesign/core/Text";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import type { ReactElement } from "react";
 import {
-  hulls,
   setCls,
   setDesign,
   setTeam,
@@ -85,17 +84,6 @@ const DESIGN_SHORTCUTS: Array<[keys: string, action: string]> = [
   ["shift+left", "nudge part in view plane (any arrow)"],
   ["shift+alt+up", "nudge part depth · z (up/down)"],
 ];
-
-const StatusRail = (): ReactElement => (
-  <div className="status-rail" aria-live="polite">
-    <span className="status-rail__live">
-      <span className={`status-dot${view.paused ? " is-paused" : ""}`} />
-      {view.paused ? "paused" : "live preview"}
-    </span>
-    <span>{hulls[view.cls].parts.length} parts</span>
-    <span>{view.design ? "design mode" : "inspection"}</span>
-  </div>
-);
 
 const ClassPicker = (): ReactElement => (
   <div className="class-grid">
@@ -234,7 +222,6 @@ export const ControlPanel = (): ReactElement => {
         subtitle="Inspect the silhouette. Then make it strange."
       />
 
-      <StatusRail />
       <DesignLaunch />
 
       <section className="control-section control-section--class">
