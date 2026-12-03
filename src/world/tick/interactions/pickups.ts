@@ -1,9 +1,10 @@
 import { nextRange } from "~/engine/rng";
 import { rollShip } from "~/world/factory";
 import { distSq, within, wrapX, wrapY } from "~/world/math";
-import { promote, type TickCtx } from "~/world/tick/context";
+import { awardXp, promote, type TickCtx } from "~/world/tick/context";
 import {
   BOOST_DURATION,
+  CENTER_PAD_XP_VALUE,
   CLOAK_DURATION,
   DRONE_COUNT,
   DRONE_DURATION,
@@ -29,6 +30,7 @@ import {
   MUSTER_KIND,
   type Mutable,
   type Pickup,
+  XP_ORB_KIND,
 } from "~/world/types";
 import { fireEmpMissile } from "./weapons";
 
@@ -151,6 +153,9 @@ const applyPickup = (
       break;
     case DRONE_KIND:
       musterDrones(ctx, s);
+      break;
+    case XP_ORB_KIND:
+      awardXp(ctx, s.id, CENTER_PAD_XP_VALUE);
       break;
     default:
       return fireEmpMissile(ctx, s, missiles, missileId);

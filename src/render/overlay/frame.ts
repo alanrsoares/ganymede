@@ -19,7 +19,7 @@ export const MAX_INSTANCES = 768;
 // WGSL @location structs must list fields in this same order. ---
 export const MAX_ROCKS = 128;
 export const MAX_SHIELDS = 16; // ship shields
-export const MAX_ORBS = 12; // power-up energy orbs (own solid-lit pass)
+export const MAX_ORBS = 20; // power-up + center-pad XP orbs (own solid-lit pass)
 export const MAX_BASES = 8;
 export const MAX_CENTER_PADS = 2;
 // prettier-ignore

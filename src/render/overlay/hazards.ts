@@ -18,6 +18,9 @@ export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
   [0.72, 0.45, 1.0],
   [0.85, 0.6, 1.0], // 7 force field — bright violet
   [1.0, 0.65, 0.1], // 8 fuel cell — amber
+  [0.25, 0.92, 0.75], // 9 muster — teal
+  [0.55, 0.85, 1.0], // 10 drones — sky blue
+  [1.0, 0.92, 0.35], // 11 XP orb — bright gold (center pad fountain)
 ];
 
 // Drifting asteroids are drawn by the 3D mesh pass (rockInstances), not the

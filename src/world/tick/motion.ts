@@ -287,11 +287,14 @@ const collideRocks = (rocks: Mutable<Asteroid>[]): void => {
 };
 
 const advanceBubbles = (world: World, steps: number): Mutable<Pickup>[] =>
-  world.pickups.items.map((p) => ({
-    ...p,
-    x: wrapX(p.x + p.vx * steps),
-    y: wrapY(p.y + p.vy * steps),
-  }));
+  world.pickups.items
+    .map((p) => ({
+      ...p,
+      x: wrapX(p.x + p.vx * steps),
+      y: wrapY(p.y + p.vy * steps),
+      ...(p.life !== undefined ? { life: p.life - steps } : {}),
+    }))
+    .filter((p) => p.life === undefined || p.life > 0);
 
 const advanceShards = (world: World, steps: number): Mutable<Projectile>[] =>
   world.projectiles.items

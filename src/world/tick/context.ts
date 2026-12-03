@@ -32,6 +32,7 @@ import {
   type LightCycle,
   MAX_LEVEL,
   type Mutable,
+  type Pickup,
   type Rgb,
   TEAMS,
   type World,
@@ -65,6 +66,8 @@ export interface TickCtx {
   baseHp: Record<string, number>;
   spawned: LightCycle[];
   spawnedDrones: Omit<Drone, "id">[]; // escort drones queued by a drone pickup
+  spawnedPickups: Omit<Pickup, "id">[]; // temporary pickups queued this tick (e.g. XP orbs)
+  centerPadHits: number; // bullet hits banked on the center pad toward next XP orb
   burstAt: BurstSpec[];
   removed: Set<number>;
   // Enemies of the run's team destroyed this tick. Counted where they die, so a
@@ -91,6 +94,8 @@ export const createTickCtx = (
   baseHp: { ...world.baseHp },
   spawned: [],
   spawnedDrones: [],
+  spawnedPickups: [],
+  centerPadHits: world.centerPadHits ?? 0,
   burstAt: [],
   removed: new Set<number>(),
   kills: 0,

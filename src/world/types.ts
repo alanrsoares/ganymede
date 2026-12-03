@@ -450,7 +450,8 @@ export interface Projectile extends Entity {
 // ARCADE-ONLY extras (rolled only via ARCADE_PICKUP_KINDS, autobattle unchanged):
 // 9 muster — reinforces the collector's team with a pair of AI allies.
 // 10 drones — a short-lived escort of orbiting drones that auto-fire at enemies.
-export type PickupKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+// 11 xp orb — ejected when bullets strike the center pad; grants combat XP.
+export type PickupKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 // Names for the kinds a stage script hands out (#30) that didn't already have
 // one (MUSTER_KIND/DRONE_KIND are below). The rest are still rolled by number;
@@ -463,6 +464,7 @@ export const PICKUP_KINDS = 9; // autobattle roll bound (kinds 0..8)
 export const ARCADE_PICKUP_KINDS = 11; // arcade roll bound (adds 9 muster, 10 drones)
 export const MUSTER_KIND = 9;
 export const DRONE_KIND = 10;
+export const XP_ORB_KIND: PickupKind = 11;
 
 // A short-lived escort drone orbiting its owner ship and auto-firing at the
 // nearest enemy in range. Purely offensive/cosmetic — it never collides; its
@@ -486,6 +488,7 @@ export interface Pickup extends Entity {
   readonly vy: number;
   readonly kind: PickupKind;
   readonly bob: number; // phase for the render bob/spin
+  readonly life?: number; // gens remaining for temporary pickups (e.g. XP orbs)
 }
 
 // Fixed field furniture (deterministic, so it lives outside the mutable World).
@@ -653,6 +656,7 @@ export interface World {
   readonly seed: Seed;
   readonly score: Readonly<Record<string, number>>; // points per team name
   readonly baseHp: Readonly<Record<string, number>>; // per-team base integrity
+  readonly centerPadHits?: number; // bullet hits banked toward the next XP orb
   readonly rally: RallyBeacon | null; // short-lived player command beacon
   readonly age: number; // generations elapsed; drives deterministic wander
   readonly winner: string | null; // team name once the match is decided (else null)

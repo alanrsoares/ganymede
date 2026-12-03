@@ -1,9 +1,16 @@
 import { angleTo, normalize } from "~/engine/physics";
+import { nextRange } from "~/engine/rng";
 import { spawnShrapnel } from "~/world/factory";
+import { hasArenaFurniture } from "~/world/field";
 import { deltaX, deltaY, within, wrapX, wrapY } from "~/world/math";
 import {
   BASE_RADIUS,
   BULLET_RADIUS,
+  CENTER_PAD_RADIUS,
+  CENTER_PAD_XP_CAP,
+  CENTER_PAD_XP_LIFE,
+  CENTER_PAD_XP_SHOTS,
+  CENTER_PAD_XP_SPEED,
   MISSILE_RADIUS,
   SCORE_KILL,
   shipRadius,
@@ -17,12 +24,15 @@ import {
   BURST_DETONATION,
   BURST_EXPLOSION,
   BURST_IMPACT,
+  BURST_SHIELD,
+  CENTER_PAD,
   type LightCycle,
   MAX_LEVEL,
   type Mutable,
   PORTALS,
   type Rgb,
   TEAM_BASES,
+  XP_ORB_KIND,
 } from "~/world/types";
 import { gridCrossPairs, type PairList, runCrossPairs } from "./broadphase";
 import {
@@ -357,6 +367,65 @@ const hopMunitionsThroughPortals = <
   }
 };
 
+const CENTER_PAD_GOLD: Rgb = [1.0, 0.78, 0.35];
+
+const liveXpOrbCount = (ctx: TickCtx, motion: MotionState): number => {
+  let count = 0;
+  for (const p of motion.bubbles) if (p.kind === XP_ORB_KIND) count++;
+  for (const p of ctx.spawnedPickups) if (p.kind === XP_ORB_KIND) count++;
+  return count;
+};
+
+const ejectCenterPadXpOrb = (ctx: TickCtx, motion: MotionState): void => {
+  if (liveXpOrbCount(ctx, motion) >= CENTER_PAD_XP_CAP) return;
+  const [angle, s1] = nextRange(ctx.seed, 0, Math.PI * 2);
+  const [bob, s2] = nextRange(s1, 0, Math.PI * 2);
+  ctx.seed = s2;
+  const dist = CENTER_PAD_RADIUS + 3;
+  ctx.spawnedPickups.push({
+    x: wrapX(CENTER_PAD.x + Math.cos(angle) * dist),
+    y: wrapY(CENTER_PAD.y + Math.sin(angle) * dist),
+    vx: Math.cos(angle) * CENTER_PAD_XP_SPEED,
+    vy: Math.sin(angle) * CENTER_PAD_XP_SPEED,
+    kind: XP_ORB_KIND,
+    bob,
+    life: CENTER_PAD_XP_LIFE,
+  });
+  ctx.burstAt.push({
+    x: Math.floor(CENTER_PAD.x),
+    y: Math.floor(CENTER_PAD.y),
+    kind: BURST_SHIELD,
+    rgb: CENTER_PAD_GOLD,
+  });
+};
+
+// Shooting the neutral center pad banks hits and ejects collectible XP orbs.
+const bulletsVsCenterPad = (
+  ctx: TickCtx,
+  motion: MotionState,
+  projectiles: ProjectileState,
+): void => {
+  if (!hasArenaFurniture(ctx.world)) return;
+  const rad = CENTER_PAD_RADIUS + BULLET_RADIUS;
+  for (const bt of motion.bullets) {
+    if (projectiles.removedBullets.has(bt.id)) continue;
+    if (!within(CENTER_PAD.x, CENTER_PAD.y, bt.x, bt.y, rad)) continue;
+    projectiles.removedBullets.add(bt.id);
+    ctx.burstAt.push({
+      x: Math.floor(bt.x),
+      y: Math.floor(bt.y),
+      kind: BURST_IMPACT,
+      rgb: CENTER_PAD_GOLD,
+      rot: bt.angle,
+    });
+    ctx.centerPadHits += 1;
+    if (ctx.centerPadHits >= CENTER_PAD_XP_SHOTS) {
+      ctx.centerPadHits = 0;
+      ejectCenterPadXpOrb(ctx, motion);
+    }
+  }
+};
+
 /** Bullet and missile hits against ships, rocks, and enemy bases. */
 export const resolveProjectiles = (
   ctx: TickCtx,
@@ -370,6 +439,7 @@ export const resolveProjectiles = (
   bulletsVsShips(ctx, motion, projectiles, bulletShipPairs(ctx, motion));
   bulletsVsRocks(ctx, motion, hazards, projectiles);
   bulletsVsBases(ctx, motion, projectiles);
+  bulletsVsCenterPad(ctx, motion, projectiles);
   missilesVsShips(ctx, motion, projectiles, missileShipPairs(ctx, motion));
   missilesVsBases(ctx, motion, projectiles);
 };

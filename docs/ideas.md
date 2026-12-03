@@ -15,7 +15,7 @@
   falloff damage per hop, chain reach scaling with level). Punishes tight
   enemy clusters, so it plays against the concave/flocking behaviour.
 
-- XP power-up orbs from the center pad: shooting the center pad (a "struck the
+- [done] XP power-up orbs from the center pad: shooting the center pad (a "struck the
   neutral depot" interaction) has a chance to eject collectible XP orbs — floating
   pickups that grant combat XP when a ship flies over them. Turns the contested
   center into an active XP fountain, rewarding aim + map control rather than pure

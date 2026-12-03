@@ -104,6 +104,13 @@ export const centerPadPhase = (age: number): CenterPadPhase =>
 // inside CENTER_PAD.r (the buff/finish trigger, 20) so bodies bounce off the
 // core while a ship can still hug the surrounding donut to heal and cash in.
 export const CENTER_PAD_RADIUS = 7;
+// Center-pad XP fountain: shooting the neutral dais banks hits; every
+// CENTER_PAD_XP_SHOTS hits ejects a collectible XP orb up to the live cap.
+export const CENTER_PAD_XP_SHOTS = 4;
+export const CENTER_PAD_XP_VALUE = 2;
+export const CENTER_PAD_XP_CAP = 6;
+export const CENTER_PAD_XP_LIFE = 240;
+export const CENTER_PAD_XP_SPEED = 0.55;
 // Combat XP: shattering an asteroid banks XP for the shooter; enough advances a
 // level (same promotion as a rank-up pickup). XP_TO_LEVEL is indexed by current
 // level-1 — the amount needed to reach the next level; L5 (ace) is capped.

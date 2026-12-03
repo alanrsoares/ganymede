@@ -21,6 +21,7 @@ import {
   PICKUP_KINDS,
   type Pickup,
   type World,
+  XP_ORB_KIND,
 } from "~/world/types";
 import type { BurstSpec, TickCtx } from "./context";
 import type { HazardState } from "./hazard-collisions";
@@ -177,18 +178,37 @@ const commitScenery = (
   );
   // A piloted run adds the muster kind (9) to the pool; autobattle keeps kinds
   // 0..8, so its pickup rolls — and the golden characterization — are unchanged.
+  // Temporary XP orbs ejected from the center pad live alongside the pool so
+  // they neither starve normal power-ups nor trigger refills when they expire.
   const pickupKinds = world.run ? ARCADE_PICKUP_KINDS : PICKUP_KINDS;
-  const [pickups, seed] = refillPool(
-    motion.bubbles.filter(
-      (p) => !interactions.takenPickups.has(p.id) && onField(p),
-    ),
+  const surviving = motion.bubbles.filter(
+    (p) => !interactions.takenPickups.has(p.id) && onField(p),
+  );
+  const poolPickups = surviving.filter((p) => p.kind !== XP_ORB_KIND);
+  const xpOrbs = surviving.filter((p) => p.kind === XP_ORB_KIND);
+  const [refilled, seed] = refillPool(
+    poolPickups,
     world.pickups.nextId,
     NUM_PICKUPS,
     sRocks,
     (sd, id) => rollPickup(sd, id, pickupKinds),
   );
+  let nextPickupId = refilled.nextId;
+  const spawnedOrbs: Pickup[] = ctx.spawnedPickups.map((p) => ({
+    ...p,
+    id: nextPickupId++,
+  }));
+  const pickups: EntityList<Pickup> = {
+    items: [...refilled.items, ...xpOrbs, ...spawnedOrbs],
+    nextId: nextPickupId,
+  };
   return [{ asteroids, pickups }, seed];
 };
+
+const commitRun = (world: World, kills: number): World["run"] =>
+  world.run && kills > 0
+    ? { ...world.run, kills: world.run.kills + kills }
+    : world.run;
 
 /** Commit entity pools, bursts, respawns, and match outcome after all phases. */
 export const finalizeTick = (
@@ -238,14 +258,12 @@ export const finalizeTick = (
     seed,
     score: ctx.score,
     baseHp: ctx.baseHp,
+    centerPadHits: ctx.centerPadHits,
     rally: decayRally(world, steps),
     age: nextAge,
     winner: decideWinner(world.winner, nextAge, ships.items, world.config),
     config: world.config,
-    run:
-      world.run && ctx.kills > 0
-        ? { ...world.run, kills: world.run.kills + ctx.kills }
-        : world.run,
+    run: commitRun(world, ctx.kills),
     // The stage was advanced before the tick ran (see world/scroll.ts), so this
     // carries that position forward rather than deriving a new one.
     scrollY: world.scrollY,
