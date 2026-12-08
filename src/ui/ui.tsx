@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import { AstryxRoot } from "~/astryx";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { HUD, HudButton, HudPanel, HudWell } from "~/ui/hud";
+import { createStatusVisibility } from "~/ui/hud-status";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { carriesMissiles } from "~/world/tuning";
@@ -84,6 +85,7 @@ export interface UiConfig {
 /** Reactive handles the render loop writes into. */
 export interface Ui {
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   score: Signal<Readonly<Record<string, number>>>;
   counts: Signal<Readonly<Record<string, number>>>; // living ships per team
   hpOn: Signal<boolean>;
@@ -147,23 +149,35 @@ const HudStatus = memo(function HudStatus({
   );
 });
 
-const Hud = ({
+export const Hud = ({
   title,
   status,
+  statusOn,
   arcadeLives,
   controlledShip,
 }: {
   title: Signal<string>;
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   arcadeLives: Signal<number | null>;
   controlledShip: Signal<LightCycle | null>;
-}) => (
-  <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 max-w-[430px] px-3 py-2 text-left [text-shadow:0_0_8px_#04070a]">
-    <HudTitle title={title} />
-    <HudStatus status={status} />
-    <LivesStrip lives={arcadeLives} ship={controlledShip} />
-  </HudPanel>
-);
+}) => {
+  const shown = useSignal(statusOn);
+  const lives = useSignal(arcadeLives);
+  // The optional telemetry must not take the arcade life stock with it.
+  if (!shown && lives == null) return null;
+  return (
+    <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 max-w-[430px] px-3 py-2 text-left [text-shadow:0_0_8px_#04070a]">
+      {shown && (
+        <>
+          <HudTitle title={title} />
+          <HudStatus status={status} />
+        </>
+      )}
+      <LivesStrip lives={arcadeLives} ship={controlledShip} />
+    </HudPanel>
+  );
+};
 
 const GRID = "grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5";
 
@@ -902,6 +916,7 @@ const ChromeGate = memo(function ChromeGate({
 const View = ({
   cfg,
   status,
+  statusOn,
   score,
   error,
   hpOn,
@@ -918,6 +933,7 @@ const View = ({
 }: {
   cfg: UiConfig;
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   score: Signal<Readonly<Record<string, number>>>;
   error: Signal<string>;
   hpOn: Signal<boolean>;
@@ -939,6 +955,7 @@ const View = ({
         <Hud
           title={hudTitle}
           status={status}
+          statusOn={statusOn}
           arcadeLives={arcadeLives}
           controlledShip={controlledShip}
         />
@@ -972,6 +989,7 @@ const View = ({
 // it says it is: create the signals, render the tree, hand back the ports.
 const createUiSignals = (cfg: UiConfig) => ({
   status: signal(""),
+  statusOn: createStatusVisibility(),
   score: signal<Readonly<Record<string, number>>>({}),
   error: signal(""),
   hpOn: signal(true),
