@@ -370,7 +370,6 @@ const main = async () => {
   const quality = createQualityStore(guessTier(detectCaps()));
   const governor = createGovernor();
   quality.subscribe(() => governor.settle());
-  mountSettings({ audio, quality, frameMs: () => governor.frameMs() });
   // Placeholder attract world on the default grid; rebuilt on the real grid
   // once GPU init settles the client layout (below).
   const sim: Sim = {
@@ -388,6 +387,12 @@ const main = async () => {
     },
   });
   ui.setChromeHidden(true); // keep the welcome splash clean; revealed on launch
+  mountSettings({
+    audio,
+    quality,
+    frameMs: () => governor.frameMs(),
+    statusOn: ui.statusOn,
+  });
 
   try {
     const renderer = await initGpu(canvas, ui, quality);
