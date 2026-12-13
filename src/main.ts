@@ -30,9 +30,10 @@ import {
   updateHud,
   updateScreenShake,
 } from "~/runtime/frame";
+import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
-import { mountAugmentOffer } from "~/ui/augmentOffer";
+import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { mountMobileControls } from "~/ui/mobileControls";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
 import { mountSettings } from "~/ui/settings";
@@ -278,6 +279,78 @@ const wireFreeze = (
   };
 };
 
+const wireGamepad = (
+  flow: PreGameFlow,
+  dispatch: (msg: Msg) => void,
+  sim: Sim,
+  ui: Ui,
+  isPaused: () => boolean,
+) =>
+  createGamepadPoller({
+    dispatch,
+    getWorld: () => sim.world,
+    isMenuOpen: chromeGate(flow.setup, flow.lobby, flow.welcomeRef, sim),
+    isPaused,
+    pause: flow.pause,
+    codex: flow.codex,
+    onToggleDirect: () => {
+      ui.directOn.val = !ui.directOn.val;
+    },
+  });
+
+interface LiveCtx {
+  sim: Sim;
+  dispatch: (msg: Msg) => void;
+  advanceSim: (dt: number) => number;
+  loopState: ReturnType<typeof initLoopState>;
+  ui: Ui;
+  flow: PreGameFlow;
+  quality: QualityStore;
+  governor: Governor;
+}
+
+const stepLive = (c: LiveCtx, dt: number, now: number) => {
+  adaptQuality(c.quality, c.governor, dt);
+  syncControlModel(c.dispatch, c.sim.world, c.ui.directOn.val);
+  stepDeploy(c.dispatch, dt, c.loopState);
+  const reinforceRate =
+    c.loopState.deployRemaining > 0 ? 0 : c.sim.reinforceRate;
+  stepSimulation(c.advanceSim, c.dispatch, dt, now, reinforceRate, c.loopState);
+  if (c.sim.world.run)
+    handleArcadeEnd(c.sim.world, c.ui, c.loopState, c.flow.lobby);
+  else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
+};
+
+const presentFrame = (
+  c: LiveCtx,
+  renderer: Renderer,
+  overlay: Overlay,
+  audio: Audio,
+  augmentOffer: AugmentOffer,
+  gamepad: { rumble: (s: number, w: number, ms: number) => void },
+  now: number,
+) => {
+  const gfx = c.quality.settings();
+  buildAndRender(
+    overlay,
+    renderer,
+    canvas,
+    c.sim.world,
+    now,
+    c.ui.hpOn.val,
+    c.flow.welcomeRef.current.camera,
+    gfx.detail,
+  );
+  updateScreenShake(canvas, c.sim.world, now, c.loopState, gfx.shake, () =>
+    gamepad.rumble(0.35 * gfx.shake, 0.2 * gfx.shake, 90),
+  );
+  updateHud(c.ui, c.sim.world);
+  handleFlipBanner(c.sim.world, c.ui, c.loopState);
+  augmentOffer.sync(c.sim.world.run?.offer ?? null);
+  audio.setScene(sceneFor(c.sim.world, c.flow.inMatch()));
+  audio.frame(c.sim.world, now);
+};
+
 const startRuntime = (
   renderer: Renderer,
   overlay: Overlay,
@@ -308,53 +381,25 @@ const startRuntime = (
     quality,
     governor,
   );
-  const { setup, lobby, welcomeRef } = flow;
-  // The wave-clear augment offer (arcade): its dialog is fed the live offer each
-  // frame, and while an offer is pending the sim freezes so the choice is calm.
   const { augmentOffer, isPaused } = wireFreeze(flow, dispatch, ui, sim);
-
+  const gamepad = wireGamepad(flow, dispatch, sim, ui, isPaused);
+  const live: LiveCtx = {
+    sim,
+    dispatch,
+    advanceSim,
+    loopState,
+    ui,
+    flow,
+    quality,
+    governor,
+  };
   const syncCanvasSize = createResizeSync(renderer, canvas);
   const loop = createLoop((dt, now) => {
     syncCanvasSize();
-    // The codex/guide panel — and the mobile pause button — freeze the sim:
-    // while paused we still render the frozen world (and skip accumulating dt,
-    // so resume doesn't fast-forward).
-    if (!isPaused()) {
-      // Adapt only while a live scene is actually being drawn: a dialog over a
-      // frozen world has frame times that say nothing about the tier.
-      adaptQuality(quality, governor, dt);
-      syncControlModel(dispatch, sim.world, ui.directOn.val);
-      stepDeploy(dispatch, dt, loopState);
-      // Suppress trickle reinforcement until the launch fleet finishes mustering.
-      const reinforceRate =
-        loopState.deployRemaining > 0 ? 0 : sim.reinforceRate;
-      stepSimulation(advanceSim, dispatch, dt, now, reinforceRate, loopState);
-      // Any piloted run ends the same way — lives out, back to the lobby.
-      if (sim.world.run) {
-        handleArcadeEnd(sim.world, ui, loopState, lobby);
-      } else {
-        handleMatchEnd(sim.world, ui, loopState, setup);
-      }
-    }
-    const gfx = quality.settings();
-    buildAndRender(
-      overlay,
-      renderer,
-      canvas,
-      sim.world,
-      now,
-      ui.hpOn.val,
-      welcomeRef.current.camera,
-      gfx.detail,
-    );
-    updateScreenShake(canvas, sim.world, now, loopState, gfx.shake);
-    updateHud(ui, sim.world);
-    handleFlipBanner(sim.world, ui, loopState);
-    // Surface (or dismiss) the arcade augment offer from live sim state.
-    augmentOffer.sync(sim.world.run?.offer ?? null);
-    // setScene is idempotent, so calling it each frame is fine.
-    audio.setScene(sceneFor(sim.world, flow.inMatch()));
-    audio.frame(sim.world, now);
+    // Poll gamepad every frame (even while paused) so Start can resume.
+    gamepad.poll();
+    if (!isPaused()) stepLive(live, dt, now);
+    presentFrame(live, renderer, overlay, audio, augmentOffer, gamepad, now);
   });
   loop.start();
 };

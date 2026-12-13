@@ -67,11 +67,19 @@ const shipCruise = (s: LightCycle, empty: boolean): number =>
     ? FUEL_DRIFT_SPEED
     : cruiseFor(s.archetype, s.level) * (s.boostTime > 0 ? BOOST_MULT : 1);
 
-// The stick as a unit vector (zero when centred). Normalised, so a diagonal is
-// not a free speed bonus in either control model.
+const clampAnalog = (sx: number, sy: number): [number, number] => {
+  const len = Math.hypot(sx, sy);
+  return len > 1 ? [sx / len, sy / len] : [sx, sy];
+};
+
+// The stick vector in the unit disk (zero when centred). An analog stick
+// (`sx`, `sy`) takes precedence and keeps its sub-unit magnitude for fine
+// micro-dodging/partial thrust; boolean keys normalise to unit length so a
+// diagonal is not a free speed bonus in either control model.
 const manualInput = (keys: World["controlKeys"]): [number, number] => {
-  const ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  if (keys.sx || keys.sy) return clampAnalog(keys.sx ?? 0, keys.sy ?? 0);
+  const ix = Number(keys.right) - Number(keys.left);
+  const iy = Number(keys.down) - Number(keys.up);
   if (ix === 0 && iy === 0) return [0, 0];
   const len = Math.hypot(ix, iy);
   return [ix / len, iy / len];
@@ -184,14 +192,19 @@ const directVelocity = (
   const still = ix === 0 && iy === 0;
   // While flying a scroll corridor (outside an all-range flip fight), keep the
   // hull pointed up-stage so strafing/dodging never spins the nose away from
-  // incoming formations.
+  // incoming formations. Heading stays unit-length even at partial analog tilt.
   const corridor =
     world.config.format === "scroll" && world.flip?.phase !== "fight";
+  const [hx, hy] = corridor
+    ? [0, -1]
+    : still
+      ? [s.dx, s.dy]
+      : normalize([ix, iy], [s.dx, s.dy]);
   return {
     vx: ix * cruise,
     vy: iy * cruise + drift,
-    hx: corridor ? 0 : still ? s.dx : ix,
-    hy: corridor ? -1 : still ? s.dy : iy,
+    hx,
+    hy,
   };
 };
 

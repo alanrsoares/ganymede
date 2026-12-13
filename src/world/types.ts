@@ -695,6 +695,11 @@ export interface World {
     readonly left: boolean;
     readonly right: boolean;
     readonly space: boolean;
+    // Optional continuous stick vector in [-1, 1] (clamped to unit disk in
+    // motion.ts). When non-zero, overrides the 4 boolean directions so analog
+    // gamepads get 360° heading and proportional speed/thrust.
+    readonly sx?: number;
+    readonly sy?: number;
   };
 }
 
@@ -713,6 +718,8 @@ export type Msg =
       readonly left: boolean;
       readonly right: boolean;
       readonly space: boolean;
+      readonly sx?: number;
+      readonly sy?: number;
     }
   | { readonly kind: "controlModel"; readonly model: ControlModel }
   | { readonly kind: "action"; readonly actionId: number }
