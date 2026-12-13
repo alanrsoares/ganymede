@@ -6,19 +6,51 @@
 import { Divider } from "@astryxdesign/core/Divider";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Section } from "@astryxdesign/core/Section";
-import { VStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { useState } from "react";
 import type { Audio } from "~/runtime/audio";
 import { mountReactDialog } from "./dialog";
 import type { GraphicsPanelProps } from "./graphics";
 import { GraphicsSettings } from "./graphics";
 import { AudioSettings } from "./mixer";
+import { type Signal, useSignal } from "./signal";
 
 export interface SettingsPanelProps extends GraphicsPanelProps {
   audio: Audio;
+  statusOn: Signal<boolean>;
 }
 
-const SettingsPanel = ({ audio, quality, frameMs }: SettingsPanelProps) => {
+export const HudStatusToggle = ({
+  statusOn,
+}: {
+  statusOn: Signal<boolean>;
+}) => {
+  const shown = useSignal(statusOn);
+  return (
+    <HStack justify="between" vAlign="center">
+      <Text size="xsm" weight="semibold">
+        Status readout
+      </Text>
+      <ToggleButton
+        label={shown ? "Shown" : "Hidden"}
+        isPressed={shown}
+        onPressedChange={(next) => {
+          statusOn.val = next;
+        }}
+        size="sm"
+      />
+    </HStack>
+  );
+};
+
+const SettingsPanel = ({
+  audio,
+  quality,
+  frameMs,
+  statusOn,
+}: SettingsPanelProps) => {
   const [open, setOpen] = useState(false);
   return (
     <div className="hud-settings fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2">
@@ -28,6 +60,8 @@ const SettingsPanel = ({ audio, quality, frameMs }: SettingsPanelProps) => {
             <AudioSettings audio={audio} />
             <Divider label="Graphics" />
             <GraphicsSettings quality={quality} frameMs={frameMs} />
+            <Divider label="HUD" />
+            <HudStatusToggle statusOn={statusOn} />
           </VStack>
         </Section>
       )}

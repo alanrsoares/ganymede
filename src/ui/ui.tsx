@@ -18,7 +18,13 @@ import {
 import { createRoot } from "react-dom/client";
 import { AstryxRoot } from "~/astryx";
 import { hullSilhouettePath } from "~/hull/silhouette";
-import { HUD, HudButton, HudPanel, HudWell } from "~/ui/hud";
+import {
+  createStatusVisibility,
+  HUD,
+  HudButton,
+  HudPanel,
+  HudWell,
+} from "~/ui/hud";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { carriesMissiles } from "~/world/tuning";
@@ -43,9 +49,11 @@ const ShipIcon = ({ color, hull }: { color: string; hull: string }) => (
 const LivesStrip = memo(function LivesStrip({
   lives,
   ship,
+  compact = false,
 }: {
   lives: Signal<number | null>;
   ship: Signal<LightCycle | null>;
+  compact?: boolean;
 }) {
   const livesVal = useSignal(lives);
   const shipVal = useSignal(ship);
@@ -54,7 +62,7 @@ const LivesStrip = memo(function LivesStrip({
   const hull = shipVal ? hullSilhouettePath(shipVal.archetype) : FALLBACK_HULL;
   return (
     <div
-      className={`mt-1.5 items-center gap-1 ${livesVal == null ? "hidden" : "flex"}`}
+      className={`${compact ? "" : "mt-1.5 "}items-center gap-1 ${livesVal == null || n <= 0 ? "hidden" : "flex"}`}
     >
       <div className="flex items-center gap-1">
         {Array.from({ length: Math.min(n, MAX_LIFE_ICONS) }, (_, i) => (
@@ -84,6 +92,7 @@ export interface UiConfig {
 /** Reactive handles the render loop writes into. */
 export interface Ui {
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   score: Signal<Readonly<Record<string, number>>>;
   counts: Signal<Readonly<Record<string, number>>>; // living ships per team
   hpOn: Signal<boolean>;
@@ -147,23 +156,50 @@ const HudStatus = memo(function HudStatus({
   );
 });
 
-const Hud = ({
+export const Hud = ({
   title,
   status,
+  statusOn,
   arcadeLives,
   controlledShip,
 }: {
   title: Signal<string>;
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   arcadeLives: Signal<number | null>;
   controlledShip: Signal<LightCycle | null>;
-}) => (
-  <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 max-w-[430px] px-3 py-2 text-left [text-shadow:0_0_8px_#04070a]">
-    <HudTitle title={title} />
-    <HudStatus status={status} />
-    <LivesStrip lives={arcadeLives} ship={controlledShip} />
-  </HudPanel>
-);
+}) => {
+  const shown = useSignal(statusOn);
+  const lives = useSignal(arcadeLives);
+  const hasLives = lives != null && lives > 0;
+  if (!shown && !hasLives) return null;
+  if (!shown) {
+    return (
+      <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 px-2.5 py-1.5 [text-shadow:0_0_8px_#04070a]">
+        <LivesStrip lives={arcadeLives} ship={controlledShip} compact />
+      </HudPanel>
+    );
+  }
+  return (
+    <HudPanel className="hud-status pointer-events-none absolute right-4 top-3 max-w-[430px] px-3 py-2 text-left [text-shadow:0_0_8px_#04070a]">
+      <div className="flex items-center justify-between gap-2">
+        <HudTitle title={title} />
+        <HudButton
+          aria-label="Hide status readout"
+          title="Hide status readout"
+          className="pointer-events-auto px-1.5 py-0.5 text-[10px] leading-none"
+          onClick={() => {
+            statusOn.val = false;
+          }}
+        >
+          ×
+        </HudButton>
+      </div>
+      <HudStatus status={status} />
+      <LivesStrip lives={arcadeLives} ship={controlledShip} />
+    </HudPanel>
+  );
+};
 
 const GRID = "grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5";
 
@@ -902,6 +938,7 @@ const ChromeGate = memo(function ChromeGate({
 const View = ({
   cfg,
   status,
+  statusOn,
   score,
   error,
   hpOn,
@@ -918,6 +955,7 @@ const View = ({
 }: {
   cfg: UiConfig;
   status: Signal<string>;
+  statusOn: Signal<boolean>;
   score: Signal<Readonly<Record<string, number>>>;
   error: Signal<string>;
   hpOn: Signal<boolean>;
@@ -939,6 +977,7 @@ const View = ({
         <Hud
           title={hudTitle}
           status={status}
+          statusOn={statusOn}
           arcadeLives={arcadeLives}
           controlledShip={controlledShip}
         />
@@ -972,6 +1011,7 @@ const View = ({
 // it says it is: create the signals, render the tree, hand back the ports.
 const createUiSignals = (cfg: UiConfig) => ({
   status: signal(""),
+  statusOn: createStatusVisibility(),
   score: signal<Readonly<Record<string, number>>>({}),
   error: signal(""),
   hpOn: signal(true),
