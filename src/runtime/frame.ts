@@ -231,15 +231,20 @@ export const updateScreenShake = (
   state: LoopState,
   /** Graphics-tier shake multiplier; 0 under prefers-reduced-motion. */
   scale = 1,
+  /** Optional haptic hook fired when a fresh explosion punches the screen. */
+  onBoom?: () => void,
 ) => {
   if (world.age < state.prevAge) state.lastBoomId = 0;
   state.prevAge = world.age;
+  let boomed = false;
   for (const b of world.bursts.items) {
     if (b.kind === BURST_EXPLOSION && b.id > state.lastBoomId) {
       state.lastBoomId = b.id;
       state.shake = Math.min(7, state.shake + 2.2);
+      boomed = true;
     }
   }
+  if (boomed && scale > 0) onBoom?.();
   state.shake *= 0.86;
   // The decay still runs at full strength so the scale is a pure presentation
   // knob — turning it back up mid-explosion doesn't resurrect an old punch.

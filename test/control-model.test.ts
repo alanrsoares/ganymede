@@ -158,3 +158,35 @@ test("the model only touches the pilot", () => {
   expect(enemies.length).toBeGreaterThan(0);
   for (const e of enemies) expect(Math.hypot(e.vx, e.vy)).toBeGreaterThan(0);
 });
+
+test("analog stick scales speed proportionally under direct control", () => {
+  const full = pilot(
+    tick(press(direct(pilotWorld("scroll")), { sx: 1, sy: 0 }), 1, 16),
+  );
+  const half = pilot(
+    tick(press(direct(pilotWorld("scroll")), { sx: 0.5, sy: 0 }), 1, 16),
+  );
+  expect(half.vx).toBeCloseTo(full.vx * 0.5, 5);
+});
+
+test("analog stick keeps heading unit-length at partial deflection", () => {
+  const s = pilot(
+    tick(press(direct(pilotWorld("arcade")), { sx: 0.3, sy: 0.4 }), 1, 16),
+  );
+  expect(Math.hypot(s.dx, s.dy)).toBeCloseTo(1, 5);
+  expect(s.dx).toBeCloseTo(0.6, 5);
+  expect(s.dy).toBeCloseTo(0.8, 5);
+});
+
+test("analog stick clamps vectors outside the unit disk", () => {
+  const clamped = pilot(
+    tick(press(direct(pilotWorld("scroll")), { sx: 1, sy: 1 }), 1, 16),
+  );
+  const full = pilot(
+    tick(press(direct(pilotWorld("scroll")), { sx: 1, sy: 0 }), 1, 16),
+  );
+  expect(Math.hypot(clamped.vx, clamped.vy + SCROLL_RATE)).toBeCloseTo(
+    Math.abs(full.vx),
+    5,
+  );
+});

@@ -503,6 +503,23 @@ const skipIntermission = (world: World): World => {
     : { ...world, run: { ...run, waves: { ...waves, phase: "fight" } } };
 };
 
+const setControlKeys = (
+  world: World,
+  msg: Extract<Msg, { kind: "controlKeys" }>,
+): World => ({
+  ...world,
+  controlKeys: {
+    up: msg.up,
+    down: msg.down,
+    left: msg.left,
+    right: msg.right,
+    space: msg.space,
+    ...(msg.sx !== undefined || msg.sy !== undefined
+      ? { sx: msg.sx ?? 0, sy: msg.sy ?? 0 }
+      : {}),
+  },
+});
+
 export function update(msg: Msg, world: World): World {
   if (frozenByOffer(msg, world)) return world;
   // Rotate the field furniture ring to this world's age before any handler
@@ -544,16 +561,7 @@ export function update(msg: Msg, world: World): World {
     case "cycleTarget":
       return { ...world, lockedTargetId: cycleLock(world, msg.dir) };
     case "controlKeys":
-      return {
-        ...world,
-        controlKeys: {
-          up: msg.up,
-          down: msg.down,
-          left: msg.left,
-          right: msg.right,
-          space: msg.space,
-        },
-      };
+      return setControlKeys(world, msg);
     case "controlModel":
       return { ...world, controlModel: msg.model };
     case "action":
