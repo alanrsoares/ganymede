@@ -16,6 +16,8 @@ import {
   mountReactDialog,
 } from "./dialog";
 import { GraphicsSettings } from "./graphics";
+import { HudStatusToggle } from "./settings";
+import type { Signal } from "./signal";
 
 export interface PauseMenu {
   open: () => void;
@@ -33,6 +35,8 @@ export interface PauseMenuOpts {
   quality: QualityStore;
   /** Smoothed frame time from the governor, for the readout. */
   frameMs: () => number;
+  /** Persistent visibility signal for the top-right HUD status readout. */
+  statusOn: Signal<boolean>;
 }
 
 const PauseView = ({
@@ -41,6 +45,7 @@ const PauseView = ({
   onQuit,
   quality,
   frameMs,
+  statusOn,
 }: {
   store: DialogStore;
 } & PauseMenuOpts) => {
@@ -80,6 +85,8 @@ const PauseView = ({
         />
         <Divider label="Graphics" />
         <GraphicsSettings quality={quality} frameMs={frameMs} />
+        <Divider label="HUD" />
+        <HudStatusToggle statusOn={statusOn} />
       </VStack>
     </DialogShell>
   );

@@ -197,14 +197,9 @@ const wirePreGame = (
     welcomeRef.up = true;
     wireBegun(welcomeRef.current);
   };
-  const setup = mountSetup(remember(startMatch), {
-    startHidden: true,
-    onClose: onDialogClose,
-  });
-  const lobby = mountArcadeLobby(remember(startArcadeMatch), {
-    startHidden: true,
-    onClose: onDialogClose,
-  });
+  const dialogOpts = { startHidden: true, onClose: onDialogClose };
+  const setup = mountSetup(remember(startMatch), dialogOpts);
+  const lobby = mountArcadeLobby(remember(startArcadeMatch), dialogOpts);
   // ESC pause menu; Restart replays the last launch, quitting to title reuses
   // the dialog-close flow (back to the welcome splash).
   const pause = mountPauseMenu({
@@ -212,6 +207,7 @@ const wirePreGame = (
     onQuit: onDialogClose,
     quality,
     frameMs: () => governor.frameMs(),
+    statusOn: ui.statusOn,
   });
   const codex = wireInput(
     canvas,
@@ -370,7 +366,6 @@ const main = async () => {
   const quality = createQualityStore(guessTier(detectCaps()));
   const governor = createGovernor();
   quality.subscribe(() => governor.settle());
-  mountSettings({ audio, quality, frameMs: () => governor.frameMs() });
   // Placeholder attract world on the default grid; rebuilt on the real grid
   // once GPU init settles the client layout (below).
   const sim: Sim = {
@@ -388,6 +383,12 @@ const main = async () => {
     },
   });
   ui.setChromeHidden(true); // keep the welcome splash clean; revealed on launch
+  mountSettings({
+    audio,
+    quality,
+    frameMs: () => governor.frameMs(),
+    statusOn: ui.statusOn,
+  });
 
   try {
     const renderer = await initGpu(canvas, ui, quality);

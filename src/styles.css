@@ -196,6 +196,14 @@ body {
     translate: none;
     top: calc(env(safe-area-inset-top) + 5.75rem);
   }
+  /* When the status readout is hidden, slide the scoreboard up to reclaim the
+     top-right corner (leaving room for the compact lives strip while piloting). */
+  body[data-status-hidden="1"] .hud-score {
+    top: max(0.5rem, env(safe-area-inset-top));
+  }
+  body[data-piloting="1"][data-status-hidden="1"] .hud-score {
+    top: calc(env(safe-area-inset-top) + 2.5rem);
+  }
   /* Bottom clusters clear the home-indicator. */
   .hud-controls {
     bottom: max(1rem, env(safe-area-inset-bottom));
