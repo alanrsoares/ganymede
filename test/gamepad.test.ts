@@ -42,6 +42,7 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
   const s = {
     pad: initialPad,
     paused: false,
+    mobilePaused: false,
     menuOpen: false,
     codexOpen: false,
     controlledShipId: 1 as number | null,
@@ -71,6 +72,7 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
     getWorld: () =>
       ({ controlledShipId: s.controlledShipId, run: null }) as unknown as World,
     isMenuOpen: () => s.menuOpen,
+    isPaused: () => s.paused || s.mobilePaused,
     pause,
     codex,
     onToggleDirect: () => {
@@ -283,4 +285,51 @@ test("rumble forwards clamped dual-rumble params to vibrationActuator", () => {
       },
     },
   ]);
+});
+
+test("switching controlled ship re-emits held drive, but neutral pad stays silent", () => {
+  const h = makeHarness();
+  h.state.pad = makePad({ axes: [1, 0], buttons: { [BTN.RT]: 1 } });
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(1);
+
+  // Switch to ship 2 while still holding stick + RT → must re-apply drive.
+  h.state.controlledShipId = 2;
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(2);
+  expect(h.msgs[1]).toMatchObject({
+    kind: "controlKeys",
+    sx: 1,
+    sy: 0,
+    space: true,
+  });
+
+  // Release pad, then switch to ship 3 while idle → must not clobber keyboard.
+  h.state.pad = makePad();
+  h.poller.poll();
+  const countBeforeSwitch = h.msgs.length;
+  h.state.controlledShipId = 3;
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(countBeforeSwitch);
+});
+
+test("external pause (e.g. mobile pause) clears drive and blocks pilot actions", () => {
+  const h = makeHarness();
+  h.state.pad = makePad({ axes: [0, -1], buttons: { [BTN.A]: true } });
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(1);
+
+  h.state.mobilePaused = true;
+  h.state.pad = makePad({
+    axes: [0, -1],
+    buttons: { [BTN.A]: true, [BTN.B]: true },
+  });
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(2);
+  expect(h.msgs[1]).toMatchObject({
+    kind: "controlKeys",
+    sx: 0,
+    sy: 0,
+    space: false,
+  });
 });

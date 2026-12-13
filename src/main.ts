@@ -284,11 +284,13 @@ const wireGamepad = (
   dispatch: (msg: Msg) => void,
   sim: Sim,
   ui: Ui,
+  isPaused: () => boolean,
 ) =>
   createGamepadPoller({
     dispatch,
     getWorld: () => sim.world,
     isMenuOpen: chromeGate(flow.setup, flow.lobby, flow.welcomeRef, sim),
+    isPaused,
     pause: flow.pause,
     codex: flow.codex,
     onToggleDirect: () => {
@@ -380,7 +382,7 @@ const startRuntime = (
     governor,
   );
   const { augmentOffer, isPaused } = wireFreeze(flow, dispatch, ui, sim);
-  const gamepad = wireGamepad(flow, dispatch, sim, ui);
+  const gamepad = wireGamepad(flow, dispatch, sim, ui, isPaused);
   const live: LiveCtx = {
     sim,
     dispatch,

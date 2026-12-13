@@ -61,6 +61,8 @@ export interface GamepadOpts {
   dispatch: (msg: Msg) => void;
   getWorld: () => World;
   isMenuOpen: () => boolean;
+  /** Full runtime freeze predicate (desktop pause, mobile pause, codex, offer). */
+  isPaused?: () => boolean;
   pause: PauseMenu;
   codex: Codex;
   onToggleDirect: () => void;
@@ -157,6 +159,7 @@ interface DriveState {
 interface PollerState {
   activeIndex: number | null;
   prevDrive: DriveState;
+  prevShipId: number | null;
   prevButtons: boolean[];
 }
 
@@ -245,7 +248,30 @@ const isInputBlocked = (opts: GamepadOpts, world: World): boolean =>
   opts.pause.isOpen() ||
   opts.codex.isOpen() ||
   opts.isMenuOpen() ||
+  (opts.isPaused?.() ?? false) ||
   world.run?.offer != null;
+
+const pollPilot = (
+  pad: GamepadLike,
+  state: PollerState,
+  opts: GamepadOpts,
+  shipId: number,
+) => {
+  // Switching ships resets world.controlKeys in the sim; invalidate the
+  // cached drive so any still-held stick/fire applies to the new hull
+  // (while an idle neutral pad still matches ZERO_DRIVE and stays silent).
+  if (shipId !== state.prevShipId) {
+    state.prevShipId = shipId;
+    state.prevDrive = { ...ZERO_DRIVE };
+  }
+  const [sx, sy] = readStick(pad);
+  const ltHeld = isPressed(pad.buttons, BTN.LT);
+  const space =
+    isPressed(pad.buttons, BTN.RT) ||
+    (!ltHeld && isPressed(pad.buttons, BTN.A));
+  emitDrive(state, { sx, sy, space }, opts.dispatch);
+  dispatchPilotButtons(pad.buttons, state.prevButtons, ltHeld, opts.dispatch);
+};
 
 const pollPad = (pad: GamepadLike, state: PollerState, opts: GamepadOpts) => {
   const { buttons } = pad;
@@ -259,14 +285,10 @@ const pollPad = (pad: GamepadLike, state: PollerState, opts: GamepadOpts) => {
   } else {
     if (isRising(buttons, prev, BTN.SELECT)) opts.onToggleDirect();
     if (world.controlledShipId === null) {
+      state.prevShipId = null;
       clearDrive(state, opts.dispatch);
     } else {
-      const [sx, sy] = readStick(pad);
-      const ltHeld = isPressed(buttons, BTN.LT);
-      const space =
-        isPressed(buttons, BTN.RT) || (!ltHeld && isPressed(buttons, BTN.A));
-      emitDrive(state, { sx, sy, space }, opts.dispatch);
-      dispatchPilotButtons(buttons, prev, ltHeld, opts.dispatch);
+      pollPilot(pad, state, opts, world.controlledShipId);
     }
   }
   state.prevButtons = buttons.map((_, i) => isPressed(buttons, i));
@@ -301,6 +323,7 @@ export const createGamepadPoller = (opts: GamepadOpts): GamepadPoller => {
   const state: PollerState = {
     activeIndex: null,
     prevDrive: { ...ZERO_DRIVE },
+    prevShipId: null,
     prevButtons: [],
   };
 
