@@ -14,7 +14,8 @@ import {
   initArcadeWorld,
   type LightCycle,
   type MatchConfig,
-  STAGE_ONE,
+  STAGES,
+  type StageScript,
   setGridBounds,
   syncField,
   update,
@@ -43,6 +44,7 @@ const DIFF_LIVES: Record<ArcadeDifficulty, number> = {
 const stageConfig = (
   difficulty: ArcadeDifficulty,
   hull: Archetype,
+  stage: StageScript,
 ): MatchConfig => ({
   ...DEFAULT_CONFIG,
   format: "scroll",
@@ -55,7 +57,7 @@ const stageConfig = (
     victory: { kind: "none" },
     defeat: { kind: "lives", count: DIFF_LIVES[difficulty] },
     enemyTeams: ["orange"],
-    stage: STAGE_ONE,
+    stage,
   },
 });
 
@@ -251,9 +253,10 @@ const runBot = (
   bot: BotKind,
   difficulty: ArcadeDifficulty,
   hull: Archetype,
+  stage: StageScript,
 ): RunMetrics => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
-  let w = initArcadeWorld(7 as Seed, stageConfig(difficulty, hull));
+  let w = initArcadeWorld(7 as Seed, stageConfig(difficulty, hull, stage));
   syncField(w);
   const t = makeTracker(w.run?.lives ?? 3);
   let gens = 0;
@@ -305,26 +308,33 @@ const flagsFor = (m: RunMetrics): string[] => {
 
 const difficulty = parseArg("--difficulty=", "normal") as ArcadeDifficulty;
 const hull = parseArg("--hull=", "fighter") as Archetype;
-const t0 = performance.now();
-const results = (["center-hold", "casual", "skilled"] as const).map((b) =>
-  runBot(b, difficulty, hull),
-);
-const elapsedMs = Math.round(performance.now() - t0);
+const stageArg = parseArg("--stage=", "all");
+const selectedStages =
+  stageArg === "all"
+    ? STAGES
+    : [STAGES[Math.max(0, Number.parseInt(stageArg, 10) - 1)] ?? STAGES[0]];
 
-console.log(
-  `STAGE_ONE (${STAGE_ONE.name}) | diff=${difficulty} | hull=${hull} | sim=${elapsedMs}ms`,
-);
-console.log("-".repeat(78));
-for (const m of results) {
-  const d = m.deathsByAct;
-  const boss = m.bossPhaseSecs.length
-    ? m.bossPhaseSecs.map((s, i) => `P${i + 1}:${s}s`).join(" ")
-    : "none";
-  const flags = flagsFor(m);
-  console.log(
-    `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks}`,
+for (const stage of selectedStages) {
+  const t0 = performance.now();
+  const results = (["center-hold", "casual", "skilled"] as const).map((b) =>
+    runBot(b, difficulty, hull, stage),
   );
+  const elapsedMs = Math.round(performance.now() - t0);
   console.log(
-    `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+    `STAGE (${stage.name}) | diff=${difficulty} | hull=${hull} | sim=${elapsedMs}ms`,
   );
+  console.log("-".repeat(78));
+  for (const m of results) {
+    const d = m.deathsByAct;
+    const boss = m.bossPhaseSecs.length
+      ? m.bossPhaseSecs.map((s, i) => `P${i + 1}:${s}s`).join(" ")
+      : "none";
+    const flags = flagsFor(m);
+    console.log(
+      `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks}`,
+    );
+    console.log(
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+    );
+  }
 }

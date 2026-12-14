@@ -18,6 +18,7 @@ import {
   type Msg,
   type RunState,
   setOrbitPhase,
+  stageRank,
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
@@ -145,9 +146,32 @@ export const handleMatchEnd = (
   }
 };
 
-// Arcade run end: the pilot burned their last life. Show a game-over line once,
-// then reopen the lobby to pick a hull and try again. Mirrors handleMatchEnd's
-// latch so it fires exactly once per run.
+const arcadeEndBanner = (
+  world: World,
+  a: RunState,
+  result: ReturnType<typeof runScore>,
+  rank: number | null,
+): string => {
+  const cleared =
+    world.config.format === "scroll" &&
+    world.winner === world.config.run?.playerTeam;
+  if (cleared) {
+    const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
+    const chain = a.maxChain ?? 0;
+    return (
+      `STAGE CLEAR · RANK ${stageRank(world)} · ${pts} pts` +
+      (chain > 0 ? ` · max chain ${chain}` : "")
+    );
+  }
+  return (
+    `GAME OVER${a.waves ? ` · wave ${a.waves.wave}` : ""} · ${a.kills} kills` +
+    (result ? ` · ${result.entry.score} pts` : "") +
+    (rank === 0 ? " · NEW BEST" : "")
+  );
+};
+
+// Arcade run end: the pilot burned their last life or cleared the stage. Show
+// the end banner once, then reopen the lobby. Mirrors handleMatchEnd's latch.
 export const handleArcadeEnd = (
   world: World,
   ui: Ui,
@@ -161,10 +185,7 @@ export const handleArcadeEnd = (
     // the lobby that reopens below reads the same table.
     const result = runScore(world);
     const rank = result ? recordScore(result.difficulty, result.entry) : null;
-    ui.banner.val =
-      `GAME OVER${a.waves ? ` · wave ${a.waves.wave}` : ""} · ${a.kills} kills` +
-      (result ? ` · ${result.entry.score} pts` : "") +
-      (rank === 0 ? " · NEW BEST" : "");
+    ui.banner.val = arcadeEndBanner(world, a, result, rank);
     setTimeout(() => {
       ui.banner.val = "";
       lobby.show();

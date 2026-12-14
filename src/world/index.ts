@@ -1,3 +1,4 @@
+export * from "./enemies";
 export {
   hasArenaFurniture,
   hasBaseObjective,
@@ -16,7 +17,7 @@ export {
   scrollSpeed,
   scrollStep,
 } from "./scroll";
-export { stageStep, stageTravelled } from "./stage";
-export { STAGE_ONE } from "./stages";
+export { type StageGrade, stageRank, stageStep, stageTravelled } from "./stage";
+export { STAGE_ONE, STAGE_THREE, STAGE_TWO, STAGES } from "./stages";
 export * from "./types";
 export { update } from "./update";

@@ -26,6 +26,9 @@ import {
   BURST_EMITTER_CD_MULT,
   BURST_EMITTER_GAP,
   BURST_EMITTER_SHOTS,
+  CROSS_EMITTER_BARRELS,
+  CROSS_EMITTER_CD_MULT,
+  CROSS_EMITTER_STEP,
   carriesArc,
   carriesMissiles,
   EMITTER_AIM_REACH,
@@ -45,6 +48,12 @@ import {
   RING_EMITTER_CD_MULT,
   RING_EMITTER_STEP,
   SCORE_KILL,
+  SHOTGUN_EMITTER_BARRELS,
+  SHOTGUN_EMITTER_CD_MULT,
+  SHOTGUN_EMITTER_STEP,
+  SPIRAL_EMITTER_BARRELS,
+  SPIRAL_EMITTER_CD_MULT,
+  SPIRAL_EMITTER_STEP,
   SPREAD_EMITTER_BARRELS,
   SPREAD_EMITTER_REACH,
   SPREAD_EMITTER_STEP,
@@ -329,10 +338,14 @@ const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
   return diff === "easy" || diff === "normal" ? assistAim(ctx, s, aim) : aim;
 };
 
+const projectedAim = (s: Mutable<LightCycle>, angle: number): Aim => ({
+  x: s.x + Math.sin(angle) * SPREAD_EMITTER_REACH,
+  y: s.y + Math.cos(angle) * SPREAD_EMITTER_REACH,
+});
+
 // What an AI shooter aims at. An aimed weapon needs a target and holds fire
-// without one; un-aimed stage emitters ("spread", "ring", "sweep") fire on
-// their authored rhythm regardless of target proximity so their bullet geometry
-// is reliable level design.
+// without one; un-aimed stage emitters ("spread", "ring", "sweep", "spiral",
+// "cross") fire on their authored rhythm regardless of target proximity.
 const aiAim = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
@@ -342,20 +355,17 @@ const aiAim = (
   switch (s.emitter) {
     case "spread":
       return { x: s.x, y: s.y + SPREAD_EMITTER_REACH };
-    case "ring": {
-      const rot = ctx.world.age * 0.018 + s.id * 0.5;
-      return {
-        x: s.x + Math.sin(rot) * SPREAD_EMITTER_REACH,
-        y: s.y + Math.cos(rot) * SPREAD_EMITTER_REACH,
-      };
-    }
-    case "sweep": {
-      const sweep = Math.sin(ctx.world.age * 0.06 + s.id) * 0.65;
-      return {
-        x: s.x + Math.sin(sweep) * SPREAD_EMITTER_REACH,
-        y: s.y + Math.cos(sweep) * SPREAD_EMITTER_REACH,
-      };
-    }
+    case "ring":
+      return projectedAim(s, ctx.world.age * 0.018 + s.id * 0.5);
+    case "sweep":
+      return projectedAim(s, Math.sin(ctx.world.age * 0.06 + s.id) * 0.65);
+    case "spiral":
+      return projectedAim(s, ctx.world.age * 0.085 + s.id * 0.7);
+    case "cross":
+      return projectedAim(
+        s,
+        Math.floor(ctx.world.age / 30) % 2 === 0 ? 0 : Math.PI / 4,
+      );
     default:
       if (target && target.dist <= range)
         return { x: target.ship.x, y: target.ship.y };
@@ -363,76 +373,62 @@ const aiAim = (
   }
 };
 
+type AiWeaponSpec = { wp: WeaponProfile; coneStep: number; cdMul: number };
+
+const fanSpec = (
+  base: WeaponProfile,
+  barrels: number,
+  coneStep: number,
+  cdMul: number,
+): AiWeaponSpec => ({
+  wp: { ...base, pattern: "parallel", barrels, spread: 0 },
+  coneStep,
+  cdMul,
+});
+
+const FAN_EMITTERS: Readonly<
+  Record<string, readonly [number, number, number]>
+> = {
+  spread: [SPREAD_EMITTER_BARRELS, SPREAD_EMITTER_STEP, 1],
+  "aimed-fan": [AIMED_FAN_BARRELS, AIMED_FAN_STEP, AIMED_FAN_CD_MULT],
+  ring: [RING_EMITTER_BARRELS, RING_EMITTER_STEP, RING_EMITTER_CD_MULT],
+  sweep: [SWEEP_EMITTER_BARRELS, SWEEP_EMITTER_STEP, SWEEP_EMITTER_CD_MULT],
+  spiral: [SPIRAL_EMITTER_BARRELS, SPIRAL_EMITTER_STEP, SPIRAL_EMITTER_CD_MULT],
+  cross: [CROSS_EMITTER_BARRELS, CROSS_EMITTER_STEP, CROSS_EMITTER_CD_MULT],
+  shotgun: [
+    SHOTGUN_EMITTER_BARRELS,
+    SHOTGUN_EMITTER_STEP,
+    SHOTGUN_EMITTER_CD_MULT,
+  ],
+};
+
 // The salvo an AI shooter throws: its archetype profile, or the stage emitter's
 // authored pattern for formations that create distinct dodging problems.
-const aiWeapon = (
-  s: Mutable<LightCycle>,
-): { wp: WeaponProfile; coneStep: number; cdMul: number } => {
+const aiWeapon = (s: Mutable<LightCycle>): AiWeaponSpec => {
   const base = weaponFor(s.archetype, s.level);
-  switch (s.emitter) {
-    case "spread":
-      return {
-        wp: {
-          ...base,
-          pattern: "parallel",
-          barrels: SPREAD_EMITTER_BARRELS,
-          spread: 0,
-        },
-        coneStep: SPREAD_EMITTER_STEP,
-        cdMul: 1,
-      };
-    case "aimed-fan":
-      return {
-        wp: {
-          ...base,
-          pattern: "parallel",
-          barrels: AIMED_FAN_BARRELS,
-          spread: 0,
-        },
-        coneStep: AIMED_FAN_STEP,
-        cdMul: AIMED_FAN_CD_MULT,
-      };
-    case "ring":
-      return {
-        wp: {
-          ...base,
-          pattern: "parallel",
-          barrels: RING_EMITTER_BARRELS,
-          spread: 0,
-        },
-        coneStep: RING_EMITTER_STEP,
-        cdMul: RING_EMITTER_CD_MULT,
-      };
-    case "burst":
-      return {
-        wp: {
-          ...base,
-          pattern: "burst",
-          burstShots: BURST_EMITTER_SHOTS,
-          burstGap: BURST_EMITTER_GAP,
-        },
-        coneStep: 0,
-        cdMul: BURST_EMITTER_CD_MULT,
-      };
-    case "sweep":
-      return {
-        wp: {
-          ...base,
-          pattern: "parallel",
-          barrels: SWEEP_EMITTER_BARRELS,
-          spread: 0,
-        },
-        coneStep: SWEEP_EMITTER_STEP,
-        cdMul: SWEEP_EMITTER_CD_MULT,
-      };
-    default:
-      return { wp: base, coneStep: 0, cdMul: 1 };
+  if (s.emitter === "burst") {
+    return {
+      wp: {
+        ...base,
+        pattern: "burst",
+        burstShots: BURST_EMITTER_SHOTS,
+        burstGap: BURST_EMITTER_GAP,
+      },
+      coneStep: 0,
+      cdMul: BURST_EMITTER_CD_MULT,
+    };
   }
+  const fan = s.emitter ? FAN_EMITTERS[s.emitter] : undefined;
+  return fan
+    ? fanSpec(base, fan[0], fan[1], fan[2])
+    : { wp: base, coneStep: 0, cdMul: 1 };
 };
 
 const aiFireRange = (s: Mutable<LightCycle>): number => {
   const baseRange = shipFireRange(s);
-  return s.emitter === "aimed-fan" || s.emitter === "burst"
+  return s.emitter === "aimed-fan" ||
+    s.emitter === "burst" ||
+    s.emitter === "shotgun"
     ? Math.max(baseRange, EMITTER_AIM_REACH)
     : baseRange;
 };
