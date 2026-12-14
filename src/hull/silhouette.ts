@@ -8,7 +8,7 @@
 // no GPU, no DOM — safe to call from any React view.
 
 import { assembleShipMesh } from "./bake";
-import { RECIPES, type ShipClass } from "./catalog";
+import { recipeForLevel, type ShipClass } from "./catalog";
 
 // Rasterization resolution across the hull's longer axis. Higher = crisper
 // outline before simplification; 140 keeps sub-pixel steps at a 24px glyph.
@@ -39,7 +39,7 @@ interface Bounds {
 // Read baked positions (stride 9: pos3, normal3, rgb3) and drop Z. Faces that
 // project to a sliver contribute no area to the union, so they're skipped.
 const projectTris = (cls: ShipClass): Tri2[] => {
-  const { data, vertexCount } = assembleShipMesh(RECIPES[cls]);
+  const { data, vertexCount } = assembleShipMesh(recipeForLevel(cls, 1));
   const tris: Tri2[] = [];
   for (let v = 0; v + 3 <= vertexCount; v += 3) {
     const o = v * 9;

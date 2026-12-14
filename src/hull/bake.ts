@@ -9,7 +9,7 @@ import {
   PALETTE,
   type PartDef,
   type PrimDef,
-  RECIPES,
+  recipeForLevel,
   type ShipClass,
   type V3,
 } from "./catalog";
@@ -487,6 +487,6 @@ export const pickPart = (
   return hit;
 };
 
-/** Build the baked hull mesh for a ship class from the stock recipe. */
-export const makeShipMesh = (cls: ShipClass): Mesh =>
-  assembleShipMesh(RECIPES[cls]);
+/** Build the baked hull mesh for a ship class at a given rank (defaults to L1 stock). */
+export const makeShipMesh = (cls: ShipClass, level = 1): Mesh =>
+  assembleShipMesh(recipeForLevel(cls, level));

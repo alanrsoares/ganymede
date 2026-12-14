@@ -10,9 +10,15 @@ import { spineOffset } from "~/hull/articulation";
 import { assembleShipMesh, makePlumeMesh, pickPart } from "~/hull/bake";
 import {
   type ArticulationDef,
+  activeAtLevel,
+  enginesForLevel,
+  HULL_TIERS,
+  hullTierForLevel,
   type PartDef,
+  partsForLevel,
   SHIP_CLASSES,
   type ShipClass,
+  TIER_LEVELS,
 } from "~/hull/catalog";
 import { acquireGpu } from "~/render/gpu-context";
 import { makeAsteroidMesh } from "~/render/mesh";
@@ -44,7 +50,7 @@ const DEPTH_SCALE = 0.0016; // same z compression as gpu.ts
 const SHIP_LEVEL_SIZES = [4.5, 5.9, 7.0, 8.1, 9.2]; // overlay/ships.ts
 const MONO: readonly [number, number, number] = [0.72, 0.74, 0.78];
 const MAX_SHIPS = 64;
-const MAX_PLUMES = 192;
+const MAX_PLUMES = 256;
 
 // prettier-ignore
 const SHIP_LAYOUT = instanceLayout([
@@ -126,30 +132,34 @@ const teamTint = (team: number): readonly [number, number, number] =>
 interface Passes {
   bgPipeline: GPURenderPipeline;
   bgBindGroup: GPUBindGroup;
-  shipPasses: Record<ShipClass, MeshPass>;
+  shipPasses: Record<ShipClass, MeshPass[]>;
   rockPass: MeshPass;
   plumePass: MeshPass;
   /** Selected-part glow shell; rebuilt on selection/edit, null when nothing selected. */
   highlightPass: MeshPass | null;
 }
 
-const createShipPass = (
+const createShipPassesForClass = (
   device: GPUDevice,
   format: GPUTextureFormat,
   uniformBuffer: GPUBuffer,
   cls: ShipClass,
-): MeshPass =>
-  createMeshPass(device, {
-    format,
-    uniformBuffer,
-    mesh: assembleShipMesh(hulls[cls].parts),
-    shader: shipWGSL,
-    layout: SHIP_LAYOUT,
-    maxInstances: MAX_SHIPS,
-    depthFormat: DEPTH_FORMAT,
-    depthWrite: true,
-    depthCompare: "less",
-  });
+): MeshPass[] =>
+  HULL_TIERS.map((tier) =>
+    createMeshPass(device, {
+      format,
+      uniformBuffer,
+      mesh: assembleShipMesh(
+        partsForLevel(hulls[cls].parts, TIER_LEVELS[tier]),
+      ),
+      shader: shipWGSL,
+      layout: SHIP_LAYOUT,
+      maxInstances: MAX_SHIPS,
+      depthFormat: DEPTH_FORMAT,
+      depthWrite: true,
+      depthCompare: "less",
+    }),
+  );
 
 const createPasses = (
   device: GPUDevice,
@@ -171,9 +181,14 @@ const createPasses = (
     layout: bgPipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
-  const shipPasses = {} as Record<ShipClass, MeshPass>;
+  const shipPasses = {} as Record<ShipClass, MeshPass[]>;
   for (const cls of SHIP_CLASSES) {
-    shipPasses[cls] = createShipPass(device, format, uniformBuffer, cls);
+    shipPasses[cls] = createShipPassesForClass(
+      device,
+      format,
+      uniformBuffer,
+      cls,
+    );
   }
   const rockPass = createMeshPass(device, {
     format,
@@ -270,6 +285,7 @@ const R = ROCK_LAYOUT.idx;
 
 interface ShipInstance {
   cls: ShipClass;
+  level: number;
   cx: number;
   cy: number;
   radius: number;
@@ -334,6 +350,7 @@ const collectInspectorShip = (w: number, h: number): ShipInstance => {
   const pose = inspectorPose(w, h);
   return {
     cls: view.cls,
+    level: view.level,
     ...pose,
     team: teamTint(view.team),
     throttle: 0.85,
@@ -358,6 +375,7 @@ const collectSwarmShips = (
     const art = effArt(s.cls, throttle, false);
     ships.push({
       cls: s.cls,
+      level: s.level,
       cx: s.x * w,
       cy: s.y * h,
       radius: SHIP_LEVEL_SIZES[s.level - 1] * cellPx,
@@ -379,7 +397,7 @@ const packPlumes = (data: Float32Array, ships: ShipInstance[]): number => {
   const P = PLUME_LAYOUT.idx;
   let count = 0;
   for (const ship of ships) {
-    for (const eng of hulls[ship.cls].engines) {
+    for (const eng of enginesForLevel(hulls[ship.cls].engines, ship.level)) {
       if (count >= MAX_PLUMES) return count;
       const o = count * PLUME_LAYOUT.floats;
       data[o + P.cx] = ship.cx;
@@ -439,6 +457,7 @@ const packHighlight = (
   if (!view.design || !passes.highlightPass) return null;
   packShip(data, 0, {
     cls: view.cls,
+    level: view.level,
     ...inspectorPose(w, h),
     team: MONO,
     throttle: 0,
@@ -462,7 +481,7 @@ const encodeFrame = (
   w: number,
   h: number,
   bufs: FrameBuffers,
-  swarmCounts: Record<ShipClass, number>,
+  swarmCounts: Record<ShipClass, number[]>,
   swarmPlumeCount: number,
   inspPlumeCount: number,
   highlightData: Float32Array | null,
@@ -494,15 +513,26 @@ const encodeFrame = (
   pass.setViewport(0, 0, w, h, 0.55, 1.0);
   passes.rockPass.draw(pass, bufs.rockData, ROCKS.length);
   for (const cls of SHIP_CLASSES) {
-    if (swarmCounts[cls] > 0)
-      passes.shipPasses[cls].draw(pass, bufs.swarmBuf[cls], swarmCounts[cls]);
+    for (const tier of HULL_TIERS) {
+      if (swarmCounts[cls][tier] > 0) {
+        passes.shipPasses[cls][tier].draw(
+          pass,
+          bufs.swarmBuf[cls][tier],
+          swarmCounts[cls][tier],
+        );
+      }
+    }
   }
   if (swarmPlumeCount > 0)
     passes.plumePass.draw(pass, bufs.swarmPlumeData, swarmPlumeCount);
 
   // Foreground inspector hull (selected ship, its plumes, highlight shell) in depth range [0.0, 0.45]
   pass.setViewport(0, 0, w, h, 0.0, 0.45);
-  passes.shipPasses[view.cls].draw(pass, bufs.inspBuf, 1);
+  passes.shipPasses[view.cls][hullTierForLevel(view.level)].draw(
+    pass,
+    bufs.inspBuf,
+    1,
+  );
   if (inspPlumeCount > 0)
     passes.plumePass.draw(pass, bufs.inspPlumeData, inspPlumeCount);
   if (highlightData && passes.highlightPass) {
@@ -514,7 +544,7 @@ const encodeFrame = (
 };
 
 interface FrameBuffers {
-  swarmBuf: Record<ShipClass, Float32Array>;
+  swarmBuf: Record<ShipClass, Float32Array[]>;
   inspBuf: Float32Array;
   rockData: Float32Array;
   swarmPlumeData: Float32Array;
@@ -523,9 +553,11 @@ interface FrameBuffers {
 }
 
 const createFrameBuffers = (): FrameBuffers => {
-  const swarmBuf = {} as Record<ShipClass, Float32Array>;
+  const swarmBuf = {} as Record<ShipClass, Float32Array[]>;
   for (const cls of SHIP_CLASSES) {
-    swarmBuf[cls] = new Float32Array(MAX_SHIPS * SHIP_LAYOUT.floats);
+    swarmBuf[cls] = HULL_TIERS.map(
+      () => new Float32Array(MAX_SHIPS * SHIP_LAYOUT.floats),
+    );
   }
   return {
     swarmBuf,
@@ -542,14 +574,15 @@ const packSwarm = (
   w: number,
   h: number,
   cellPx: number,
-  swarmBuf: Record<ShipClass, Float32Array>,
+  swarmBuf: Record<ShipClass, Float32Array[]>,
   swarmPlumeData: Float32Array,
-): { counts: Record<ShipClass, number>; plumeCount: number } => {
-  const counts = {} as Record<ShipClass, number>;
-  for (const cls of SHIP_CLASSES) counts[cls] = 0;
+): { counts: Record<ShipClass, number[]>; plumeCount: number } => {
+  const counts = {} as Record<ShipClass, number[]>;
+  for (const cls of SHIP_CLASSES) counts[cls] = HULL_TIERS.map(() => 0);
   const ships = collectSwarmShips(swarm, w, h, cellPx);
   for (const ship of ships) {
-    packShip(swarmBuf[ship.cls], counts[ship.cls]++, ship);
+    const tier = hullTierForLevel(ship.level);
+    packShip(swarmBuf[ship.cls][tier], counts[ship.cls][tier]++, ship);
   }
   return { counts, plumeCount: packPlumes(swarmPlumeData, ships) };
 };
@@ -651,7 +684,17 @@ const pickInspectorPart = (
     0,
   ]);
   const dir = mulV(rt, [0, 0, 1]);
-  return pickPart(hulls[view.cls].parts, origin, dir);
+  const allParts = hulls[view.cls].parts;
+  const activeIndices: number[] = [];
+  const activeParts: PartDef[] = [];
+  for (let i = 0; i < allParts.length; i++) {
+    if (activeAtLevel(allParts[i], view.level)) {
+      activeIndices.push(i);
+      activeParts.push(allParts[i]);
+    }
+  }
+  const hit = pickPart(activeParts, origin, dir);
+  return hit === null ? null : (activeIndices[hit] ?? null);
 };
 
 const wireOrbitDrag = (canvas: HTMLCanvasElement): void => {
@@ -704,7 +747,7 @@ export const startScene = async (canvas: HTMLCanvasElement): Promise<void> => {
   const passes = createPasses(device, format, uniformBuffer);
   registerRebuild(
     (cls) => {
-      passes.shipPasses[cls] = createShipPass(
+      passes.shipPasses[cls] = createShipPassesForClass(
         device,
         format,
         uniformBuffer,

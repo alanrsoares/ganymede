@@ -8,7 +8,9 @@ import { spineOffset } from "~/hull/articulation";
 import {
   ARTICULATION,
   type ArticulationDef,
-  ENGINES,
+  classEnginesForLevel,
+  HULL_TIERS,
+  hullTierForLevel,
   SHIP_CLASSES,
   type ShipClass,
 } from "~/hull/catalog";
@@ -166,7 +168,10 @@ function packShipPlumes(
   const throttle = cycle.boostTime > 0 ? 1 : v.drive * 0.85;
   const P = PLUME_LAYOUT.idx;
   const d = ships.plumes;
-  for (const eng of ENGINES[hullClass(cycle.archetype)]) {
+  for (const eng of classEnginesForLevel(
+    hullClass(cycle.archetype),
+    cycle.level,
+  )) {
     if (ships.plumeCount >= MAX_PLUMES) return;
     const o = ships.plumeCount * PLUME_LAYOUT.floats;
     d[o + P.cx] = v.scx;
@@ -340,7 +345,8 @@ function packShipHull(
   now: number,
 ) {
   const cls = hullClass(cycle.archetype);
-  const n = ships.counts[cls];
+  const tier = hullTierForLevel(cycle.level);
+  const n = ships.counts[cls][tier];
   if (n >= MAX_MESH_SHIPS) return;
   // Reddening dip: a distressed hull loses green/blue toward an angry red.
   const dr = v.distress * 0.4;
@@ -349,7 +355,7 @@ function packShipHull(
   const lvl = 1 + (cycle.level - 1) * 0.06;
   // Cloak: a phased (invulnerable) hull renders faint + shimmering.
   const cloak = cycle.invulnTime > 0 ? 0.35 + 0.15 * Math.sin(now / 60) : 1;
-  const data = ships.instances[cls];
+  const data = ships.instances[cls][tier];
   const o = n * SHIP_LAYOUT.floats;
   const S = SHIP_LAYOUT.idx;
   data[o + S.cx] = v.scx;
@@ -368,7 +374,7 @@ function packShipHull(
   data[o + S.g] = cycle.color[1] * (1 - dr) * lvl;
   data[o + S.b] = cycle.color[2] * (1 - dr) * lvl;
   data[o + S.alpha] = 0.95 * cloak;
-  ships.counts[cls] = n + 1;
+  ships.counts[cls][tier] = n + 1;
 }
 
 function drawShipStatusEffects(
@@ -698,7 +704,9 @@ export function drawShips(
   showHp: boolean,
 ): number {
   let shieldCount = 0;
-  for (const cls of SHIP_CLASSES) ships.counts[cls] = 0;
+  for (const cls of SHIP_CLASSES) {
+    for (const tier of HULL_TIERS) ships.counts[cls][tier] = 0;
+  }
   ships.plumeCount = 0;
   for (const cycle of world.ships.items) {
     const isControlled = cycle.id === world.controlledShipId;

@@ -6,17 +6,21 @@
 //   bun run hull:audit --strict   # exit 1 on warnings too
 import { makeShipMesh } from "~/hull/bake";
 import {
-  ENGINES,
+  classEnginesForLevel,
+  HULL_TIERS,
+  type HullTier,
   type PartDef,
-  RECIPES,
+  recipeForLevel,
   SHIP_CLASSES,
   type ShipClass,
+  TIER_LEVELS,
 } from "~/hull/catalog";
 
 type Level = "error" | "warn";
 interface Finding {
   readonly level: Level;
   readonly cls: ShipClass;
+  readonly tier: HullTier;
   readonly part?: number;
   readonly msg: string;
 }
@@ -25,7 +29,11 @@ const Y_LIMIT = 1.35;
 const MIN_BANK_Z = 0.05;
 const ANCHOR_TOL = 0.18;
 
-const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
+const checkEyes = (
+  cls: ShipClass,
+  tier: HullTier,
+  parts: readonly PartDef[],
+): Finding[] => {
   const out: Finding[] = [];
   const eyes = parts
     .map((p, i) => ({ p, i }))
@@ -34,6 +42,7 @@ const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
     out.push({
       level: "error",
       cls,
+      tier,
       msg: `expected exactly 1 eye part, found ${eyes.length}`,
     });
     return out;
@@ -43,6 +52,7 @@ const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       part: i,
       msg: `eye uses ${p.prim.kind} instead of orb`,
     });
@@ -51,6 +61,7 @@ const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       part: i,
       msg: `eye is off-centre (x=${p.pos[0]}); hulls should be symmetric`,
     });
@@ -60,6 +71,7 @@ const checkEyes = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
 
 const checkSymmetry = (
   cls: ShipClass,
+  tier: HullTier,
   parts: readonly PartDef[],
 ): Finding[] => {
   const out: Finding[] = [];
@@ -69,6 +81,7 @@ const checkSymmetry = (
       out.push({
         level: "warn",
         cls,
+        tier,
         part: i,
         msg: `unmirrored off-centre part (x=${p.pos[0]}); set mirror: true or x=0`,
       });
@@ -77,7 +90,12 @@ const checkSymmetry = (
   return out;
 };
 
-const checkPartShape = (cls: ShipClass, p: PartDef, i: number): Finding[] => {
+const checkPartShape = (
+  cls: ShipClass,
+  tier: HullTier,
+  p: PartDef,
+  i: number,
+): Finding[] => {
   const out: Finding[] = [];
   const rot = p.rot ?? [0, 0, 0];
   const axisAligned = rot.every((r) => Math.abs(r) < 0.02);
@@ -90,6 +108,7 @@ const checkPartShape = (cls: ShipClass, p: PartDef, i: number): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       part: i,
       msg: "boxy slab (tx/tz >= 0.85 with no rotation)",
     });
@@ -98,6 +117,7 @@ const checkPartShape = (cls: ShipClass, p: PartDef, i: number): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       part: i,
       msg: `wide part is razor-thin (z=${p.scale[2]}); may vanish at full roll`,
     });
@@ -105,8 +125,8 @@ const checkPartShape = (cls: ShipClass, p: PartDef, i: number): Finding[] => {
   return out;
 };
 
-const checkBounds = (cls: ShipClass): Finding[] => {
-  const mesh = makeShipMesh(cls);
+const checkBounds = (cls: ShipClass, tier: HullTier): Finding[] => {
+  const mesh = makeShipMesh(cls, TIER_LEVELS[tier]);
   let minY = Infinity;
   let maxY = -Infinity;
   let maxX = 0;
@@ -121,6 +141,7 @@ const checkBounds = (cls: ShipClass): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       msg: `Y extent [${minY.toFixed(2)}, ${maxY.toFixed(2)}] exceeds ±${Y_LIMIT} hitbox budget`,
     });
   }
@@ -128,17 +149,22 @@ const checkBounds = (cls: ShipClass): Finding[] => {
     out.push({
       level: "warn",
       cls,
+      tier,
       msg: `half-width ${maxX.toFixed(2)} is very wide relative to length`,
     });
   }
   return out;
 };
 
-const checkEngines = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
+const checkEngines = (
+  cls: ShipClass,
+  tier: HullTier,
+  parts: readonly PartDef[],
+): Finding[] => {
   const out: Finding[] = [];
-  const anchors = ENGINES[cls];
+  const anchors = classEnginesForLevel(cls, TIER_LEVELS[tier]);
   if (anchors.length === 0) {
-    out.push({ level: "error", cls, msg: "no engine anchors defined" });
+    out.push({ level: "error", cls, tier, msg: "no engine anchors defined" });
     return out;
   }
   const nozzles = parts
@@ -156,6 +182,7 @@ const checkEngines = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
       out.push({
         level: "error",
         cls,
+        tier,
         msg: `engine anchor [${a.pos.join(", ")}] has no nearby acid nozzle part`,
       });
     }
@@ -163,21 +190,22 @@ const checkEngines = (cls: ShipClass, parts: readonly PartDef[]): Finding[] => {
   return out;
 };
 
-const auditClass = (cls: ShipClass): Finding[] => {
-  const parts = RECIPES[cls];
+const auditClassTier = (cls: ShipClass, tier: HullTier): Finding[] => {
+  const parts = recipeForLevel(cls, TIER_LEVELS[tier]);
   const findings: Finding[] = [
-    ...checkEyes(cls, parts),
-    ...checkSymmetry(cls, parts),
-    ...checkBounds(cls),
-    ...checkEngines(cls, parts),
+    ...checkEyes(cls, tier, parts),
+    ...checkSymmetry(cls, tier, parts),
+    ...checkBounds(cls, tier),
+    ...checkEngines(cls, tier, parts),
   ];
   for (let i = 0; i < parts.length; i++) {
-    findings.push(...checkPartShape(cls, parts[i], i));
+    findings.push(...checkPartShape(cls, tier, parts[i], i));
   }
   if (parts.length < 8 || parts.length > 24) {
     findings.push({
       level: "warn",
       cls,
+      tier,
       msg: `part count ${parts.length} outside recommended 8..24 range`,
     });
   }
@@ -185,20 +213,27 @@ const auditClass = (cls: ShipClass): Finding[] => {
 };
 
 const strict = process.argv.includes("--strict");
-const all = SHIP_CLASSES.flatMap(auditClass);
+const all = SHIP_CLASSES.flatMap((cls) =>
+  HULL_TIERS.flatMap((tier) => auditClassTier(cls, tier)),
+);
 
 for (const cls of SHIP_CLASSES) {
-  const items = all.filter((f) => f.cls === cls);
-  const count = RECIPES[cls].length;
-  const engines = ENGINES[cls].length;
-  if (items.length === 0) {
-    console.log(`✓ ${cls} (${count} parts, ${engines} engines) — clean`);
-    continue;
-  }
-  console.log(`! ${cls} (${count} parts, ${engines} engines)`);
-  for (const f of items) {
-    const loc = f.part !== undefined ? ` part[${f.part}]` : "";
-    console.log(`  [${f.level}]${loc} ${f.msg}`);
+  for (const tier of HULL_TIERS) {
+    const lvl = TIER_LEVELS[tier];
+    const items = all.filter((f) => f.cls === cls && f.tier === tier);
+    const count = recipeForLevel(cls, lvl).length;
+    const engines = classEnginesForLevel(cls, lvl).length;
+    if (items.length === 0) {
+      console.log(
+        `✓ ${cls} L${lvl} (${count} parts, ${engines} engines) — clean`,
+      );
+      continue;
+    }
+    console.log(`! ${cls} L${lvl} (${count} parts, ${engines} engines)`);
+    for (const f of items) {
+      const loc = f.part !== undefined ? ` part[${f.part}]` : "";
+      console.log(`  [${f.level}]${loc} ${f.msg}`);
+    }
   }
 }
 

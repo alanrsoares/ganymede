@@ -67,6 +67,18 @@ const EngineRow = ({
         eng.w = v;
       }}
     />
+    <SliderField
+      label={`engine ${index + 1} min rank`}
+      min={1}
+      max={5}
+      step={1}
+      value={eng.minLevel ?? 1}
+      onChange={(v) => {
+        const n = Math.round(v);
+        if (n <= 1) delete eng.minLevel;
+        else eng.minLevel = n;
+      }}
+    />
   </div>
 );
 

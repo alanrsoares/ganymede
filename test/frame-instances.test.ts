@@ -4,7 +4,7 @@
 // cap-respecting, correctly ordered instance data.
 
 import { expect, test } from "bun:test";
-import { SHIP_CLASSES } from "~/hull/catalog";
+import { HULL_TIERS, SHIP_CLASSES } from "~/hull/catalog";
 import { createOverlay } from "~/render/overlay";
 import {
   FLOATS_PER_INSTANCE,
@@ -56,9 +56,12 @@ test("buffers are sized by the caps and layouts", () => {
     MAX_CENTER_PADS * ROCK_LAYOUT.floats,
   );
   for (const cls of SHIP_CLASSES) {
-    expect(f.ships.instances[cls].length).toBe(
-      MAX_MESH_SHIPS * SHIP_LAYOUT.floats,
-    );
+    expect(f.ships.instances[cls].length).toBe(HULL_TIERS.length);
+    for (const tier of HULL_TIERS) {
+      expect(f.ships.instances[cls][tier].length).toBe(
+        MAX_MESH_SHIPS * SHIP_LAYOUT.floats,
+      );
+    }
   }
   expect(f.ships.plumes.length).toBe(MAX_PLUMES * PLUME_LAYOUT.floats);
 });
@@ -77,8 +80,10 @@ test("counts stay within their caps and reflect the seeded field", () => {
   expect(f.centerPadCount).toBeLessThanOrEqual(MAX_CENTER_PADS);
   let hullCount = 0;
   for (const cls of SHIP_CLASSES) {
-    expect(f.ships.counts[cls]).toBeLessThanOrEqual(MAX_MESH_SHIPS);
-    hullCount += f.ships.counts[cls];
+    for (const tier of HULL_TIERS) {
+      expect(f.ships.counts[cls][tier]).toBeLessThanOrEqual(MAX_MESH_SHIPS);
+      hullCount += f.ships.counts[cls][tier];
+    }
   }
   expect(hullCount).toBeGreaterThan(0);
   expect(f.ships.plumeCount).toBeLessThanOrEqual(MAX_PLUMES);
@@ -104,10 +109,12 @@ test("counted records carry real packed data", () => {
   }
   const shipRadius = SHIP_LAYOUT.idx.radius;
   for (const cls of SHIP_CLASSES) {
-    for (let i = 0; i < f.ships.counts[cls]; i++) {
-      expect(
-        f.ships.instances[cls][i * SHIP_LAYOUT.floats + shipRadius],
-      ).toBeGreaterThan(0);
+    for (const tier of HULL_TIERS) {
+      for (let i = 0; i < f.ships.counts[cls][tier]; i++) {
+        expect(
+          f.ships.instances[cls][tier][i * SHIP_LAYOUT.floats + shipRadius],
+        ).toBeGreaterThan(0);
+      }
     }
   }
   // Sprite quads: posSize = [cx, cy, hx, hy] — hx must be a real half-size.
@@ -135,7 +142,11 @@ test("projection is deterministic: same seed + now → identical frame", () => {
   expect(b.ships.counts).toEqual(a.ships.counts);
   expect(b.ships.plumeCount).toBe(a.ships.plumeCount);
   for (const cls of SHIP_CLASSES) {
-    expect(b.ships.instances[cls]).toEqual(a.ships.instances[cls]);
+    for (const tier of HULL_TIERS) {
+      expect(b.ships.instances[cls][tier]).toEqual(
+        a.ships.instances[cls][tier],
+      );
+    }
   }
   expect(b.ships.plumes).toEqual(a.ships.plumes);
 });

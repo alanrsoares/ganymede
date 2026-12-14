@@ -19,6 +19,7 @@ import {
   selectPart,
   setCls,
   setDesign,
+  setLevel,
   undo,
   undoLabel,
   view,
@@ -27,6 +28,7 @@ import {
 /** Current class summary — the reply shape for every state-changing command. */
 const snapshot = () => ({
   cls: view.cls,
+  level: view.level,
   classes: SHIP_CLASSES,
   design: view.design,
   partCount: hulls[view.cls].parts.length,
@@ -61,6 +63,14 @@ const COMMANDS: Record<string, Command> = {
   setClass: ({ cls }) => {
     if (!isClass(cls)) throw new Error(`unknown class: ${String(cls)}`);
     setCls(cls);
+    return snapshot();
+  },
+  setLevel: ({ level }) => {
+    const n = Number(level);
+    if (!Number.isFinite(n) || n < 1 || n > 5) {
+      throw new Error(`level must be 1..5, got: ${String(level)}`);
+    }
+    setLevel(n);
     return snapshot();
   },
   selectPart: ({ index }) => {

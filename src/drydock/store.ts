@@ -15,6 +15,7 @@ export { stockHull } from "./draft";
 
 export const view = {
   cls: "scout" as ShipClass,
+  level: 1,
   team: 0,
   tiltDeg: 28,
   bank: false,
@@ -182,6 +183,11 @@ export const setTeam = (i: number): void => {
 
 export const setTiltDeg = (deg: number): void => {
   view.tiltDeg = deg;
+  notify();
+};
+
+export const setLevel = (level: number): void => {
+  view.level = Math.max(1, Math.min(5, Math.round(level)));
   notify();
 };
 

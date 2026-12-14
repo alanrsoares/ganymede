@@ -287,6 +287,24 @@ export const PartControls = ({ part }: { part: PartDef }): ReactElement => (
               touchHull();
             }}
           />
+          <ScalarKnobFields
+            fields={[
+              {
+                id: "min-level",
+                marker: "lvl",
+                label: "min rank (1 = stock)",
+                min: 1,
+                max: 5,
+                step: 1,
+                value: part.minLevel ?? 1,
+                onChange: (v) => {
+                  const n = Math.round(v);
+                  if (n <= 1) delete part.minLevel;
+                  else part.minLevel = n;
+                },
+              },
+            ]}
+          />
         </VStack>
       </Collapsible>
     </CollapsibleGroup>

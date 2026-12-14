@@ -70,7 +70,8 @@ export const SHIP_LAYOUT = instanceLayout([
   "alpha",
 ]);
 // Engine plume cones, one instance per nozzle anchor per ship (plume.wgsl).
-export const MAX_PLUMES = MAX_MESH_SHIPS * 4;
+// Headroom for Ace hulls that mount up to 5 nozzles.
+export const MAX_PLUMES = MAX_MESH_SHIPS * 6;
 // prettier-ignore
 export const PLUME_LAYOUT = instanceLayout([
   "cx",
@@ -91,10 +92,10 @@ export const PLUME_LAYOUT = instanceLayout([
   "alpha",
 ]);
 
-/** Per-class hull instance buffers + engine plume instances for the mesh passes. */
+/** Per-class, per-tier hull instance buffers + engine plume instances for the mesh passes. */
 export interface ShipBuckets {
-  instances: Record<ShipClass, Float32Array<ArrayBuffer>>;
-  counts: Record<ShipClass, number>;
+  instances: Record<ShipClass, Float32Array<ArrayBuffer>[]>;
+  counts: Record<ShipClass, number[]>;
   plumes: Float32Array<ArrayBuffer>;
   plumeCount: number;
 }

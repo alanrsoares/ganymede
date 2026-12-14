@@ -37,12 +37,19 @@ const partTs = (p: PartDef): string => {
     `color: "${p.color}"`,
     ...(p.mirror ? ["mirror: true"] : []),
     ...((p.seg ?? 1) > 1 ? [`seg: ${Math.round(p.seg ?? 1)}`] : []),
+    ...(p.minLevel && p.minLevel > 1 ? [`minLevel: ${p.minLevel}`] : []),
+    ...(p.maxLevel !== undefined ? [`maxLevel: ${p.maxLevel}`] : []),
   ];
   return `  { ${fields.join(", ")} },`;
 };
 
-const engineTs = (e: EngineAnchor): string =>
-  `{ pos: ${vec(e.pos)}, w: ${fmt(e.w)} }`;
+const engineTs = (e: EngineAnchor): string => {
+  const extra = [
+    ...(e.minLevel && e.minLevel > 1 ? [`minLevel: ${e.minLevel}`] : []),
+    ...(e.maxLevel !== undefined ? [`maxLevel: ${e.maxLevel}`] : []),
+  ];
+  return `{ pos: ${vec(e.pos)}, w: ${fmt(e.w)}${extra.length ? `, ${extra.join(", ")}` : ""} }`;
+};
 
 const articulationTs = (a: ArticulationDef): string =>
   `{ amp: ${fmt(a.amp)}, freq: ${fmt(a.freq)}, speed: ${fmt(a.speed)}, ` +
