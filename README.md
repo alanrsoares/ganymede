@@ -45,14 +45,14 @@ Or pilot one ship through escalating enemy waves.
 
 ## Ship classes
 
-Four hulls, each on its own stat and weapon path:
+Four hulls, each on its own stat, weapon, and visual evolution path (L1 stock → L3 veteran → L5 ace):
 
-|                                    Hull                                    | Class           | Role                                                                   | Weapon   |
-| :------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- | -------- |
-|       <img src="docs/hulls/scout.png" alt="Scout hull" width="48" />       | **Scout**       | Fastest and most fragile; shares base-raid progress with nearby allies | `vulcan` |
-|     <img src="docs/hulls/fighter.png" alt="Fighter hull" width="48" />     | **Fighter**     | Balanced gunner; extra barrel at max level                             | `vulcan` |
-|       <img src="docs/hulls/heavy.png" alt="Heavy hull" width="48" />       | **Heavy**       | Armored; lays mines and refuels allies                                 | `proton` |
-| <img src="docs/hulls/interceptor.png" alt="Interceptor hull" width="48" /> | **Interceptor** | Nimble; fires seeking missiles                                         | `plasma` |
+|                                                                                                       Hull (L1 → L3 → L5)                                                                                                        | Class           | Role                                                                   | Weapon   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- | -------- |
+|                   <img src="docs/hulls/scout.png" alt="Scout L1" width="40" /> <img src="docs/hulls/scout-l3.png" alt="Scout L3" width="44" /> <img src="docs/hulls/scout-l5.png" alt="Scout L5" width="48" />                   | **Scout**       | Fastest and most fragile; shares base-raid progress with nearby allies | `vulcan` |
+|             <img src="docs/hulls/fighter.png" alt="Fighter L1" width="40" /> <img src="docs/hulls/fighter-l3.png" alt="Fighter L3" width="44" /> <img src="docs/hulls/fighter-l5.png" alt="Fighter L5" width="48" />             | **Fighter**     | Balanced gunner; extra barrel at max level                             | `vulcan` |
+|                   <img src="docs/hulls/heavy.png" alt="Heavy L1" width="40" /> <img src="docs/hulls/heavy-l3.png" alt="Heavy L3" width="44" /> <img src="docs/hulls/heavy-l5.png" alt="Heavy L5" width="48" />                   | **Heavy**       | Armored; lays mines and refuels allies                                 | `proton` |
+| <img src="docs/hulls/interceptor.png" alt="Interceptor L1" width="40" /> <img src="docs/hulls/interceptor-l3.png" alt="Interceptor L3" width="44" /> <img src="docs/hulls/interceptor-l5.png" alt="Interceptor L5" width="48" /> | **Interceptor** | Nimble; fires seeking missiles                                         | `plasma` |
 
 Classes counter one another in a four-way cycle:
 

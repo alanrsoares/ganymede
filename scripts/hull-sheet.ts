@@ -6,14 +6,20 @@
 //   4. Mono (28° tilt, neutral white tint — checks shape without palette)
 //   5. Tiny scale strip (16px / 24px / 36px — the in-game squint test)
 //
-//   bun run hull:sheet              # all 4 classes -> /tmp/hull-sheet.png
+//   bun run hull:sheet              # all 4 classes (L1) -> /tmp/hull-sheet.png
 //   bun run hull:sheet heavy        # single class
+//   bun run hull:sheet --levels     # all 4 classes × L1 / L3 / L5 progression
 //   OUT=docs/hull-sheet.png bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { init as initNode } from "vgpu/node";
 import { makeShipMesh } from "~/hull/bake";
-import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
+import {
+  HULL_TIERS,
+  SHIP_CLASSES,
+  type ShipClass,
+  TIER_LEVELS,
+} from "~/hull/catalog";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
@@ -168,14 +174,22 @@ const tinyStripInstances = (): Float32Array => {
   return out;
 };
 
-const arg = process.argv[2] as ShipClass | undefined;
+const args = process.argv.slice(2);
+const showLevels = args.includes("--levels");
+const clsArg = args.find((a) => !a.startsWith("--")) as ShipClass | undefined;
 const classes: readonly ShipClass[] =
-  arg && SHIP_CLASSES.includes(arg) ? [arg] : SHIP_CLASSES;
+  clsArg && SHIP_CLASSES.includes(clsArg) ? [clsArg] : SHIP_CLASSES;
 const outPath = process.env.OUT ?? "/tmp/hull-sheet.png";
+
+const rows: readonly { cls: ShipClass; level: number }[] = showLevels
+  ? classes.flatMap((cls) =>
+      HULL_TIERS.map((tier) => ({ cls, level: TIER_LEVELS[tier] })),
+    )
+  : classes.map((cls) => ({ cls, level: 1 }));
 
 const cols = ANGLES.length + 1;
 const sheetW = PAD + cols * (CELL + PAD);
-const sheetH = PAD + classes.length * (CELL + PAD);
+const sheetH = PAD + rows.length * (CELL + PAD);
 const sheet = new Uint8Array(sheetW * sheetH * 4);
 fillRect(sheet, sheetW, 0, 0, sheetW, sheetH, BG);
 
@@ -202,9 +216,9 @@ const colorTex = device.createTexture({
   usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
 });
 
-for (let r = 0; r < classes.length; r++) {
-  const cls = classes[r];
-  const mesh = makeShipMesh(cls);
+for (let r = 0; r < rows.length; r++) {
+  const { cls, level } = rows[r];
+  const mesh = makeShipMesh(cls, level);
   const pass = createMeshPass(device, {
     format: "rgba8unorm",
     uniformBuffer: ub,
@@ -249,7 +263,7 @@ for (let r = 0; r < classes.length; r++) {
 await mkdir(dirname(outPath), { recursive: true });
 await writeFile(outPath, encodePng(sheet, sheetW, sheetH));
 console.log(
-  `hull sheet (${classes.join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
+  `hull sheet (${rows.map((r) => `${r.cls}:L${r.level}`).join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
 );
 
 depthTex.destroy();

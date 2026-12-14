@@ -28,9 +28,17 @@ export type HullOp =
   | { op: "setColor"; index: number; color: PaletteKey }
   | { op: "setMirror"; index: number; mirror: boolean }
   | { op: "setSeg"; index: number; seg: number }
+  | { op: "setLevelRange"; index: number; minLevel?: number; maxLevel?: number }
   | { op: "addEngine"; engine: EngineAnchor }
   | { op: "removeEngine"; index: number }
-  | { op: "setEngine"; index: number; pos?: V3; w?: number }
+  | {
+      op: "setEngine";
+      index: number;
+      pos?: V3;
+      w?: number;
+      minLevel?: number;
+      maxLevel?: number;
+    }
   | { op: "setArticulation"; params: Partial<ArticulationDef> };
 
 const asV3 = (v: unknown): V3 | null =>
@@ -50,6 +58,23 @@ type Handler<K extends HullOp["op"]> = (
 type HandlerMap = { [K in HullOp["op"]]: Handler<K> };
 
 const partAt = (hull: HullDef, i: number): PartDef | undefined => hull.parts[i];
+
+const applyLevelRange = (
+  item: { minLevel?: number; maxLevel?: number },
+  minLevel?: number,
+  maxLevel?: number,
+): void => {
+  if (minLevel !== undefined) {
+    const n = Math.max(1, Math.min(5, Math.round(minLevel)));
+    if (n <= 1) delete item.minLevel;
+    else item.minLevel = n;
+  }
+  if (maxLevel !== undefined) {
+    const n = Math.max(1, Math.min(5, Math.round(maxLevel)));
+    if (n >= 5) delete item.maxLevel;
+    else item.maxLevel = n;
+  }
+};
 
 const HANDLERS: HandlerMap = {
   addPart: (hull, op) => {
@@ -112,6 +137,12 @@ const HANDLERS: HandlerMap = {
     p.seg = Math.max(1, Math.round(op.seg));
     return `part ${op.index} seg ${p.seg}`;
   },
+  setLevelRange: (hull, op) => {
+    const p = partAt(hull, op.index);
+    if (!p) return null;
+    applyLevelRange(p, op.minLevel, op.maxLevel);
+    return `part ${op.index} L${p.minLevel ?? 1}–L${p.maxLevel ?? 5}`;
+  },
   addEngine: (hull, op) => {
     hull.engines.push(op.engine);
     return `+ engine ${hull.engines.length - 1}`;
@@ -127,6 +158,7 @@ const HANDLERS: HandlerMap = {
     const pos = op.pos && asV3(op.pos);
     if (pos) eng.pos = pos;
     if (typeof op.w === "number") eng.w = op.w;
+    applyLevelRange(eng, op.minLevel, op.maxLevel);
     return `engine ${op.index}`;
   },
   setArticulation: (hull, op) => {
@@ -189,6 +221,14 @@ const PART_SCHEMA = {
       description:
         "centipede segmentation: split into N carapace plates (1 = solid)",
     },
+    minLevel: {
+      type: "integer",
+      description: "minimum ship rank (1–5) at which this part appears",
+    },
+    maxLevel: {
+      type: "integer",
+      description: "maximum ship rank (1–5) at which this part appears",
+    },
   },
   required: ["prim", "scale", "pos", "color"],
 } as const;
@@ -223,6 +263,7 @@ export const HULL_OPS_TOOL = {
                 "setColor",
                 "setMirror",
                 "setSeg",
+                "setLevelRange",
                 "addEngine",
                 "removeEngine",
                 "setEngine",
@@ -241,9 +282,16 @@ export const HULL_OPS_TOOL = {
             },
             mirror: { type: "boolean" },
             seg: { type: "integer" },
+            minLevel: { type: "integer" },
+            maxLevel: { type: "integer" },
             engine: {
               type: "object",
-              properties: { pos: V3_SCHEMA, w: { type: "number" } },
+              properties: {
+                pos: V3_SCHEMA,
+                w: { type: "number" },
+                minLevel: { type: "integer" },
+                maxLevel: { type: "integer" },
+              },
               required: ["pos", "w"],
             },
             w: { type: "number" },

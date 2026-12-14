@@ -3,7 +3,12 @@
 
 import * as d from "typegpu/data";
 import { makePlumeMesh, makeShipMesh } from "~/hull/bake";
-import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
+import {
+  HULL_TIERS,
+  SHIP_CLASSES,
+  type ShipClass,
+  TIER_LEVELS,
+} from "~/hull/catalog";
 import { hullSilhouettePath } from "~/hull/silhouette";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
@@ -216,7 +221,7 @@ interface MeshPasses {
   orbPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass>;
+  shipPasses: Record<ShipClass, MeshPass[]>;
   plumePass: MeshPass;
 }
 
@@ -335,30 +340,32 @@ const createTransparentPasses = (
 // --- 3D mesh passes: opaque tumbling rocks + additive translucent shields +
 // solid-lit power-up orbs. All are adapters of createMeshPass; they differ
 // only in mesh, layout, blend, and depth mode. ---
-// Hull passes: one per ship class, each drawing its baked part-assembly for
-// every ship of that class. Alpha-blended (cloak fades the hull) but still
-// depth-written so parts occlude each other correctly.
+// Hull passes: one per ship class × visual tier, each drawing its baked
+// part-assembly for every ship of that class and rank tier. Alpha-blended
+// (cloak fades the hull) but still depth-written so parts occlude correctly.
 const createShipPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
-): Record<ShipClass, MeshPass> => {
-  const passes = {} as Record<ShipClass, MeshPass>;
+): Record<ShipClass, MeshPass[]> => {
+  const passes = {} as Record<ShipClass, MeshPass[]>;
   for (const cls of SHIP_CLASSES) {
-    passes[cls] = createHelperMeshPass(
-      device,
-      format,
-      ub,
-      makeShipMesh(cls),
-      shipWGSL,
-      SHIP_LAYOUT,
-      MAX_MESH_SHIPS,
-      true,
-      "less",
-      {
-        color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-      },
+    passes[cls] = HULL_TIERS.map((tier) =>
+      createHelperMeshPass(
+        device,
+        format,
+        ub,
+        makeShipMesh(cls, TIER_LEVELS[tier]),
+        shipWGSL,
+        SHIP_LAYOUT,
+        MAX_MESH_SHIPS,
+        true,
+        "less",
+        {
+          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+          alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+        },
+      ),
     );
   }
   return passes;
@@ -437,7 +444,7 @@ interface ScenePassInput {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass>;
+  shipPasses: Record<ShipClass, MeshPass[]>;
   plumePass: MeshPass;
   frame: FrameInstances;
   /** Engine plumes are a whole extra instanced pass; the low tier drops them. */
@@ -497,13 +504,15 @@ const encodeScenePass = (
   // The rest of the overlay (actors, HUD, base/pad glow) over the 3D passes.
   drawSprites(frame.count - frame.portalCount, frame.portalCount);
 
-  // Ship hulls: one instanced draw per class mesh, over the sprite FX layer.
+  // Ship hulls: one instanced draw per class × tier mesh, over the sprite FX layer.
   for (const cls of SHIP_CLASSES) {
-    input.shipPasses[cls].draw(
-      pass,
-      frame.ships.instances[cls],
-      frame.ships.counts[cls],
-    );
+    for (const tier of HULL_TIERS) {
+      input.shipPasses[cls][tier].draw(
+        pass,
+        frame.ships.instances[cls][tier],
+        frame.ships.counts[cls][tier],
+      );
+    }
   }
   if (input.plumes) {
     input.plumePass.draw(pass, frame.ships.plumes, frame.ships.plumeCount);
@@ -528,7 +537,7 @@ interface RenderFnDeps {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass>;
+  shipPasses: Record<ShipClass, MeshPass[]>;
   plumePass: MeshPass;
   bloomPass: BloomPassManager;
   getView: () => ViewProj;

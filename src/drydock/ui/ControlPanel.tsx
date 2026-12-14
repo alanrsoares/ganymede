@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import {
   setCls,
   setDesign,
+  setLevel,
   setTeam,
   setTiltDeg,
   toggleBank,
@@ -128,6 +129,28 @@ const TeamSwatches = (): ReactElement => (
           onClick={() => setTeam(i)}
         />
       </Tooltip>
+    ))}
+  </div>
+);
+
+const RANKS = [
+  { level: 1, label: "L1" },
+  { level: 2, label: "L2" },
+  { level: 3, label: "L3" },
+  { level: 4, label: "L4" },
+  { level: 5, label: "L5" },
+] as const;
+
+const RankPicker = (): ReactElement => (
+  <div className="rank-row">
+    {RANKS.map(({ level, label }) => (
+      <ConsoleButton
+        key={level}
+        label={label}
+        active={view.level === level}
+        ariaPressed={view.level === level}
+        onClick={() => setLevel(level)}
+      />
     ))}
   </div>
 );
@@ -258,6 +281,19 @@ export const ControlPanel = (): ReactElement => {
               valueDisplay="text"
             />
           </div>
+        </div>
+        <div className="presentation-control">
+          <div className="field-header">
+            <span className="field-caption">ship rank</span>
+            <span className="swatch-name">
+              {view.level >= 5
+                ? "ace (tier 3)"
+                : view.level >= 3
+                  ? "veteran (tier 2)"
+                  : "stock (tier 1)"}
+            </span>
+          </div>
+          <RankPicker />
         </div>
       </section>
 

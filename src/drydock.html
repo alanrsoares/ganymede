@@ -528,6 +528,15 @@
       .toggle-row button {
         width: 100%;
       }
+      .rank-row {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+      .rank-row button {
+        width: 100%;
+        padding-inline: 0.25rem;
+      }
       /* The other button rows: share the width out instead of filling it.
          Kept up here with the rest of the bare-`button` rules so nothing more
          specific is declared above them. */

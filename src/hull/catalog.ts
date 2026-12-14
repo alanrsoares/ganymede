@@ -48,6 +48,10 @@ export interface PartDef {
    * prims only have vertices at their ends, so the spine wave (ship.wgsl)
    * would shear them; short plates tilt near-rigidly instead. 0/1 = solid. */
   seg?: number;
+  /** Minimum ship rank (1..5) at which this part appears. Omit = always (L1+). */
+  minLevel?: number;
+  /** Maximum ship rank (1..5) at which this part appears. Omit = no ceiling. */
+  maxLevel?: number;
 }
 
 // --- recipes -------------------------------------------------------------------
@@ -148,6 +152,65 @@ const SCOUT: PartDef[] = [
     pos: [0.54, -0.22, 0],
     color: "acid",
     mirror: true,
+  },
+  // --- L3+ Veteran evolution: recon mandibles, dorsal fin, wingtip winglets ---
+  {
+    prim: SLAB(0.06, 0.12),
+    scale: [0.08, 0.54, 0.08],
+    rot: [0, 0, deg(-8)],
+    pos: [0.14, 0.96, 0.02],
+    color: "fang",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.18, 0.32, 0.06),
+    scale: [0.08, 0.58, 0.22],
+    rot: [deg(-10), 0, 0],
+    pos: [0, -0.14, 0.14],
+    color: "carapace",
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.1, 0.25, 0.06),
+    scale: [0.14, 0.52, 0.1],
+    rot: [deg(180), deg(12), deg(18)],
+    pos: [0.98, 0.02, 0.04],
+    color: "bone",
+    mirror: true,
+    minLevel: 3,
+  },
+  // --- L5 Ace evolution: forked crescent blades, acid sensor pods, aux thruster ---
+  {
+    prim: SLAB(0.06, 0.18, 0.05),
+    scale: [0.48, 0.18, 0.07],
+    rot: [0, deg(-14), deg(-34)],
+    pos: [1.14, -0.02, 0.04],
+    color: "fang",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.65),
+    scale: [0.09, 0.2, 0.09],
+    pos: [0.34, 0.36, 0.07],
+    color: "acid",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.76),
+    scale: [0.14, 0.34, 0.14],
+    pos: [0, -0.74, 0.11],
+    color: "sinew",
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.9),
+    scale: [0.09, 0.12, 0.09],
+    pos: [0, -0.92, 0.11],
+    color: "acid",
+    minLevel: 5,
   },
 ];
 
@@ -273,6 +336,64 @@ const FIGHTER: PartDef[] = [
     color: "acid",
     mirror: true,
   },
+  // --- L3+ Veteran evolution: arc conduits, chin fangs, armoured spine crest ---
+  {
+    prim: HEX(0.7),
+    scale: [0.11, 0.28, 0.11],
+    pos: [0.34, 0.06, 0.11],
+    color: "acid",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.06, 0.06),
+    scale: [0.07, 0.52, 0.07],
+    pos: [0.16, 0.72, -0.05],
+    color: "fang",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.28, 0.35, 0.06),
+    scale: [0.14, 0.78, 0.14],
+    rot: [deg(6), 0, 0],
+    pos: [0, -0.02, 0.23],
+    color: "carapace",
+    minLevel: 3,
+  },
+  // --- L5 Ace evolution: 3rd central cannon, S-foil winglets, twin aux nozzles ---
+  {
+    prim: SLAB(0.05, 0.05),
+    scale: [0.08, 0.56, 0.08],
+    pos: [0, 1.04, 0.08],
+    color: "fang",
+    minLevel: 5,
+  },
+  {
+    prim: SLAB(0.14, 0.32, 0.06),
+    scale: [0.12, 0.54, 0.22],
+    rot: [deg(-12), deg(-16), deg(-8)],
+    pos: [1.14, -0.34, 0.3],
+    color: "bone",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.75),
+    scale: [0.13, 0.38, 0.13],
+    pos: [0.42, -0.82, 0],
+    color: "sinew",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.9),
+    scale: [0.08, 0.11, 0.08],
+    pos: [0.42, -1.02, 0],
+    color: "acid",
+    mirror: true,
+    minLevel: 5,
+  },
 ];
 
 /** heavy — "Leviathan": armoured twin-tank fuel barge — giant flanking silos, central core, twin-pod tail boom. */
@@ -382,6 +503,66 @@ const HEAVY: PartDef[] = [
     pos: [0, -1.2, -0.02],
     color: "acid",
   },
+  // --- L3+ Veteran evolution: ram brow, outer mine sacs, silo pauldrons ---
+  {
+    prim: SLAB(0.62, 0.48, 0.1),
+    scale: [0.82, 0.26, 0.22],
+    rot: [deg(8), 0, 0],
+    pos: [0, 0.86, 0.02],
+    color: "bone",
+    minLevel: 3,
+  },
+  {
+    prim: HEX(0.72),
+    scale: [0.2, 0.36, 0.2],
+    pos: [0.96, 0.24, 0.04],
+    color: "acid",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.55, 0.5, 0.1),
+    scale: [0.32, 0.76, 0.16],
+    rot: [0, deg(18), 0],
+    pos: [0.76, 0.28, 0.26],
+    color: "carapace",
+    mirror: true,
+    minLevel: 3,
+  },
+  // --- L5 Ace evolution: siege tusks, citadel crown, twin outer silo boosters ---
+  {
+    prim: SLAB(0.08, 0.12, 0.06),
+    scale: [0.18, 0.66, 0.18],
+    rot: [0, 0, deg(10)],
+    pos: [0.46, 0.96, 0.02],
+    color: "fang",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: SLAB(0.42, 0.38, 0.08),
+    scale: [0.22, 0.62, 0.22],
+    rot: [deg(-8), 0, 0],
+    pos: [0, -0.04, 0.28],
+    color: "bone",
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.76),
+    scale: [0.2, 0.34, 0.2],
+    pos: [0.62, -0.52, 0],
+    color: "sinew",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.9),
+    scale: [0.14, 0.14, 0.14],
+    pos: [0.62, -0.7, 0],
+    color: "acid",
+    mirror: true,
+    minLevel: 5,
+  },
 ];
 
 /** interceptor — "Stinger": H-wing twin-boom hunter, razor nose, missile pods. */
@@ -483,6 +664,65 @@ const INTERCEPTOR: PartDef[] = [
     color: "acid",
     mirror: true,
   },
+  // --- L3+ Veteran evolution: quad missile pods, boom fins, cheek fangs ---
+  {
+    prim: HEX(0.68),
+    scale: [0.12, 0.3, 0.12],
+    pos: [0.46, -0.02, -0.1],
+    color: "acid",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.14, 0.28, 0.06),
+    scale: [0.09, 0.64, 0.26],
+    rot: [deg(-14), deg(12), 0],
+    pos: [0.76, -0.34, 0.2],
+    color: "carapace",
+    mirror: true,
+    minLevel: 3,
+  },
+  {
+    prim: SLAB(0.05, 0.05),
+    scale: [0.07, 0.44, 0.07],
+    rot: [0, 0, deg(-6)],
+    pos: [0.14, 0.58, 0.02],
+    color: "fang",
+    mirror: true,
+    minLevel: 3,
+  },
+  // --- L5 Ace evolution: outer scythe blades, boom injectors, central booster ---
+  {
+    prim: SLAB(0.1, 0.22, 0.06),
+    scale: [0.34, 0.86, 0.1],
+    rot: [0, deg(-16), deg(-14)],
+    pos: [0.92, 0.14, 0.02],
+    color: "bone",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.7),
+    scale: [0.09, 0.18, 0.09],
+    pos: [0.7, 0.72, 0.12],
+    color: "acid",
+    mirror: true,
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.74),
+    scale: [0.14, 0.36, 0.14],
+    pos: [0, -0.82, 0.14],
+    color: "sinew",
+    minLevel: 5,
+  },
+  {
+    prim: HEX(0.9),
+    scale: [0.1, 0.12, 0.1],
+    pos: [0, -1.02, 0.14],
+    color: "acid",
+    minLevel: 5,
+  },
 ];
 
 export const RECIPES = {
@@ -496,6 +736,10 @@ export const RECIPES = {
 export interface EngineAnchor {
   pos: V3;
   w: number;
+  /** Minimum ship rank (1..5) at which this thruster fires. Omit = always (L1+). */
+  minLevel?: number;
+  /** Maximum ship rank (1..5) at which this thruster fires. Omit = no ceiling. */
+  maxLevel?: number;
 }
 
 // Nozzle exits per class, matching each recipe's acid nozzle parts (mirrored
@@ -504,24 +748,70 @@ export const ENGINES: Record<keyof typeof RECIPES, readonly EngineAnchor[]> = {
   scout: [
     { pos: [0.54, -0.28, 0], w: 0.13 },
     { pos: [-0.54, -0.28, 0], w: 0.13 },
+    { pos: [0, -0.98, 0.11], w: 0.11, minLevel: 5 },
   ],
   fighter: [
     { pos: [0.2, -1.24, 0], w: 0.14 },
     { pos: [-0.2, -1.24, 0], w: 0.14 },
+    { pos: [0.42, -1.08, 0], w: 0.11, minLevel: 5 },
+    { pos: [-0.42, -1.08, 0], w: 0.11, minLevel: 5 },
   ],
   heavy: [
     { pos: [0, -1.26, -0.02], w: 0.24 },
     { pos: [0.14, -1.0, 0.14], w: 0.12 },
     { pos: [-0.14, -1.0, 0.14], w: 0.12 },
+    { pos: [0.62, -0.76, 0], w: 0.15, minLevel: 5 },
+    { pos: [-0.62, -0.76, 0], w: 0.15, minLevel: 5 },
   ],
   interceptor: [
     { pos: [0.13, -1.25, -0.02], w: 0.12 },
     { pos: [-0.13, -1.25, -0.02], w: 0.12 },
+    { pos: [0, -1.08, 0.14], w: 0.13, minLevel: 5 },
   ],
 };
 
 export type ShipClass = keyof typeof RECIPES;
 export const SHIP_CLASSES = Object.keys(RECIPES) as readonly ShipClass[];
+
+/** Visual evolution tiers: 0 = L1–L2 (Stock), 1 = L3–L4 (Veteran), 2 = L5 (Ace). */
+export const HULL_TIERS = [0, 1, 2] as const;
+export type HullTier = (typeof HULL_TIERS)[number];
+
+/** Representative ship rank for each visual tier (1, 3, 5). */
+export const TIER_LEVELS: Record<HullTier, number> = {
+  0: 1,
+  1: 3,
+  2: 5,
+};
+
+/** Map a ship rank (1..5) to its visual hull tier index (0..2). */
+export const hullTierForLevel = (level: number): HullTier =>
+  level >= 5 ? 2 : level >= 3 ? 1 : 0;
+
+/** Whether a part or engine anchor is active at the given ship level. */
+export const activeAtLevel = (
+  item: { minLevel?: number; maxLevel?: number },
+  level: number,
+): boolean =>
+  (item.minLevel ?? 1) <= level && level <= (item.maxLevel ?? Infinity);
+
+export const partsForLevel = (
+  parts: readonly PartDef[],
+  level: number,
+): PartDef[] => parts.filter((p) => activeAtLevel(p, level));
+
+export const enginesForLevel = (
+  engines: readonly EngineAnchor[],
+  level: number,
+): EngineAnchor[] => engines.filter((e) => activeAtLevel(e, level));
+
+export const recipeForLevel = (cls: ShipClass, level: number): PartDef[] =>
+  partsForLevel(RECIPES[cls], level);
+
+export const classEnginesForLevel = (
+  cls: ShipClass,
+  level: number,
+): EngineAnchor[] => enginesForLevel(ENGINES[cls], level);
 
 /** Spine articulation — cosmetic vertex-shader deformation, render-only.
  * The hull swims: a travelling lateral wave runs nose→tail (enveloped to

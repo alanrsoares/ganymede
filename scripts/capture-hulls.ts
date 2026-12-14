@@ -9,7 +9,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { init as initNode } from "vgpu/node";
 import { makeShipMesh } from "~/hull/bake";
-import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
+import {
+  HULL_TIERS,
+  SHIP_CLASSES,
+  type ShipClass,
+  TIER_LEVELS,
+} from "~/hull/catalog";
 import { createMeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
@@ -114,8 +119,9 @@ const renderHull = async (
   colorTex: GPUTexture,
   depthTex: GPUTexture,
   cls: ShipClass,
+  level: number,
 ): Promise<Uint8Array> => {
-  const mesh = makeShipMesh(cls);
+  const mesh = makeShipMesh(cls, level);
   const meshPass = createMeshPass(device, {
     format: "rgba8unorm",
     uniformBuffer: ub,
@@ -193,10 +199,14 @@ const colorTex = device.createTexture({
 });
 
 for (const cls of SHIP_CLASSES) {
-  const rgba = await renderHull(device, ub, colorTex, depthTex, cls);
-  const outPath = join(OUT_DIR, `${cls}.png`);
-  await writeFile(outPath, encodePng(rgba, OUT_SIZE, OUT_SIZE));
-  console.log("hull ->", outPath);
+  for (const tier of HULL_TIERS) {
+    const level = TIER_LEVELS[tier];
+    const rgba = await renderHull(device, ub, colorTex, depthTex, cls, level);
+    const suffix = level === 1 ? "" : `-l${level}`;
+    const outPath = join(OUT_DIR, `${cls}${suffix}.png`);
+    await writeFile(outPath, encodePng(rgba, OUT_SIZE, OUT_SIZE));
+    console.log("hull ->", outPath);
+  }
 }
 
 depthTex.destroy();
