@@ -154,6 +154,7 @@ interface DriveState {
   sx: number;
   sy: number;
   space: boolean;
+  focus: boolean;
 }
 
 interface PollerState {
@@ -163,13 +164,13 @@ interface PollerState {
   prevButtons: boolean[];
 }
 
-const ZERO_DRIVE: DriveState = { sx: 0, sy: 0, space: false };
+const ZERO_DRIVE: DriveState = { sx: 0, sy: 0, space: false, focus: false };
 
 const driveEquals = (a: DriveState, b: DriveState): boolean =>
-  a.sx === b.sx && a.sy === b.sy && a.space === b.space;
+  a.sx === b.sx && a.sy === b.sy && a.space === b.space && a.focus === b.focus;
 
 const isZeroDrive = (d: DriveState): boolean =>
-  d.sx === 0 && d.sy === 0 && !d.space;
+  d.sx === 0 && d.sy === 0 && !d.space && !d.focus;
 
 const isRising = (
   buttons: readonly GamepadButtonLike[],
@@ -206,6 +207,7 @@ const emitDrive = (
     left: false,
     right: false,
     space: next.space,
+    ...(next.focus ? { focus: true } : {}),
     sx: next.sx,
     sy: next.sy,
   });
@@ -266,10 +268,11 @@ const pollPilot = (
   }
   const [sx, sy] = readStick(pad);
   const ltHeld = isPressed(pad.buttons, BTN.LT);
+  const focus = isPressed(pad.buttons, BTN.LB);
   const space =
     isPressed(pad.buttons, BTN.RT) ||
     (!ltHeld && isPressed(pad.buttons, BTN.A));
-  emitDrive(state, { sx, sy, space }, opts.dispatch);
+  emitDrive(state, { sx, sy, space, focus }, opts.dispatch);
   dispatchPilotButtons(pad.buttons, state.prevButtons, ltHeld, opts.dispatch);
 };
 

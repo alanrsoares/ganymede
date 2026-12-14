@@ -6,16 +6,29 @@
 // rather than generated. The trickle in scroll.ts stays as the fallback for a
 // run with no script (see scrollStep).
 
+import { normalize } from "~/engine/physics";
 import { placePickup, placeShip } from "./factory";
-import { activeTeams } from "./tuning";
+import { scrollSpeed } from "./scroll";
+import {
+  activeTeams,
+  BOSS_CLEAR_BONUS,
+  BULLET_CANCEL_ORB_CAP,
+  BULLET_CANCEL_ORB_LIFE,
+  BULLET_CANCEL_ORB_SPEED,
+} from "./tuning";
 import {
   ARENA,
   type FormationShape,
   type FormationSpec,
   type LightCycle,
   type Pickup,
+  type RunConfig,
+  type StageBossSpec,
+  type StageBossState,
   type StageDrop,
+  type StagePathState,
   type World,
+  XP_ORB_KIND,
 } from "./types";
 
 /** Spacing between neighbouring ships in a formation, in cells. */
@@ -68,6 +81,20 @@ const formationCentre = (spec: FormationSpec, offsets: [number, number][]) => {
   return Math.min(hi, Math.max(lo, spec.x));
 };
 
+const makeStagePath = (
+  spec: FormationSpec,
+  anchorX: number,
+): StagePathState | undefined =>
+  spec.path
+    ? {
+        kind: spec.path,
+        age: 0,
+        anchorX,
+        ...(spec.holdY !== undefined ? { holdY: spec.holdY } : {}),
+        ...(spec.holdGens !== undefined ? { holdGens: spec.holdGens } : {}),
+      }
+    : undefined;
+
 /**
  * Build one formation's ships around `noseY`, the y its leading ship sits on.
  * They face nose-down (+y) — pointed at the pilot, who is flying up-stage at
@@ -87,21 +114,111 @@ export const buildFormation = (
   for (let i = 0; i < spec.count; i++)
     offsets.push(formationOffset(spec.shape, i, spec.count));
   const centre = formationCentre(spec, offsets);
-  const ships: LightCycle[] = [];
-  for (let i = 0; i < spec.count; i++) {
-    const [ox, oy] = offsets[i];
+  return offsets.map(([ox, oy], i) => {
+    const sx = centre + ox;
     const ship = placeShip(
       firstId + i,
-      centre + ox,
+      sx,
       noseY + oy,
       spec.level,
       spec.hull,
       team,
       [0, 1],
     );
-    ships.push(spec.emitter ? { ...ship, emitter: spec.emitter } : ship);
+    const stagePath = makeStagePath(spec, sx);
+    return {
+      ...ship,
+      ...(spec.emitter ? { emitter: spec.emitter } : {}),
+      ...(stagePath ? { stagePath } : {}),
+    };
+  });
+};
+
+/** Default screen-relative depth (cells from window top) for a hovering anchor. */
+const DEFAULT_HOLD_Y = 68;
+/** Default hold duration (gens) before a hovering anchor peels off. */
+const DEFAULT_HOLD_GENS = 200;
+/** Gens allotted for a hover anchor's entry descent before the hold clock ends. */
+const HOVER_ENTRY_GENS = 80;
+/** Gens a swoop formation descends straight before banking across the corridor. */
+const SWOOP_LEAD_GENS = 45;
+
+const orientedVelocity = (vx: number, vy: number) => {
+  const [hx, hy] = normalize([vx, vy], [0, 1]);
+  return { vx, vy, hx, hy };
+};
+
+const swoopVelocity = (path: StagePathState, cruise: number) => {
+  const dir = path.kind === "swoop-left" ? -1 : 1;
+  const t =
+    path.age <= SWOOP_LEAD_GENS
+      ? 0
+      : Math.min(1, (path.age - SWOOP_LEAD_GENS) / 35);
+  return orientedVelocity(dir * cruise * 0.95 * t, cruise * (0.75 - 0.5 * t));
+};
+
+const hoverVelocity = (
+  s: LightCycle,
+  path: StagePathState,
+  world: World,
+  cruise: number,
+) => {
+  const holdY = path.holdY ?? DEFAULT_HOLD_Y;
+  const holdEnd = HOVER_ENTRY_GENS + (path.holdGens ?? DEFAULT_HOLD_GENS);
+  if (path.age >= holdEnd) {
+    const dir = path.anchorX < ARENA.w / 2 ? -1 : 1;
+    return orientedVelocity(dir * cruise * 0.7, cruise * 0.6);
   }
-  return ships;
+  const dy = world.scrollY + holdY - s.y;
+  const drift = -scrollSpeed(world);
+  if (dy > 6) {
+    return { vx: 0, vy: Math.min(cruise * 0.9, dy + drift), hx: 0, hy: 1 };
+  }
+  return {
+    vx: Math.sin(path.age * 0.035 + s.id * 0.7) * cruise * 0.22,
+    vy: drift + dy * 0.15,
+    hx: 0,
+    hy: 1,
+  };
+};
+
+const pincerVelocity = (path: StagePathState, cruise: number) => {
+  const dir = path.anchorX < ARENA.w / 2 ? 1 : -1;
+  const t = Math.min(1, path.age / 70);
+  return orientedVelocity(
+    dir * cruise * (0.95 - 0.5 * t),
+    cruise * (0.2 + 0.65 * t),
+  );
+};
+
+/**
+ * Deterministic velocity and heading for a ship following an authored corridor
+ * flight path. Keeps stage formations flying readable shmup choreography
+ * instead of dissolving into all-range boids.
+ */
+export const stagePathVelocity = (
+  s: LightCycle,
+  world: World,
+  cruise: number,
+): { vx: number; vy: number; hx: number; hy: number } => {
+  const path = s.stagePath;
+  if (!path) return { vx: s.vx, vy: s.vy, hx: s.dx, hy: s.dy };
+  switch (path.kind) {
+    case "straight":
+      return { vx: 0, vy: cruise * 0.55, hx: 0, hy: 1 };
+    case "sine":
+      return orientedVelocity(
+        Math.cos(path.age * 0.042) * cruise * 1.05,
+        cruise * 0.45,
+      );
+    case "swoop-left":
+    case "swoop-right":
+      return swoopVelocity(path, cruise);
+    case "hover":
+      return hoverVelocity(s, path, world, cruise);
+    case "pincer":
+      return pincerVelocity(path, cruise);
+  }
 };
 
 // Enter every formation the stage has now reached, and open a pending reward
@@ -201,14 +318,140 @@ const resolveDrops = (world: World): World => {
   };
 };
 
-/** Clear the stage once all scripted beats have passed `length` with no enemies left. */
+const bossPhaseIndex = (spec: StageBossSpec, frac: number): number => {
+  let idx = 0;
+  for (let i = 1; i < spec.phases.length; i++) {
+    if (frac <= spec.phases[i].hpFraction) idx = i;
+  }
+  return idx;
+};
+
+const cancelBossBullets = (world: World, shipId: number): World => {
+  const kept = [];
+  const orbs: Pickup[] = [];
+  let nextPickupId = world.pickups.nextId;
+  for (const b of world.bullets.items) {
+    if (b.owner !== shipId) {
+      kept.push(b);
+      continue;
+    }
+    if (orbs.length < BULLET_CANCEL_ORB_CAP) {
+      orbs.push({
+        id: nextPickupId++,
+        x: b.x,
+        y: b.y,
+        vx: 0,
+        vy: BULLET_CANCEL_ORB_SPEED,
+        kind: XP_ORB_KIND,
+        bob: (b.id * 1.618) % (Math.PI * 2),
+        life: BULLET_CANCEL_ORB_LIFE,
+      });
+    }
+  }
+  return {
+    ...world,
+    bullets: { ...world.bullets, items: kept },
+    pickups: {
+      items: [...world.pickups.items, ...orbs],
+      nextId: nextPickupId,
+    },
+  };
+};
+
+const spawnBoss = (
+  world: World,
+  spec: StageBossSpec,
+  cfg: RunConfig,
+): World => {
+  const teams = activeTeams(world.config);
+  const name = spec.team ?? cfg.enemyTeams[0];
+  const team = teams.find((t) => t.name === name) ?? teams[teams.length - 1];
+  const id = world.ships.nextId;
+  const cx = ARENA.w / 2;
+  const base = placeShip(
+    id,
+    cx,
+    world.scrollY - 30,
+    spec.level,
+    spec.hull,
+    team,
+    [0, 1],
+  );
+  const bossShip: LightCycle = {
+    ...base,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    shield: spec.shield,
+    maxShield: spec.shield,
+    emitter: spec.phases[0]?.emitter ?? "spread",
+    stagePath: {
+      kind: "hover",
+      age: 0,
+      anchorX: cx,
+      holdY: spec.holdY,
+      holdGens: 999999,
+    },
+  };
+  return {
+    ...world,
+    ships: { items: [...world.ships.items, bossShip], nextId: id + 1 },
+    boss: {
+      shipId: id,
+      name: spec.name,
+      phase: 0,
+      maxHp: spec.hp + spec.shield,
+    },
+  };
+};
+
+const advanceBoss = (
+  world: World,
+  boss: StageBossState,
+  spec: StageBossSpec,
+  cfg: RunConfig,
+): World => {
+  const ship = world.ships.items.find((s) => s.id === boss.shipId);
+  if (!ship) {
+    return {
+      ...world,
+      boss: null,
+      winner: cfg.playerTeam,
+      score: {
+        ...world.score,
+        [cfg.playerTeam]: (world.score[cfg.playerTeam] ?? 0) + BOSS_CLEAR_BONUS,
+      },
+      run: world.run ? { ...world.run, over: true } : world.run,
+    };
+  }
+  const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
+  const nextPhase = bossPhaseIndex(spec, frac);
+  if (nextPhase <= boss.phase) return world;
+  const nextEmitter = spec.phases[nextPhase]?.emitter ?? ship.emitter;
+  const cancelled = cancelBossBullets(world, boss.shipId);
+  return {
+    ...cancelled,
+    boss: { ...boss, phase: nextPhase },
+    ships: {
+      ...cancelled.ships,
+      items: cancelled.ships.items.map((s) =>
+        s.id === boss.shipId ? { ...s, emitter: nextEmitter } : s,
+      ),
+    },
+  };
+};
+
+/** Clear the stage once all scripted beats (and optional boss) are resolved. */
 const checkStageClear = (world: World): World => {
   const cfg = world.config.run;
   const script = cfg?.stage;
   if (!cfg || !script?.length || !world.run || world.run.over) return world;
+  if (world.boss && script.boss) {
+    return advanceBoss(world, world.boss, script.boss, cfg);
+  }
   if (stageTravelled(world) < script.length) return world;
   if (world.stageCursor < script.entries.length) return world;
   if (world.flipCursor < (script.flips?.length ?? 0)) return world;
+  if (script.boss) return spawnBoss(world, script.boss, cfg);
   const hostiles = world.ships.items.some(
     (s) => s.colorName !== cfg.playerTeam,
   );

@@ -24,6 +24,7 @@ type PressedKeys = {
   left: boolean;
   right: boolean;
   space: boolean;
+  focus: boolean;
 };
 
 // Nearest ship under a grid point, or null — the hull whose radius (plus a
@@ -177,6 +178,33 @@ const toggleCodex = (codex: Codex, isSetupOpen: () => boolean): void => {
   if (codex.isOpen() || !isSetupOpen()) codex.toggle();
 };
 
+const handleDriveKeyDown = (
+  key: string,
+  e: KeyboardEvent,
+  pressedKeys: PressedKeys,
+  updateControls: () => void,
+): boolean => {
+  const dir = getDirectionKey(key);
+  if (dir) {
+    pressedKeys[dir] = true;
+    e.preventDefault();
+    updateControls();
+    return true;
+  }
+  if (key === " ") {
+    pressedKeys.space = true;
+    e.preventDefault();
+    updateControls();
+    return true;
+  }
+  if (key === "shift") {
+    pressedKeys.focus = true;
+    updateControls();
+    return true;
+  }
+  return false;
+};
+
 const handleKeyDown = (
   e: KeyboardEvent,
   codex: Codex,
@@ -197,20 +225,7 @@ const handleKeyDown = (
   if (key === "c") return toggleCodex(codex, isSetupOpen);
   if (codex.isOpen() || isSetupOpen()) return;
 
-  const dir = getDirectionKey(key);
-  if (dir) {
-    pressedKeys[dir] = true;
-    e.preventDefault();
-    updateControls();
-    return;
-  }
-
-  if (key === " ") {
-    pressedKeys.space = true;
-    e.preventDefault();
-    updateControls();
-    return;
-  }
+  if (handleDriveKeyDown(key, e, pressedKeys, updateControls)) return;
 
   if (triggerManualAction(key, getWorld, dispatch)) {
     e.preventDefault();
@@ -265,6 +280,11 @@ const handleKeyUp = (
   if (key === " ") {
     pressedKeys.space = false;
     updateControls();
+    return;
+  }
+  if (key === "shift") {
+    pressedKeys.focus = false;
+    updateControls();
   }
 };
 
@@ -278,6 +298,7 @@ const createControlState = (
     left: false,
     right: false,
     space: false,
+    focus: false,
   };
   const updateControls = () => {
     if (getWorld().controlledShipId !== null) {
@@ -290,6 +311,7 @@ const createControlState = (
     pressedKeys.left = false;
     pressedKeys.right = false;
     pressedKeys.space = false;
+    pressedKeys.focus = false;
     updateControls();
   };
   return { pressedKeys, updateControls, clearControls };

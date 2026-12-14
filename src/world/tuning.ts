@@ -26,6 +26,9 @@ export const CULL_MARGIN = 120;
 // the pilot, and player-side summons/escorts all fit without the ship trim
 // evicting anyone. Autobattle is unaffected — it keeps MAX_SHIPS.
 export const MAX_ARCADE_SHIPS = 16;
+// Scroll stages layer overlapping choreographed formations, so they need a
+// higher entity ceiling than all-range arcade waves.
+export const MAX_SCROLL_SHIPS = 36;
 // On-field enemy budget per arcade wave. Waves that ask for more than this
 // spawn up to the budget and trickle the remainder in as enemies die (see
 // advanceWave), so late waves stay dense but never overflow the array cap.
@@ -260,15 +263,61 @@ export const fireRangeFor = (level: number, archetype?: Archetype): number =>
 // spread (bolts rotate apart), unlike the parallel-offset `spread` field.
 export const FAN_ANGLE_STEP = 0.14; // radians (~8°) between adjacent barrels
 
-// The stage emitter (#30): what a formation carrying `emitter: "spread"` fires
-// instead of an aimed salvo. Wider and fewer barrels than the pilot's Spread
-// augment, because its job is to deny a band of the corridor rather than to
-// concentrate damage — the gaps between bolts are the thing being authored.
+// Stage emitters (#30 + Blue Revolver overhaul): authored shmup bullet patterns
+// carried by stage formations so each enemy role creates a distinct dodging
+// problem instead of generic dogfight fire.
 export const SPREAD_EMITTER_BARRELS = 5;
 export const SPREAD_EMITTER_STEP = 0.26; // radians (~15°) between barrels
-// How far down-stage a spread emitter aims when nothing is in its reach. It
-// fires regardless: an emitter that waits for a target is an aimed weapon.
+// How far down-stage an un-aimed emitter projects its aim point. It fires
+// regardless of target proximity so the gaps between bolts are level design.
 export const SPREAD_EMITTER_REACH = 120;
+// Corridor acquisition reach for aimed stage emitters ("aimed-fan", "burst").
+export const EMITTER_AIM_REACH = 260;
+export const AIMED_FAN_BARRELS = 3;
+export const AIMED_FAN_STEP = 0.2; // radians (~11.5°) between barrels
+export const AIMED_FAN_CD_MULT = 1.15;
+export const RING_EMITTER_BARRELS = 10;
+export const RING_EMITTER_STEP = (Math.PI * 2) / RING_EMITTER_BARRELS;
+export const RING_EMITTER_CD_MULT = 1.35;
+export const BURST_EMITTER_SHOTS = 3;
+export const BURST_EMITTER_GAP = 5;
+export const BURST_EMITTER_CD_MULT = 1.3;
+export const SWEEP_EMITTER_BARRELS = 2;
+export const SWEEP_EMITTER_STEP = 0.16;
+export const SWEEP_EMITTER_CD_MULT = 0.75;
+// Bullet-cancel payoff when an anchor enemy (emitter or heavy) dies in scroll
+// mode: all of its live bolts vanish, and up to this many convert into XP orbs.
+export const BULLET_CANCEL_ORB_CAP = 12;
+export const BULLET_CANCEL_ORB_LIFE = 240;
+export const BULLET_CANCEL_ORB_SPEED = 0.25;
+
+// Shmup player kit (scroll corridor): Focus mode, Break Special, and pickup
+// magnetism / top-of-screen vacuum.
+export const FOCUS_SPEED_MULT = 0.45;
+export const FOCUS_DAMAGE_MULT = 1.35;
+export const FOCUS_SPREAD = 1.6;
+export const WIDE_CORRIDOR_FAN_STEP = 0.11;
+
+export const BREAK_MAX_CHARGE = 100;
+export const BREAK_START_CHARGE = 100;
+export const BREAK_KILL_CHARGE = 8;
+export const BREAK_INVULN_GENS = 45;
+export const BREAK_RADIUS = 135;
+export const BREAK_DAMAGE = 6;
+export const BREAK_ORB_CAP = 16;
+
+export const PICKUP_MAGNET_RADIUS = 65;
+export const PICKUP_MAGNET_SPEED = 3.2;
+export const PICKUP_VACUUM_SPEED = 5.5;
+export const PICKUP_VACUUM_LINE = 0.35; // top 35% of window triggers auto-vacuum
+
+// Scroll-stage Chain scoring & Boss clear bonus.
+export const CHAIN_WINDOW_GENS = 140; // ~2.7s grace window to keep chain alive
+export const CHAIN_STEP_KILLS = 4; // +1× multiplier every 4 chained kills
+export const CHAIN_MAX_MULT = 5;
+export const BOSS_CLEAR_BONUS = 500;
+export const chainMultiplier = (chain: number): number =>
+  1 + Math.min(CHAIN_MAX_MULT - 1, Math.floor(chain / CHAIN_STEP_KILLS));
 
 // Nova (arcade Nova augment): a fuel-gated forward-cone blast that thins a
 // saturated front. Each stack past the first widens the arc and adds reach +

@@ -11,6 +11,7 @@ import {
   wrapY,
 } from "~/world/math";
 import { scrollSpeed } from "~/world/scroll";
+import { stagePathVelocity } from "~/world/stage";
 import { flockSteer, fuelCarriers } from "~/world/steering";
 import {
   BOOST_MULT,
@@ -18,8 +19,13 @@ import {
   DRONE_ORBIT_RADIUS,
   DRONE_ORBIT_SPEED,
   ENGAGE_RADIUS,
+  FOCUS_SPEED_MULT,
   FUEL_BURN,
   FUEL_DRIFT_SPEED,
+  PICKUP_MAGNET_RADIUS,
+  PICKUP_MAGNET_SPEED,
+  PICKUP_VACUUM_LINE,
+  PICKUP_VACUUM_SPEED,
   regenForLevel,
   SPEED_EASE_LVL,
   shipRadius,
@@ -200,9 +206,10 @@ const directVelocity = (
     : still
       ? [s.dx, s.dy]
       : normalize([ix, iy], [s.dx, s.dy]);
+  const speed = world.controlKeys.focus ? cruise * FOCUS_SPEED_MULT : cruise;
   return {
-    vx: ix * cruise,
-    vy: iy * cruise + drift,
+    vx: ix * speed,
+    vy: iy * speed + drift,
     hx,
     hy,
   };
@@ -220,6 +227,38 @@ const burnFuel = (s: LightCycle, world: World, steps: number): number =>
     ? s.fuel
     : Math.max(0, s.fuel - FUEL_BURN * steps);
 
+const followsStagePath = (
+  s: LightCycle,
+  world: World,
+  manual: boolean,
+  empty: boolean,
+): boolean =>
+  !manual &&
+  !empty &&
+  s.stagePath !== undefined &&
+  world.config.format === "scroll" &&
+  world.flip?.phase !== "fight";
+
+const resolveVelocity = (
+  s: LightCycle,
+  world: World,
+  empty: boolean,
+  manual: boolean,
+  onStagePath: boolean,
+  cruise: number,
+  baseHp: BaseHp,
+  steps: number,
+  neighbors: readonly LightCycle[],
+  carriers: readonly LightCycle[],
+): Velocity => {
+  if (manual && !empty && world.controlModel === "direct") {
+    return directVelocity(s, world, cruise);
+  }
+  if (onStagePath) return stagePathVelocity(s, world, cruise);
+  const [ax, ay] = shipAccel(s, empty, world, baseHp, neighbors, carriers);
+  return inertialVelocity(s, ax, ay, cruise, steps);
+};
+
 const advanceShip = (
   s: LightCycle,
   world: World,
@@ -236,19 +275,29 @@ const advanceShip = (
   // else (and all of autobattle) advances at 1×.
   const piloted = world.run != null && world.controlledShipId === s.id;
   const cruise = shipCruise(s, empty) * (piloted ? mods.speedMul : 1);
-  const [ax, ay] = shipAccel(s, empty, world, baseHp, neighbors, carriers);
   const manual = world.controlledShipId === s.id;
-  const turnEase = manual ? 0.35 : (TURN_EASE_LVL[s.level - 1] ?? 0.14);
-  // A dead engine drifts under either model — with no fuel there is no stick to
-  // be direct with, so the momentum path keeps it flotsam.
-  const { vx, vy, hx, hy } =
-    manual && !empty && world.controlModel === "direct"
-      ? directVelocity(s, world, cruise)
-      : inertialVelocity(s, ax, ay, cruise, steps);
+  const onStagePath = followsStagePath(s, world, manual, empty);
+  const turnEase =
+    manual || onStagePath ? 0.35 : (TURN_EASE_LVL[s.level - 1] ?? 0.14);
+  const { vx, vy, hx, hy } = resolveVelocity(
+    s,
+    world,
+    empty,
+    manual,
+    onStagePath,
+    cruise,
+    baseHp,
+    steps,
+    neighbors,
+    carriers,
+  );
   const beamTime = s.beamActive ? s.beamTime - steps : s.beamTime;
   return {
     ...s,
     ...nextPosition(s, world, vx * steps, vy * steps),
+    ...(onStagePath && s.stagePath
+      ? { stagePath: { ...s.stagePath, age: s.stagePath.age + steps } }
+      : {}),
     vx,
     vy,
     dx: hx,
@@ -304,15 +353,51 @@ const collideRocks = (rocks: Mutable<Asteroid>[]): void => {
   }
 };
 
-const advanceBubbles = (world: World, steps: number): Mutable<Pickup>[] =>
-  world.pickups.items
-    .map((p) => ({
-      ...p,
-      x: wrapX(p.x + p.vx * steps),
-      y: wrapY(p.y + p.vy * steps),
-      ...(p.life !== undefined ? { life: p.life - steps } : {}),
-    }))
+const stepBubble = (
+  p: Pickup,
+  world: World,
+  pilot: LightCycle | undefined,
+  vacuum: boolean,
+  steps: number,
+): Mutable<Pickup> => {
+  const life = p.life !== undefined ? { life: p.life - steps } : {};
+  if (pilot && world.config.format === "scroll") {
+    const dx = deltaX(p.x, pilot.x);
+    const dy = deltaY(p.y, pilot.y);
+    const d = Math.hypot(dx, dy);
+    if (d > 0.5 && (vacuum || d <= PICKUP_MAGNET_RADIUS)) {
+      const pull = (vacuum ? PICKUP_VACUUM_SPEED : PICKUP_MAGNET_SPEED) * steps;
+      const move = Math.min(d, pull) / d;
+      return {
+        ...p,
+        x: wrapX(p.x + dx * move),
+        y: wrapY(p.y + dy * move),
+        ...life,
+      };
+    }
+  }
+  return {
+    ...p,
+    x: wrapX(p.x + p.vx * steps),
+    y: wrapY(p.y + p.vy * steps),
+    ...life,
+  };
+};
+
+const advanceBubbles = (
+  world: World,
+  pilot: LightCycle | undefined,
+  steps: number,
+): Mutable<Pickup>[] => {
+  const vacuum =
+    pilot !== undefined &&
+    world.config.format === "scroll" &&
+    (!world.controlKeys.space ||
+      pilot.y < world.scrollY + ARENA.h * PICKUP_VACUUM_LINE);
+  return world.pickups.items
+    .map((p) => stepBubble(p, world, pilot, vacuum, steps))
     .filter((p) => p.life === undefined || p.life > 0);
+};
 
 const advanceShards = (world: World, steps: number): Mutable<Projectile>[] =>
   world.projectiles.items
@@ -413,10 +498,14 @@ export const advanceMotion = (ctx: TickCtx): MotionState => {
   collideRocks(rocks);
 
   const shipById = new Map(ctx.moved.map((s) => [s.id, s]));
+  const pilot =
+    world.controlledShipId !== null
+      ? shipById.get(world.controlledShipId)
+      : undefined;
 
   return {
     rocks,
-    bubbles: advanceBubbles(world, steps),
+    bubbles: advanceBubbles(world, pilot, steps),
     shards: advanceShards(world, steps),
     mines: advanceMines(world, steps),
     bullets: advanceBullets(world, steps),
