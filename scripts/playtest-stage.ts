@@ -1,0 +1,323 @@
+// Headless simulated playtest harness for Stage Mode.
+// Runs deterministic bot archetypes through STAGE_ONE in ~400ms and prints a
+// compact telemetry scorecard (~250 tokens) to guide pacing & balance tuning.
+//
+// Usage: bun run scripts/playtest-stage.ts [--difficulty=normal] [--hull=fighter]
+
+import type { Seed } from "~/engine/rng";
+import {
+  ARENA,
+  type ArcadeDifficulty,
+  type Archetype,
+  DEFAULT_GRID_H,
+  DEFAULT_GRID_W,
+  initArcadeWorld,
+  type LightCycle,
+  type MatchConfig,
+  STAGE_ONE,
+  setGridBounds,
+  syncField,
+  update,
+  type World,
+} from "~/world";
+import { tick } from "~/world/tick";
+import { BREAK_MAX_CHARGE, DEFAULT_CONFIG } from "~/world/tuning";
+
+type BotKind = "center-hold" | "casual" | "skilled";
+type ActKey = "act1" | "flip" | "act3" | "boss";
+
+const TEMPO = DEFAULT_CONFIG.tempo;
+const MAX_GENS = 18000;
+
+const parseArg = (prefix: string, fallback: string): string =>
+  process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) ??
+  fallback;
+
+const stageConfig = (
+  difficulty: ArcadeDifficulty,
+  hull: Archetype,
+): MatchConfig => ({
+  ...DEFAULT_CONFIG,
+  format: "scroll",
+  reinforceGens: 0,
+  run: {
+    playerRole: "pilot",
+    difficulty,
+    playerTeam: "cyan",
+    playerArchetype: hull,
+    victory: { kind: "none" },
+    defeat: { kind: "lives", count: 3 },
+    enemyTeams: ["orange"],
+    stage: STAGE_ONE,
+  },
+});
+
+const findPilot = (w: World): LightCycle | undefined =>
+  w.ships.items.find((s) => s.id === w.controlledShipId);
+
+const dangerVector = (w: World, p: LightCycle, radius: number) => {
+  let dx = 0;
+  let dy = 0;
+  let count = 0;
+  const r2 = radius * radius;
+  for (const b of w.bullets.items) {
+    if (b.team === p.colorName) continue;
+    const bx = p.x - b.x;
+    const by = p.y - b.y;
+    const d2 = bx * bx + by * by;
+    if (d2 >= r2 || d2 < 1e-4) continue;
+    const dist = Math.sqrt(d2);
+    const weight = (radius - dist) / (radius * dist);
+    dx += bx * weight;
+    dy += by * weight;
+    count += 1;
+  }
+  return { dx, dy, count };
+};
+
+const nearestTarget = (w: World, p: LightCycle): LightCycle | null => {
+  let best: LightCycle | null = null;
+  let bestD2 = Infinity;
+  for (const s of w.ships.items) {
+    if (s.colorName === p.colorName) continue;
+    const d2 = (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = s;
+    }
+  }
+  return best;
+};
+
+const clampUnit = (x: number, y: number): [number, number] => {
+  const len = Math.hypot(x, y);
+  return len > 1 ? [x / len, y / len] : [x, y];
+};
+
+const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
+  const skilled = kind === "skilled";
+  const danger = dangerVector(w, p, skilled ? 48 : 34);
+  const foe = nearestTarget(w, p);
+  const preferredY = w.scrollY + ARENA.h * 0.78;
+  let mx = danger.dx * (skilled ? 2.4 : 1.5);
+  const my = danger.dy * (skilled ? 2.2 : 1.0) + (preferredY - p.y) * 0.04;
+  if (foe && danger.count < 2) {
+    mx += Math.max(-1, Math.min(1, (foe.x - p.x) * 0.025));
+  }
+  if (p.x < 36) mx += 1.2;
+  if (p.x > ARENA.w - 36) mx -= 1.2;
+  const [sx, sy] = clampUnit(mx, my);
+  return { sx, sy, danger, foe };
+};
+
+const botDrive = (kind: BotKind, w: World, p: LightCycle) => {
+  if (kind === "center-hold") {
+    return { sx: 0, sy: 0, space: true, focus: false, useBreak: false };
+  }
+  const skilled = kind === "skilled";
+  const { sx, sy, danger, foe } = steerBot(kind, w, p);
+  const focus =
+    skilled &&
+    (w.boss != null || (foe?.archetype === "heavy" && danger.count <= 3));
+  const useBreak =
+    (w.run?.breakCharge ?? 0) >= BREAK_MAX_CHARGE &&
+    danger.count >= (skilled ? 5 : 8);
+  const space = skilled ? foe !== null || w.pickups.items.length === 0 : true;
+  return { sx, sy, space, focus, useBreak };
+};
+
+interface Tracker {
+  corridorGens: number;
+  activeCorridorGens: number;
+  currentGap: number;
+  maxGap: number;
+  peakShips: number;
+  peakEnemyBullets: number;
+  peakLevel: number;
+  breaks: number;
+  sawFlip: boolean;
+  prevLives: number;
+  deathsByAct: Record<ActKey, number>;
+  bossPhaseGens: number[];
+}
+
+const makeTracker = (lives: number): Tracker => ({
+  corridorGens: 0,
+  activeCorridorGens: 0,
+  currentGap: 0,
+  maxGap: 0,
+  peakShips: 0,
+  peakEnemyBullets: 0,
+  peakLevel: 2,
+  breaks: 0,
+  sawFlip: false,
+  prevLives: lives,
+  deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
+  bossPhaseGens: [],
+});
+
+const actOf = (w: World, sawFlip: boolean): ActKey => {
+  if (w.boss) return "boss";
+  if (w.flip) return "flip";
+  return sawFlip ? "act3" : "act1";
+};
+
+const recordCorridor = (t: Tracker, hostiles: number): void => {
+  t.corridorGens += 1;
+  t.activeCorridorGens += hostiles > 0 ? 1 : 0;
+  t.currentGap = hostiles > 0 ? 0 : t.currentGap + 1;
+  t.maxGap = Math.max(t.maxGap, t.currentGap);
+};
+
+const recordTick = (t: Tracker, w: World): void => {
+  if (w.flip) t.sawFlip = true;
+  const lives = w.run?.lives ?? 0;
+  if (lives < t.prevLives) {
+    t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
+    t.prevLives = lives;
+  }
+  const hostiles = w.ships.items.filter((s) => s.colorName !== "cyan").length;
+  const enemyBullets = w.bullets.items.filter((b) => b.team !== "cyan").length;
+  t.peakShips = Math.max(t.peakShips, w.ships.items.length);
+  t.peakEnemyBullets = Math.max(t.peakEnemyBullets, enemyBullets);
+  if (!w.flip && !w.boss) recordCorridor(t, hostiles);
+  if (w.boss) {
+    t.bossPhaseGens[w.boss.phase] = (t.bossPhaseGens[w.boss.phase] ?? 0) + 1;
+  }
+};
+
+const stepBot = (bot: BotKind, w0: World, t: Tracker, gens: number): World => {
+  let w = w0;
+  if (w.run?.offer && w.run.offer.length > 0) {
+    w = update({ kind: "pickAugment", id: w.run.offer[0] }, w);
+  }
+  const p = findPilot(w);
+  if (p) {
+    t.peakLevel = Math.max(t.peakLevel, p.level);
+    const d = botDrive(bot, w, p);
+    if (d.useBreak) {
+      w = update({ kind: "action", actionId: 9 }, w);
+      t.breaks += 1;
+    }
+    w = update(
+      {
+        kind: "controlKeys",
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        space: d.space,
+        focus: d.focus,
+        sx: d.sx,
+        sy: d.sy,
+      },
+      w,
+    );
+  }
+  const next = tick(w, 1, gens * 16);
+  recordTick(t, next);
+  return next;
+};
+
+interface RunMetrics {
+  bot: BotKind;
+  outcome: "CLEAR" | "GAME_OVER" | "TIMEOUT";
+  secs: number;
+  lives: number;
+  score: number;
+  kills: number;
+  maxChain: number;
+  peakLevel: number;
+  breaks: number;
+  activePct: number;
+  maxGapSecs: number;
+  peakShips: number;
+  peakEnemyBullets: number;
+  deathsByAct: Record<ActKey, number>;
+  bossPhaseSecs: number[];
+}
+
+const resolveOutcome = (w: World): RunMetrics["outcome"] =>
+  !w.run?.over ? "TIMEOUT" : w.winner === "cyan" ? "CLEAR" : "GAME_OVER";
+
+const runBot = (
+  bot: BotKind,
+  difficulty: ArcadeDifficulty,
+  hull: Archetype,
+): RunMetrics => {
+  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
+  let w = initArcadeWorld(7 as Seed, stageConfig(difficulty, hull));
+  syncField(w);
+  const t = makeTracker(w.run?.lives ?? 3);
+  let gens = 0;
+  while (gens < MAX_GENS && !w.run?.over) {
+    w = stepBot(bot, w, t, gens);
+    gens += 1;
+  }
+  const activePct =
+    t.corridorGens > 0
+      ? Math.round((t.activeCorridorGens / t.corridorGens) * 100)
+      : 0;
+  return {
+    bot,
+    outcome: resolveOutcome(w),
+    secs: +(gens / TEMPO).toFixed(1),
+    lives: w.run?.lives ?? 0,
+    score: w.score.cyan ?? 0,
+    kills: w.run?.kills ?? 0,
+    maxChain: w.run?.maxChain ?? 0,
+    peakLevel: t.peakLevel,
+    breaks: t.breaks,
+    activePct,
+    maxGapSecs: +(t.maxGap / TEMPO).toFixed(1),
+    peakShips: t.peakShips,
+    peakEnemyBullets: t.peakEnemyBullets,
+    deathsByAct: t.deathsByAct,
+    bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
+  };
+};
+
+const bossFlags = (secs: readonly number[]): string[] =>
+  secs.flatMap((s, i) =>
+    s > 0 && s < 2.5
+      ? [`boss-P${i + 1}-too-fast(${s}s)`]
+      : s > 25
+        ? [`boss-P${i + 1}-drags(${s}s)`]
+        : [],
+  );
+
+const flagsFor = (m: RunMetrics): string[] => {
+  const out: string[] = [];
+  if (m.maxGapSecs > 3.5) out.push(`dead-air(${m.maxGapSecs}s)`);
+  if (m.bot === "center-hold" && m.outcome === "CLEAR") {
+    out.push("center-too-safe");
+  }
+  if (m.bot === "skilled" && m.outcome !== "CLEAR") out.push("skilled-failed");
+  return [...out, ...bossFlags(m.bossPhaseSecs)];
+};
+
+const difficulty = parseArg("--difficulty=", "normal") as ArcadeDifficulty;
+const hull = parseArg("--hull=", "fighter") as Archetype;
+const t0 = performance.now();
+const results = (["center-hold", "casual", "skilled"] as const).map((b) =>
+  runBot(b, difficulty, hull),
+);
+const elapsedMs = Math.round(performance.now() - t0);
+
+console.log(
+  `STAGE_ONE (${STAGE_ONE.name}) | diff=${difficulty} | hull=${hull} | sim=${elapsedMs}ms`,
+);
+console.log("-".repeat(78));
+for (const m of results) {
+  const d = m.deathsByAct;
+  const boss = m.bossPhaseSecs.length
+    ? m.bossPhaseSecs.map((s, i) => `P${i + 1}:${s}s`).join(" ")
+    : "none";
+  const flags = flagsFor(m);
+  console.log(
+    `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks}`,
+  );
+  console.log(
+    `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+  );
+}

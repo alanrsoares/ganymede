@@ -20,17 +20,18 @@ import {
 } from "./types";
 
 /**
- * Stage 1 ("Approach"): brisk Blue Revolver–paced vertical corridor with
- * choreographed formations, distinct bullet emitters, and bullet-cancel anchor
- * kills, split by the mid-stage ALL-RANGE MODE flip beat.
+ * Stage 1 ("Approach"): brisk Blue Revolver–paced vertical corridor (~90-110s)
+ * with choreographed formations, distinct bullet emitters, and bullet-cancel
+ * anchor kills, split by the mid-stage ALL-RANGE MODE flip and closed by the
+ * multi-phase boss VALKYRIE-01.
  */
 export const STAGE_ONE: StageScript = {
   name: "Approach",
-  length: 3650,
+  length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
     {
-      at: 35,
+      at: 30,
       x: 110,
       shape: "column",
       count: 4,
@@ -39,7 +40,7 @@ export const STAGE_ONE: StageScript = {
       path: "swoop-right",
     },
     {
-      at: 165,
+      at: 110,
       x: 370,
       shape: "column",
       count: 4,
@@ -48,7 +49,7 @@ export const STAGE_ONE: StageScript = {
       path: "swoop-left",
     },
     {
-      at: 300,
+      at: 200,
       x: 240,
       shape: "vee",
       count: 5,
@@ -57,7 +58,7 @@ export const STAGE_ONE: StageScript = {
       path: "sine",
     },
     {
-      at: 430,
+      at: 290,
       x: 80,
       shape: "echelon",
       count: 3,
@@ -67,7 +68,7 @@ export const STAGE_ONE: StageScript = {
       emitter: "aimed-fan",
     },
     {
-      at: 460,
+      at: 320,
       x: 400,
       shape: "echelon",
       count: 3,
@@ -77,10 +78,9 @@ export const STAGE_ONE: StageScript = {
       emitter: "aimed-fan",
     },
 
-    // --- Act 1 Anchor: Hovering spread gunship + scout pincers ---------------
-    // Destroying the anchor cancels its spread fan into XP orbs + Overcharge.
+    // --- Act 1 Anchor: Hovering spread gunships + scout pincers --------------
     {
-      at: 610,
+      at: 420,
       x: 240,
       shape: "line",
       count: 2,
@@ -88,32 +88,32 @@ export const STAGE_ONE: StageScript = {
       level: 2,
       path: "hover",
       holdY: 64,
-      holdGens: 210,
+      holdGens: 200,
       emitter: "spread",
       drop: OVERCHARGE_KIND,
     },
     {
-      at: 690,
+      at: 490,
       x: 65,
       shape: "column",
       count: 3,
       hull: "scout",
-      level: 2,
+      level: 1,
       path: "pincer",
     },
     {
-      at: 760,
+      at: 540,
       x: 415,
       shape: "column",
       count: 3,
       hull: "scout",
-      level: 2,
+      level: 1,
       path: "pincer",
     },
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
     {
-      at: 920,
+      at: 640,
       x: 120,
       shape: "line",
       count: 2,
@@ -121,11 +121,11 @@ export const STAGE_ONE: StageScript = {
       level: 2,
       path: "hover",
       holdY: 58,
-      holdGens: 190,
+      holdGens: 180,
       emitter: "sweep",
     },
     {
-      at: 920,
+      at: 640,
       x: 360,
       shape: "line",
       count: 2,
@@ -133,61 +133,61 @@ export const STAGE_ONE: StageScript = {
       level: 2,
       path: "hover",
       holdY: 58,
-      holdGens: 190,
+      holdGens: 180,
       emitter: "sweep",
       drop: SHIELD_KIND,
     },
     {
-      at: 1080,
+      at: 740,
       x: 240,
       shape: "vee",
       count: 4,
-      hull: "interceptor",
+      hull: "scout",
       level: 2,
       path: "sine",
       emitter: "aimed-fan",
     },
     {
-      at: 1240,
+      at: 840,
       x: 130,
       shape: "line",
       count: 2,
       hull: "interceptor",
-      level: 3,
+      level: 2,
       path: "hover",
       holdY: 54,
-      holdGens: 170,
+      holdGens: 160,
       emitter: "burst",
     },
     {
-      at: 1280,
+      at: 870,
       x: 350,
       shape: "line",
       count: 2,
       hull: "interceptor",
-      level: 3,
+      level: 2,
       path: "hover",
       holdY: 54,
-      holdGens: 170,
+      holdGens: 160,
       emitter: "burst",
     },
 
-    // --- Act 1 Climax: Ring-emitting heavy anchor before the flip ------------
+    // --- Act 1 Climax: Ring-emitting heavy anchor right into the flip --------
     {
-      at: 1470,
+      at: 980,
       x: 240,
       shape: "line",
       count: 1,
       hull: "heavy",
-      level: 3,
+      level: 2,
       path: "hover",
       holdY: 62,
-      holdGens: 240,
+      holdGens: 210,
       emitter: "ring",
       drop: MUSTER_KIND,
     },
     {
-      at: 1560,
+      at: 1050,
       x: 80,
       shape: "column",
       count: 3,
@@ -196,7 +196,7 @@ export const STAGE_ONE: StageScript = {
       path: "swoop-right",
     },
     {
-      at: 1640,
+      at: 1110,
       x: 400,
       shape: "column",
       count: 3,
@@ -207,27 +207,27 @@ export const STAGE_ONE: StageScript = {
 
     // --- Act 3 (post-flip): High-energy overlapping choreography -------------
     {
-      at: 2020,
+      at: 1240,
       x: 100,
       shape: "column",
       count: 4,
-      hull: "interceptor",
-      level: 3,
+      hull: "fighter",
+      level: 2,
       path: "swoop-right",
       emitter: "aimed-fan",
     },
     {
-      at: 2080,
+      at: 1300,
       x: 380,
       shape: "column",
       count: 4,
-      hull: "interceptor",
-      level: 3,
+      hull: "fighter",
+      level: 2,
       path: "swoop-left",
       emitter: "aimed-fan",
     },
     {
-      at: 2240,
+      at: 1410,
       x: 150,
       shape: "line",
       count: 1,
@@ -235,11 +235,11 @@ export const STAGE_ONE: StageScript = {
       level: 3,
       path: "hover",
       holdY: 60,
-      holdGens: 220,
+      holdGens: 200,
       emitter: "ring",
     },
     {
-      at: 2240,
+      at: 1410,
       x: 330,
       shape: "line",
       count: 1,
@@ -247,22 +247,22 @@ export const STAGE_ONE: StageScript = {
       level: 3,
       path: "hover",
       holdY: 60,
-      holdGens: 220,
+      holdGens: 200,
       emitter: "ring",
       drop: OVERCHARGE_KIND,
     },
     {
-      at: 2420,
+      at: 1530,
       x: 240,
       shape: "vee",
       count: 5,
       hull: "fighter",
-      level: 3,
+      level: 2,
       path: "sine",
       emitter: "spread",
     },
     {
-      at: 2620,
+      at: 1650,
       x: 90,
       shape: "line",
       count: 2,
@@ -270,11 +270,11 @@ export const STAGE_ONE: StageScript = {
       level: 3,
       path: "hover",
       holdY: 56,
-      holdGens: 200,
+      holdGens: 190,
       emitter: "sweep",
     },
     {
-      at: 2620,
+      at: 1650,
       x: 390,
       shape: "line",
       count: 2,
@@ -282,95 +282,91 @@ export const STAGE_ONE: StageScript = {
       level: 3,
       path: "hover",
       holdY: 56,
-      holdGens: 200,
+      holdGens: 190,
       emitter: "sweep",
     },
     {
-      at: 2740,
+      at: 1760,
       x: 240,
       shape: "echelon",
       count: 4,
       hull: "interceptor",
-      level: 4,
+      level: 3,
       path: "straight",
       emitter: "burst",
     },
 
-    // --- Act 3 Finale: Heavy centerpiece + flanking pincers ------------------
+    // --- Act 3 Finale: Heavy centerpiece + flanking pincers into Boss --------
     {
-      at: 2980,
+      at: 1890,
       x: 240,
       shape: "vee",
       count: 3,
       hull: "heavy",
-      level: 4,
+      level: 3,
       path: "hover",
       holdY: 62,
-      holdGens: 260,
+      holdGens: 220,
       emitter: "ring",
       drop: DRONE_KIND,
     },
     {
-      at: 3080,
+      at: 1990,
       x: 70,
       shape: "column",
       count: 4,
-      hull: "interceptor",
-      level: 4,
+      hull: "scout",
+      level: 3,
       path: "pincer",
       emitter: "aimed-fan",
     },
     {
-      at: 3140,
+      at: 2050,
       x: 410,
       shape: "column",
       count: 4,
-      hull: "interceptor",
-      level: 4,
+      hull: "scout",
+      level: 3,
       path: "pincer",
       emitter: "aimed-fan",
     },
     {
-      at: 3340,
+      at: 2180,
       x: 240,
       shape: "line",
-      count: 5,
+      count: 4,
       hull: "interceptor",
-      level: 4,
+      level: 3,
       path: "sine",
       emitter: "burst",
     },
   ],
-  // The flip beat (#31), sited just past the stage's halfway mark: late enough
-  // that the corridor has taught its grammar and the pilot has settled into it,
-  // early enough that there is a whole third act to resume into. Coordinates
-  // here are inside the 480x270 window, not along the stage: the ambush is
-  // already around the pilot when the scroll stops. Three formations, one
-  // ahead and two behind the flanks, so the first instinct — keep flying up —
-  // is the one that gets you shot in the back. That is the lesson of act two.
+  // The flip beat (#31), sited at the stage's halfway mark: ambush enters in
+  // the upper/mid arena so the pilot has space to react and flank rather than
+  // taking instant contact damage at the bottom of the screen.
   flips: [
     {
-      at: 1900,
+      at: 1200,
       banner: "ALL-RANGE MODE",
-      maxGens: 2640, // ~60s failsafe; a wipe should land long before it
+      maxGens: 2640,
       offer: true,
       spawns: [
-        { x: 240, y: 50, shape: "vee", count: 5, hull: "fighter", level: 3 },
+        { x: 240, y: 45, shape: "vee", count: 3, hull: "fighter", level: 2 },
         {
-          x: 90,
-          y: 200,
+          x: 85,
+          y: 115,
           shape: "echelon",
-          count: 3,
+          count: 2,
           hull: "interceptor",
-          level: 3,
+          level: 2,
         },
         {
-          x: 390,
-          y: 200,
+          x: 395,
+          y: 115,
           shape: "echelon",
-          count: 3,
+          count: 2,
           hull: "interceptor",
-          level: 3,
+          level: 2,
         },
       ],
     },
@@ -379,8 +375,8 @@ export const STAGE_ONE: StageScript = {
     name: "VALKYRIE-01",
     hull: "heavy",
     level: 5,
-    hp: 48,
-    shield: 16,
+    hp: 60,
+    shield: 20,
     holdY: 56,
     phases: [
       { emitter: "spread", hpFraction: 1.0 },
