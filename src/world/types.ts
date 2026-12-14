@@ -120,6 +120,9 @@ export type FormationShape = "line" | "vee" | "column" | "echelon";
  * - "ring": rotating 10-way radial flower (heavy weaving anchor)
  * - "burst": 3-round rapid aimed sniper volley
  * - "sweep": oscillating twin stream sweeping across the corridor
+ * - "spiral": fast rotating 4-arm pinwheel stream
+ * - "cross": alternating + and × 4-way grid bursts
+ * - "shotgun": dense 7-way aimed buckshot salvo
  */
 export type Emitter =
   | "aimed"
@@ -127,7 +130,10 @@ export type Emitter =
   | "aimed-fan"
   | "ring"
   | "burst"
-  | "sweep";
+  | "sweep"
+  | "spiral"
+  | "cross"
+  | "shotgun";
 
 /**
  * Choreographed corridor flight program for an authored stage formation.
@@ -140,7 +146,9 @@ export type StagePathKind =
   | "swoop-left"
   | "swoop-right"
   | "hover"
-  | "pincer";
+  | "pincer"
+  | "strafe"
+  | "dive";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -227,6 +235,10 @@ export interface BossPhase {
   readonly emitter: Emitter;
   /** Phase activates once (hp + shield) / maxHp drops to or below this fraction. */
   readonly hpFraction: number;
+  /** Optional movement pattern override for this phase (default "hover"). */
+  readonly path?: StagePathKind;
+  /** Optional escort wing summoned when this phase activates. */
+  readonly escort?: FormationSpec;
 }
 
 /** Authored multi-phase boss at the end of a scroll stage. */
@@ -252,6 +264,8 @@ export interface StageBossState {
 /** A whole stage: entries in ascending `at` order. */
 export interface StageScript {
   readonly name: string;
+  /** Short tactical flavor blurb shown in the lobby stage picker. */
+  readonly subtitle?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;
   readonly entries: readonly StageEntry[];

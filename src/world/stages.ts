@@ -12,6 +12,17 @@
 // the spread emitters are the ones worth stopping to clear, so they are the
 // ones that pay.
 import {
+  ENEMY_AEGIS,
+  ENEMY_BASTION,
+  ENEMY_CYCLONE,
+  ENEMY_LANCER,
+  ENEMY_LOTUS,
+  ENEMY_REAPER,
+  ENEMY_WASP,
+  ENEMY_WEAVER,
+  wave,
+} from "./enemies";
+import {
   DRONE_KIND,
   MUSTER_KIND,
   OVERCHARGE_KIND,
@@ -27,6 +38,7 @@ import {
  */
 export const STAGE_ONE: StageScript = {
   name: "Approach",
+  subtitle: "Outer perimeter · sweepers & spread anchors",
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
@@ -379,9 +391,267 @@ export const STAGE_ONE: StageScript = {
     shield: 20,
     holdY: 56,
     phases: [
-      { emitter: "spread", hpFraction: 1.0 },
-      { emitter: "sweep", hpFraction: 0.66 },
-      { emitter: "ring", hpFraction: 0.33 },
+      { emitter: "spread", hpFraction: 1.0, path: "hover" },
+      {
+        emitter: "sweep",
+        hpFraction: 0.66,
+        path: "strafe",
+        escort: {
+          x: 240,
+          shape: "line",
+          count: 2,
+          hull: "scout",
+          level: 2,
+          path: "pincer",
+        },
+      },
+      { emitter: "spiral", hpFraction: 0.33, path: "hover" },
     ],
   },
 };
+
+/**
+ * Stage 2 ("Orbital Trench"): escalates with crafted Bastion cross-fortresses,
+ * Cyclone pinwheel mini-bosses, Lancer dive-snipers, and Reaper shotgun
+ * flankers, culminating in the 4-phase boss HYPERION-02.
+ */
+export const STAGE_TWO: StageScript = {
+  name: "Orbital Trench",
+  subtitle: "Fortified corridor · cross-grids, snipers & pinwheels",
+  length: 2360,
+  entries: [
+    // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
+    wave(30, 140, ENEMY_LANCER),
+    wave(90, 340, ENEMY_LANCER),
+    wave(170, 80, ENEMY_WASP, { path: "pincer", level: 2 }),
+    wave(200, 400, ENEMY_WASP, { path: "pincer", level: 2 }),
+    wave(300, 240, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(380, 90, ENEMY_WASP, { path: "swoop-right", level: 2 }),
+    wave(430, 390, ENEMY_WASP, { path: "swoop-left", level: 2 }),
+
+    // --- Act 1 Escalation: Weaver curtains + Reaper shotgun flankers ---------
+    wave(540, 120, ENEMY_WEAVER),
+    wave(540, 360, ENEMY_WEAVER, { drop: SHIELD_KIND }),
+    wave(660, 80, ENEMY_REAPER, { level: 2 }),
+    wave(700, 400, ENEMY_REAPER, { level: 2 }),
+    wave(810, 240, ENEMY_AEGIS, { count: 3, shape: "vee" }),
+
+    // --- Act 1 Climax: Cyclone pinwheel mini-boss before the flip ------------
+    wave(940, 240, ENEMY_CYCLONE, { drop: MUSTER_KIND }),
+    wave(1020, 100, ENEMY_LANCER),
+    wave(1080, 380, ENEMY_LANCER),
+
+    // --- Act 3 (post-flip): High-tempo crafted combinations ------------------
+    wave(1240, 90, ENEMY_REAPER),
+    wave(1290, 390, ENEMY_REAPER),
+    wave(1400, 150, ENEMY_BASTION),
+    wave(1400, 330, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(1520, 240, ENEMY_WASP, {
+      count: 5,
+      shape: "vee",
+      path: "sine",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(1640, 120, ENEMY_LOTUS),
+    wave(1640, 360, ENEMY_LOTUS),
+    wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+
+    // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
+    wave(1900, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(1990, 95, ENEMY_WEAVER, { level: 3 }),
+    wave(2030, 385, ENEMY_WEAVER, { level: 3 }),
+    wave(2170, 130, ENEMY_REAPER),
+    wave(2210, 350, ENEMY_REAPER),
+  ],
+  flips: [
+    {
+      at: 1180,
+      banner: "INTERCEPTOR WING",
+      maxGens: 2640,
+      offer: true,
+      spawns: [
+        {
+          x: 240,
+          y: 45,
+          shape: "vee",
+          count: 3,
+          hull: "interceptor",
+          level: 2,
+        },
+        { x: 90, y: 115, shape: "line", count: 2, hull: "fighter", level: 2 },
+        { x: 390, y: 115, shape: "line", count: 2, hull: "fighter", level: 2 },
+      ],
+    },
+  ],
+  boss: {
+    name: "HYPERION-02",
+    hull: "heavy",
+    level: 5,
+    hp: 75,
+    shield: 25,
+    holdY: 54,
+    phases: [
+      { emitter: "cross", hpFraction: 1.0, path: "hover" },
+      {
+        emitter: "shotgun",
+        hpFraction: 0.72,
+        path: "strafe",
+        escort: {
+          x: 240,
+          shape: "line",
+          count: 2,
+          hull: "scout",
+          level: 2,
+          path: "pincer",
+        },
+      },
+      { emitter: "spiral", hpFraction: 0.45, path: "hover" },
+      { emitter: "ring", hpFraction: 0.22, path: "strafe" },
+    ],
+  },
+};
+
+/**
+ * Stage 3 ("Ganymede Core"): high-intensity finale combining dual Bastion
+ * cross-locks, Cyclone + Lotus bullet-cancel arenas, Ace Squadron flip, and
+ * the 5-phase final boss NEMESIS-03.
+ */
+export const STAGE_THREE: StageScript = {
+  name: "Ganymede Core",
+  subtitle: "Inner sanctum · dual fortresses & 5-phase finale",
+  length: 2310,
+  entries: [
+    // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
+    wave(30, 80, ENEMY_WASP, {
+      path: "pincer",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(60, 400, ENEMY_WASP, {
+      path: "pincer",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(150, 150, ENEMY_LANCER),
+    wave(190, 330, ENEMY_LANCER),
+    wave(290, 130, ENEMY_BASTION),
+    wave(290, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(410, 240, ENEMY_WASP, {
+      count: 5,
+      shape: "vee",
+      path: "sine",
+      level: 2,
+    }),
+
+    // --- Act 1 Escalation: Cyclone center + Reaper flanks --------------------
+    wave(520, 240, ENEMY_CYCLONE, { drop: SHIELD_KIND }),
+    wave(600, 75, ENEMY_REAPER, { level: 2 }),
+    wave(650, 405, ENEMY_REAPER, { level: 2 }),
+    wave(760, 110, ENEMY_WEAVER, { level: 3 }),
+    wave(760, 370, ENEMY_WEAVER, { level: 3 }),
+
+    // --- Act 1 Climax: Twin Lotus bullet-cancel harvest before the flip ------
+    wave(910, 150, ENEMY_LOTUS),
+    wave(910, 330, ENEMY_LOTUS, { drop: MUSTER_KIND }),
+    wave(1020, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+
+    // --- Act 3 (post-flip): Layered fortress gauntlet ------------------------
+    wave(1240, 100, ENEMY_WASP, {
+      path: "swoop-right",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(1290, 380, ENEMY_WASP, {
+      path: "swoop-left",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(1400, 240, ENEMY_CYCLONE),
+    wave(1470, 90, ENEMY_BASTION),
+    wave(1470, 390, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(1620, 130, ENEMY_REAPER),
+    wave(1660, 350, ENEMY_REAPER),
+    wave(1780, 240, ENEMY_AEGIS, { count: 3, shape: "vee", level: 3 }),
+
+    // --- Act 3 Finale: Dual Cyclones + Weavers into NEMESIS-03 ---------------
+    wave(1920, 145, ENEMY_CYCLONE),
+    wave(1920, 335, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(2050, 90, ENEMY_WEAVER, { level: 3 }),
+    wave(2090, 390, ENEMY_WEAVER, { level: 3 }),
+    wave(2220, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
+  ],
+  flips: [
+    {
+      at: 1180,
+      banner: "ACE SQUADRON",
+      maxGens: 2640,
+      offer: true,
+      spawns: [
+        { x: 240, y: 45, shape: "line", count: 2, hull: "heavy", level: 2 },
+        {
+          x: 85,
+          y: 115,
+          shape: "line",
+          count: 2,
+          hull: "interceptor",
+          level: 2,
+        },
+        {
+          x: 395,
+          y: 115,
+          shape: "line",
+          count: 2,
+          hull: "interceptor",
+          level: 2,
+        },
+      ],
+    },
+  ],
+  boss: {
+    name: "NEMESIS-03",
+    hull: "heavy",
+    level: 5,
+    hp: 90,
+    shield: 30,
+    holdY: 54,
+    phases: [
+      { emitter: "cross", hpFraction: 1.0, path: "hover" },
+      {
+        emitter: "sweep",
+        hpFraction: 0.78,
+        path: "strafe",
+        escort: {
+          x: 240,
+          shape: "line",
+          count: 2,
+          hull: "interceptor",
+          level: 2,
+          path: "dive",
+          emitter: "burst",
+        },
+      },
+      { emitter: "spiral", hpFraction: 0.56, path: "hover" },
+      {
+        emitter: "shotgun",
+        hpFraction: 0.36,
+        path: "strafe",
+        escort: {
+          x: 240,
+          shape: "line",
+          count: 2,
+          hull: "scout",
+          level: 2,
+          path: "pincer",
+        },
+      },
+      { emitter: "ring", hpFraction: 0.18, path: "hover" },
+    ],
+  },
+};
+
+export const STAGES: readonly StageScript[] = [
+  STAGE_ONE,
+  STAGE_TWO,
+  STAGE_THREE,
+];

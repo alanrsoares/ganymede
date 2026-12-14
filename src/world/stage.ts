@@ -191,6 +191,41 @@ const pincerVelocity = (path: StagePathState, cruise: number) => {
   );
 };
 
+const strafeVelocity = (
+  s: LightCycle,
+  path: StagePathState,
+  world: World,
+  cruise: number,
+) => {
+  const holdY = path.holdY ?? DEFAULT_HOLD_Y;
+  const holdEnd = HOVER_ENTRY_GENS + (path.holdGens ?? DEFAULT_HOLD_GENS);
+  if (path.age >= holdEnd) {
+    const dir = path.anchorX < ARENA.w / 2 ? -1 : 1;
+    return orientedVelocity(dir * cruise * 0.7, cruise * 0.6);
+  }
+  const dy = world.scrollY + holdY - s.y;
+  const drift = -scrollSpeed(world);
+  if (dy > 6) {
+    return { vx: 0, vy: Math.min(cruise * 0.9, dy + drift), hx: 0, hy: 1 };
+  }
+  // Sweep smoothly across the corridor while keeping away from the side walls.
+  const margin = 56;
+  const rawVx = Math.cos(path.age * 0.028 + s.id * 0.9) * cruise * 0.95;
+  const vx =
+    s.x < margin
+      ? Math.abs(rawVx)
+      : s.x > ARENA.w - margin
+        ? -Math.abs(rawVx)
+        : rawVx;
+  return { vx, vy: drift + dy * 0.15, hx: 0, hy: 1 };
+};
+
+const diveVelocity = (path: StagePathState, world: World, cruise: number) => {
+  if (path.age < 38) return { vx: 0, vy: cruise * 1.1, hx: 0, hy: 1 };
+  if (path.age < 92) return { vx: 0, vy: -scrollSpeed(world), hx: 0, hy: 1 };
+  return { vx: 0, vy: cruise * 1.25, hx: 0, hy: 1 };
+};
+
 /**
  * Deterministic velocity and heading for a ship following an authored corridor
  * flight path. Keeps stage formations flying readable shmup choreography
@@ -218,6 +253,10 @@ export const stagePathVelocity = (
       return hoverVelocity(s, path, world, cruise);
     case "pincer":
       return pincerVelocity(path, cruise);
+    case "strafe":
+      return strafeVelocity(s, path, world, cruise);
+    case "dive":
+      return diveVelocity(path, world, cruise);
   }
 };
 
@@ -385,7 +424,7 @@ const spawnBoss = (
     maxShield: spec.shield,
     emitter: spec.phases[0]?.emitter ?? "spread",
     stagePath: {
-      kind: "hover",
+      kind: spec.phases[0]?.path ?? "hover",
       age: 0,
       anchorX: cx,
       holdY: spec.holdY,
@@ -426,16 +465,38 @@ const advanceBoss = (
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
   const nextPhase = bossPhaseIndex(spec, frac);
   if (nextPhase <= boss.phase) return world;
-  const nextEmitter = spec.phases[nextPhase]?.emitter ?? ship.emitter;
+  const phaseSpec = spec.phases[nextPhase];
+  const nextEmitter = phaseSpec?.emitter ?? ship.emitter;
+  const nextPathKind = phaseSpec?.path ?? ship.stagePath?.kind ?? "hover";
   const cancelled = cancelBossBullets(world, boss.shipId);
+  const escorts = phaseSpec?.escort
+    ? buildFormation(
+        cancelled,
+        phaseSpec.escort,
+        cancelled.ships.nextId,
+        cancelled.scrollY - FORM_AHEAD,
+      )
+    : [];
+  const nextId = cancelled.ships.nextId + escorts.length;
   return {
     ...cancelled,
     boss: { ...boss, phase: nextPhase },
     ships: {
-      ...cancelled.ships,
-      items: cancelled.ships.items.map((s) =>
-        s.id === boss.shipId ? { ...s, emitter: nextEmitter } : s,
-      ),
+      items: [
+        ...cancelled.ships.items.map((s) =>
+          s.id === boss.shipId
+            ? {
+                ...s,
+                emitter: nextEmitter,
+                ...(s.stagePath
+                  ? { stagePath: { ...s.stagePath, kind: nextPathKind } }
+                  : {}),
+              }
+            : s,
+        ),
+        ...escorts,
+      ],
+      nextId,
     },
   };
 };
@@ -461,6 +522,21 @@ const checkStageClear = (world: World): World => {
     winner: cfg.playerTeam,
     run: { ...world.run, over: true },
   };
+};
+
+export type StageGrade = "S" | "A" | "B" | "C";
+
+/** End-of-stage Blue Revolver–style rank from lives preserved & peak chain. */
+export const stageRank = (world: World): StageGrade => {
+  const run = world.run;
+  const defeat = world.config.run?.defeat;
+  if (!run) return "C";
+  const startLives = defeat?.kind === "lives" ? defeat.count : 3;
+  const chain = run.maxChain ?? 0;
+  if (run.lives >= startLives || (run.lives >= 2 && chain >= 12)) return "S";
+  if (run.lives >= 2 || chain >= 10) return "A";
+  if (run.lives >= 1 && chain >= 5) return "B";
+  return "C";
 };
 
 /**

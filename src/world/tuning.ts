@@ -285,6 +285,15 @@ export const BURST_EMITTER_CD_MULT = 1.3;
 export const SWEEP_EMITTER_BARRELS = 2;
 export const SWEEP_EMITTER_STEP = 0.16;
 export const SWEEP_EMITTER_CD_MULT = 0.75;
+export const SPIRAL_EMITTER_BARRELS = 4;
+export const SPIRAL_EMITTER_STEP = Math.PI / 2;
+export const SPIRAL_EMITTER_CD_MULT = 0.52;
+export const CROSS_EMITTER_BARRELS = 4;
+export const CROSS_EMITTER_STEP = Math.PI / 2;
+export const CROSS_EMITTER_CD_MULT = 0.9;
+export const SHOTGUN_EMITTER_BARRELS = 7;
+export const SHOTGUN_EMITTER_STEP = 0.14;
+export const SHOTGUN_EMITTER_CD_MULT = 1.45;
 // Bullet-cancel payoff when an anchor enemy (emitter or heavy) dies in scroll
 // mode: all of its live bolts vanish, and up to this many convert into XP orbs.
 export const BULLET_CANCEL_ORB_CAP = 12;

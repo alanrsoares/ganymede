@@ -14,6 +14,8 @@ import {
   type Archetype,
   type MatchConfig,
   STAGE_ONE,
+  STAGES,
+  type StageScript,
 } from "~/world";
 import { ARCADE_TIERS } from "~/world/tuning";
 import {
@@ -62,6 +64,7 @@ export const buildRunConfig = (
   archetype: Archetype,
   difficulty: ArcadeDifficulty,
   shape: RunFormat = "arena",
+  stage: StageScript = STAGE_ONE,
 ): MatchConfig => {
   const tier = ARCADE_TIERS[difficulty];
   // A stage is one pilot against one hostile force: a second enemy team would
@@ -89,7 +92,7 @@ export const buildRunConfig = (
               spawn: tier.spawn,
             },
           }
-        : { stage: STAGE_ONE }),
+        : { stage }),
       enemyTeams,
     },
   };
@@ -175,6 +178,59 @@ const ScoreBoard = ({ runs }: { runs: readonly HighScore[] }) =>
     </>
   );
 
+const stageBlurb = (st: StageScript): string => {
+  const boss = st.boss
+    ? `${st.boss.name} (${st.boss.phases.length}P)`
+    : `${st.entries.length} waves`;
+  return st.subtitle ? `${st.subtitle} · ${boss}` : boss;
+};
+
+const StagePicker = ({
+  selected,
+  onSelect,
+}: {
+  selected: StageScript;
+  onSelect: (stage: StageScript) => void;
+}) => (
+  <>
+    <SectionHeading>stage</SectionHeading>
+    <Grid columns={3} gap={2}>
+      {STAGES.map((st, i) => (
+        <ChoiceCard
+          key={st.name}
+          title={`${i + 1}. ${st.name}`}
+          blurb={stageBlurb(st)}
+          pressed={selected.name === st.name}
+          onClick={() => onSelect(st)}
+        />
+      ))}
+    </Grid>
+  </>
+);
+
+const DifficultyPicker = ({
+  difficulty,
+  onSelect,
+}: {
+  difficulty: ArcadeDifficulty;
+  onSelect: (d: ArcadeDifficulty) => void;
+}) => (
+  <>
+    <SectionHeading>difficulty</SectionHeading>
+    <Grid columns={2} gap={2}>
+      {DIFFICULTIES.map((key) => (
+        <ChoiceCard
+          key={key}
+          title={ARCADE_TIERS[key].label}
+          blurb={ARCADE_TIERS[key].blurb}
+          pressed={difficulty === key}
+          onClick={() => onSelect(key)}
+        />
+      ))}
+    </Grid>
+  </>
+);
+
 const LobbyView = ({
   store,
   onStart,
@@ -187,6 +243,7 @@ const LobbyView = ({
   const [selected, setSelected] = useState<Archetype>(ARCHETYPES[1]); // fighter
   const [difficulty, setDifficulty] = useState<ArcadeDifficulty>("normal");
   const [shape, setShape] = useState<RunFormat>("arena");
+  const [stage, setStage] = useState<StageScript>(STAGE_ONE);
   const [runs, setRuns] = useState<readonly HighScore[]>([]);
   // The board is re-read every time the lobby opens: the run that just ended
   // was banked by the loop between the two openings.
@@ -196,7 +253,7 @@ const LobbyView = ({
   }, [open, difficulty]);
   const start = () => {
     store.close();
-    onStart(buildRunConfig(selected, difficulty, shape));
+    onStart(buildRunConfig(selected, difficulty, shape, stage));
   };
   const close = () => {
     store.close();
@@ -222,6 +279,9 @@ const LobbyView = ({
           />
         ))}
       </Grid>
+      {shape === "stage" ? (
+        <StagePicker selected={stage} onSelect={setStage} />
+      ) : null}
       <SectionHeading>choose your hull</SectionHeading>
       <Grid columns={2} gap={2}>
         {HULLS.map((hull) => (
@@ -236,18 +296,7 @@ const LobbyView = ({
           />
         ))}
       </Grid>
-      <SectionHeading>difficulty</SectionHeading>
-      <Grid columns={2} gap={2}>
-        {DIFFICULTIES.map((key) => (
-          <ChoiceCard
-            key={key}
-            title={ARCADE_TIERS[key].label}
-            blurb={ARCADE_TIERS[key].blurb}
-            pressed={difficulty === key}
-            onClick={() => setDifficulty(key)}
-          />
-        ))}
-      </Grid>
+      <DifficultyPicker difficulty={difficulty} onSelect={setDifficulty} />
       {shape === "arena" ? <ScoreBoard runs={runs} /> : null}
       <Cta label="Start run" onClick={start} />
     </DialogShell>
