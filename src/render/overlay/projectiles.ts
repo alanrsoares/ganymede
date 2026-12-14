@@ -24,11 +24,64 @@ import {
 import { DRONE_RADIUS, EMP_RADIUS, EXPLOSION_DURATION } from "~/world/tuning";
 import type { PushFn, Rgba } from "./push";
 
+const drawScrollBolt = (
+  push: PushFn,
+  x: number,
+  y: number,
+  angle: number,
+  rgb: readonly [number, number, number],
+  kind: number,
+  isPlayer: boolean,
+  focused: boolean,
+  cellPx: number,
+  cellPy: number,
+  layers: readonly number[],
+) => {
+  if (!isPlayer) {
+    // Blue Revolver / Cave readability: hot-magenta halo + pure white core so
+    // enemy patterns pop instantly against the dark nebula background.
+    push(
+      x,
+      y,
+      3.2 * cellPx,
+      3.2 * cellPy,
+      0,
+      SHAPE.solid,
+      [1.0, 0.22, 0.62, 0.88],
+    );
+    push(
+      x,
+      y,
+      1.5 * cellPx,
+      1.5 * cellPy,
+      0,
+      SHAPE.solid,
+      [1.0, 0.96, 0.98, 1.0],
+    );
+    return;
+  }
+  const boltW = focused ? 0.95 : 1.1;
+  const boltL = focused ? 5.4 : 4.4;
+  const streakRgba: Rgba = focused
+    ? [0.45, 0.96, 1.0, 0.85]
+    : [rgb[0], rgb[1], rgb[2], 0.62];
+  push(x, y, boltW * cellPx, boltL * cellPy, angle, SHAPE.bolt, streakRgba);
+  push(
+    x,
+    y,
+    (focused ? 1.8 : 2.1) * cellPx,
+    (focused ? 4.8 : 4.0) * cellPy,
+    angle,
+    SHAPE.sprite,
+    [1, 1, 1, focused ? 0.72 : 0.62],
+    layers[kind] ?? layers[0],
+  );
+};
+
 // Weapon bolts — a shader-drawn streak (team glow + tapered tips) with the
-// shooter class's SpaceRage projectile sprite riding on top: vulcan (orange gun
-// round), plasma (green energy) or proton (blue slug), each a looping flicker
-// oriented to heading. The sprite keeps its own colour for weapon identity; the
-// streak underneath carries the team tint.
+// shooter class's SpaceRage projectile sprite riding on top. In scroll mode,
+// hostile bullets switch to high-contrast magenta/white orbs and player fire
+// stays translucent so enemy patterns always read clearly.
 export function drawBolts(
   push: PushFn,
   cellPx: number,
@@ -39,9 +92,28 @@ export function drawBolts(
   const boltW = 1.15;
   const boltL = 4.6;
   const layers = BOLT_CLIPS.map((c) => clipLayer(c, 0, now)); // free-running
+  const isScroll = world.config.format === "scroll";
+  const playerTeam = world.config.run?.playerTeam;
+  const focused = Boolean(world.controlKeys.focus);
   for (const b of world.bullets.items) {
     const x = (b.x + 0.5) * cellPx;
     const y = (b.y + 0.5) * cellPy;
+    if (isScroll) {
+      drawScrollBolt(
+        push,
+        x,
+        y,
+        b.angle,
+        b.rgb,
+        b.kind,
+        b.team === playerTeam,
+        focused,
+        cellPx,
+        cellPy,
+        layers,
+      );
+      continue;
+    }
     // Shader streak underneath — team-tinted glow + tapered tips.
     push(x, y, boltW * cellPx, boltL * cellPy, b.angle, SHAPE.bolt, [
       b.rgb[0],

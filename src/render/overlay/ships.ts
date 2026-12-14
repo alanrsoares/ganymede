@@ -656,6 +656,35 @@ function drawShipControlledRing(
 
 // Renders one ship (shadow, exhaust, smoke, shield, hull, beam, HP bar) and
 // returns the shield instance count after this ship's contribution.
+// Focus-mode core hitbox indicator: a crisp pinpoint white dot inside a subtle
+// pulsing cyan halo on the pilot's exact center while holding Focus (Shift/LB).
+function drawFocusCore(
+  push: PushFn,
+  v: ShipVisual,
+  cellPx: number,
+  cellPy: number,
+  now: number,
+  isFocused: boolean,
+) {
+  if (!isFocused) return;
+  const pulse = 0.42 + 0.14 * Math.sin(now * 0.015);
+  push(v.scx, v.scy, 2.8 * cellPx, 2.8 * cellPy, 0, SHAPE.solid, [
+    0.28,
+    0.92,
+    1.0,
+    pulse,
+  ]);
+  push(
+    v.scx,
+    v.scy,
+    1.15 * cellPx,
+    1.15 * cellPy,
+    0,
+    SHAPE.solid,
+    [1.0, 1.0, 1.0, 0.98],
+  );
+}
+
 function drawShip(
   push: PushFn,
   shieldInstances: Float32Array<ArrayBuffer>,
@@ -668,6 +697,7 @@ function drawShip(
   now: number,
   showHp: boolean,
   isControlled: boolean,
+  isFocused: boolean,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
   drawShipShadow(push, v, cellPx, cellPy);
@@ -686,6 +716,7 @@ function drawShip(
   drawShipPrimed(push, cycle, v, baseHp, cellPx, cellPy, now);
   packShipHull(ships, cycle, v, cellPx, now);
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
+  drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
   if (showHp) drawShipHpBar(push, cycle, v, cellPx, cellPy);
   return nextShieldCount;
@@ -708,6 +739,7 @@ export function drawShips(
     for (const tier of HULL_TIERS) ships.counts[cls][tier] = 0;
   }
   ships.plumeCount = 0;
+  const focusHeld = Boolean(world.controlKeys.focus);
   for (const cycle of world.ships.items) {
     const isControlled = cycle.id === world.controlledShipId;
     shieldCount = drawShip(
@@ -722,6 +754,7 @@ export function drawShips(
       now,
       showHp,
       isControlled,
+      isControlled && focusHeld,
     );
   }
   return shieldCount;
