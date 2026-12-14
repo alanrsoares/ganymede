@@ -151,6 +151,9 @@ const spawnSalvo = (
   const ax = deltaX(s.x, aim.x);
   const ay = deltaY(s.y, aim.y);
   let id = bulletId;
+  const corridorPilot =
+    s.id === ctx.world.controlledShipId && inScrollCorridor(ctx.world);
+  const minCorridorLife = corridorPilot ? 110 : 0;
   for (let i = 0; i < shots; i++) {
     const off = i - mid;
     const ca = Math.cos(off * coneStep);
@@ -159,8 +162,11 @@ const spawnSalvo = (
       coneStep > 0
         ? spawnBullet(id, s, s.x + ax * ca - ay * sa, s.y + ax * sa + ay * ca)
         : spawnBullet(id, s, aim.x, aim.y, off * wp.spread);
+    const life = Math.max(bolt.life, minCorridorLife);
     bullets.push(
-      dmgMul === 1 ? bolt : { ...bolt, damage: bolt.damage * dmgMul },
+      dmgMul === 1 && life === bolt.life
+        ? bolt
+        : { ...bolt, damage: bolt.damage * dmgMul, life },
     );
     muzzleFlash(ctx, s, bolt.angle);
     id += 1;
@@ -179,7 +185,10 @@ const pilotWeapon = (
   const base = weaponFor(s.archetype, s.level);
   const fan = ctx.mods.fanBarrels;
   if (inScrollCorridor(ctx.world)) {
-    const barrels = base.barrels + (fan > 0 ? fan : 1);
+    // Guarantee at least 3 barrels in corridor mode so 1-barrel hulls (scout,
+    // interceptor) always have a center stream + flanking spread instead of a
+    // 2-barrel gap that misses targets directly ahead.
+    const barrels = Math.max(3, base.barrels + (fan > 0 ? fan : 1));
     if (ctx.world.controlKeys.focus) {
       return {
         wp: { ...base, pattern: "parallel", barrels, spread: FOCUS_SPREAD },

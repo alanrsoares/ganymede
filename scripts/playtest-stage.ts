@@ -33,6 +33,13 @@ const parseArg = (prefix: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) ??
   fallback;
 
+const DIFF_LIVES: Record<ArcadeDifficulty, number> = {
+  easy: 5,
+  normal: 3,
+  hard: 2,
+  endless: 3,
+};
+
 const stageConfig = (
   difficulty: ArcadeDifficulty,
   hull: Archetype,
@@ -46,7 +53,7 @@ const stageConfig = (
     playerTeam: "cyan",
     playerArchetype: hull,
     victory: { kind: "none" },
-    defeat: { kind: "lives", count: 3 },
+    defeat: { kind: "lives", count: DIFF_LIVES[difficulty] },
     enemyTeams: ["orange"],
     stage: STAGE_ONE,
   },

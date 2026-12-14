@@ -21,7 +21,7 @@ import {
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
-import { chainMultiplier } from "~/world/tuning";
+import { BREAK_MAX_CHARGE, chainMultiplier } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
@@ -43,8 +43,13 @@ export interface LoopState {
   gen: number;
   resetScheduled: boolean;
   shake: number;
+  flash: number;
+  hitstopUntil: number;
   lastBoomId: number;
   prevAge: number;
+  prevBreakCharge: number;
+  prevBossPhase: number;
+  prevBossActive: boolean;
   deployRemaining: number; // launch-fleet ships still to muster in
   deployTimer: number; // seconds until the next muster spawn
   // The flip banner this loop put on screen ("" = the banner is someone
@@ -57,8 +62,13 @@ export const initLoopState = (): LoopState => ({
   gen: 0,
   resetScheduled: false,
   shake: 0,
+  flash: 0,
+  hitstopUntil: 0,
   lastBoomId: 0,
   prevAge: 0,
+  prevBreakCharge: 0,
+  prevBossPhase: 0,
+  prevBossActive: false,
   deployRemaining: 0,
   deployTimer: 0,
   flipBanner: "",
@@ -74,6 +84,7 @@ export const stepSimulation = (
   reinforceRate: number,
   state: LoopState,
 ) => {
+  if (now < state.hitstopUntil) return;
   const steps = advanceSim(dt);
   if (steps > 0) {
     dispatch({ kind: "tick", steps, now });
@@ -223,8 +234,65 @@ export const buildAndRender = (
   renderer.render(frame, now / 1000, camera);
 };
 
-// Screen shake: each fresh explosion punches the canvas; it decays fast.
-// Burst ids are monotonic per match; a reset (age rewinds) clears the mark.
+const punchImpact = (
+  state: LoopState,
+  now: number,
+  hitstopMs: number,
+  flash: number,
+  shakeAdd: number,
+): void => {
+  state.hitstopUntil = Math.max(state.hitstopUntil, now + hitstopMs);
+  state.flash = Math.max(state.flash, flash);
+  state.shake = Math.min(7, state.shake + shakeAdd);
+};
+
+/**
+ * Detect high-impact scroll events (Break Special, Boss phase break, Boss kill)
+ * and trigger brief hitstop + screen-flash + shake punch.
+ */
+export const detectImpactEvents = (
+  world: World,
+  state: LoopState,
+  now: number,
+): boolean => {
+  const breakCharge = world.run?.breakCharge ?? 0;
+  const bossActive = world.boss != null;
+  const bossPhase = world.boss?.phase ?? 0;
+  let triggered = false;
+  if (state.prevBreakCharge >= BREAK_MAX_CHARGE && breakCharge === 0) {
+    punchImpact(state, now, 55, 0.9, 4.5);
+    triggered = true;
+  } else if (
+    bossActive &&
+    state.prevBossActive &&
+    bossPhase > state.prevBossPhase
+  ) {
+    punchImpact(state, now, 60, 1.0, 5.0);
+    triggered = true;
+  } else if (
+    state.prevBossActive &&
+    !bossActive &&
+    world.winner === world.config.run?.playerTeam
+  ) {
+    punchImpact(state, now, 90, 1.0, 7.0);
+    triggered = true;
+  }
+  state.prevBreakCharge = breakCharge;
+  state.prevBossActive = bossActive;
+  state.prevBossPhase = bossPhase;
+  return triggered;
+};
+
+const syncResetTrackers = (world: World, state: LoopState): void => {
+  if (world.age >= state.prevAge) return;
+  state.lastBoomId = 0;
+  state.prevBreakCharge = world.run?.breakCharge ?? 0;
+  state.prevBossActive = world.boss != null;
+  state.prevBossPhase = world.boss?.phase ?? 0;
+};
+
+// Screen shake + flash: each fresh explosion or Break/Boss impact punches the
+// canvas and decays fast. Burst ids are monotonic per match; a reset clears them.
 export const updateScreenShake = (
   canvas: HTMLCanvasElement,
   world: World,
@@ -235,9 +303,9 @@ export const updateScreenShake = (
   /** Optional haptic hook fired when a fresh explosion punches the screen. */
   onBoom?: () => void,
 ) => {
-  if (world.age < state.prevAge) state.lastBoomId = 0;
+  syncResetTrackers(world, state);
   state.prevAge = world.age;
-  let boomed = false;
+  let boomed = detectImpactEvents(world, state, now);
   for (const b of world.bursts.items) {
     if (b.kind === BURST_EXPLOSION && b.id > state.lastBoomId) {
       state.lastBoomId = b.id;
@@ -247,6 +315,7 @@ export const updateScreenShake = (
   }
   if (boomed && scale > 0) onBoom?.();
   state.shake *= 0.86;
+  state.flash *= 0.84;
   // The decay still runs at full strength so the scale is a pure presentation
   // knob — turning it back up mid-explosion doesn't resurrect an old punch.
   const amp = state.shake * scale;
@@ -254,6 +323,9 @@ export const updateScreenShake = (
     amp > 0.15
       ? `translate(${Math.sin(now * 0.11) * amp}px, ${Math.cos(now * 0.17) * amp}px)`
       : "";
+  const flashAmp = state.flash * scale;
+  canvas.style.filter =
+    flashAmp > 0.04 ? `brightness(${(1 + flashAmp * 0.65).toFixed(2)})` : "";
 };
 
 const stageProgressTag = (world: World): string => {

@@ -1,0 +1,186 @@
+import { afterEach, expect, test } from "bun:test";
+import type { Seed } from "~/engine/rng";
+import { createOverlay } from "~/render/overlay";
+import { drawBolts } from "~/render/overlay/projectiles";
+import type { PushFn } from "~/render/overlay/push";
+import { SHAPE } from "~/render/sprites";
+import {
+  detectImpactEvents,
+  initLoopState,
+  stepSimulation,
+} from "~/runtime/frame";
+import {
+  DEFAULT_GRID_H,
+  DEFAULT_GRID_W,
+  initArcadeWorld,
+  type MatchConfig,
+  STAGE_ONE,
+  setGridBounds,
+  syncField,
+  update,
+  type World,
+} from "~/world";
+import { DEFAULT_CONFIG } from "~/world/tuning";
+
+afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
+
+const scrollConfig: MatchConfig = {
+  ...DEFAULT_CONFIG,
+  format: "scroll",
+  reinforceGens: 0,
+  run: {
+    playerRole: "pilot",
+    difficulty: "normal",
+    playerTeam: "cyan",
+    playerArchetype: "fighter",
+    victory: { kind: "none" },
+    defeat: { kind: "lives", count: 3 },
+    enemyTeams: ["orange"],
+    stage: STAGE_ONE,
+  },
+};
+
+const scrollWorld = (): World => {
+  const w = initArcadeWorld(7 as Seed, scrollConfig);
+  syncField(w);
+  return w;
+};
+
+test("scroll mode renders enemy bullets as high-contrast magenta/white orbs and player shots translucent", () => {
+  const w: World = {
+    ...scrollWorld(),
+    bullets: {
+      items: [
+        {
+          id: 1,
+          x: 100,
+          y: 100,
+          vx: 0,
+          vy: 1,
+          team: "orange",
+          rgb: [1, 0.5, 0],
+          angle: 0,
+          damage: 1,
+          life: 40,
+          owner: 99,
+          bounces: 0,
+          kind: 0,
+        },
+        {
+          id: 2,
+          x: 120,
+          y: 120,
+          vx: 0,
+          vy: -1,
+          team: "cyan",
+          rgb: [0, 1, 1],
+          angle: Math.PI,
+          damage: 1,
+          life: 40,
+          owner: 1,
+          bounces: 0,
+          kind: 0,
+        },
+      ],
+      nextId: 3,
+    },
+  };
+  const calls: { shape: number; rgba: readonly number[] }[] = [];
+  const push: PushFn = (_x, _y, _w, _h, _rot, shape, rgba) => {
+    calls.push({ shape, rgba });
+  };
+  drawBolts(push, 4, 4, 1000, w);
+  expect(calls).toHaveLength(4);
+  // Enemy bullet → magenta halo + white core (both SHAPE.solid).
+  expect(calls[0].shape).toBe(SHAPE.solid);
+  expect(calls[0].rgba[0]).toBe(1.0);
+  expect(calls[0].rgba[2]).toBeGreaterThan(0.5);
+  expect(calls[1].shape).toBe(SHAPE.solid);
+  expect(calls[1].rgba[3]).toBe(1.0);
+  // Player bullet → translucent SHAPE.bolt + SHAPE.sprite.
+  expect(calls[2].shape).toBe(SHAPE.bolt);
+  expect(calls[2].rgba[3]).toBeLessThan(0.75);
+  expect(calls[3].shape).toBe(SHAPE.sprite);
+});
+
+test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame", () => {
+  const overlay = createOverlay();
+  const base = scrollWorld();
+  const focused = update(
+    {
+      kind: "controlKeys",
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      space: false,
+      focus: true,
+    },
+    base,
+  );
+  const baseCount = overlay.build({
+    cellPx: 4,
+    now: 100,
+    world: base,
+    showHp: false,
+  }).count;
+  const focusCount = overlay.build({
+    cellPx: 4,
+    now: 100,
+    world: focused,
+    showHp: false,
+  }).count;
+  expect(focusCount - baseCount).toBe(2);
+});
+
+test("Break Special and Boss phase transitions trigger hitstop and flash, pausing sim ticks", () => {
+  const state = initLoopState();
+  const w0 = scrollWorld();
+  // Seed baseline breakCharge = 100.
+  expect(detectImpactEvents(w0, state, 1000)).toBe(false);
+
+  // Trigger Break Special (breakCharge drops 100 → 0).
+  const afterBreak = update({ kind: "action", actionId: 9 }, w0);
+  expect(detectImpactEvents(afterBreak, state, 1016)).toBe(true);
+  expect(state.hitstopUntil).toBeGreaterThan(1016);
+  expect(state.flash).toBeGreaterThan(0.5);
+
+  // While inside hitstop, stepSimulation skips dispatching ticks.
+  let ticked = 0;
+  stepSimulation(
+    () => 1,
+    () => {
+      ticked += 1;
+    },
+    0.016,
+    1030,
+    0,
+    state,
+  );
+  expect(ticked).toBe(0);
+  // Once hitstop expires, ticks resume normally.
+  stepSimulation(
+    () => 1,
+    () => {
+      ticked += 1;
+    },
+    0.016,
+    state.hitstopUntil + 1,
+    0,
+    state,
+  );
+  expect(ticked).toBe(1);
+
+  // Boss phase break triggers impact punch as well.
+  const bossP0: World = {
+    ...afterBreak,
+    boss: { shipId: 99, name: "VALKYRIE-01", phase: 0, maxHp: 80 },
+  };
+  detectImpactEvents(bossP0, state, 2000);
+  const bossP1: World = {
+    ...bossP0,
+    boss: { shipId: 99, name: "VALKYRIE-01", phase: 1, maxHp: 80 },
+  };
+  expect(detectImpactEvents(bossP1, state, 2016)).toBe(true);
+  expect(state.hitstopUntil).toBeGreaterThan(2016);
+});

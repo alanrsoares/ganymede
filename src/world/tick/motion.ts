@@ -259,6 +259,20 @@ const resolveVelocity = (
   return inertialVelocity(s, ax, ay, cruise, steps);
 };
 
+const regenHp = (
+  s: LightCycle,
+  world: World,
+  piloted: boolean,
+  mods: PilotMods,
+  steps: number,
+): number =>
+  world.boss?.shipId === s.id
+    ? s.hp
+    : Math.min(
+        s.maxHp,
+        s.hp + regenForLevel(s.level) * (piloted ? mods.regenMul : 1) * steps,
+      );
+
 const advanceShip = (
   s: LightCycle,
   world: World,
@@ -310,10 +324,7 @@ const advanceShip = (
     overchargeTime: Math.max(0, s.overchargeTime - steps),
     invulnTime: Math.max(0, s.invulnTime - steps),
     forceFieldTime: Math.max(0, s.forceFieldTime - steps),
-    hp: Math.min(
-      s.maxHp,
-      s.hp + regenForLevel(s.level) * (piloted ? mods.regenMul : 1) * steps,
-    ),
+    hp: regenHp(s, world, piloted, mods, steps),
     boostTime: Math.max(0, s.boostTime - steps),
     portalCooldown: Math.max(0, s.portalCooldown - steps),
     fireCooldown: Math.max(0, s.fireCooldown - steps),
