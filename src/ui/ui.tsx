@@ -89,6 +89,20 @@ export interface UiConfig {
   onReinforce: (v: number) => void; // reinforcement spawn rate
 }
 
+export interface BossHudState {
+  readonly name: string;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly phase: number;
+  readonly phases: number;
+}
+
+export interface ScrollHudState {
+  readonly breakCharge: number;
+  readonly chain: number;
+  readonly mult: number;
+}
+
 /** Reactive handles the render loop writes into. */
 export interface Ui {
   status: Signal<string>;
@@ -104,6 +118,8 @@ export interface Ui {
   activeTeamCount: Signal<number>; // scoreboard shows only the first N teams
   hudTitle: Signal<string>; // HUD heading — "Autobattle" / "Arcade"
   arcadeLives: Signal<number | null>; // life stock strip (null = not arcade)
+  bossHud: Signal<BossHudState | null>; // stage boss HP bar (null = no boss)
+  scrollHud: Signal<ScrollHudState | null>; // Break gauge + Chain badge (scroll)
   showError: (message: string) => void;
   controlledShip: Signal<LightCycle | null>;
   // Hide/show the persistent chrome (HUD, scoreboard, controls) — used to keep
@@ -891,6 +907,8 @@ const ControlsInfoPanel = () => {
           rows={[
             { keys: "WASD / arrows", action: "Steer" },
             { keys: "Space", action: "Fire" },
+            { keys: "Shift / LB", action: "Focus (slow + laser)" },
+            { keys: "R / Y", action: "Break / Nova special" },
             { keys: "1 - 7", action: "Weapons & abilities" },
             { keys: "I", action: "Inertial / direct stick" },
           ]}
@@ -935,6 +953,72 @@ const ChromeGate = memo(function ChromeGate({
   return <div style={hidden ? { display: "none" } : undefined}>{children}</div>;
 });
 
+const BossBar = memo(function BossBar({
+  bossHud,
+}: {
+  bossHud: Signal<BossHudState | null>;
+}) {
+  const b = useSignal(bossHud);
+  if (!b) return null;
+  const pct = Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100));
+  return (
+    <HudPanel
+      accent="amber"
+      className="pointer-events-none fixed left-1/2 top-3 z-20 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 px-3 py-2"
+    >
+      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+        <span>{b.name}</span>
+        <span className="tabular-nums text-frost">
+          P{b.phase + 1}/{b.phases}
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-sm bg-black/70 ring-1 ring-gold/30">
+        <div
+          className="h-full bg-gradient-to-r from-[#ff4d5a] via-[#ff8c42] to-[#ffd166] transition-[width] duration-75"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </HudPanel>
+  );
+});
+
+const ScrollGauge = memo(function ScrollGauge({
+  scrollHud,
+}: {
+  scrollHud: Signal<ScrollHudState | null>;
+}) {
+  const g = useSignal(scrollHud);
+  if (!g) return null;
+  const ready = g.breakCharge >= 100;
+  return (
+    <HudPanel
+      accent={ready ? "amber" : "cyan"}
+      className="pointer-events-none fixed left-3 top-3 z-10 flex items-center gap-3 px-3 py-1.5 text-[10px] uppercase tracking-[0.12em]"
+    >
+      <div className="flex items-center gap-2">
+        <span className={ready ? "font-semibold text-gold" : "text-frost"}>
+          {ready ? "BREAK READY [R]" : "BREAK"}
+        </span>
+        <div className="h-1.5 w-16 overflow-hidden rounded-sm bg-black/70 ring-1 ring-signal/25">
+          <div
+            className={
+              ready
+                ? "h-full bg-gold shadow-[0_0_8px_#ffd166]"
+                : "h-full bg-signal"
+            }
+            style={{ width: `${Math.min(100, Math.max(0, g.breakCharge))}%` }}
+          />
+        </div>
+      </div>
+      {g.chain > 0 && (
+        <span className="tabular-nums font-semibold text-mint">
+          CHAIN {g.chain} <span className="text-gold">×{g.mult}</span>
+        </span>
+      )}
+    </HudPanel>
+  );
+});
+
 const View = ({
   cfg,
   status,
@@ -948,6 +1032,8 @@ const View = ({
   activeTeamCount,
   hudTitle,
   arcadeLives,
+  bossHud,
+  scrollHud,
   controlledShip,
   chromeHidden,
   simKnobsHidden,
@@ -965,6 +1051,8 @@ const View = ({
   activeTeamCount: Signal<number>;
   hudTitle: Signal<string>;
   arcadeLives: Signal<number | null>;
+  bossHud: Signal<BossHudState | null>;
+  scrollHud: Signal<ScrollHudState | null>;
   controlledShip: Signal<LightCycle | null>;
   chromeHidden: Signal<boolean>;
   simKnobsHidden: Signal<boolean>;
@@ -974,6 +1062,8 @@ const View = ({
   return (
     <>
       <ChromeGate hidden={chromeHidden}>
+        <ScrollGauge scrollHud={scrollHud} />
+        <BossBar bossHud={bossHud} />
         <Hud
           title={hudTitle}
           status={status}
@@ -1021,6 +1111,8 @@ const createUiSignals = (cfg: UiConfig) => ({
   activeTeamCount: signal(cfg.teams.length),
   hudTitle: signal("Autobattle"),
   arcadeLives: signal<number | null>(null),
+  bossHud: signal<BossHudState | null>(null),
+  scrollHud: signal<ScrollHudState | null>(null),
   controlledShip: signal<LightCycle | null>(null),
   chromeHidden: signal(false),
   simKnobsHidden: signal(false),

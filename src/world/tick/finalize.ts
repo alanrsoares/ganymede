@@ -4,22 +4,33 @@ import { rollAsteroid, rollMany, rollPickup } from "~/world/factory";
 import { resolveLock } from "~/world/lock";
 import { inField } from "~/world/math";
 import {
+  BREAK_KILL_CHARGE,
+  BREAK_MAX_CHARGE,
+  BULLET_CANCEL_ORB_CAP,
+  BULLET_CANCEL_ORB_LIFE,
+  BULLET_CANCEL_ORB_SPEED,
+  CHAIN_WINDOW_GENS,
+  chainMultiplier,
   EXPLOSION_DURATION,
   EXPLOSION_VARIANTS,
   MAX_ARCADE_SHIPS,
+  MAX_SCROLL_SHIPS,
   MAX_SHIPS,
   NUM_ASTEROIDS,
   NUM_PICKUPS,
+  SCORE_KILL,
 } from "~/world/tuning";
 import {
   ARCADE_PICKUP_KINDS,
   type Asteroid,
+  BURST_SHIELD,
   type Burst,
   type Drone,
   type LightCycle,
   type MatchConfig,
   PICKUP_KINDS,
   type Pickup,
+  type Rgb,
   type World,
   XP_ORB_KIND,
 } from "~/world/types";
@@ -161,6 +172,11 @@ const trimProtected =
 // falls behind the camera is replaced by one rolled onto the live field's edge,
 // which is spawn-ahead for free (see rollAsteroid). On a torus nothing is ever
 // culled, so both pools behave exactly as they always have.
+const isCleanScrollCorridor = (world: World): boolean =>
+  world.config.format === "scroll" &&
+  world.config.run?.stage !== undefined &&
+  world.flip?.phase !== "fight";
+
 const commitScenery = (
   ctx: TickCtx,
   motion: MotionState,
@@ -169,8 +185,31 @@ const commitScenery = (
   seed0: Seed,
 ): [{ asteroids: EntityList<Asteroid>; pickups: EntityList<Pickup> }, Seed] => {
   const { world } = ctx;
+  const liveRocks = motion.rocks.filter(
+    (r) => !hazards.removedRocks.has(r.id) && onField(r),
+  );
+  const surviving = motion.bubbles.filter(
+    (p) => !interactions.takenPickups.has(p.id) && onField(p),
+  );
+  if (isCleanScrollCorridor(world)) {
+    let nextPickupId = world.pickups.nextId;
+    const spawnedOrbs: Pickup[] = ctx.spawnedPickups.map((p) => ({
+      ...p,
+      id: nextPickupId++,
+    }));
+    return [
+      {
+        asteroids: { items: liveRocks, nextId: world.asteroids.nextId },
+        pickups: {
+          items: [...surviving, ...spawnedOrbs],
+          nextId: nextPickupId,
+        },
+      },
+      seed0,
+    ];
+  }
   const [asteroids, sRocks] = refillPool(
-    motion.rocks.filter((r) => !hazards.removedRocks.has(r.id) && onField(r)),
+    liveRocks,
     world.asteroids.nextId,
     NUM_ASTEROIDS,
     seed0,
@@ -181,9 +220,6 @@ const commitScenery = (
   // Temporary XP orbs ejected from the center pad live alongside the pool so
   // they neither starve normal power-ups nor trigger refills when they expire.
   const pickupKinds = world.run ? ARCADE_PICKUP_KINDS : PICKUP_KINDS;
-  const surviving = motion.bubbles.filter(
-    (p) => !interactions.takenPickups.has(p.id) && onField(p),
-  );
   const poolPickups = surviving.filter((p) => p.kind !== XP_ORB_KIND);
   const xpOrbs = surviving.filter((p) => p.kind === XP_ORB_KIND);
   const [refilled, seed] = refillPool(
@@ -205,10 +241,124 @@ const commitScenery = (
   return [{ asteroids, pickups }, seed];
 };
 
-const commitRun = (world: World, kills: number): World["run"] =>
-  world.run && kills > 0
+const advanceScrollRun = (
+  run: NonNullable<World["run"]>,
+  kills: number,
+  steps: number,
+): NonNullable<World["run"]> => {
+  if (kills > 0) {
+    const chain = (run.chain ?? 0) + kills;
+    return {
+      ...run,
+      kills: run.kills + kills,
+      breakCharge: Math.min(
+        BREAK_MAX_CHARGE,
+        (run.breakCharge ?? 0) + kills * BREAK_KILL_CHARGE,
+      ),
+      chain,
+      chainTimer: CHAIN_WINDOW_GENS,
+      maxChain: Math.max(run.maxChain ?? 0, chain),
+    };
+  }
+  const timer = Math.max(0, (run.chainTimer ?? 0) - steps);
+  if (timer === (run.chainTimer ?? 0)) return run;
+  return { ...run, chainTimer: timer, ...(timer === 0 ? { chain: 0 } : {}) };
+};
+
+const commitRun = (
+  world: World,
+  kills: number,
+  steps: number,
+): World["run"] => {
+  if (!world.run) return world.run;
+  if (world.config.format === "scroll") {
+    return advanceScrollRun(world.run, kills, steps);
+  }
+  return kills > 0
     ? { ...world.run, kills: world.run.kills + kills }
     : world.run;
+};
+
+const applyChainBonus = (ctx: TickCtx, nextRun: World["run"]): void => {
+  if (ctx.kills <= 0 || ctx.world.config.format !== "scroll") return;
+  const team = ctx.world.config.run?.playerTeam;
+  if (!team || !nextRun) return;
+  const extra = chainMultiplier(nextRun.chain ?? 0) - 1;
+  if (extra > 0)
+    ctx.score[team] = (ctx.score[team] ?? 0) + extra * SCORE_KILL * ctx.kills;
+};
+
+const CANCEL_GOLD: Rgb = [1.0, 0.85, 0.35];
+
+const isAnchorShip = (s: LightCycle, playerTeam: string | undefined): boolean =>
+  s.colorName !== playerTeam &&
+  (s.archetype === "heavy" ||
+    (s.emitter !== undefined && s.emitter !== "aimed"));
+
+const killedAnchors = (ctx: TickCtx): Set<number> => {
+  const playerTeam = ctx.world.config.run?.playerTeam;
+  const anchors = new Set<number>();
+  for (const s of ctx.moved) {
+    if (ctx.removed.has(s.id) && isAnchorShip(s, playerTeam)) anchors.add(s.id);
+  }
+  return anchors;
+};
+
+/**
+ * Blue Revolver–style bullet-cancel payoff on scroll stages: destroying an
+ * anchor enemy (a heavy or any ship carrying a stage emitter) erases all of its
+ * live bullets and converts up to BULLET_CANCEL_ORB_CAP of them into XP orbs.
+ */
+const cancelAnchorBullets = (
+  ctx: TickCtx,
+  motion: MotionState,
+  projectiles: ProjectileState,
+): void => {
+  if (ctx.world.config.format !== "scroll" || ctx.removed.size === 0) return;
+  const anchors = killedAnchors(ctx);
+  if (anchors.size === 0) return;
+  let orbs = 0;
+  for (const b of motion.bullets) {
+    if (!anchors.has(b.owner) || projectiles.removedBullets.has(b.id)) continue;
+    projectiles.removedBullets.add(b.id);
+    ctx.burstAt.push({
+      x: Math.floor(b.x),
+      y: Math.floor(b.y),
+      kind: BURST_SHIELD,
+      rgb: CANCEL_GOLD,
+    });
+    if (orbs >= BULLET_CANCEL_ORB_CAP) continue;
+    ctx.spawnedPickups.push({
+      x: b.x,
+      y: b.y,
+      vx: 0,
+      vy: BULLET_CANCEL_ORB_SPEED,
+      kind: XP_ORB_KIND,
+      bob: (b.id * 1.618) % (Math.PI * 2),
+      life: BULLET_CANCEL_ORB_LIFE,
+    });
+    orbs += 1;
+  }
+};
+
+const shipCapFor = (world: World): number =>
+  world.config.format === "scroll"
+    ? MAX_SCROLL_SHIPS
+    : world.run
+      ? MAX_ARCADE_SHIPS
+      : MAX_SHIPS;
+
+const commitShips = (ctx: TickCtx): EntityList<LightCycle> => {
+  const keep = trimProtected(ctx.world);
+  const survivors = ctx.moved.filter(
+    (s) => !ctx.removed.has(s.id) && (onField(s) || keep(s)),
+  );
+  return capExcept(
+    { items: [...survivors, ...ctx.spawned], nextId: ctx.nextId },
+    shipCapFor(ctx.world),
+    keep,
+  );
+};
 
 /** Commit entity pools, bursts, respawns, and match outcome after all phases. */
 export const finalizeTick = (
@@ -218,21 +368,9 @@ export const finalizeTick = (
   interactions: InteractionState,
   projectiles: ProjectileState,
 ): World => {
-  const { world, steps, now, spawned } = ctx;
-  // Ships that have left the field are gone too — except the ones the trim
-  // protects, since deleting the pilot reads downstream as a death.
-  const keep = trimProtected(world);
-  const survivors = ctx.moved.filter(
-    (s) => !ctx.removed.has(s.id) && (onField(s) || keep(s)),
-  );
-  // A piloted run gets a bigger array cap and never evicts the pilot or its
-  // player-team summons; autobattle keeps MAX_SHIPS (matches `cap` with no
-  // controlled ship).
-  const ships = capExcept(
-    { items: [...survivors, ...spawned], nextId: ctx.nextId },
-    world.run ? MAX_ARCADE_SHIPS : MAX_SHIPS,
-    trimProtected(world),
-  );
+  cancelAnchorBullets(ctx, motion, projectiles);
+  const { world, steps, now } = ctx;
+  const ships = commitShips(ctx);
   const [bursts, sBursts] = commitBursts(
     world.bursts,
     ctx.burstAt,
@@ -247,6 +385,8 @@ export const finalizeTick = (
     sBursts,
   );
   const nextAge = world.age + steps;
+  const nextRun = commitRun(world, ctx.kills, steps);
+  applyChainBonus(ctx, nextRun);
 
   return {
     ships,
@@ -263,7 +403,7 @@ export const finalizeTick = (
     age: nextAge,
     winner: decideWinner(world.winner, nextAge, ships.items, world.config),
     config: world.config,
-    run: commitRun(world, ctx.kills),
+    run: nextRun,
     // The stage was advanced before the tick ran (see world/scroll.ts), so this
     // carries that position forward rather than deriving a new one.
     scrollY: world.scrollY,
@@ -271,6 +411,7 @@ export const finalizeTick = (
     flipCursor: world.flipCursor,
     stageCursor: world.stageCursor,
     stageDrops: world.stageDrops,
+    boss: world.boss ?? null,
     controlModel: world.controlModel,
     controlledShipId: world.controlledShipId,
     lockedTargetId: resolveLock(world, ships),

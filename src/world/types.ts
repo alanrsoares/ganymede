@@ -113,11 +113,43 @@ export type FormationShape = "line" | "vee" | "column" | "echelon";
 
 /**
  * How a ship's bolts leave the barrel. "aimed" is what every ship in Ganymede
- * has always done — track the nearest enemy and fire at it. "spread" is the
- * shmup emitter: an n-way fan that doesn't care where you are, so a formation
- * denies airspace instead of duelling (#30).
+ * has always done — track the nearest enemy and fire at it. Stage emitters
+ * author readable shmup bullet patterns:
+ * - "spread": fixed 5-way down-stage fan that holds a lane
+ * - "aimed-fan": 3-way fan aimed at the pilot (forces streaming/tap-dodging)
+ * - "ring": rotating 10-way radial flower (heavy weaving anchor)
+ * - "burst": 3-round rapid aimed sniper volley
+ * - "sweep": oscillating twin stream sweeping across the corridor
  */
-export type Emitter = "aimed" | "spread";
+export type Emitter =
+  | "aimed"
+  | "spread"
+  | "aimed-fan"
+  | "ring"
+  | "burst"
+  | "sweep";
+
+/**
+ * Choreographed corridor flight program for an authored stage formation.
+ * Active only while flying the scrolling corridor (outside an all-range flip),
+ * so the flip into boids dogfighting lands as a distinct mechanical gear change.
+ */
+export type StagePathKind =
+  | "straight"
+  | "sine"
+  | "swoop-left"
+  | "swoop-right"
+  | "hover"
+  | "pincer";
+
+/** Per-ship corridor flight state carried while on an authored stage path. */
+export interface StagePathState {
+  readonly kind: StagePathKind;
+  readonly age: number; // gens flown since entering the stage
+  readonly anchorX: number; // ship's initial x (reference for side/peel)
+  readonly holdY?: number; // window-relative y offset to hold at ("hover")
+  readonly holdGens?: number; // gens to hold before peeling off ("hover")
+}
 
 /** One formation, and where along the stage it arrives. */
 export interface StageEntry {
@@ -130,6 +162,9 @@ export interface StageEntry {
   readonly hull: Archetype;
   readonly level: number;
   readonly emitter?: Emitter; // default "aimed"
+  readonly path?: StagePathKind; // corridor choreography; unset = boids AI
+  readonly holdY?: number; // window-relative hold depth for path: "hover"
+  readonly holdGens?: number; // hold duration in gens for path: "hover"
   readonly team?: string; // default: the run's first enemy team
   // Reward for wiping the whole formation: a power-up left where the last of
   // them died. Authored, not rolled — this is the shmup's "shoot the right big
@@ -187,6 +222,33 @@ export interface StageFlip {
   readonly offer?: boolean;
 }
 
+/** One bullet-pattern phase of an authored stage boss. */
+export interface BossPhase {
+  readonly emitter: Emitter;
+  /** Phase activates once (hp + shield) / maxHp drops to or below this fraction. */
+  readonly hpFraction: number;
+}
+
+/** Authored multi-phase boss at the end of a scroll stage. */
+export interface StageBossSpec {
+  readonly name: string;
+  readonly hull: Archetype;
+  readonly level: number;
+  readonly hp: number;
+  readonly shield: number;
+  readonly holdY: number;
+  readonly phases: readonly BossPhase[];
+  readonly team?: string;
+}
+
+/** Live stage-boss encounter state on the World (null outside a boss fight). */
+export interface StageBossState {
+  readonly shipId: number;
+  readonly name: string;
+  readonly phase: number;
+  readonly maxHp: number;
+}
+
 /** A whole stage: entries in ascending `at` order. */
 export interface StageScript {
   readonly name: string;
@@ -196,6 +258,8 @@ export interface StageScript {
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];
+  // Optional multi-phase boss that enters when the corridor reaches `length`.
+  readonly boss?: StageBossSpec;
 }
 
 /**
@@ -258,6 +322,13 @@ export interface WaveState {
 export interface RunState {
   readonly lives: number;
   readonly kills: number; // enemies destroyed this run (run stat)
+  // Scroll-stage Break Special gauge (0..100). Starts full on a scroll stage
+  // and refills on enemy kills; triggers screen-wide bullet cancel + shockwave.
+  readonly breakCharge?: number;
+  // Scroll-stage kill chain & grace timer (Blue Revolver–style score multiplier).
+  readonly chain?: number;
+  readonly chainTimer?: number;
+  readonly maxChain?: number;
   readonly startAge: number; // world.age when the run began (for elapsed time)
   readonly over: boolean; // latched once lives hit 0 → game over
   // Last-known pilot rank, stashed while alive so a respawn keeps it (dying
@@ -324,9 +395,13 @@ export interface LightCycle extends Entity {
   readonly droneShip?: boolean;
   // Bolt pattern for an AI shooter (#30). Unset = "aimed", the duelling
   // behaviour every ship has always had; authored stage formations can carry
-  // "spread" instead, which fans bolts down-stage whether or not you're in the
-  // way. The pilot's own fan comes from augments, not from this.
+  // shmup emitters ("spread", "aimed-fan", "ring", "burst", "sweep") instead.
+  // The pilot's own fan comes from augments, not from this.
   readonly emitter?: Emitter;
+  // Choreographed corridor flight path for stage formations. Followed while in
+  // the scrolling corridor; during an all-range flip fight the ship reverts to
+  // normal boids dogfighting.
+  readonly stagePath?: StagePathState;
   // Hits landed on each enemy base since the last level, keyed by base name.
   // Hit every alive enemy base `level` times → level up, then this resets.
   readonly baseHits: Readonly<Record<string, number>>;
@@ -684,6 +759,9 @@ export interface World {
   // Formation rewards still owed (#30): one per authored `drop` whose formation
   // is still flying. Empty outside a scripted stage.
   readonly stageDrops: readonly StageDrop[];
+  // Live stage-boss encounter (scroll stages with `stage.boss`). Non-null halts
+  // the scroll until the boss is destroyed.
+  readonly boss?: StageBossState | null;
   readonly controlModel: ControlModel;
   readonly controlledShipId: number | null;
   // Enemy the piloted ship's fire hard-locks onto (arcade/manual). Auto-acquired
@@ -695,6 +773,9 @@ export interface World {
     readonly left: boolean;
     readonly right: boolean;
     readonly space: boolean;
+    // Focus mode (Shift / LB): slows movement for precision dodging and
+    // tightens corridor fire into a concentrated high-DPS stream.
+    readonly focus?: boolean;
     // Optional continuous stick vector in [-1, 1] (clamped to unit disk in
     // motion.ts). When non-zero, overrides the 4 boolean directions so analog
     // gamepads get 360° heading and proportional speed/thrust.
@@ -718,6 +799,7 @@ export type Msg =
       readonly left: boolean;
       readonly right: boolean;
       readonly space: boolean;
+      readonly focus?: boolean;
       readonly sx?: number;
       readonly sy?: number;
     }

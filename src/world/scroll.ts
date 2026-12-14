@@ -69,8 +69,12 @@ export const scrollFactor = (flip: FlipState | null): number => {
  * a directly-driven hull cancels this to hold still on screen (motion.ts), so
  * both have to read the same number or the stop drags the pilot with it.
  */
-export const scrollSpeed = (world: Pick<World, "config" | "flip">): number =>
-  world.config.format !== "scroll" ? 0 : SCROLL_RATE * scrollFactor(world.flip);
+export const scrollSpeed = (
+  world: Pick<World, "config" | "flip" | "boss">,
+): number =>
+  world.config.format !== "scroll" || world.boss != null
+    ? 0
+    : SCROLL_RATE * scrollFactor(world.flip);
 
 /**
  * Advance the stage. A beat in its fight phase holds position, the phases

@@ -13,6 +13,9 @@ import {
   AIM_ASSIST_BIAS,
   AIM_ASSIST_CONE_COS,
   AIM_ASSIST_RANGE,
+  AIMED_FAN_BARRELS,
+  AIMED_FAN_CD_MULT,
+  AIMED_FAN_STEP,
   ARC_CHAIN_FALLOFF,
   ARC_CHAIN_RANGE,
   ARC_DAMAGE,
@@ -20,10 +23,16 @@ import {
   ARC_MAX_LINKS,
   ARC_MIN_LEVEL,
   ARC_RANGE,
+  BURST_EMITTER_CD_MULT,
+  BURST_EMITTER_GAP,
+  BURST_EMITTER_SHOTS,
   carriesArc,
   carriesMissiles,
+  EMITTER_AIM_REACH,
   EMP_MISSILE_LOCK,
   FAN_ANGLE_STEP,
+  FOCUS_DAMAGE_MULT,
+  FOCUS_SPREAD,
   fireCooldownFor,
   fireRangeFor,
   MISSILE_FIRE_CHANCE,
@@ -32,12 +41,19 @@ import {
   MUSTER_DRONE_RANGE_MULT,
   OVERCHARGE_MULT,
   PILOT_FIRE_MULT,
+  RING_EMITTER_BARRELS,
+  RING_EMITTER_CD_MULT,
+  RING_EMITTER_STEP,
   SCORE_KILL,
   SPREAD_EMITTER_BARRELS,
   SPREAD_EMITTER_REACH,
   SPREAD_EMITTER_STEP,
+  SWEEP_EMITTER_BARRELS,
+  SWEEP_EMITTER_CD_MULT,
+  SWEEP_EMITTER_STEP,
   shipRadius,
   type WeaponProfile,
+  WIDE_CORRIDOR_FAN_STEP,
   weaponFor,
 } from "~/world/tuning";
 import {
@@ -98,6 +114,18 @@ const muzzleFlash = (
   });
 };
 
+const inScrollCorridor = (world: TickCtx["world"]): boolean =>
+  world.config.format === "scroll" && world.flip?.phase !== "fight";
+
+const pilotDamageMul = (ctx: TickCtx, s: Mutable<LightCycle>): number => {
+  if (s.id !== ctx.world.controlledShipId) return 1;
+  const focusMul =
+    inScrollCorridor(ctx.world) && ctx.world.controlKeys.focus
+      ? FOCUS_DAMAGE_MULT
+      : 1;
+  return ctx.mods.damageMul * focusMul;
+};
+
 /**
  * Fire one salvo at `aim`: a burst fires a single bolt (its rhythm comes from
  * the cadence), while parallel/single patterns fire `barrels` bolts abreast,
@@ -115,9 +143,9 @@ const spawnSalvo = (
 ): number => {
   const shots = wp.pattern === "burst" ? 1 : wp.barrels;
   const mid = (shots - 1) / 2;
-  // The pilot's bolts carry the run's Caliber augment; every other shooter (and
-  // all of autobattle) fires at 1×.
-  const dmgMul = s.id === ctx.world.controlledShipId ? ctx.mods.damageMul : 1;
+  // The pilot's bolts carry the run's Caliber augment (plus Focus damage in a
+  // scroll corridor); every other shooter (and all of autobattle) fires at 1×.
+  const dmgMul = pilotDamageMul(ctx, s);
   // For a cone (coneStep > 0) we rotate each barrel's aim apart into a shotgun
   // spread; otherwise barrels offset perpendicular (a parallel wall).
   const ax = deltaX(s.x, aim.x);
@@ -141,13 +169,28 @@ const spawnSalvo = (
 };
 
 // The pilot's live weapon: its archetype profile, fanned wider by each Spread
-// augment stack (extra barrels + a diverging cone). No augment = the base profile.
+// augment stack (extra barrels + a diverging cone). In a scroll corridor,
+// unfocused fire opens into a gentle wide sweep for popcorn while Focus
+// collapses all barrels into a tight high-DPS forward laser stream.
 const pilotWeapon = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
 ): { wp: WeaponProfile; coneStep: number } => {
   const base = weaponFor(s.archetype, s.level);
   const fan = ctx.mods.fanBarrels;
+  if (inScrollCorridor(ctx.world)) {
+    const barrels = base.barrels + (fan > 0 ? fan : 1);
+    if (ctx.world.controlKeys.focus) {
+      return {
+        wp: { ...base, pattern: "parallel", barrels, spread: FOCUS_SPREAD },
+        coneStep: 0,
+      };
+    }
+    return {
+      wp: { ...base, pattern: "parallel", barrels, spread: 0 },
+      coneStep: fan > 0 ? FAN_ANGLE_STEP : WIDE_CORRIDOR_FAN_STEP,
+    };
+  }
   return fan > 0
     ? {
         wp: {
@@ -278,33 +321,48 @@ const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
 };
 
 // What an AI shooter aims at. An aimed weapon needs a target and holds fire
-// without one; a stage's spread emitter has no such patience — with nothing in
-// reach it fans down-stage (+y, the way the pilot is coming from) and lets the
-// corridor fly into it.
+// without one; un-aimed stage emitters ("spread", "ring", "sweep") fire on
+// their authored rhythm regardless of target proximity so their bullet geometry
+// is reliable level design.
 const aiAim = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
   target: { ship: LightCycle; dist: number } | null,
   range: number,
 ): Aim | null => {
-  // The emitter is checked first on purpose: its fan is a fixed feature of the
-  // corridor, not a reaction to the pilot. A spread formation that started
-  // tracking the moment the pilot wandered into range would be an aimed ship
-  // with extra barrels, and the gaps between bolts would stop being authorable.
-  if (s.emitter === "spread") return { x: s.x, y: s.y + SPREAD_EMITTER_REACH };
-  if (target && target.dist <= range)
-    return { x: target.ship.x, y: target.ship.y };
-  return nearestEnemyBaseAim(ctx, s);
+  switch (s.emitter) {
+    case "spread":
+      return { x: s.x, y: s.y + SPREAD_EMITTER_REACH };
+    case "ring": {
+      const rot = ctx.world.age * 0.018 + s.id * 0.5;
+      return {
+        x: s.x + Math.sin(rot) * SPREAD_EMITTER_REACH,
+        y: s.y + Math.cos(rot) * SPREAD_EMITTER_REACH,
+      };
+    }
+    case "sweep": {
+      const sweep = Math.sin(ctx.world.age * 0.06 + s.id) * 0.65;
+      return {
+        x: s.x + Math.sin(sweep) * SPREAD_EMITTER_REACH,
+        y: s.y + Math.cos(sweep) * SPREAD_EMITTER_REACH,
+      };
+    }
+    default:
+      if (target && target.dist <= range)
+        return { x: target.ship.x, y: target.ship.y };
+      return nearestEnemyBaseAim(ctx, s);
+  }
 };
 
 // The salvo an AI shooter throws: its archetype profile, or the stage emitter's
-// fixed fan for a formation authored to hold a lane (#30).
+// authored pattern for formations that create distinct dodging problems.
 const aiWeapon = (
   s: Mutable<LightCycle>,
-): { wp: WeaponProfile; coneStep: number } => {
+): { wp: WeaponProfile; coneStep: number; cdMul: number } => {
   const base = weaponFor(s.archetype, s.level);
-  return s.emitter === "spread"
-    ? {
+  switch (s.emitter) {
+    case "spread":
+      return {
         wp: {
           ...base,
           pattern: "parallel",
@@ -312,8 +370,71 @@ const aiWeapon = (
           spread: 0,
         },
         coneStep: SPREAD_EMITTER_STEP,
-      }
-    : { wp: base, coneStep: 0 };
+        cdMul: 1,
+      };
+    case "aimed-fan":
+      return {
+        wp: {
+          ...base,
+          pattern: "parallel",
+          barrels: AIMED_FAN_BARRELS,
+          spread: 0,
+        },
+        coneStep: AIMED_FAN_STEP,
+        cdMul: AIMED_FAN_CD_MULT,
+      };
+    case "ring":
+      return {
+        wp: {
+          ...base,
+          pattern: "parallel",
+          barrels: RING_EMITTER_BARRELS,
+          spread: 0,
+        },
+        coneStep: RING_EMITTER_STEP,
+        cdMul: RING_EMITTER_CD_MULT,
+      };
+    case "burst":
+      return {
+        wp: {
+          ...base,
+          pattern: "burst",
+          burstShots: BURST_EMITTER_SHOTS,
+          burstGap: BURST_EMITTER_GAP,
+        },
+        coneStep: 0,
+        cdMul: BURST_EMITTER_CD_MULT,
+      };
+    case "sweep":
+      return {
+        wp: {
+          ...base,
+          pattern: "parallel",
+          barrels: SWEEP_EMITTER_BARRELS,
+          spread: 0,
+        },
+        coneStep: SWEEP_EMITTER_STEP,
+        cdMul: SWEEP_EMITTER_CD_MULT,
+      };
+    default:
+      return { wp: base, coneStep: 0, cdMul: 1 };
+  }
+};
+
+const aiFireRange = (s: Mutable<LightCycle>): number => {
+  const baseRange = shipFireRange(s);
+  return s.emitter === "aimed-fan" || s.emitter === "burst"
+    ? Math.max(baseRange, EMITTER_AIM_REACH)
+    : baseRange;
+};
+
+const aiCooldown = (
+  s: Mutable<LightCycle>,
+  wp: WeaponProfile,
+  cdMul: number,
+): number => {
+  const rawCd = applyFireCadence(s, wp);
+  return wp.pattern === "burst" && s.burstCount > 0 ? rawCd : rawCd * cdMul;
 };
 
 export const fireWeapon = (
@@ -338,15 +459,15 @@ export const fireWeapon = (
   const { moved, removed } = ctx;
   if (!(s.fuel > 0 && s.fireCooldown <= 0)) return bulletId;
 
-  const range = shipFireRange(s);
+  const range = aiFireRange(s);
   const target = acquireTarget(s, moved, range, removed);
   // No enemy ship in range → strafe the nearest alive enemy base (the raid).
   const aim = aiAim(ctx, s, target, range);
   if (!aim) return bulletId;
 
-  const { wp, coneStep } = aiWeapon(s);
+  const { wp, coneStep, cdMul } = aiWeapon(s);
   const nextId = spawnSalvo(ctx, s, aim, bullets, bulletId, wp, coneStep);
-  s.fireCooldown = applyFireCadence(s, wp);
+  s.fireCooldown = aiCooldown(s, wp, cdMul);
   return nextId;
 };
 

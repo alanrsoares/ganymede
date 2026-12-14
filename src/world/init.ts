@@ -7,6 +7,7 @@ import { SCROLL_FIELD_W } from "./scroll";
 import {
   ARCADE_LIVES,
   activeTeams,
+  BREAK_START_CHARGE,
   DEFAULT_CONFIG,
   NUM_ASTEROIDS,
   NUM_PICKUPS,
@@ -32,9 +33,13 @@ const PILOT_START_LEVEL = 2;
 // Fresh run bookkeeping (lives/kills/augments) for a new pilot run. The wave
 // director rides along only when the config brought a wave curve — a scroll
 // stage supplies its enemies itself and leaves `waves` null.
-const initArcadeRun = (cfg: RunConfig): RunState => ({
+const initArcadeRun = (
+  cfg: RunConfig,
+  format: MatchConfig["format"],
+): RunState => ({
   lives: cfg.defeat.kind === "lives" ? cfg.defeat.count : ARCADE_LIVES,
   kills: 0,
+  ...(format === "scroll" ? { breakCharge: BREAK_START_CHARGE } : {}),
   startAge: 0,
   over: false,
   playerLevel: PILOT_START_LEVEL,
@@ -204,17 +209,20 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
   syncField({ config, scrollY: 0, flip: null });
   const playerId = 1;
   const [placed, s1] = rollPilot(seed0, config, cfg, playerId);
-  const [rocks, s2] = rollMany(NUM_ASTEROIDS, s1, (s, i) =>
-    rollAsteroid(s, i + 1),
-  );
-  const [bubbles, seed] = rollMany(NUM_PICKUPS, s2, (s, i) =>
-    rollPickup(s, i + 1, ARCADE_PICKUP_KINDS),
-  );
+  const cleanCorridor = config.format === "scroll" && cfg.stage !== undefined;
+  const [rocks, s2] = cleanCorridor
+    ? [[], s1]
+    : rollMany(NUM_ASTEROIDS, s1, (s, i) => rollAsteroid(s, i + 1));
+  const [bubbles, seed] = cleanCorridor
+    ? [[], s2]
+    : rollMany(NUM_PICKUPS, s2, (s, i) =>
+        rollPickup(s, i + 1, ARCADE_PICKUP_KINDS),
+      );
   return {
     ships: { items: [placed], nextId: playerId + 1 },
     bursts: empty(),
-    asteroids: { items: rocks, nextId: NUM_ASTEROIDS + 1 },
-    pickups: { items: bubbles, nextId: NUM_PICKUPS + 1 },
+    asteroids: { items: rocks, nextId: rocks.length + 1 },
+    pickups: { items: bubbles, nextId: bubbles.length + 1 },
     projectiles: empty(),
     mines: empty(),
     bullets: empty(),
@@ -227,7 +235,7 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
     age: 0,
     winner: null,
     config,
-    run: initArcadeRun(cfg),
+    run: initArcadeRun(cfg, config.format),
     scrollY: 0,
     flip: null,
     flipCursor: 0,

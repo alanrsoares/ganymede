@@ -21,6 +21,7 @@ import {
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
+import { chainMultiplier } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
@@ -258,6 +259,7 @@ export const updateScreenShake = (
 const stageProgressTag = (world: World): string => {
   const stage = world.config.run?.stage;
   if (!stage) return "";
+  if (world.boss) return `${stage.name} · BOSS ${world.boss.name} · `;
   if (world.flip?.phase === "fight") {
     return `${stage.name} · ${world.flip.banner.toLowerCase()} · `;
   }
@@ -292,6 +294,33 @@ const getHudPhaseText = (world: World): string => {
     : "no reinforcements";
 };
 
+const readBossHud = (world: World) => {
+  const boss = world.boss;
+  const spec = world.config.run?.stage?.boss;
+  if (!boss || !spec || world.run?.over) return null;
+  const ship = world.ships.items.find((s) => s.id === boss.shipId);
+  if (!ship) return null;
+  return {
+    name: boss.name,
+    hp: ship.hp + ship.shield,
+    maxHp: boss.maxHp,
+    phase: boss.phase,
+    phases: spec.phases.length,
+  };
+};
+
+const readScrollHud = (world: World) => {
+  if (world.config.format !== "scroll" || !world.run || world.run.over) {
+    return null;
+  }
+  const chain = world.run.chain ?? 0;
+  return {
+    breakCharge: world.run.breakCharge ?? 0,
+    chain,
+    mult: chainMultiplier(chain),
+  };
+};
+
 // Push per-frame world state into the reactive HUD handles.
 export const updateHud = (ui: Ui, world: World) => {
   ui.score.val = world.score;
@@ -312,6 +341,8 @@ export const updateHud = (ui: Ui, world: World) => {
       ? world.ships.items.find((s) => s.id === world.controlledShipId) || null
       : null;
   ui.arcadeLives.val = world.run && !world.run.over ? world.run.lives : null;
+  ui.bossHud.val = readBossHud(world);
+  ui.scrollHud.val = readScrollHud(world);
 };
 
 // Track the canvas backing size; when the client box changes, re-derive the grid

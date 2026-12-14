@@ -13,6 +13,13 @@ import { initArcadeWorld, initWorld, spawnShip } from "./init";
 import { cycleLock } from "./lock";
 import { tick } from "./tick";
 import {
+  BREAK_DAMAGE,
+  BREAK_INVULN_GENS,
+  BREAK_MAX_CHARGE,
+  BREAK_ORB_CAP,
+  BREAK_RADIUS,
+  BULLET_CANCEL_ORB_LIFE,
+  BULLET_CANCEL_ORB_SPEED,
   carriesMissiles,
   fireCooldownFor,
   MINE_ARM,
@@ -36,6 +43,7 @@ import {
   ARENA,
   BURST_EXPLOSION,
   BURST_MUZZLE,
+  BURST_SHIELD,
   type Bullet,
   type Burst,
   baseByName,
@@ -44,10 +52,13 @@ import {
   type Mine,
   type Missile,
   type Msg,
+  type Pickup,
   type RallyBeacon,
+  type Rgb,
   setOrbitPhase,
   TEAMS,
   type World,
+  XP_ORB_KIND,
 } from "./types";
 
 const RALLY_TTL = 360; // ~8s at 45 gen/s
@@ -447,12 +458,134 @@ function dispatchAction(
   }
 }
 
+const BREAK_GOLD: Rgb = [1.0, 0.85, 0.35];
+
+const breakBulletCancel = (
+  world: World,
+  team: string,
+  bursts: Burst[],
+  idBursts0: number,
+): {
+  bullets: Bullet[];
+  pickups: Pickup[];
+  nextPickupId: number;
+  idBursts: number;
+} => {
+  const kept: Bullet[] = [];
+  const orbs: Pickup[] = [];
+  let nextPickupId = world.pickups.nextId;
+  let idBursts = idBursts0;
+  for (const b of world.bullets.items) {
+    if (b.team === team) {
+      kept.push(b);
+      continue;
+    }
+    bursts.push({
+      id: idBursts++,
+      x: Math.floor(b.x),
+      y: Math.floor(b.y),
+      kind: BURST_SHIELD,
+      rgb: BREAK_GOLD,
+      rot: 0,
+      start: performance.now(),
+      variant: 0,
+    });
+    if (orbs.length < BREAK_ORB_CAP) {
+      orbs.push({
+        id: nextPickupId++,
+        x: b.x,
+        y: b.y,
+        vx: 0,
+        vy: BULLET_CANCEL_ORB_SPEED,
+        kind: XP_ORB_KIND,
+        bob: (b.id * 1.618) % (Math.PI * 2),
+        life: BULLET_CANCEL_ORB_LIFE,
+      });
+    }
+  }
+  return {
+    bullets: kept,
+    pickups: [...world.pickups.items, ...orbs],
+    nextPickupId,
+    idBursts,
+  };
+};
+
+const breakShockwave = (
+  s: LightCycle,
+  ships: readonly LightCycle[],
+): { survivors: LightCycle[]; dead: LightCycle[] } => {
+  const r2 = BREAK_RADIUS * BREAK_RADIUS;
+  const survivors: LightCycle[] = [];
+  const dead: LightCycle[] = [];
+  for (const e of ships) {
+    if (e.id === s.id) {
+      survivors.push({
+        ...e,
+        invulnTime: Math.max(e.invulnTime, BREAK_INVULN_GENS),
+      });
+      continue;
+    }
+    if (e.colorName === s.colorName) {
+      survivors.push(e);
+      continue;
+    }
+    const dx = deltaX(s.x, e.x);
+    const dy = deltaY(s.y, e.y);
+    if (dx * dx + dy * dy > r2) {
+      survivors.push(e);
+      continue;
+    }
+    const hit = { ...e };
+    hurtShip(hit, BREAK_DAMAGE);
+    if (hit.hp > 0) survivors.push(hit);
+    else dead.push(e);
+  }
+  return { survivors, dead };
+};
+
+// Break Special (scroll mode, actionId 9): kill-charged screen-wide bullet
+// cancel + close-range shockwave + brief safety invulnerability.
+function handleBreakSpecial(world: World, s: LightCycle): World {
+  const run = world.run;
+  if (!run || (run.breakCharge ?? 0) < BREAK_MAX_CHARGE) return world;
+  const bursts = [...world.bursts.items];
+  const cancelled = breakBulletCancel(
+    world,
+    s.colorName,
+    bursts,
+    world.bursts.nextId,
+  );
+  let idBursts = cancelled.idBursts;
+  const { survivors, dead } = breakShockwave(s, world.ships.items);
+  for (const e of dead) bursts.push(novaBurst(idBursts++, e));
+  return {
+    ...world,
+    ships: { ...world.ships, items: survivors },
+    bullets: { ...world.bullets, items: cancelled.bullets },
+    pickups: { items: cancelled.pickups, nextId: cancelled.nextPickupId },
+    bursts: { items: bursts, nextId: idBursts },
+    run: { ...run, breakCharge: 0, kills: run.kills + dead.length },
+    score:
+      dead.length > 0
+        ? {
+            ...world.score,
+            [s.colorName]:
+              (world.score[s.colorName] ?? 0) + dead.length * SCORE_KILL,
+          }
+        : world.score,
+  };
+}
+
 function handleUserAction(world: World, actionId: number): World {
   if (world.controlledShipId === null) return world;
   const ships = world.ships.items;
   const idx = ships.findIndex((s) => s.id === world.controlledShipId);
   if (idx === -1) return world;
   const s = ships[idx];
+  if (actionId === 9 && world.config.format === "scroll") {
+    return handleBreakSpecial(world, s);
+  }
   if (s.fuel <= 0) return world;
 
   const p: ActionPools = {
@@ -514,6 +647,7 @@ const setControlKeys = (
     left: msg.left,
     right: msg.right,
     space: msg.space,
+    ...(msg.focus ? { focus: true } : {}),
     ...(msg.sx !== undefined || msg.sy !== undefined
       ? { sx: msg.sx ?? 0, sy: msg.sy ?? 0 }
       : {}),
