@@ -101,7 +101,7 @@ const hydrateStored = (
   if (!h?.parts?.length || !h.engines) return stock;
   // If catalog.ts changed since this draft was saved, prefer the new stock
   // recipe rather than silently shadowing it with an older copy.
-  if (h.baseHash && h.baseHash !== hullHash(stock)) return stock;
+  if (isStale(h, stock)) return stock;
   const { baseHash: _, ...rest } = h;
   return {
     ...rest,
@@ -109,20 +109,26 @@ const hydrateStored = (
   };
 };
 
+type Stored = Partial<Record<ShipClass, StoredHull>>;
+
+const readStored = (kv: Kv): Stored => {
+  try {
+    return (JSON.parse(kv.getItem(STORE_KEY) ?? "null") as Stored) ?? {};
+  } catch {
+    return {}; // corrupt store: fall back to stock
+  }
+};
+
+/** Drawn over a stock recipe that has since changed, so it does not load. */
+const isStale = (h: StoredHull | undefined, stock: HullDef): boolean =>
+  Boolean(h?.baseHash) && h?.baseHash !== hullHash(stock);
+
 /** Stock for every class, overlaid with whatever valid, non-stale records are in storage. */
 const loadSaved = (kv: Kv): Record<ShipClass, HullDef> => {
   const out = {} as Record<ShipClass, HullDef>;
-  for (const cls of SHIP_CLASSES) out[cls] = stockHull(cls);
-  try {
-    const raw = kv.getItem(STORE_KEY);
-    if (!raw) return out;
-    const saved = JSON.parse(raw) as Partial<Record<ShipClass, StoredHull>>;
-    for (const cls of SHIP_CLASSES) {
-      out[cls] = hydrateStored(cls, out[cls], saved[cls]);
-    }
-  } catch {
-    // corrupt store — fall back to stock
-  }
+  const saved = readStored(kv);
+  for (const cls of SHIP_CLASSES)
+    out[cls] = hydrateStored(cls, stockHull(cls), saved[cls]);
   return out;
 };
 
@@ -212,11 +218,15 @@ export const createDraft = ({
       // Only persist classes that differ from stock, stamped with the stock
       // hash so unmodified classes (and future catalog updates) are never
       // shadowed by stale localStorage snapshots.
-      const toStore: Partial<Record<ShipClass, StoredHull>> = {};
+      const before = readStored(kv);
+      const toStore: Stored = {};
       for (const cls of SHIP_CLASSES) {
         const stock = stockHull(cls);
         if (JSON.stringify(hulls[cls]) !== JSON.stringify(stock)) {
           toStore[cls] = { ...hulls[cls], baseHash: hullHash(stock) };
+        } else if (isStale(before[cls], stock)) {
+          // It never loaded, so the designer has not seen it: do not erase it.
+          toStore[cls] = before[cls];
         }
       }
       kv.setItem(STORE_KEY, JSON.stringify(toStore));

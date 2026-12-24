@@ -74,9 +74,18 @@ export const mountReactDialog = (node: ReactNode): void => {
   createRoot(container).render(<AstryxRoot>{node}</AstryxRoot>);
 };
 
-/** Micro-label that opens a section — a labeled hairline rule. */
-export const SectionHeading = ({ children }: { children: string }) => (
-  <Divider label={children} />
+/** A labeled block of a menu. It stays whole when the menu flows in columns. */
+export const MenuSection = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => (
+  <div className="flex flex-col gap-3">
+    <Divider label={title} />
+    {children}
+  </div>
 );
 
 export interface ChoiceCardProps {
@@ -128,7 +137,7 @@ export const ChoiceCard = ({
       <Text
         color="secondary"
         display="block"
-        className="line-clamp-2 leading-snug text-[9px]! sm:text-[10px]!"
+        className="choice-blurb line-clamp-2 leading-snug text-[9px]! sm:text-[10px]!"
       >
         {blurb}
       </Text>
@@ -187,6 +196,11 @@ export interface DialogShellProps {
   subtitle: string;
   onClose: () => void;
   children: ReactNode;
+  /** The main action. It sits below the scroll area, so it is always in view. */
+  footer?: ReactNode;
+  /** Flow the sections in columns on any screen with the width for it, not
+   * only on a short one. */
+  wide?: boolean;
 }
 
 /**
@@ -201,6 +215,8 @@ export const DialogShell = ({
   subtitle,
   onClose,
   children,
+  footer,
+  wide = false,
 }: DialogShellProps) => {
   const open = useDialogOpen(store);
   const requestClose = (next: boolean) => {
@@ -210,19 +226,24 @@ export const DialogShell = ({
     <Dialog
       isOpen={open}
       onOpenChange={requestClose}
-      width="min(440px, 92vw)"
-      maxHeight="90dvh"
+      width={wide ? "var(--menu-w-wide)" : "var(--menu-w)"}
+      maxHeight="var(--menu-h)"
       purpose="info"
       aria-label={label}
     >
       <DialogHeader
         title={title}
-        subtitle={subtitle}
+        subtitle={<span className="menu-subtitle">{subtitle}</span>}
         onOpenChange={requestClose}
       />
-      <div className="-mx-1 flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto px-1 py-1 outline-none focus:outline-none focus-visible:outline-none">
-        {children}
+      <div className="-mx-1 flex-1 min-h-0 overflow-y-auto px-1 py-1 outline-none focus:outline-none focus-visible:outline-none">
+        {/* Columns need their own auto-height box: inside a bounded one they
+            overflow sideways instead of balancing. */}
+        <div className="menu-flow" data-wide={wide || undefined}>
+          {children}
+        </div>
       </div>
+      {footer && <div className="shrink-0">{footer}</div>}
     </Dialog>
   );
 };

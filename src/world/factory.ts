@@ -186,7 +186,7 @@ export const rollShip = (
 
 /** Apply damage to a ship AND light its shield flare. Use at every hit site. */
 export const hurtShip = (
-  s: { shield: number; hp: number; hitFlash: number },
+  s: { shield: number; hp: number; hitFlash: number; hpFloor?: number },
   amt: number,
 ): void => {
   applyHit(s, amt);

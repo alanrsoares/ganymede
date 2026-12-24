@@ -23,6 +23,7 @@ import {
   chainMultiplier,
   DEFAULT_CONFIG,
   hitRadius,
+  MOULT_GENS,
   SCORE_KILL,
 } from "~/world/tuning";
 
@@ -152,6 +153,75 @@ const flyToBoss = (): World => {
   return w;
 };
 
+const bossOf = (w: World) => w.ships.items.find((s) => s.id === w.boss?.shipId);
+
+/** Fly until the boss has settled into the form it is changing into. */
+const flyMoult = (w0: World): World => {
+  let w = w0;
+  for (let i = 0; i <= MOULT_GENS && bossOf(w)?.moult !== undefined; i++) {
+    w = tick(w, 1, 2000 + i * 20);
+  }
+  return w;
+};
+
+/** One hit of `damage` on the boss, from the pilot. */
+const strike = (w: World, damage: number): World => {
+  const boss = bossOf(w);
+  if (!boss) return w;
+  const shot = {
+    id: w.bullets.nextId,
+    x: boss.x,
+    y: boss.y,
+    vx: 0,
+    vy: -1,
+    team: "cyan",
+    rgb: [0, 1, 1] as [number, number, number],
+    angle: Math.PI,
+    damage,
+    life: 20,
+    owner: w.controlledShipId ?? 0,
+    bounces: 0,
+    kind: 0,
+  };
+  return tick(
+    { ...w, bullets: { items: [shot], nextId: shot.id + 1 } },
+    1,
+    1500,
+  );
+};
+
+test("no blow, however hard, skips a form of a boss", () => {
+  let w = flyToBoss();
+  const seen = [bossOf(w)?.form];
+  for (let i = 0; i < 2; i++) {
+    // The first hit spends the shield; the rest cannot get below the floor.
+    w = strike(strike(w, 999), 999);
+    expect(bossOf(w)?.moult).toBeDefined();
+    w = flyMoult(w);
+    seen.push(bossOf(w)?.form);
+  }
+  expect(seen).toEqual([0, 1, 2]);
+  w = strike(strike(w, 999), 999);
+  expect(bossOf(w)).toBeUndefined();
+  expect(w.boss?.dying).toBeGreaterThan(0);
+});
+
+test("a moulting boss takes no harm, fires nothing, then wakes bigger", () => {
+  const w = strike(strike(flyToBoss(), 999), 999);
+  const hp = bossOf(w)?.hp;
+  let mid = w;
+  for (let i = 0; i < MOULT_GENS - 5; i++) {
+    mid = i % 10 ? tick(mid, 1, 2000 + i * 20) : strike(mid, 50);
+    expect(bossOf(mid)?.hp).toBe(hp);
+    expect(mid.bullets.items.some((b) => b.owner === w.boss?.shipId)).toBe(
+      false,
+    );
+  }
+  const awake = flyMoult(mid);
+  expect(bossOf(awake)?.moult).toBeUndefined();
+  expect(bossOf(strike(awake, 5))?.hp).toBeLessThan(hp ?? 0);
+});
+
 test("reaching stage length with a boss spawns it and halts scroll", () => {
   const w = flyToBoss();
   expect(w.boss).toBeDefined();
@@ -193,8 +263,7 @@ test("boss phase transition swaps emitter and cancels live boss bullets into XP 
   };
   const next = tick(w, 1, 100);
   expect(next.boss?.phase).toBe(1);
-  const bossShip = next.ships.items.find((s) => s.id === bossId);
-  expect(bossShip?.emitter).toBe("sweep");
+  expect(bossOf(flyMoult(next))?.emitter).toBe("sweep");
   expect(next.bullets.items.some((b) => b.owner === bossId)).toBe(false);
   expect(
     next.pickups.items.filter((p) => p.kind === XP_ORB_KIND).length,

@@ -2,6 +2,7 @@
 // in SVG for crisp labels and lines; HTML buttons sit on top for generous,
 // keyboard-accessible hit targets.
 
+import { primLabel } from "~/drydock/ops";
 import { partBounds, partRotMat } from "~/hull/bake";
 import type { PartDef, V3 } from "~/hull/catalog";
 import { inspectorPose, mulV, PANEL_CLEAR_PX, shipMat } from "./projection";
@@ -700,7 +701,7 @@ export const createGizmoOverlay = (): GizmoOverlay => {
       mode === "move"
         ? part.pos.map((v) => v.toFixed(2)).join("  ")
         : part.scale.map((v) => v.toFixed(2)).join("  ×  ");
-    caption.textContent = `part ${String(sel.part + 1).padStart(2, "0")}  ·  ${part.prim.kind}  ·  ${mode === "move" ? "hull" : "part"} axes  ·  ${values}`;
+    caption.textContent = `part ${String(sel.part + 1).padStart(2, "0")}  ·  ${primLabel(part.prim.kind)}  ·  ${mode === "move" ? "hull" : "part"} axes  ·  ${values}`;
     modeRail.style.left = `${labelX}px`;
     modeRail.style.top = `${Math.max(frameData.box.minY - 38, 12)}px`;
 

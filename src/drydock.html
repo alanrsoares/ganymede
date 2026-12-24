@@ -901,6 +901,10 @@
         font-size: 9px;
         letter-spacing: 0.04em;
       }
+      .part-row.is-grounded .part-row__kind,
+      .part-row.is-grounded .part-row__dot {
+        opacity: 0.45;
+      }
       .selected-part {
         display: flex;
         align-items: center;
@@ -1066,7 +1070,7 @@
       }
       .primitive-picker {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.35rem;
       }
       .primitive-card {
@@ -1114,6 +1118,16 @@
       .primitive-glyph--hex {
         border: 0;
         clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+      }
+      .primitive-glyph--tube {
+        border-width: 2px 0 0 5px;
+        border-radius: 100% 0 0 0;
+        background: none;
+      }
+      .primitive-glyph--wing {
+        border: 0;
+        background: rgba(181, 240, 110, 0.45);
+        clip-path: polygon(0 100%, 12% 0, 100% 18%, 74% 40%, 88% 66%, 52% 62%, 48% 100%, 28% 74%);
       }
       .primitive-glyph--orb {
         border-radius: 50%;

@@ -12,6 +12,7 @@ import {
   SHIP_CLASSES,
   type ShipClass,
 } from "~/hull/catalog";
+import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
@@ -19,6 +20,7 @@ import { hasRaidedAllEnemyBases } from "~/world/math";
 import {
   BOSS_BURST_GENS,
   hitRadius,
+  MOULT_GENS,
   MUSTER_DRONE_SIZE_MULT,
   SHIELD_FLASH,
 } from "~/world/tuning";
@@ -26,12 +28,13 @@ import {
   MAX_MESH_SHIPS,
   MAX_PLUMES,
   MAX_SHIELDS,
+  PILOT_LAYOUT,
   PLUME_LAYOUT,
   SHIELD_LAYOUT,
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
-import { horrorPose } from "./horror-pose";
+import { horrorPose, moultPose, moultScale } from "./horror-pose";
 import type { PushFn, Rgba } from "./push";
 
 const SHIP_LEVEL_SIZES = [4.5, 5.9, 7.0, 8.1, 9.2];
@@ -117,7 +120,7 @@ export function computeShipVisual(
   const breath = boss
     ? 1 + 0.035 * Math.sin(now * (0.002 + 0.0012 * (cycle.form ?? 0)))
     : 1;
-  const size = drawnSize(cycle) * breath;
+  const size = drawnSize(cycle) * breath * moultScale(cycle);
 
   // Banking: the hull angle lags its heading while turning, so the residual
   // is the turn amount — rolled continuously about the thrust axis.
@@ -183,6 +186,30 @@ function drawShipShadow(
   );
 }
 
+const HAZE: Rgba = [0.8, 0.43, 0.16, 0.62];
+
+/** Lamplight behind a small horror. Its skin is ink, so without this it is a
+ * black shape on a black sky; a boss has its page instead. */
+function drawHorrorHaze(
+  push: PushFn,
+  id: number,
+  v: ShipVisual,
+  cellPx: number,
+  cellPy: number,
+) {
+  const reach = v.size * 2.4;
+  push(
+    v.scx,
+    v.scy,
+    reach * cellPx,
+    reach * cellPy,
+    0,
+    SHAPE.sigil,
+    HAZE,
+    1 + (id % 16) / 16,
+  );
+}
+
 // Engine plumes: one additive 3D cone per ENGINES nozzle anchor, carried
 // through the same heading/tilt/roll transform as the hull (plume.wgsl), so
 // every tail sits exactly on its nozzle at any bank angle. Throttle scales
@@ -192,12 +219,15 @@ function packShipPlumes(
   cycle: LightCycle,
   v: ShipVisual,
   cellPx: number,
+  isControlled: boolean,
 ) {
   // Horrors swim; they have no engines.
   if (cycle.fuel <= 0 || cycle.skin) return;
   const throttle = cycle.boostTime > 0 ? 1 : v.drive * 0.85;
   const P = PLUME_LAYOUT.idx;
   const d = ships.plumes;
+  const [across, along] =
+    isControlled && cycle.gear ? gearStretch(cycle.gear) : [1, 1];
   for (const eng of classEnginesForLevel(
     hullClass(cycle.archetype),
     cycle.level,
@@ -214,9 +244,10 @@ function packShipPlumes(
     d[o + P.phase] = cycle.id * 1.7 + ships.plumeCount;
     // Tail-follow: shift the nozzle by the spine's lateral offset at its y —
     // same deformation the hull vertices get in ship.wgsl, applied CPU-side.
+    const ny = eng.pos[1] * along;
     d[o + P.nx] =
-      eng.pos[0] + spineOffset(eng.pos[1], v.wavePhase, v.bendCurve, v.art);
-    d[o + P.ny] = eng.pos[1];
+      eng.pos[0] * across + spineOffset(ny, v.wavePhase, v.bendCurve, v.art);
+    d[o + P.ny] = ny;
     d[o + P.nz] = eng.pos[2];
     d[o + P.w] = eng.w;
     d[o + P.r] = cycle.color[0];
@@ -381,6 +412,48 @@ function packShipHull(
   const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
   const n = ships.counts[cls][tier];
   if (n >= MAX_MESH_SHIPS) return;
+  const data = ships.instances[cls][tier];
+  const o = n * SHIP_LAYOUT.floats;
+  const spin = ((v.art.spin ?? 0) * now) / 1000;
+  packBody(data, o, cycle, v, cellPx, now, spin);
+  if (cycle.skin) {
+    const S = SHIP_LAYOUT.idx;
+    const pose = horrorPose(cycle, cycle.angle + spin, pilot, now);
+    data[o + S.dragX] = pose.dragX;
+    data[o + S.dragY] = pose.dragY;
+    data[o + S.clench] = pose.clench;
+    data[o + S.gaze] = pose.gaze;
+    data[o + S.moult] = pose.moult;
+    data[o + S.heat] = pose.heat;
+  }
+  ships.counts[cls][tier] = n + 1;
+}
+
+/** The piloted ship flies its own mesh, grown to what it carries. */
+function packPilotHull(
+  ships: ShipBuckets,
+  cycle: LightCycle,
+  gear: Gear,
+  v: ShipVisual,
+  cellPx: number,
+  now: number,
+) {
+  packBody(ships.pilot, 0, cycle, v, cellPx, now, 0);
+  for (const c of GEAR_CHANNELS) ships.pilot[PILOT_LAYOUT.idx[c]] = gear[c];
+  ships.pilot[PILOT_LAYOUT.idx.flux] = gearFlux(gear);
+  ships.pilotClass = hullClass(cycle.archetype);
+}
+
+// The part of an instance row that every hull layout starts with.
+function packBody(
+  data: Float32Array,
+  o: number,
+  cycle: LightCycle,
+  v: ShipVisual,
+  cellPx: number,
+  now: number,
+  spin: number,
+) {
   // Reddening dip: a distressed hull loses green/blue toward an angry red.
   const dr = v.distress * 0.4;
   // Rank brightness: higher tiers glow brighter (distinguishes tiers that
@@ -388,13 +461,10 @@ function packShipHull(
   const lvl = 1 + (cycle.level - 1) * 0.06;
   // Cloak: a phased (invulnerable) hull renders faint + shimmering.
   const cloak = cycle.invulnTime > 0 ? 0.35 + 0.15 * Math.sin(now / 60) : 1;
-  const data = ships.instances[cls][tier];
-  const o = n * SHIP_LAYOUT.floats;
   const S = SHIP_LAYOUT.idx;
   data[o + S.cx] = v.scx;
   data[o + S.cy] = v.scy;
   data[o + S.radius] = v.size * cellPx;
-  const spin = ((v.art.spin ?? 0) * now) / 1000;
   data[o + S.heading] = v.heading - spin;
   // Roll is about the hull's own axis, so a spinning body banks only while
   // that axis lines up with its travel.
@@ -410,14 +480,6 @@ function packShipHull(
   data[o + S.g] = cycle.color[1] * (1 - dr) * lvl;
   data[o + S.b] = cycle.color[2] * (1 - dr) * lvl;
   data[o + S.alpha] = 0.95 * cloak;
-  if (cycle.skin) {
-    const pose = horrorPose(cycle, cycle.angle + spin, pilot);
-    data[o + S.dragX] = pose.dragX;
-    data[o + S.dragY] = pose.dragY;
-    data[o + S.clench] = pose.clench;
-    data[o + S.gaze] = pose.gaze;
-  }
-  ships.counts[cls][tier] = n + 1;
 }
 
 function drawShipStatusEffects(
@@ -639,7 +701,7 @@ function drawShipHpBar(
   const frac = v.hpFrac;
   const barW = v.size * 2.2 * cellPx;
   const barH = 1.3 * cellPy;
-  const barY = v.scy - (v.size + 3.5) * cellPy;
+  const barY = v.scy - (v.size * 1.4 + 3.5) * cellPy; // clear of the nose
   // Backing track.
   push(
     v.scx,
@@ -748,9 +810,11 @@ function drawShip(
   pilot: LightCycle | undefined,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
-  drawShipShadow(push, v, cellPx, cellPy);
+  if (cycle.skin && !cycle.bodyRadius)
+    drawHorrorHaze(push, cycle.id, v, cellPx, cellPy);
+  else drawShipShadow(push, v, cellPx, cellPy);
   drawShipTrail(push, cycle, v, cellPx, cellPy, now);
-  packShipPlumes(ships, cycle, v, cellPx);
+  packShipPlumes(ships, cycle, v, cellPx, isControlled);
   drawShipBoostDiamonds(push, cycle, v, cellPx, cellPy, now);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);
   const nextShieldCount = drawShipShield(
@@ -762,7 +826,9 @@ function drawShip(
   );
   drawShipControlledRing(push, cycle, v, cellPx, cellPy, now, isControlled);
   drawShipPrimed(push, cycle, v, baseHp, cellPx, cellPy, now);
-  packShipHull(ships, cycle, v, cellPx, now, pilot);
+  if (isControlled && cycle.gear)
+    packPilotHull(ships, cycle, cycle.gear, v, cellPx, now);
+  else packShipHull(ships, cycle, v, cellPx, now, pilot);
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
   drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
@@ -773,26 +839,56 @@ function drawShip(
 
 // Every ship flies its class hull (team tint + controlled ring carry the
 // hero-vs-foe read that sprite-era role remapping used to fake).
-/** A boss in its death throes: it shakes, swells and claws until it bursts. */
+/** A boss in its death throes: it writhes and swells until it bursts. Slow, as
+ * something that size must be. */
 export const dyingBody = (world: World): LightCycle | null => {
   const boss = world.boss;
   if (boss?.dying === undefined || boss.dying >= BOSS_BURST_GENS) return null;
   const { body, dying } = boss;
   const k = dying / BOSS_BURST_GENS;
-  const shake = 0.6 + 2.2 * k;
+  const shake = 0.3 + 1.5 * k;
   return {
     ...body,
-    x: body.x + Math.sin(dying * 2.9) * shake,
-    y: body.y + Math.cos(dying * 2.3) * shake,
-    angle: body.angle + Math.sin(dying * 0.7) * 0.22 * k,
-    vx: Math.sin(dying * 0.9) * 2,
-    vy: Math.cos(dying * 1.1) * 2,
+    x: body.x + Math.sin(dying * 0.95) * shake,
+    y: body.y + Math.cos(dying * 0.75) * shake,
+    angle: body.angle + Math.sin(dying * 0.16) * 0.24 * k,
+    // Limbs trail behind a body speed, so this is what thrashes them.
+    vx: body.vx * (1 - k) + Math.sin(dying * 0.2) * 2.4 * k,
+    vy: body.vy * (1 - k) + Math.sin(dying * 0.26) * 2.4 * k,
     hp: 0,
     hitFlash: 0,
-    // Limbs clench and whip as if it still tried to fire, ever faster.
-    fireCooldown: 26 - ((dying * (1 + k)) % 26),
     bodyRadius: hitRadius(body) * (1 + 0.22 * k * k),
   };
+};
+
+const SIGIL_REACH = 2.3; // page radius, in drawn half-lengths
+
+/** The lit page a boss stands against; it goes out with the body. */
+export const drawBossPage = (
+  push: PushFn,
+  cellPx: number,
+  cellPy: number,
+  world: World,
+): void => {
+  const boss = world.boss;
+  if (!boss) return;
+  const k = (boss.dying ?? 0) / BOSS_BURST_GENS;
+  if (k >= 1) return;
+  // The page flares while the body on it changes.
+  const { moult } = boss.body;
+  const flare =
+    moult === undefined ? 0 : moultPose(clamp01(moult / MOULT_GENS)).heat;
+  const reach = drawnSize(boss.body) * SIGIL_REACH * (1 + 0.16 * flare);
+  push(
+    (boss.body.x + 0.5) * cellPx,
+    (boss.body.y + 0.5) * cellPy,
+    reach * cellPx,
+    reach * cellPy,
+    0,
+    SHAPE.sigil,
+    [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, 1 - k * k],
+    Math.min(0.95, boss.phase * 0.24),
+  );
 };
 
 export function drawShips(
@@ -811,6 +907,7 @@ export function drawShips(
     for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
   ships.plumeCount = 0;
+  ships.pilotClass = null;
   const focusHeld = Boolean(world.controlKeys.focus);
   const corpse = dyingBody(world);
   const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;

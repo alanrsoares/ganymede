@@ -23,6 +23,7 @@ import {
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
+import { formMarks } from "~/world/stage";
 import {
   BOSS_BURST_GENS,
   BREAK_MAX_CHARGE,
@@ -422,6 +423,9 @@ const readBossHud = (world: World) => {
     maxHp: boss.maxHp,
     phase: boss.phase,
     phases: spec.phases.length,
+    form: spec.forms?.[ship.form ?? 0],
+    marks: formMarks(spec),
+    moulting: ship.moult !== undefined,
   };
 };
 

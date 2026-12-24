@@ -5,6 +5,7 @@
 import {
   ARTICULATION,
   type ArticulationDef,
+  activeAtLevel,
   HULL_TIERS,
   type HullTier,
   type PartDef,
@@ -28,6 +29,26 @@ export const isHorror = (id: HullId): id is HorrorId => id in HORRORS;
 
 export const hullParts = (id: HullId, level: number): PartDef[] =>
   partsForLevel(isHorror(id) ? HORRORS[id] : RECIPES[id], level);
+
+/** What a moult does to a part: grow it, or cast it off. Unset, it stays. */
+export type FormPart = PartDef & { readonly moult?: "sprout" | "shed" };
+
+/** A body at a rank, plus the parts it casts off on the way there. Those bake
+ * into the new form's mesh and lie collapsed once the moult is over. */
+export const formParts = (id: HullId, level: number): FormPart[] => {
+  const parts = hullParts(id, level);
+  if (!isHorror(id) || level < 3) return parts;
+  const before = level - 2; // TIER_LEVELS are two ranks apart
+  return [
+    ...parts.map(
+      (p): FormPart =>
+        activeAtLevel(p, before) ? p : { ...p, moult: "sprout" },
+    ),
+    ...HORRORS[id]
+      .filter((p) => activeAtLevel(p, before) && !activeAtLevel(p, level))
+      .map((p): FormPart => ({ ...p, moult: "shed" })),
+  ];
+};
 
 export const hullArticulation = (id: HullId): ArticulationDef =>
   isHorror(id) ? HORROR_ARTICULATION[id] : ARTICULATION[id];

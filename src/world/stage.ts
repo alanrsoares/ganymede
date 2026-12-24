@@ -21,7 +21,10 @@ import {
   BULLET_CANCEL_ORB_CAP,
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
+  FORM_GROWTH,
   hitRadius,
+  MOULT_GENS,
+  MOULT_TEAR_GENS,
 } from "./tuning";
 import {
   ARENA,
@@ -35,6 +38,7 @@ import {
   type StageBossSpec,
   type StageBossState,
   type StageDrop,
+  type StagePathKind,
   type StagePathState,
   type World,
   XP_ORB_KIND,
@@ -371,7 +375,8 @@ const resolveDrops = (world: World): World => {
 const bossPhaseIndex = (spec: StageBossSpec, frac: number): number => {
   let idx = 0;
   for (let i = 1; i < spec.phases.length; i++) {
-    if (frac <= spec.phases[i].hpFraction) idx = i;
+    // The slack lets HP held exactly on the line count as over it.
+    if (frac <= spec.phases[i].hpFraction + 1e-9) idx = i;
   }
   return idx;
 };
@@ -408,6 +413,32 @@ const cancelBossBullets = (world: World, shipId: number): World => {
   };
 };
 
+/** Spread the three body forms over however many phases a boss has. */
+const bossForm = (phase: number, phases: number): HullTier =>
+  phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
+
+/** The HP this form holds on to until it has moulted: where the next begins. */
+const hpFloorFor = (
+  spec: StageBossSpec,
+  form: HullTier,
+): { hpFloor?: number } => {
+  const next = spec.phases.find(
+    (_, i) => bossForm(i, spec.phases.length) > form,
+  );
+  return {
+    hpFloor: next && next.hpFraction * (spec.hp + spec.shield),
+  };
+};
+
+/** Where on its HP bar a boss changes body, as shares of the whole. */
+export const formMarks = ({ phases }: StageBossSpec): number[] =>
+  phases
+    .filter(
+      (_, i) =>
+        i > 0 && bossForm(i, phases.length) > bossForm(i - 1, phases.length),
+    )
+    .map((p) => p.hpFraction);
+
 const spawnBoss = (
   world: World,
   spec: StageBossSpec,
@@ -436,6 +467,7 @@ const spawnBoss = (
     maxHp: spec.hp,
     shield: spec.shield,
     maxShield: spec.shield,
+    ...hpFloorFor(spec, 0),
     emitter: spec.phases[0]?.emitter ?? "spread",
     stagePath: {
       kind: spec.phases[0]?.path ?? "hover",
@@ -460,10 +492,8 @@ const spawnBoss = (
 
 /** Upward kick (cells/gen) when a boss loses a phase. */
 const BOSS_RECOIL = 3.5;
-
-/** Spread the three body forms over however many phases a boss has. */
-const bossForm = (phase: number, phases: number): HullTier =>
-  phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
+/** Gens a new form looks about before its first shot. */
+const BOSS_WAKE_GENS = 24;
 
 /** Where the k-th tear opens on a dying body: a golden-angle walk, so it never
  * tears twice in one place and needs no roll. */
@@ -503,6 +533,28 @@ const deathSplashes = (
   return out;
 };
 
+const throwSplashes = (
+  world: World,
+  splashes: readonly Splash[],
+  now: number,
+): World["bursts"] => ({
+  items: [
+    ...world.bursts.items,
+    ...splashes.map(
+      ([x, y, gore], i): Burst => ({
+        id: world.bursts.nextId + i,
+        x,
+        y,
+        gore,
+        start: now,
+        variant: 0,
+        kind: BURST_EXPLOSION,
+      }),
+    ),
+  ],
+  nextId: world.bursts.nextId + splashes.length,
+});
+
 /** One step of a boss death: its brood dies with it, it tears open, it bursts.
  * Nothing hostile is left, so the pilot cannot lose a fight already won. */
 const bossDeath = (
@@ -523,26 +575,9 @@ const bossDeath = (
     ...world.asteroids.items.map((r): Splash => [r.x, r.y]),
     ...deathSplashes(boss.body, boss.dying ?? 0, dying),
   ];
-  const { items, nextId } = world.bursts;
   return {
     ...world,
-    bursts: {
-      items: [
-        ...items,
-        ...splashes.map(
-          ([x, y, gore], i): Burst => ({
-            id: nextId + i,
-            x,
-            y,
-            gore,
-            start: now,
-            variant: 0,
-            kind: BURST_EXPLOSION,
-          }),
-        ),
-      ],
-      nextId: nextId + splashes.length,
-    },
+    bursts: throwSplashes(world, splashes, now),
     ships: { ...world.ships, items: world.ships.items.filter(mine) },
     bullets: ours(world.bullets),
     missiles: ours(world.missiles),
@@ -563,6 +598,144 @@ const clearBoss = (world: World, cfg: RunConfig): World => ({
   run: world.run ? { ...world.run, over: true } : world.run,
 });
 
+const withShip = (world: World, ship: LightCycle): World["ships"] => ({
+  ...world.ships,
+  items: world.ships.items.map((s) => (s.id === ship.id ? ship : s)),
+});
+
+/** A phase with no path of its own keeps the last one, but never the moult. */
+const pathAfterMoult = (kind: StagePathKind): StagePathKind =>
+  kind === "moult" ? "hover" : kind;
+
+/** Take up a phase: its shots, its path and its escort. */
+const enterPhase = (
+  world: World,
+  boss: StageBossState,
+  ship: LightCycle,
+  spec: StageBossSpec,
+  phase: number,
+): World => {
+  const next = spec.phases[phase];
+  const escorts = next?.escort
+    ? buildFormation(
+        world,
+        next.escort,
+        world.ships.nextId,
+        world.scrollY - FORM_AHEAD,
+      )
+    : [];
+  const body: LightCycle = {
+    ...ship,
+    emitter: next?.emitter ?? ship.emitter,
+    ...(ship.stagePath
+      ? {
+          stagePath: {
+            ...ship.stagePath,
+            kind: next?.path ?? pathAfterMoult(ship.stagePath.kind),
+            age: 0,
+          },
+        }
+      : {}),
+  };
+  return {
+    ...world,
+    boss: { ...boss, phase, body },
+    ships: {
+      items: [...withShip(world, body).items, ...escorts],
+      nextId: world.ships.nextId + escorts.length,
+    },
+  };
+};
+
+/** Begin the change into `form`. The floor under its HP keeps it whole, and the
+ * long reload keeps it silent, until the new body has settled. */
+const startMoult = (
+  world: World,
+  boss: StageBossState,
+  ship: LightCycle,
+  spec: StageBossSpec,
+  phase: number,
+  form: HullTier,
+): World => {
+  const body: LightCycle = {
+    ...ship,
+    form,
+    moult: 0,
+    fireCooldown: MOULT_GENS + BOSS_WAKE_GENS,
+    ...(ship.bodyRadius && spec.radius
+      ? { bodyRadius: spec.radius * FORM_GROWTH[form] }
+      : {}),
+    ...(ship.stagePath
+      ? { stagePath: { ...ship.stagePath, kind: "moult", age: 0 } }
+      : {}),
+  };
+  return {
+    ...world,
+    boss: { ...boss, phase, body },
+    ships: withShip(world, body),
+  };
+};
+
+/** Off the rim, where parts come away, so it never hides the change itself. */
+const flungFrom = (body: LightCycle, k: number): readonly [number, number] => {
+  const a = k * 2.4; // golden angle: no two in a row on one side
+  const r = hitRadius(body) * 1.5;
+  return [body.x + Math.cos(a) * r, body.y + Math.sin(a) * r];
+};
+
+/** Splashes the splitting skin throws between two ages of a moult, then a ring
+ * of them as the new body shakes itself free. Half-open, like a death. */
+const moultSplashes = (
+  body: LightCycle,
+  from: number,
+  to: number,
+): Splash[] => {
+  const r = hitRadius(body);
+  const out: Splash[] = [];
+  const last = Math.min(to, MOULT_GENS);
+  for (
+    let k = Math.max(1, Math.ceil(from / MOULT_TEAR_GENS));
+    k * MOULT_TEAR_GENS < last;
+    k++
+  )
+    out.push([...flungFrom(body, k), r * 0.4]);
+  if (to < MOULT_GENS) return out;
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    out.push([
+      body.x + Math.cos(a) * r * 1.9,
+      body.y + Math.sin(a) * r * 1.9,
+      r * 0.5,
+    ]);
+  }
+  return out;
+};
+
+const advanceMoult = (
+  world: World,
+  boss: StageBossState,
+  ship: LightCycle,
+  spec: StageBossSpec,
+  steps: number,
+  now: number,
+): World => {
+  const from = ship.moult ?? 0;
+  const moult = from + steps;
+  const bursts = throwSplashes(world, moultSplashes(ship, from, moult), now);
+  if (moult >= MOULT_GENS) {
+    const { moult: _, ...settled } = ship;
+    const body = { ...settled, ...hpFloorFor(spec, ship.form ?? 0) };
+    return enterPhase({ ...world, bursts }, boss, body, spec, boss.phase);
+  }
+  const body = { ...ship, moult };
+  return {
+    ...world,
+    bursts,
+    boss: { ...boss, body },
+    ships: withShip(world, body),
+  };
+};
+
 const advanceBoss = (
   world: World,
   boss: StageBossState,
@@ -578,49 +751,18 @@ const advanceBoss = (
     const dead = bossDeath(world, boss, dying, cfg, now);
     return dying < BOSS_CLEAR_GENS ? dead : clearBoss(dead, cfg);
   }
+  if (ship.moult !== undefined)
+    return advanceMoult(world, boss, ship, spec, steps, now);
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
-  const nextPhase = bossPhaseIndex(spec, frac);
-  if (nextPhase <= boss.phase)
-    return { ...world, boss: { ...boss, body: ship } };
-  const phaseSpec = spec.phases[nextPhase];
-  const nextEmitter = phaseSpec?.emitter ?? ship.emitter;
-  const nextPathKind = phaseSpec?.path ?? ship.stagePath?.kind ?? "hover";
+  const phase = bossPhaseIndex(spec, frac);
+  if (phase <= boss.phase) return { ...world, boss: { ...boss, body: ship } };
+  const form = bossForm(phase, spec.phases.length);
   const cancelled = cancelBossBullets(world, boss.shipId);
-  const escorts = phaseSpec?.escort
-    ? buildFormation(
-        cancelled,
-        phaseSpec.escort,
-        cancelled.ships.nextId,
-        cancelled.scrollY - FORM_AHEAD,
-      )
-    : [];
-  const nextId = cancelled.ships.nextId + escorts.length;
-  return {
-    ...cancelled,
-    boss: { ...boss, phase: nextPhase, body: ship },
-    ships: {
-      items: [
-        ...cancelled.ships.items.map((s) =>
-          s.id === boss.shipId
-            ? {
-                ...s,
-                emitter: nextEmitter,
-                // The break knocks it back; the new behaviour starts from there.
-                vy: s.vy - BOSS_RECOIL,
-                form: bossForm(nextPhase, spec.phases.length),
-                ...(s.stagePath
-                  ? {
-                      stagePath: { ...s.stagePath, kind: nextPathKind, age: 0 },
-                    }
-                  : {}),
-              }
-            : s,
-        ),
-        ...escorts,
-      ],
-      nextId,
-    },
-  };
+  // The break knocks it back; the new behaviour starts from there.
+  const struck = { ...ship, vy: ship.vy - BOSS_RECOIL };
+  return form > (ship.form ?? 0)
+    ? startMoult(cancelled, boss, struck, spec, phase, form)
+    : enterPhase(cancelled, boss, struck, spec, phase);
 };
 
 /** Clear the stage once all scripted beats (and optional boss) are resolved. */

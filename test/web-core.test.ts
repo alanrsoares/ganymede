@@ -199,8 +199,8 @@ test("every atlas layer index is in range", () => {
     expect(clip.layer0 + clip.frames).toBeLessThanOrEqual(SPRITE_LAYER_COUNT);
   }
   // clipLayer loops a looping clip and stays within its frame band.
-  const a = clipLayer(CLIP.mine, 0, 0);
-  const b = clipLayer(CLIP.mine, 0, CLIP.mine.frameMs * CLIP.mine.frames);
+  const a = clipLayer(CLIP.plasma, 0, 0);
+  const b = clipLayer(CLIP.plasma, 0, CLIP.plasma.frameMs * CLIP.plasma.frames);
   expect(a).toBe(b); // wrapped a full cycle
 });
 

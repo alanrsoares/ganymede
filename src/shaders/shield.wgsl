@@ -94,6 +94,8 @@ fn fbm(p: vec3f) -> f32 {
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
     let N = normalize(in.normal);
+    // Both halves of the sphere draw, so the far one must count as face-on too.
+    let facing = abs(N.z);
     let t = u.time;
     let strength = in.color.a;
 
@@ -104,19 +106,21 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     // Ridged noise → thin filaments that wander: the electric arcs. High power
     // keeps them sparse and wispy rather than a solid bright shell.
     let ridged = fbm(coord * 1.9 + vec3f(t * 0.9, -t * 0.5, turb * 1.6));
-    let arc = pow(1.0 - abs(ridged * 2.0 - 1.0), 9.0);
+    // They keep to the rim so the hull shows, and cross the face only on a hit.
+    let edge = max(smoothstep(0.25, 0.7, 1.0 - facing), in.flash);
+    let arc = pow(1.0 - abs(ridged * 2.0 - 1.0), 9.0) * edge;
     // Flicker only when stressed: a full shield holds steady (flickAmp 0 → no
     // blink), a depleting one crackles harder as strength drops.
     let flickAmp = 0.5 * (1.0 - strength);
     let flicker = (1.0 - flickAmp) + flickAmp * sin(t * 22.0 + turb * 6.28);
 
     // Fresnel rim: faint at the silhouette, clear through the middle.
-    let fres = pow(1.0 - max(N.z, 0.0), 2.2);
+    let fres = pow(1.0 - facing, 2.2);
 
     // Impact flare: a hit briefly floods the whole bubble bright + hot, with a
     // ring rippling outward from the surface center to the rim.
     let flash = in.flash;
-    let ripple = pow(1.0 - abs((1.0 - N.z) - (1.0 - flash)), 8.0) * flash;
+    let ripple = pow(1.0 - abs((1.0 - facing) - (1.0 - flash)), 8.0) * flash;
 
     // Cyan/blue body; arcs only lightly tinted toward white so they don't blow out.
     let base = in.color.rgb;

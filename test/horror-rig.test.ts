@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { makeHullMesh } from "~/hull/bake";
 import { HORROR_IDS, HORRORS } from "~/hull/horrors";
 import { meshStride } from "~/render/mesh";
-import { clenchFor } from "~/render/overlay/horror-pose";
+import { bossClench, clenchFor } from "~/render/overlay/horror-pose";
 
 test("every horror has limbs that move, and no two share a beat", () => {
   for (const id of HORROR_IDS) {
@@ -30,6 +30,14 @@ test("a limb vertex carries a still root, a free tip and its hinge", () => {
 
 test("player hulls keep the plain vertex", () => {
   expect(meshStride(makeHullMesh("fighter", 1))).toBe(9);
+});
+
+test("a boss that fires twice a second still moves slowly", () => {
+  const reload = 24;
+  for (let gen = 0; gen < 400; gen++) {
+    const at = (g: number) => bossClench(g * 20, reload - (g % reload));
+    expect(Math.abs(at(gen + 1) - at(gen))).toBeLessThan(0.05);
+  }
 });
 
 test("limbs coil before a shot without ever snapping", () => {

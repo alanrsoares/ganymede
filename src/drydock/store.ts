@@ -5,10 +5,10 @@
 // `saveHulls()`; mesh re-bakes are debounced through hooks the scene registers
 // once the GPU exists. Draft rules (dirty, undo/redo, revert) live in draft.ts.
 
-import { ARTICULATION, type PrimDef, type ShipClass } from "~/hull/catalog";
+import { ARTICULATION, type ShipClass } from "~/hull/catalog";
 import { createDraft, type HullDef, type UndoResult } from "./draft";
 import { kv, prefersReducedMotion } from "./env";
-import { applyOp, type HullOp } from "./ops";
+import { applyOp, defaultPrim, type HullOp } from "./ops";
 
 export type { HullDef } from "./draft";
 export { stockHull } from "./draft";
@@ -256,13 +256,6 @@ export const applyOps = (ops: HullOp[], label: string): string[] => {
 };
 
 // --- hull structure ops -------------------------------------------------------
-
-export const defaultPrim = (kind: string): PrimDef =>
-  kind === "hex"
-    ? { kind: "hex", taper: 0.7 }
-    : kind === "orb"
-      ? { kind: "orb" }
-      : { kind: "slab", tx: 0.5, tz: 0.5 };
 
 export const addPart = (): void => {
   const hull = hulls[view.cls];

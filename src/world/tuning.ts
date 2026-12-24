@@ -460,6 +460,11 @@ const GORE_FULL = 14; // radius (cells) past which a splash hangs for longer
 export const BOSS_RUPTURE_GENS = 7; // between tears while it convulses
 export const BOSS_BURST_GENS = 120;
 export const BOSS_CLEAR_GENS = 190;
+/** Gens a boss takes to change form. It cannot shoot or be hurt meanwhile. */
+export const MOULT_GENS = 115;
+export const MOULT_TEAR_GENS = 14; // between splashes as the old skin splits
+/** Hit radius of each form against the first: it comes out bigger. */
+export const FORM_GROWTH = [1, 1.1, 1.2] as const;
 
 // --- Per-level stat tables (indexed by level-1) -----------------------------
 // Movement smarts unlock with rank: each rank dodges better, flocks tighter, and

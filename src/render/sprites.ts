@@ -65,8 +65,6 @@ if (EXPLOSION_FRAME_COUNTS.length !== EXPLOSION_VARIANTS) {
   );
 }
 export const EXHAUST_FRAMES = 5;
-export const MINE_FRAMES = 9; // frames per mine tumble loop
-export const MINE_VARIANTS = 3; // distinct mine sprites, picked per-mine for variety
 export const PROTON_FRAMES = 3; // proton bolt-projectile flicker loop
 export const VULCAN_FRAMES = 3; // vulcan muzzle/impact spark + bolt projectile
 export const PLASMA_FRAMES = 2; // plasma bolt-body flicker loop
@@ -76,12 +74,6 @@ const EXPLOSION_URLS = EXPLOSION_FRAME_COUNTS.flatMap((count, v) =>
 const EXHAUST_URLS = frames(
   EXHAUST_FRAMES,
   (n) => `${ROOT}/FX/exhaust_${pad2(n)}.png`,
-);
-// Three tumble sets (each MINE_FRAMES long), laid end-to-end so variant v starts
-// at layer offset v * MINE_FRAMES within the group. Picked per-mine for variety.
-const MINE_SETS = ["mine_1", "mine_11", "mine_12"] as const;
-const MINE_URLS = MINE_SETS.flatMap((set) =>
-  frames(MINE_FRAMES, (n) => `${ROOT}/Enemies/${set}_${pad2(n)}.png`),
 );
 // proton_01..03 — the blue bolt projectile fired by heavies.
 const PROTON_URLS = frames(
@@ -95,13 +87,12 @@ const PLASMA_URLS = frames(PLASMA_FRAMES, (n) => `${ROOT}/FX/plasma_${n}.png`);
 
 // Ordered atlas tail (everything after the ship hulls). This list is the ONE
 // source of truth for both texture-upload order and layer offsets — derive both
-// from it so the two can never drift out of sync. Asteroids, pickups, portals
+// from it so the two can never drift out of sync. Asteroids, pickups, mines, portals
 // and bases are drawn procedurally (mesh / shader shapes), so they carry no
 // texture here.
 const ATLAS_TAIL = [
   { key: "explosion", urls: EXPLOSION_URLS },
   { key: "exhaust", urls: EXHAUST_URLS },
-  { key: "mine", urls: MINE_URLS },
   { key: "proton", urls: PROTON_URLS },
   { key: "vulcan", urls: VULCAN_URLS },
   { key: "plasma", urls: PLASMA_URLS },
@@ -222,7 +213,6 @@ export const CLIP = {
     frameMs: 60,
     loop: true,
   },
-  mine: { layer0: L("mine"), frames: MINE_FRAMES, frameMs: 80, loop: true },
   vulcan: {
     layer0: L("vulcan"),
     frames: VULCAN_FRAMES,
@@ -236,23 +226,6 @@ export const CLIP = {
     loop: true,
   },
 } as const satisfies Record<string, AnimClip>;
-
-// One clip per mine variant, laid out contiguously from the "mine" group base
-// layer (mirrors EXPLOSION_CLIPS).
-export const MINE_CLIPS: readonly AnimClip[] = Array.from(
-  { length: MINE_VARIANTS },
-  (_, v) => ({
-    layer0: L("mine") + v * MINE_FRAMES,
-    frames: MINE_FRAMES,
-    frameMs: 80,
-    loop: true,
-  }),
-);
-
-// Stable per-mine variant picked from its id, so each mine keeps one look but the
-// field shows a mix.
-export const mineClip = (id: number): AnimClip =>
-  MINE_CLIPS[((id % MINE_VARIANTS) + MINE_VARIANTS) % MINE_VARIANTS];
 
 // Projectile bolt bodies keyed by Bullet.kind (BOLT_VULCAN/PLASMA/PROTON) — each
 // a looping flicker of its SpaceRage sprite. Index order matches the BOLT_*
@@ -305,4 +278,7 @@ export const SHAPE = {
   silhouette: 10.0, // textured silhouette filled with solid tint color
   spawn: 11.0, // living enemy shot; layer = shot index + phase (0..1)
   ichor: 12.0, // splash of a burst body; layer = seed index + age (0..1)
+  relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
+  urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
+  sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;

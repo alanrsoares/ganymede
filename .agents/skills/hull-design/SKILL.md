@@ -47,18 +47,30 @@ Prims (`PrimDef`):
   to a spike. The workhorse: hull masses, plates, fins, fangs.
 - `{ kind: "hex", taper }` — tapered hex prism along Y: engine polyps, barrels,
   pods, eye stalks.
-- `{ kind: "orb" }` — subdivided octahedron sphere (r=0.5): eyes, sacs.
+- `{ kind: "orb" }` — subdivided octahedron sphere (r=0.5): eyes, sacs, domes.
+- `{ kind: "tube", length, width, curl, lift, from, to }` — a horn that grows
+  from the part origin along +Y, tapers and curls (radians, clockwise). The
+  designer calls it "horn". It has its own length and width, so keep the scale
+  at `[1, 1, z]`; a `z` under 0.5 flattens it into a wing blade. `tip` on the
+  part fades it to a second colour. Prefer it to a slab for wings, claws and
+  tusks. In `catalog.ts`, write one with the `horn()` helper.
+  `barbs` cuts that many hooked teeth into the inside of the curl.
+- `{ kind: "wing", span, fingers, spread, torn, skin }` — a bat wing rooted at
+  `pos`: the leading edge runs along +Y and the skin trails toward +X. Bake it
+  twice in one place, `skin: true` for the membrane and `skin: false` for the
+  bones. Root it at a negative x with a heading past 180° to make the arm rise
+  behind the body and the fingers fan outward, as the Dreamer's do.
 
 ### The convexity contract
 
-Every prim MUST be convex. Normals are not authored: `assembleShipMesh` gives
+Every prim except `tube` and `wing`, which carry their own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
 each face a flat normal flipped to point **away from the part's centre**
 (`outwardNormal`). A concave prim gets wrong-facing normals and shades inside
 out. If you add a new prim kind, keep it convex (or convex enough that
 centre-outward normals hold), and:
 
 1. Extend the `PrimDef` union + `buildPrim` switch in `ship-parts.ts`.
-2. Add a default in `defaultPrim` (`src/drydock/store.ts`) and parameter
+2. Add a default in `PRIM_DEFAULTS` (`src/drydock/ops.ts`) and parameter
    fields in `src/drydock/ui/PartControls.tsx` so the designer can edit it.
 3. Old localStorage hulls (`drydock-hulls-v1`) won't have the new kind — fine;
    loader falls back per-class only when data is missing, not per-prim.
@@ -127,3 +139,34 @@ Gates before shipping recipe changes: `bunx tsc --noEmit`, `bunx biome check`,
 formatted (biome will reflow pasted JSON).
 
 For evaluating a hull's quality, use the `hull-critique` skill.
+
+## Horrors: the look to hold
+
+Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
+`ship.wgsl`. They are drawn as ink on lamplit paper:
+
+- Bodies stay near black. The palette colour is squared and drowned, so pick a
+  key for its order (`fang` palest, then `bone`, `flesh`, `carapace`, `sinew`),
+  not for its hue.
+- Form comes from a violet sheen, amber light behind the edge, and hatching that
+  fades out below about 80 px.
+- Eyes are small cold points (`gleam`), many rather than large.
+- Something lit must sit behind a creature or it is lost on a dark stage: a boss
+  has its rune page (`SHAPE.sigil`), the small ones have a haze.
+- A boss heaves on its own slow clock (`bossClench`). Never tie a large body's
+  limbs to its reload: some forms fire twice a second and it reads as a spasm.
+- A boss wears three bodies, at levels 1, 3 and 5. Give each its own outline:
+  `minLevel` is the form that grows a part, `maxLevel` the last that keeps it.
+  The baker works out what sprouts and what is cast off (`formParts`), and the
+  shader plays the change (`vsRigged`). Check it with
+  `bun run hull:sheet bosses --levels --moult`. A sheet shows a boss upside down:
+  in play its +Y side hangs toward the pilot.
+
+## The pilot's hull: gear
+
+`src/hull/gear.ts` holds what the piloted ship grows from ranks, upgrade cards
+and power-ups. Each part names a channel and the stretch of it (`from`, `to`)
+that grows the part. One mesh per class carries every part, so a part may never
+retire: do not use `maxLevel` in a player recipe. The wing sweep of each power-up
+is in `vsPilot` (`ship.wgsl`); its stretch is mirrored by `gearStretch` for the
+plumes. In play the ship is about 40 pixels wide, so gear must change the outline.

@@ -89,40 +89,42 @@ fn noise3(x: vec3f) -> f32 {
     return mix(mix(nx00, nx10, u2.y), mix(nx01, nx11, u2.y), u2.z);
 }
 
+// Height of the surface at a mesh point: broad lumps, then round pits worn or
+// eaten into them.
+fn relief(p: vec3f) -> f32 {
+    let pit = smoothstep(0.62, 0.30, noise3(p * 3.4 + 7.3));
+    return noise3(p * 2.1) * 0.9 + noise3(p * 9.0) * 0.22 - (1.0 - pit) * 0.34;
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
-    let N = normalize(in.normal);
+    let p = in.localPos;
     let L = normalize(vec3f(-0.4, -0.55, 0.75));  // key light, upper-left, toward us
     let V = vec3f(0.0, 0.0, 1.0);                 // view direction (orthographic)
-    
-    // Base lighting
+
+    // Bump the flat face normal by the slope of the relief. Screen-space slopes
+    // need no tangent frame and follow the tumble on their own.
+    let h = relief(p);
+    let px = 1.0 / max(length(dpdx(p)) + length(dpdy(p)), 0.0001);
+    let N = normalize(normalize(in.normal) - vec3f(dpdx(h), dpdy(h), 0.0) * px * 0.75);
+
     let diff = max(dot(N, L), 0.0);
-    let amb = 0.22;
-    
-    // Specular highlight to give a metallic/ore gleam
-    let R_refl = reflect(-L, N);
-    let spec = pow(max(dot(R_refl, V), 0.0), 16.0) * 0.35;
-    
-    // Cheap rim to lift silhouettes off the starfield
-    let rim = pow(1.0 - max(N.z, 0.0), 3.0) * 0.25;
-    
-    // Add fine-grained rock texture using noise
-    let rockNoise = noise3(in.localPos * 8.0);
-    let baseCol = in.color.rgb * (0.85 + 0.15 * rockNoise);
-    
-    // Glowing veins based on damage parameter.
+    let spec = pow(max(dot(reflect(-L, N), V), 0.0), 20.0) * 0.22;
+    let rim = pow(1.0 - max(N.z, 0.0), 3.0) * 0.20;
+
+    // Layered stone, as if it was laid down round something: pale bands, dark
+    // pits, a cold tint in the shade.
+    let band = 0.5 + 0.5 * sin((p.y * 7.0 + p.x * 2.0) + noise3(p * 2.6) * 6.0);
+    let hollow = smoothstep(0.25, 0.75, h);
+    let stone = in.color.rgb * mix(vec3f(0.62, 0.66, 0.80), vec3f(1.12, 1.02, 0.90), band * 0.6 + hollow * 0.4);
+
+    // Something stirs in the cracks as it breaks: ridged veins that beat.
     let damage = clamp(in.color.a, 0.0, 1.0);
-    
-    // Thin crack lines on the surface
-    let crackNoise = noise3(in.localPos * 4.2);
-    let crackPattern = pow(1.0 - abs(crackNoise * 2.0 - 1.0), 8.0); // sharp ridged valleys
-    
-    // Pulse animation for the glowing energy core
-    let pulse = 0.75 + 0.25 * sin(u.time * 6.5 + crackNoise * 10.0);
-    let glowColor = vec3f(1.0, 0.28, 0.04) * crackPattern * damage * 1.8 * pulse;
-    
-    // Combine shading: diffuse + specular + rim + glowing cracks
-    let shade = baseCol * (amb + diff * 0.95) + vec3f(rim) + vec3f(spec) + glowColor;
-    
-    return vec4f(shade, 1.0);
+    let crack = noise3(p * 4.2);
+    let vein = pow(1.0 - abs(crack * 2.0 - 1.0), 10.0);
+    let pulse = 0.75 + 0.25 * sin(u.time * 6.5 + crack * 10.0);
+    let glow = vec3f(1.0, 0.28, 0.04) * vein * damage * 1.8 * pulse;
+
+    let shade = stone * (0.10 + diff * 1.05) * (0.45 + 0.55 * hollow);
+    return vec4f(shade + vec3f(0.55, 0.62, 0.80) * rim + spec * hollow + glow, 1.0);
 }

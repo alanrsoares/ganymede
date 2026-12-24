@@ -95,6 +95,12 @@ export interface BossHudState {
   readonly maxHp: number;
   readonly phase: number;
   readonly phases: number;
+  /** Name of the body it wears, if its forms are named. */
+  readonly form?: string;
+  /** Shares of the bar at which it changes body. */
+  readonly marks: readonly number[];
+  /** Changing now, and past harm until it is done. */
+  readonly moulting: boolean;
 }
 
 export interface ScrollHudState {
@@ -967,16 +973,34 @@ const BossBar = memo(function BossBar({
       className="hud-boss pointer-events-none fixed left-1/2 top-3 z-20 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 px-3 py-2"
     >
       <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
-        <span>{b.name}</span>
+        <span>
+          {b.name}
+          {b.form && (
+            <span className="ml-2 font-normal text-frost">
+              {b.moulting ? "Changing" : b.form}
+            </span>
+          )}
+        </span>
         <span className="tabular-nums text-frost">
           P{b.phase + 1}/{b.phases}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-sm bg-black/70 ring-1 ring-gold/30">
+      <div className="relative h-2 w-full overflow-hidden rounded-sm bg-black/70 ring-1 ring-gold/30">
         <div
-          className="h-full bg-gradient-to-r from-[#ff4d5a] via-[#ff8c42] to-[#ffd166] transition-[width] duration-75"
+          className={`h-full transition-[width] duration-75 ${
+            b.moulting
+              ? "bg-frost/70"
+              : "bg-gradient-to-r from-[#ff4d5a] via-[#ff8c42] to-[#ffd166]"
+          }`}
           style={{ width: `${pct}%` }}
         />
+        {b.marks.map((m) => (
+          <div
+            key={m}
+            className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-black"
+            style={{ left: `${m * 100}%` }}
+          />
+        ))}
       </div>
     </HudPanel>
   );

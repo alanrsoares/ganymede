@@ -11,7 +11,9 @@ const WIDTH = 64;
 const HEIGHT = 64;
 const ROW_BYTES = Math.ceil((WIDTH * 4) / 256) * 256;
 
-const SHIP_INSTANCE = new Float32Array([
+// Everything past the colour rests at zero: no rig, nothing changing form.
+const SHIP_INSTANCE = new Float32Array(SHIP_LAYOUT.floats);
+SHIP_INSTANCE.set([
   WIDTH / 2,
   HEIGHT / 2,
   26,

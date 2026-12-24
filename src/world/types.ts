@@ -5,6 +5,7 @@
 import type { Entity, EntityList } from "~/engine/entities";
 import type { Seed } from "~/engine/rng";
 import type { HullTier } from "~/hull/catalog";
+import type { Gear } from "~/hull/gear";
 import type { HorrorId } from "~/hull/horrors";
 import type { AugmentId, AugmentStacks } from "~/world/augments";
 
@@ -157,7 +158,8 @@ export type StagePathKind =
   | "prowl"
   | "stalk"
   | "lunge"
-  | "orbit";
+  | "orbit"
+  | "moult";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -253,6 +255,8 @@ export interface BossPhase {
 /** Authored multi-phase boss at the end of a scroll stage. */
 export interface StageBossSpec {
   readonly name: string;
+  /** What each of its three bodies is called. */
+  readonly forms?: readonly [string, string, string];
   readonly hull: Archetype;
   readonly level: number;
   readonly skin?: HorrorId;
@@ -440,6 +444,12 @@ export interface LightCycle extends Entity {
   readonly skin?: HorrorId;
   // How far a boss has mutated. Drives the body only.
   readonly form?: HullTier;
+  // Gens since it began to change into `form`; unset once the body has settled.
+  readonly moult?: number;
+  // HP no hit can take it below: where its next form begins.
+  readonly hpFloor?: number;
+  // How far each upgrade has grown into the pilot's hull (world/gear.ts).
+  readonly gear?: Gear;
   // Hit radius for a body larger than its rank (bosses); unset = shipRadius.
   readonly bodyRadius?: number;
   // Hits landed on each enemy base since the last level, keyed by base name.

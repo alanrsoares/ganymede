@@ -52,19 +52,19 @@ const ArchetypeGlyph = ({
 const GEAR: Record<ShipClass, { title: string; desc: string }> = {
   scout: {
     title: "scout · lamprey",
-    desc: "speed 1.3× · recon · N-1 crescent wings, twin needle nacelles, tail spire",
+    desc: "speed 1.3× · recon · eel body, sucker mouth, crescent fins, twin gill engines",
   },
   fighter: {
     title: "fighter · ossuary",
-    desc: "cadence 1.39× · L5 arc lightning · X-wing S-foils, quad wingtip cannons",
+    desc: "cadence 1.39× · L5 arc lightning · beaked skull, open ribcage, three finger bones a wing",
   },
   heavy: {
     title: "heavy · leviathan",
-    desc: "hp 1.5× · rammer/carrier · twin fuel silos, central tail boom, mine pods",
+    desc: "hp 1.5× · rammer/carrier · overlapping domes, tusks, a gun on each flank",
   },
   interceptor: {
     title: "interceptor · stinger",
-    desc: "speed 1.12× · seeking missiles L3+ · H-wing twin booms, razor proboscis",
+    desc: "speed 1.12× · seeking missiles L3+ · mantis scythes, lance, wasp waist",
   },
 };
 

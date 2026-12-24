@@ -61,6 +61,19 @@ describe("boot", () => {
     expect(make().hulls.scout).toEqual(stockHull("scout"));
   });
 
+  test("a draft from another build survives a save of a different class", () => {
+    const old = { ...stockHull("fighter"), baseHash: "older-stock" };
+    kv.map.set(STORE_KEY, JSON.stringify({ fighter: old }));
+    const next = make();
+    expect(next.hulls.fighter).toEqual(stockHull("fighter"));
+
+    nudge(next, 0.5);
+    next.save();
+    const stored = JSON.parse(kv.map.get(STORE_KEY) ?? "{}");
+    expect(stored.fighter).toEqual(old);
+    expect(stored.scout.parts[0].pos[0]).toBe(0.5);
+  });
+
   test("pre-articulation saves get articulation backfilled", () => {
     const stock = stockHull("scout");
     kv.map.set(

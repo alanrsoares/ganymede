@@ -3,12 +3,13 @@
 // (rot/mirror/seg) omitted at their defaults, floats rounded so slider noise
 // never leaks into the paste-back diff.
 
-import type {
-  ArticulationDef,
-  EngineAnchor,
-  PartDef,
-  PrimDef,
-  ShipClass,
+import {
+  type ArticulationDef,
+  boundPrim,
+  type EngineAnchor,
+  type PartDef,
+  type PrimDef,
+  type ShipClass,
 } from "~/hull/catalog";
 import type { HullDef } from "./store";
 
@@ -19,13 +20,22 @@ const fmt = (n: number): string => {
 
 const vec = (v: readonly number[]): string => `[${v.map(fmt).join(", ")}]`;
 
-const primTs = (p: PrimDef): string => {
-  if (p.kind === "slab") {
-    const bevel = p.bevel ? `, bevel: ${fmt(p.bevel)}` : "";
-    return `{ kind: "slab", tx: ${fmt(p.tx)}, tz: ${fmt(p.tz)}${bevel} }`;
+const primTs = (raw: PrimDef): string => {
+  const p = boundPrim(raw);
+  switch (p.kind) {
+    case "slab": {
+      const bevel = p.bevel ? `, bevel: ${fmt(p.bevel)}` : "";
+      return `{ kind: "slab", tx: ${fmt(p.tx)}, tz: ${fmt(p.tz)}${bevel} }`;
+    }
+    case "hex":
+      return `{ kind: "hex", taper: ${fmt(p.taper)} }`;
+    case "tube":
+      return `{ kind: "tube", length: ${fmt(p.length)}, width: ${fmt(p.width)}, curl: ${fmt(p.curl)}, lift: ${fmt(p.lift)}, from: ${fmt(p.from)}, to: ${fmt(p.to)}${p.barbs ? `, barbs: ${p.barbs}` : ""} }`;
+    case "wing":
+      return `{ kind: "wing", span: ${fmt(p.span)}, fingers: ${p.fingers}, spread: ${fmt(p.spread)}, torn: ${fmt(p.torn)}, skin: ${p.skin} }`;
+    case "orb":
+      return `{ kind: "orb" }`;
   }
-  if (p.kind === "hex") return `{ kind: "hex", taper: ${fmt(p.taper)} }`;
-  return `{ kind: "orb" }`;
 };
 
 const partTs = (p: PartDef): string => {
@@ -35,6 +45,7 @@ const partTs = (p: PartDef): string => {
     ...(p.rot?.some((r) => r !== 0) ? [`rot: ${vec(p.rot)}`] : []),
     `pos: ${vec(p.pos)}`,
     `color: "${p.color}"`,
+    ...(p.tip ? [`tip: "${p.tip}"`] : []),
     ...(p.mirror ? ["mirror: true"] : []),
     ...((p.seg ?? 1) > 1 ? [`seg: ${Math.round(p.seg ?? 1)}`] : []),
     ...(p.minLevel && p.minLevel > 1 ? [`minLevel: ${p.minLevel}`] : []),

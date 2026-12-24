@@ -101,11 +101,17 @@ export const within = (
   r: number,
 ): boolean => distSq(ax, ay, bx, by) < r * r;
 
-/** Apply `amt` damage: the shield soaks it first, the rest spills to hull HP. */
-export function applyHit(s: { shield: number; hp: number }, amt: number): void {
+/** Apply `amt` damage: the shield soaks it first, the rest spills to hull HP.
+ * A floor swallows whatever would cross it, so no blow skips a boss's form. */
+export function applyHit(
+  s: { shield: number; hp: number; readonly hpFloor?: number },
+  amt: number,
+): void {
   const soaked = Math.min(s.shield, amt);
   s.shield -= soaked;
-  s.hp -= amt - soaked;
+  const hp = s.hp - (amt - soaked);
+  const floor = s.hpFloor ?? 0;
+  s.hp = floor > 0 && s.hp >= floor ? Math.max(floor, hp) : hp;
 }
 
 /** A fresh scoreboard with every team at zero. */

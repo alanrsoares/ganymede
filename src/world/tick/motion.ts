@@ -2,6 +2,7 @@ import { angleTo, easeAngle, elastic, lerp, normalize } from "~/engine/physics";
 import type { PilotMods } from "~/world/augments";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective } from "~/world/field";
+import { growGear } from "~/world/gear";
 import {
   clampFieldX,
   clampFieldY,
@@ -312,6 +313,7 @@ const advanceShip = (
     ...(onStagePath && s.stagePath
       ? { stagePath: { ...s.stagePath, age: s.stagePath.age + steps } }
       : {}),
+    ...(manual && { gear: growGear(s, world.run?.augments, steps) }),
     vx,
     vy,
     dx: hx,

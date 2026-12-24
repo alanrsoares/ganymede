@@ -42,6 +42,10 @@ interface Limb extends Extra {
   swing?: number;
   /** Place in the cycle. Set it to run a wave down a row of limbs. */
   phase?: number;
+  /** Teeth along the inside of the curl. Unset, a thick limb grows its own. */
+  barbs?: number;
+  /** Depth against width: under 0.5 it is a fin or a wing blade. */
+  flat?: number;
   /** Mirrored pair moves in step: wings and legs, not tentacles. */
   paired?: boolean;
   /** Colour of the end: a claw, sucker or lure. */
@@ -52,9 +56,11 @@ interface Limb extends Extra {
 const limb = (l: Limb): PartDef[] => {
   const { at, heading, joints, length, color, tip } = l;
   const curl = l.curl * joints * RAD;
+  const barbs = l.barbs ?? (l.width >= 0.15 ? Math.round(length * 8) : 0);
   const part: PartDef = {
     prim: {
       kind: "tube",
+      ...(barbs ? { barbs } : {}),
       length: length * 1.08,
       width: l.width * 1.12,
       curl,
@@ -62,7 +68,7 @@ const limb = (l: Limb): PartDef[] => {
       from: 0,
       to: 1,
     },
-    scale: [1, 1, 1],
+    scale: [1, 1, l.flat ?? 1],
     rot: [0, 0, 0 - heading * RAD],
     pos: [at[0], at[1], at[2]],
     color,
@@ -83,6 +89,45 @@ const limb = (l: Limb): PartDef[] => {
   };
   return [part];
 };
+
+/** A pair of bat wings. The root and `heading` place the leading edge. */
+const batWings = (w: {
+  at: readonly [number, number, number];
+  heading: number;
+  span: number;
+  fingers: number;
+  spread: number;
+  torn: number;
+  swing: number;
+  phase?: number;
+  minLevel?: number;
+  maxLevel?: number;
+}): PartDef[] =>
+  [true, false].map((skin) => ({
+    prim: {
+      kind: "wing",
+      span: w.span,
+      fingers: w.fingers,
+      spread: w.spread * RAD,
+      torn: w.torn,
+      skin,
+    },
+    scale: [1, 1, 1],
+    rot: [0, 0, 0 - w.heading * RAD],
+    pos: [w.at[0], w.at[1], w.at[2] + (skin ? 0 : 0.01)],
+    color: skin ? "carapace" : "bone",
+    tip: skin ? "flesh" : "fang",
+    rig: {
+      kind: "limb",
+      pivot: [w.at[0], w.at[1]],
+      length: w.span,
+      phase: w.phase ?? 0,
+      swing: w.swing,
+      grip: -0.5,
+      lag: 1.1,
+    },
+    ...extra({ ...w, mirror: true }),
+  }));
 
 // Absent keys stay absent, so recipes survive a JSON round-trip verbatim.
 const extra = (e: Extra): Extra => ({
@@ -201,9 +246,9 @@ const eye = (
   r: number,
   e: Extra & { pupil?: Pupil; iris?: PaletteKey } = {},
 ): PartDef[] => [
-  orb([x, y, z - r * 0.42], [r * 1.75, r * 1.6, r * 1.1], "flesh", e),
+  orb([x, y, z - r * 0.42], [r * 1.5, r * 1.4, r * 1.1], "sinew", e),
   {
-    ...orb([x, y, z], [r * 1.12, r * 1.12, r * 0.8], e.iris ?? "ichor", e),
+    ...orb([x, y, z], [r * 1.12, r * 1.12, r * 0.8], e.iris ?? "gleam", e),
     rig: {
       kind: "eye",
       pivot: [x, y],
@@ -262,15 +307,24 @@ const MITE: PartDef[] = [
 
 /** Gaunt: a flayed jaw on a spine. Three-round burst from three mandibles. */
 const GAUNT: PartDef[] = [
-  {
-    prim: SLAB(0.35, 0.5, 0.16),
-    scale: [0.5, 0.85, 0.42],
-    pos: [0, 0.2, 0],
-    color: "bone",
-  },
-  orb([0, 0.55, -0.04], [0.32, 0.6, 0.26], "maw"),
+  orb([0, 0.14, 0], [0.62, 0.62, 0.46], "bone"),
+  orb([0, 0.42, 0.03], [0.4, 0.74, 0.36], "bone"),
+  orb([0, 0.68, -0.05], [0.34, 0.5, 0.24], "maw"),
   ...limb({
-    at: [0.2, 0.4, 0.02],
+    at: [0.2, 0.08, 0.06],
+    heading: 128,
+    curl: -30,
+    joints: 4,
+    length: 0.7,
+    width: 0.2,
+    color: "bone",
+    tip: "fang",
+    swing: 0.06,
+    paired: true,
+    mirror: true,
+  }),
+  ...limb({
+    at: [0.13, 0.36, 0.0],
     heading: 22,
     curl: -12,
     joints: 4,
@@ -292,11 +346,11 @@ const GAUNT: PartDef[] = [
   },
   ...[0, 1, 2].flatMap((i) =>
     limb({
-      at: [0.1, -0.12 - i * 0.26, 0.04],
+      at: [0.02, -0.12 - i * 0.26, 0.04],
       heading: 95 + i * 12,
       curl: 22,
       joints: 3,
-      length: 0.58 - i * 0.1,
+      length: 0.66 - i * 0.1,
       width: 0.12,
       color: "bone",
       tip: "fang",
@@ -307,16 +361,22 @@ const GAUNT: PartDef[] = [
 
 /** Fanshell: a scalloped shield with five breathing siphons, one per bolt. */
 const FANSHELL: PartDef[] = [
-  ...radial(9, 0, (_, i) => [
-    spoke(
-      SLAB(1.5, 0.4, 0.08),
-      [0.24, 0.92, 0.16],
-      100 + i * 20,
-      0.05,
-      i % 2 ? "carapace" : "bone",
-      { cy: 0.1, pitch: 8, beat: 0.09, phase: 0 - i * 0.5 },
-    ),
-  ]),
+  // Two overlapping rows of petals; the beat runs round the fan.
+  ...radial(9, 0, (_, i) =>
+    limb({
+      at: [0, 0.12, i % 2 ? -0.06 : 0],
+      heading: 100 + i * 20,
+      curl: (i - 4) * 2.2,
+      joints: 4,
+      length: i % 2 ? 1.16 : 1.0,
+      width: i % 2 ? 0.4 : 0.52,
+      flat: 0.36,
+      color: i % 2 ? "carapace" : "bone",
+      tip: i % 2 ? "ichor" : "flesh",
+      swing: 0.12,
+      phase: 0 - i * 0.5,
+    }),
+  ),
   orb([0, 0.12, 0.08], [0.85, 0.6, 0.5], "flesh"),
   ...[-64, -32, 0, 32, 64].flatMap((h, i) =>
     limb({
@@ -345,44 +405,39 @@ const FANSHELL: PartDef[] = [
   }),
 ];
 
-const WING = (i: number): RigDef => ({
+const LEADING_WING: RigDef = {
   kind: "limb",
-  pivot: [0.08, 0.2 - i * 0.12],
-  length: 1.2,
-  phase: 0 - i * 0.8,
+  pivot: [0.06, 0.3],
+  length: 1.45,
+  phase: 0,
   swing: 0.26,
-  grip: -0.5,
-});
+  grip: -0.5, // these three match what `batWings` gives the wing itself
+  lag: 1.1,
+};
 
 /** Mantle: a ray that sweeps the corridor under two torn wings. */
 const MANTLE: PartDef[] = [
-  {
-    prim: SLAB(0.4, 0.4, 0.2),
-    scale: [0.52, 1.1, 0.34],
-    pos: [0, 0.2, 0.02],
-    color: "flesh",
-  },
-  ...[0, 1, 2, 3].map(
-    (i): PartDef => ({
-      prim: SLAB(0.1, 0.4, 0.06),
-      scale: [0.36, 1.32 - i * 0.2, 0.11],
-      rot: [0, 0, -(74 + i * 17) * RAD],
-      pos: [0.62 - i * 0.05, 0.3 - i * 0.2, 0.02 - i * 0.015],
-      color: i % 2 ? "carapace" : "flesh",
-      mirror: true,
-      rig: WING(i),
-    }),
-  ),
+  orb([0, 0.16, 0.02], [0.56, 1.16, 0.4], "flesh"),
+  orb([0, 0.5, 0.05], [0.5, 0.5, 0.36], "carapace"),
+  ...batWings({
+    at: [0.06, 0.3, 0],
+    heading: 58,
+    span: 1.45,
+    fingers: 4,
+    spread: 86,
+    torn: 0.5,
+    swing: 0.26,
+  }),
   // Lures riding the leading wing.
   ...[0, 1, 2].map(
     (i): PartDef => ({
       ...orb(
-        [0.36 + i * 0.22, 0.26 + i * 0.03, 0.1],
+        [0.36 + i * 0.2, 0.58 + i * 0.02 - i * i * 0.03, 0.12],
         [0.1, 0.1, 0.08],
         "ichor",
       ),
       mirror: true,
-      rig: WING(0),
+      rig: LEADING_WING,
     }),
   ),
   ...limb({
@@ -621,11 +676,34 @@ const SEER: PartDef[] = [
 ];
 
 // --- the great ones -------------------------------------------------------------
-// Bosses mutate: minLevel 3 and 5 parts erupt as the fight reaches its middle
-// and last third (StageBoss form, world/stage.ts).
+// Each wears three bodies (StageBoss form, world/stage.ts): levels 1, 3 and 5.
+// A part's minLevel is the form that grows it, its maxLevel the last that keeps
+// it. In play +Y hangs toward the pilot, so a sheet shows them upside down.
 
-/** Seraph: six ragged wings folded round a lidless eye. */
+/** Seraph: a shroud of feathers, then six ragged wings round a lidless eye,
+ * then a burning wheel. */
 const SERAPH: PartDef[] = [
+  // Shrouded: two layers of feathers crossed over the eye, down to a point.
+  ...[0, 1].flatMap((row) =>
+    [0, 1, 2, 3].flatMap((k) =>
+      limb({
+        at: [0.1 + k * 0.07, -0.42 + k * 0.07, 0.34 - row * 0.2 - k * 0.05],
+        heading: 34 + k * 12 + row * 14,
+        curl: -11 - k * 3 - row * 2,
+        joints: 6,
+        length: 1.5 - k * 0.13 - row * 0.1,
+        width: 0.3 - k * 0.02,
+        flat: 0.5,
+        color: (k + row) % 2 ? "carapace" : "bone",
+        tip: "fang",
+        mirror: true,
+        paired: true,
+        swing: 0.07,
+        phase: 0 - k * 0.5 - row * 0.8,
+        maxLevel: 2,
+      }),
+    ),
+  ),
   ...[24, 76, 124].flatMap((h, i) =>
     [0, 1, 2, 3].flatMap((k) =>
       limb({
@@ -644,6 +722,9 @@ const SERAPH: PartDef[] = [
         paired: true,
         swing: 0.2,
         phase: 0 - i * 0.9 - k * 0.45,
+        minLevel: 3,
+        // The last pair burns away.
+        ...(i === 2 ? { maxLevel: 4 } : {}),
       }),
     ),
   ),
@@ -670,7 +751,56 @@ const SERAPH: PartDef[] = [
       minLevel: 3,
     }),
   ),
-  // Last form: the wings catch fire along their longest feathers.
+  // Last form: a wheel of fire behind it, and flames uneven along the rim.
+  ...radial(10, 0, (h, i) => {
+    const at = [
+      Math.sin(h * RAD) * 1.05,
+      0.02 + Math.cos(h * RAD) * 1.05,
+      -0.22,
+    ] as const;
+    const fire = { color: "ichor", minLevel: 5 } as const;
+    return [
+      ...limb({
+        ...fire,
+        at,
+        heading: h + 90,
+        curl: 18,
+        joints: 2,
+        length: 0.8,
+        width: 0.12,
+        // Rigid, or the wheel breaks up when the body clenches.
+      }).map(({ rig, ...arc }) => arc),
+      ...limb({
+        ...fire,
+        at,
+        heading: h + 34,
+        curl: 11,
+        joints: 3,
+        length: 0.42 + ((i * 7) % 5) * 0.07,
+        width: 0.13,
+        swing: 0.24,
+        phase: i * 0.57,
+      }),
+    ];
+  }),
+  // Two tall wings rise over it, and the rest catch fire.
+  ...[158, 170].flatMap((h, k) =>
+    limb({
+      at: [0.12 + k * 0.02, -0.3, -0.02 - k * 0.04],
+      heading: h,
+      curl: -8 + k * 3,
+      joints: 6,
+      length: 1.75 - k * 0.25,
+      width: 0.27,
+      color: k ? "carapace" : "bone",
+      tip: "ichor",
+      mirror: true,
+      paired: true,
+      swing: 0.16,
+      phase: 0 - k * 0.5,
+      minLevel: 5,
+    }),
+  ),
   ...[36, 64, 92, 120, 146].flatMap((h, i) =>
     limb({
       at: [0.14, 0.1 - i * 0.08, 0.14],
@@ -689,9 +819,52 @@ const SERAPH: PartDef[] = [
   ),
 ];
 
-/** Dreamer: the sleeper under the ice, face first, beard of arms. */
+/** Dreamer: the sleeper under the ice, face first, beard of arms. It lies shut
+ * in a cowl, wakes and opens its wings, then takes its crown. */
 const DREAMER: PartDef[] = [
-  orb([0, -0.3, 0], [1.24, 1.2, 0.86], "flesh"),
+  // Asleep: plates of bone closed over the brow, wings shut like an umbrella.
+  ...[0, 1, 2, 3].flatMap((i) =>
+    limb({
+      at: [0.06 + i * 0.13, -0.86 + i * 0.09, 0.42 - i * 0.12],
+      heading: 12 + i * 17,
+      curl: -5 - i * 7,
+      joints: 4,
+      length: 1.12 - i * 0.03,
+      width: 0.46 - i * 0.03,
+      flat: 0.5,
+      barbs: 5,
+      color: i % 2 ? "carapace" : "bone",
+      tip: i % 2 ? "bone" : "fang",
+      mirror: true,
+      paired: true,
+      swing: 0.06,
+      phase: 0 - i * 0.6,
+      maxLevel: 2,
+    }),
+  ),
+  ...batWings({
+    at: [0.2, -0.5, -0.24],
+    heading: 158,
+    span: 0.95,
+    fingers: 3,
+    spread: 22,
+    torn: 0.4,
+    swing: 0.06,
+    maxLevel: 2,
+  }),
+  ...batWings({
+    // Rooted across the spine: the arm rises behind the head and the fingers
+    // fan out and down from it, like an idol's.
+    at: [-0.14, -0.4, -0.3],
+    heading: 200,
+    span: 1.78,
+    fingers: 5,
+    spread: 98,
+    torn: 0.55,
+    swing: 0.12,
+    minLevel: 3,
+  }),
+  orb([0, -0.3, 0], [1.04, 1.2, 0.86], "flesh"),
   // A heavy brow, and a beard of arms where a mouth should be.
   {
     ...orb([0.24, 0.06, 0.3], [0.5, 0.22, 0.36], "flesh"),
@@ -728,6 +901,8 @@ const DREAMER: PartDef[] = [
       mirror: true,
       pupil: "bar",
       iris: "acid",
+      // One pair watches from under the cowl.
+      ...(i ? { minLevel: 3 } : {}),
     }),
   ),
   ...[0, 1, 2].flatMap((i) =>
@@ -741,6 +916,7 @@ const DREAMER: PartDef[] = [
       color: "carapace",
       tip: "fang",
       mirror: true,
+      minLevel: 3,
     }),
   ),
   // Second form: the skull splits and light leaks out.
@@ -766,94 +942,332 @@ const DREAMER: PartDef[] = [
     mirror: true,
     minLevel: 3,
   }),
-  // Last form: a crown of horns.
-  ...[100, 125, 150].flatMap((h) =>
-    limb({
-      at: [Math.sin(h * RAD) * 0.46, -0.3 + Math.cos(h * RAD) * 0.46, 0.16],
+  // Last form: a crown of horns, tallest in the middle, each lit at its root.
+  ...[112, 134, 156, 176].flatMap((h, i) => [
+    ...limb({
+      at: [Math.sin(h * RAD) * 0.44, -0.34 + Math.cos(h * RAD) * 0.46, 0.2],
       heading: h,
-      curl: 15,
+      curl: 9 - i * 6,
       joints: 4,
-      length: 0.78,
-      width: 0.24,
+      length: 0.8 + i * 0.17,
+      width: 0.3 - i * 0.015,
       lift: 0.05,
       color: "bone",
       tip: "fang",
       mirror: true,
+      paired: true,
+      swing: 0.06,
       minLevel: 5,
     }),
-  ),
-];
-
-/** Eyes set unevenly round the maelstrom's rim: [heading, size]. */
-const rimEyes = (
-  spots: readonly (readonly [number, number])[],
-  minLevel?: number,
-): PartDef[] =>
-  spots.flatMap(([h, r]) =>
-    eye(Math.sin(h * RAD) * 0.62, Math.cos(h * RAD) * 0.62, 0.3, r, {
-      pupil: "round",
-      ...(minLevel ? { minLevel } : {}),
-    }),
-  );
-
-/** Maelstrom: a throat inside a throat, turning, with eyes grown on the lip. */
-const MAELSTROM: PartDef[] = [
-  ...radial(8, 22.5, (h, i) =>
-    limb({
-      at: [Math.sin(h * RAD) * 0.5, Math.cos(h * RAD) * 0.5, -0.04],
-      heading: h,
-      curl: i % 2 ? 20 : 12,
-      joints: 6,
-      length: [1.06, 0.7, 0.96, 0.82][i % 4],
-      width: [0.3, 0.2, 0.26, 0.17][i % 4],
-      color: i % 2 ? "flesh" : "carapace",
-      tip: "fang",
-    }),
-  ),
-  // The lip: swollen, uneven flesh.
-  ...radial(13, 0, (h, i) => [
     orb(
-      [Math.sin(h * RAD) * 0.56, Math.cos(h * RAD) * 0.56, 0.04],
-      [0.4 + (i % 3) * 0.06, 0.4 + (i % 2) * 0.08, 0.5],
-      i % 4 ? "flesh" : "carapace",
+      [Math.sin(h * RAD) * 0.5, -0.34 + Math.cos(h * RAD) * 0.52, 0.27],
+      [0.13, 0.13, 0.1],
+      "ichor",
+      { mirror: true, minLevel: 5 },
     ),
   ]),
-  throat(0, 0, 0.12, 0.5),
-  ...radial(16, 11, (h) => [
-    tooth(h, 0.3 + 0.28, 0.3, 0.28, 0.12, 0.45, h * RAD * 2),
+  // And a second pair of wings under the first.
+  ...batWings({
+    at: [0.1, -0.24, -0.36],
+    heading: 84,
+    span: 1.7,
+    fingers: 4,
+    spread: -58,
+    torn: 0.7,
+    swing: 0.14,
+    phase: 1.2,
+    minLevel: 5,
+  }),
+];
+
+/** Point at `s` (0 root .. 1 tip) of a limb at rest: hull/bake.ts `tube`. */
+const alongLimb = (l: Limb, s: number): readonly [number, number, number] => {
+  const steps = 24;
+  let [x, y] = l.at;
+  for (let i = 0; i < steps; i++) {
+    const t = (s * (i + 0.5)) / steps;
+    const a = (l.heading + l.curl * l.joints * t ** 1.35) * RAD;
+    x += (Math.sin(a) * l.length * 1.08 * s) / steps;
+    y += (Math.cos(a) * l.length * 1.08 * s) / steps;
+  }
+  return [x, y, l.at[2] + (l.lift ?? 0) * l.joints * s];
+};
+
+/** An orb carried by a limb at `s`, moving as that stretch of it does. */
+const carried = (
+  l: Limb,
+  s: number,
+  pos: PartDef["pos"],
+  scale: PartDef["scale"],
+  color: PaletteKey,
+): PartDef => {
+  const [root] = limb(l);
+  const far = Math.hypot(pos[0] - l.at[0], pos[1] - l.at[1]);
+  return {
+    ...orb(pos, scale, color, l),
+    // Kept a radius short at the tip, so the whole orb turns as one.
+    rig: {
+      ...(root.rig as RigDef),
+      length: s < 1 ? far / s : far - scale[0] / 2,
+    },
+  };
+};
+
+/** A root: a limb knotted with warts that shrink toward its bare tip. */
+const root = (l: Limb): PartDef[] => [
+  ...limb(l),
+  ...[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((s, i) => {
+    const [x, y, z] = alongLimb(l, s);
+    const d = l.width * (1.12 - s);
+    const side = i % 2 ? 1 : -1;
+    return carried(
+      l,
+      s,
+      [x + side * d * 0.16, y, z + d * 0.2],
+      [d * 1.05, d * 1.05, d * 0.9],
+      i % 3 ? l.color : "carapace",
+    );
+  }),
+];
+
+/** Slide built parts, roots and all: a head modelled round its own centre. */
+const shift = (parts: PartDef[], dy: number, dz: number): PartDef[] =>
+  parts.map((p) => ({
+    ...p,
+    pos: [p.pos[0], p.pos[1] + dy, p.pos[2] + dz],
+    ...(p.rig
+      ? { rig: { ...p.rig, pivot: [p.rig.pivot[0], p.rig.pivot[1] + dy] } }
+      : {}),
+  }));
+
+/** Where the star's arms point: one at the pilot. */
+const STAR = [0, 72, 144, 216, 288] as const;
+
+const onSpoke = (h: number, r: number, side = 0): readonly [number, number] => [
+  Math.sin(h * RAD) * r + Math.cos(h * RAD) * side,
+  Math.cos(h * RAD) * r - Math.sin(h * RAD) * side,
+];
+
+/** The star head: five warty arms, an eye on each, round a beak that chews. */
+const ELDER_HEAD: PartDef[] = [
+  ...STAR.flatMap((h, i) => [
+    ...[0.14, 0.3, 0.45, 0.59, 0.71].map((r, k) => {
+      const [x, y] = onSpoke(h, r, k % 2 ? 0.02 : -0.02);
+      const d = 0.36 - k * 0.045;
+      return orb([x, y, 0.02], [d, d, 0.34 - k * 0.035], "fang");
+    }),
+    // Feelers bristle along each arm.
+    ...[-1, 1].flatMap((side) =>
+      [0.34, 0.52, 0.7].flatMap((r, k) => {
+        const [x, y] = onSpoke(h, r, side * 0.08);
+        return limb({
+          at: [x, y, 0.04],
+          heading: h + side * (72 - k * 22),
+          curl: side * -12,
+          joints: 3,
+          length: 0.27 + k * 0.03,
+          width: 0.05,
+          color: "bone",
+          tip: "flesh",
+          phase: i * 1.3 + k * 0.7,
+        });
+      }),
+    ),
+    ...eye(...onSpoke(h, 0.76), 0.14, 0.15, { pupil: "round" }),
+    ...eye(...onSpoke(h, 0.62, 0.09), 0.17, 0.08, { pupil: "round" }),
+    // Second form: two more open behind each one.
+    ...[-1, 1].flatMap((side) =>
+      eye(...onSpoke(h, 0.42 + side * 0.06, side * 0.1), 0.2, 0.085, {
+        pupil: "round",
+        minLevel: 3,
+      }),
+    ),
   ]),
-  // A second gullet inside the first, chewing out of step.
-  ...radial(9, 0, (h) => [
-    tooth(h, 0.13 + 0.2, 0.3, 0.2, 0.1, 0.55, 2 - h * RAD),
+  throat(0, 0, 0.16, 0.22),
+  ...radial(5, 36, (h) => [tooth(h, 0.28, 0.24, 0.32, 0.13, 0.45, 0)]),
+  ...radial(10, 18, (h) => [
+    tooth(h, 0.2, 0.2, 0.13, 0.06, 0.5, 2 + h * RAD * 2),
   ]),
-  ...rimEyes([
-    [24, 0.3],
-    [97, 0.17],
-    [158, 0.23],
-    [236, 0.15],
-    [301, 0.2],
-  ]),
-  // Second form: more of them open.
-  ...rimEyes(
-    [
-      [62, 0.14],
-      [128, 0.18],
-      [197, 0.21],
-      [268, 0.16],
-      [342, 0.19],
-    ],
-    3,
-  ),
-  // Last form: burning whips between the arms.
-  ...radial(8, 0, (h) =>
+];
+
+const LANTERN_ARM: Limb = {
+  at: [-0.24, 0.0, 0.16],
+  heading: -125,
+  curl: 24,
+  joints: 10,
+  length: 2.2,
+  width: 0.15,
+  barbs: 0,
+  color: "sinew",
+  tip: "bone",
+  swing: 0.2,
+  phase: 1.1,
+};
+
+const lantern = (): PartDef[] => {
+  // The arm coils as it goes, so its last stretch rings one point.
+  const ring = [0.72, 0.8, 0.88, 0.96].map((s) => alongLimb(LANTERN_ARM, s));
+  const mean = (k: 0 | 1): number =>
+    ring.reduce((sum, p) => sum + p[k], 0) / ring.length;
+  return [
+    ...limb(LANTERN_ARM),
+    carried(
+      LANTERN_ARM,
+      1,
+      [mean(0), mean(1), LANTERN_ARM.at[2] - 0.02],
+      [0.3, 0.3, 0.28],
+      "ichor",
+    ),
+  ];
+};
+
+/** Elder: a star-headed thing older than the moon, carrying its own light.
+ * Everything on it comes in fives, like the fight. */
+const ELDER: PartDef[] = [
+  // Furled: the same fans, shut and laid up along the back.
+  ...[0, 1, 2, 3].flatMap((k) =>
     limb({
-      at: [Math.sin(h * RAD) * 0.55, Math.cos(h * RAD) * 0.55, 0.04],
-      heading: h,
-      curl: -26,
-      joints: 6,
-      length: 1.05,
+      at: [0.12 + k * 0.05, -0.02 - k * 0.05, -0.08 - k * 0.04],
+      heading: 172 - k * 13,
+      curl: k * 3 - 4,
+      joints: 4,
+      length: 1.42 - k * 0.12,
+      width: 0.34,
+      flat: 0.3,
+      barbs: 5,
+      color: k % 2 ? "sinew" : "carapace",
+      tip: "flesh",
+      swing: 0.06,
+      phase: 0 - k * 0.42,
+      paired: true,
+      mirror: true,
+      maxLevel: 2,
+    }),
+  ),
+  // Wings: two torn fans, and a wave that runs down each.
+  ...[0, 1].flatMap((row) =>
+    Array.from({ length: 6 - row }, (_, k) =>
+      limb({
+        at: [0.16, 0.02 - k * 0.08, -0.06 - row * 0.09],
+        heading: 56 + k * 15 + row * 8,
+        curl: 15 - k,
+        joints: 4,
+        length: 1.6 - k * 0.1 - row * 0.15,
+        width: 0.42 - k * 0.02,
+        flat: 0.26,
+        barbs: 9 - k,
+        color: row ? "sinew" : "carapace",
+        tip: row ? "carapace" : "flesh",
+        swing: 0.17,
+        phase: 0 - k * 0.42 - row * 0.8,
+        paired: true,
+        mirror: true,
+        minLevel: 3,
+      }),
+    ).flat(),
+  ),
+  // Roots, spread behind it.
+  ...[0, 1].flatMap((i) =>
+    root({
+      at: [0.1 + i * 0.08, -0.56 + i * 0.1, 0.1],
+      heading: 176 - i * 26,
+      curl: i ? -26 : -20,
+      joints: 5,
+      length: 1.02 + i * 0.1,
+      width: 0.26,
+      barbs: 0,
+      color: "flesh",
+      tip: "fang",
+      swing: 0.24,
+      mirror: true,
+    }),
+  ),
+  // The barrel, ridged from collar to roots.
+  orb([0, -0.52, 0.02], [0.5, 0.56, 0.44], "flesh"),
+  orb([0, -0.2, 0.06], [0.58, 0.7, 0.52], "carapace"),
+  orb([0, 0.12, 0.08], [0.48, 0.6, 0.46], "flesh"),
+  ...[0, 13, 26].flatMap((h) =>
+    limb({
+      at: [h * 0.007, 0.3, 0.28 - h * 0.004],
+      heading: 180 - h,
+      curl: h * 0.5,
+      joints: 4,
+      length: 1.0,
       width: 0.1,
+      color: "sinew",
+      swing: 0.06,
+      paired: true,
+      mirror: h > 0,
+    }),
+  ),
+  // A torn collar where the neck splits open.
+  ...radial(10, 18, (h, i) =>
+    limb({
+      at: [Math.sin(h * RAD) * 0.14, 0.44 + Math.cos(h * RAD) * 0.14, 0.14],
+      heading: h,
+      curl: i % 2 ? 9 : -7,
+      joints: 3,
+      length: 0.52 + (i % 3) * 0.07,
+      width: 0.24,
+      flat: 0.4,
+      barbs: 0,
+      color: "carapace",
+      tip: "fang",
+      swing: 0.16,
+    }),
+  ),
+  // Rope arms. One of them holds the light.
+  ...limb({
+    at: [0.2, -0.1, 0.18],
+    heading: 104,
+    curl: 17,
+    joints: 8,
+    length: 1.6,
+    width: 0.19,
+    color: "sinew",
+    tip: "bone",
+    swing: 0.36,
+    mirror: true,
+  }),
+  ...lantern(),
+  ...shift(ELDER_HEAD, 0.6, 0.3),
+  // Last form: more arms than it had, each with a coal in its grip,
+  ...[52, 78, 136].flatMap((h, i) => {
+    const arm: Limb = {
+      at: [0.22, 0.14 - i * 0.16, 0.2],
+      heading: h,
+      curl: [-13, 14, -12][i],
+      joints: 8,
+      length: [1.5, 1.95, 1.85][i],
+      width: 0.17,
+      color: "sinew",
+      tip: "bone",
+      swing: 0.3,
+      phase: 0.7 + i * 1.9,
+      paired: true,
+      mirror: true,
+      minLevel: 5,
+    };
+    const [x, y, z] = alongLimb(arm, 1);
+    return [
+      ...limb(arm),
+      carried(arm, 1, [x, y, z], [0.17, 0.17, 0.16], "ichor"),
+    ];
+  }),
+  // and the light gets into its wings.
+  ...[0, 1, 2, 3, 4].flatMap((k) =>
+    limb({
+      at: [0.2, 0.06 - k * 0.12, 0.0],
+      heading: 56 + k * 21,
+      curl: 7,
+      joints: 4,
+      length: 1.46 - Math.abs(k - 1.5) * 0.12,
+      width: 0.09,
       color: "ichor",
+      swing: 0.17,
+      phase: 0 - k * 0.68,
+      paired: true,
+      mirror: true,
       minLevel: 5,
     }),
   ),
@@ -872,7 +1286,7 @@ export const HORRORS = {
   seer: SEER,
   seraph: SERAPH,
   dreamer: DREAMER,
-  maelstrom: MAELSTROM,
+  elder: ELDER,
 } as const satisfies Record<string, PartDef[]>;
 
 export type HorrorId = keyof typeof HORRORS;
@@ -882,7 +1296,7 @@ export const HORROR_IDS = Object.keys(HORRORS) as readonly HorrorId[];
 export const GREAT_HORRORS: readonly HorrorId[] = [
   "seraph",
   "dreamer",
-  "maelstrom",
+  "elder",
 ];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
@@ -914,5 +1328,5 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   seer: sway(0.14, 0.7, 0),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
-  maelstrom: sway(0.06, 0.6, 0.6, 0.22),
+  elder: sway(0.06, 0.5, 0.1),
 };

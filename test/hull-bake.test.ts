@@ -114,3 +114,18 @@ describe("hull recipes", () => {
     }
   });
 });
+
+test("a wing with a wild finger count bakes as the nearest real one", () => {
+  const wing = (fingers: number) =>
+    buildPrim({
+      kind: "wing",
+      span: 1,
+      fingers,
+      spread: 1.6,
+      torn: 0.3,
+      skin: true,
+    });
+  expect(wing(4.5)).toEqual(wing(5));
+  expect(wing(1e9)).toEqual(wing(6));
+  expect(wing(Number.NaN)).toEqual(wing(2));
+});

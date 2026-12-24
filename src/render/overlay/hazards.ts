@@ -1,11 +1,11 @@
 // view: field hazards + pickups — asteroids, mines, shrapnel and power-up
-// orbs. Pure — reads world, animation is derived from `now`.
+// sacs. Pure — reads world, animation is derived from `now`.
 
 import { clamp01 } from "~/engine/physics";
-import { clipLayer, mineClip, SHAPE } from "~/render/sprites";
-import type { World } from "~/world";
+import { SHAPE } from "~/render/sprites";
+import { type World, XP_ORB_KIND } from "~/world";
 import { SHRAPNEL_LIFE } from "~/world/tuning";
-import { MAX_ORBS, MAX_ROCKS, ROCK_LAYOUT, SHIELD_LAYOUT } from "./frame";
+import { MAX_ROCKS, ROCK_LAYOUT } from "./frame";
 import type { PushFn } from "./push";
 
 export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
@@ -15,8 +15,8 @@ export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
   [1.0, 0.5, 0.15],
   [0.4, 0.95, 1.0],
   [1.0, 0.85, 0.3],
-  [0.72, 0.45, 1.0],
-  [0.85, 0.6, 1.0], // 7 force field — bright violet
+  [0.45, 0.52, 1.0], // 6 cloak — indigo, clear of the violet enemy shots
+  [0.74, 0.86, 1.0], // 7 force field — pale steel
   [1.0, 0.65, 0.1], // 8 fuel cell — amber
   [0.25, 0.92, 0.75], // 9 muster — teal
   [0.55, 0.85, 1.0], // 10 drones — sky blue
@@ -55,28 +55,29 @@ export function drawRocks(
   return rockCount;
 }
 
-// Proximity mines — team-tinted tumbling sprite; blinks once armed.
+/** A stable 0..1 phase per entity, kept under 1 so it never spills into the
+ * whole part of a shape's `layer`. */
+const phaseOf = (id: number): number => ((id * 0.618) % 1) * 0.98;
+
+const MINE_SIZE = 6; // cells, spines included
+
+// Proximity mines: a team-tinted urchin whose eye opens once it is armed.
 export function drawMines(
   push: PushFn,
   cellPx: number,
   cellPy: number,
-  now: number,
   world: World,
 ) {
   for (const m of world.mines.items) {
-    const armed = m.arm <= 0;
-    const blink = armed ? 0.55 + 0.45 * Math.sin(now / 90) : 0.4;
-    // Per-mine variant (stable from its id) → a mix of tumble looks on the field.
-    const mineLayer = clipLayer(mineClip(m.id), 0, now);
     push(
       (m.x + 0.5) * cellPx,
       (m.y + 0.5) * cellPy,
-      3.6 * cellPx,
-      3.6 * cellPy,
+      MINE_SIZE * cellPx,
+      MINE_SIZE * cellPy,
       m.spin,
-      SHAPE.tintsprite,
-      [m.rgb[0], m.rgb[1], m.rgb[2], blink],
-      mineLayer,
+      SHAPE.urchin,
+      [m.rgb[0], m.rgb[1], m.rgb[2], 1],
+      (m.arm <= 0 ? 1 : 0) + phaseOf(m.id),
     );
   }
 }
@@ -126,44 +127,30 @@ export function drawShrapnel(
   return rockCount;
 }
 
-// Power-ups: a solid glossy 3D orb (its own lit pass) bobbing over a
-// pulsing ground ring, tinted by kind — heal=green, shield=blue,
-// speed=amber, overcharge=orange, EMP=cyan, rank-up=gold, cloak=violet.
-export function drawPickupOrbs(
+const RELIC_SIZE = 10; // cells, halo included; the sac itself is about 7
+const XP_SIZE = 4.5;
+
+// Pickups: a glowing organ in a dark sac, one organ per kind (`relic` in
+// overlay.wgsl), so a pilot can tell them apart without the colour.
+export function drawPickups(
   push: PushFn,
-  orbInstances: Float32Array<ArrayBuffer>,
   cellPx: number,
   cellPy: number,
   now: number,
   world: World,
-): number {
-  let orbCount = 0;
+) {
   for (const pk of world.pickups.items) {
-    const c = PICKUP_RGB[pk.kind] ?? PICKUP_RGB[0];
-    const bob = Math.sin(now / 300 + pk.bob) * 0.8;
-    const px = (pk.x + 0.5) * cellPx;
-    const py = (pk.y + 0.5 + bob) * cellPy;
-    const ring = 0.5 + 0.5 * Math.sin(now / 240 + pk.bob);
+    const [r, g, b] = PICKUP_RGB[pk.kind] ?? PICKUP_RGB[0];
+    const size = pk.kind === XP_ORB_KIND ? XP_SIZE : RELIC_SIZE;
     push(
-      px,
-      (pk.y + 0.5) * cellPy,
-      5.5 * cellPx,
-      5.5 * cellPy,
-      now / 700,
-      SHAPE.ring,
-      [c[0], c[1], c[2], 0.3 + 0.35 * ring],
+      (pk.x + 0.5) * cellPx,
+      (pk.y + 0.5 + Math.sin(now / 300 + pk.bob) * 0.8) * cellPy,
+      size * cellPx,
+      size * cellPy,
+      0,
+      SHAPE.relic,
+      [r, g, b, 1],
+      pk.kind + phaseOf(pk.id),
     );
-    if (orbCount < MAX_ORBS) {
-      const o = orbCount * SHIELD_LAYOUT.floats;
-      const S = SHIELD_LAYOUT.idx;
-      orbInstances[o + S.cx] = px;
-      orbInstances[o + S.cy] = py;
-      orbInstances[o + S.radius] = 4.0 * cellPx;
-      orbInstances[o + S.r] = c[0];
-      orbInstances[o + S.g] = c[1];
-      orbInstances[o + S.b] = c[2];
-      orbCount++;
-    }
   }
-  return orbCount;
 }

@@ -13,6 +13,8 @@ export interface Mesh {
   readonly hasColor?: boolean;
   /** True when each vertex also carries 8 rig floats (hull/bake.ts). */
   readonly rigged?: boolean;
+  /** Vertex entry point, when the shape alone does not decide it. */
+  readonly entry?: string;
 }
 
 /** Floats per vertex. */

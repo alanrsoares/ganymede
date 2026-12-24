@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { applyOp, HULL_OPS_TOOL, type HullOp } from "~/drydock/ops";
+import { hullToCatalogTs } from "~/drydock/codegen";
+import { stockHull } from "~/drydock/draft";
+import {
+  applyOp,
+  HULL_OPS_TOOL,
+  type HullOp,
+  reshapePart,
+} from "~/drydock/ops";
 import type { HullDef } from "~/drydock/store";
+import { assembleShipMesh } from "~/hull/bake";
+import { type PartDef, SHIP_CLASSES } from "~/hull/catalog";
 
 const hull = (): HullDef => ({
   parts: [
@@ -119,5 +128,70 @@ describe("HULL_OPS_TOOL schema", () => {
 
   test("forces ops + note", () => {
     expect(HULL_OPS_TOOL.input_schema.required).toEqual(["ops", "note"]);
+  });
+});
+
+describe("horn parts", () => {
+  test("changing shape keeps a part's size both ways", () => {
+    const part = hull().parts[0];
+    part.scale = [0.2, 0.8, 0.1];
+    reshapePart(part, "tube");
+    expect(part.prim).toMatchObject({ kind: "tube", length: 0.8, width: 0.2 });
+    expect(part.scale).toEqual([1, 1, 0.5]);
+    part.tip = "fang";
+    reshapePart(part, "slab");
+    expect(part.scale).toEqual([0.2, 0.8, 0.1]);
+    expect(part.tip).toBeUndefined();
+  });
+
+  test("an op that leaves fields out still bakes real geometry", () => {
+    const h = hull();
+    const prim = { kind: "tube", length: 0.9 } as PartDef["prim"];
+    applyOp(h, { op: "setPrim", index: 0, prim });
+    applyOp(h, { op: "setTip", index: 0, tip: "fang" });
+    expect(h.parts[0].tip).toBe("fang");
+    const { data } = assembleShipMesh(h.parts);
+    expect(data.length).toBeGreaterThan(0);
+    expect(data.every(Number.isFinite)).toBe(true);
+  });
+
+  test("the code export reproduces every stock hull", () => {
+    for (const cls of SHIP_CLASSES) {
+      const code = hullToCatalogTs(cls, stockHull(cls));
+      const list = code.slice(
+        code.indexOf(`${cls}: [`) + cls.length + 2,
+        code.indexOf("],\n\n// ENGINES") + 1,
+      );
+      const parts = new Function(`return ${list}`)() as PartDef[];
+      expect(parts.map((p) => p.prim.kind)).toEqual(
+        stockHull(cls).parts.map((p) => p.prim.kind),
+      );
+      const near = assembleShipMesh(parts).data;
+      const want = assembleShipMesh(stockHull(cls).parts).data;
+      expect(near.length).toBe(want.length);
+      expect(near.every((v, i) => Math.abs(v - want[i]) < 0.01)).toBe(true);
+    }
+  });
+});
+
+describe("wing parts", () => {
+  test("a wing keeps its span and exports with its barbed neighbour", () => {
+    const h = hull();
+    const [skin, spike] = h.parts;
+    skin.scale = [0.4, 0.9, 0.1];
+    reshapePart(skin, "wing");
+    expect(skin.prim).toMatchObject({ kind: "wing", span: 0.9 });
+    expect(skin.scale).toEqual([1, 1, 1]);
+    reshapePart(spike, "tube");
+    if (spike.prim.kind === "tube") spike.prim.barbs = 7;
+    const code = hullToCatalogTs("scout", h);
+    expect(code).toContain('kind: "wing", span: 0.9');
+    expect(code).toContain("barbs: 7");
+    for (const layer of [true, false]) {
+      if (skin.prim.kind === "wing") skin.prim.skin = layer;
+      const { data } = assembleShipMesh([skin]);
+      expect(data.length).toBeGreaterThan(0);
+      expect(data.every(Number.isFinite)).toBe(true);
+    }
   });
 });

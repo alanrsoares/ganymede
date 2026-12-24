@@ -390,6 +390,7 @@ export const STAGE_ONE: StageScript = {
   ],
   boss: {
     name: "VALKYRIE-01",
+    forms: ["Shrouded", "Lidless", "Burning"],
     hull: "heavy",
     level: 5,
     skin: "seraph",
@@ -494,6 +495,7 @@ export const STAGE_TWO: StageScript = {
   ],
   boss: {
     name: "HYPERION-02",
+    forms: ["Sleeper", "Waker", "Crowned"],
     hull: "heavy",
     level: 5,
     skin: "dreamer",
@@ -621,9 +623,10 @@ export const STAGE_THREE: StageScript = {
   ],
   boss: {
     name: "NEMESIS-03",
+    forms: ["Furled", "Open", "Alight"],
     hull: "heavy",
     level: 5,
-    skin: "maelstrom",
+    skin: "elder",
     radius: 22,
     hp: 90,
     shield: 30,
