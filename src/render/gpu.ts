@@ -2,13 +2,9 @@
 // game sprites (ships, asteroids, mines, pickups, explosions, HUD rings).
 
 import * as d from "typegpu/data";
-import { makePlumeMesh, makeShipMesh } from "~/hull/bake";
-import {
-  HULL_TIERS,
-  SHIP_CLASSES,
-  type ShipClass,
-  TIER_LEVELS,
-} from "~/hull/catalog";
+import { makeHullMesh, makePlumeMesh } from "~/hull/bake";
+import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
+import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
@@ -221,7 +217,7 @@ interface MeshPasses {
   orbPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass[]>;
+  shipPasses: Record<HullId, MeshPass[]>;
   plumePass: MeshPass;
 }
 
@@ -347,15 +343,15 @@ const createShipPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
-): Record<ShipClass, MeshPass[]> => {
-  const passes = {} as Record<ShipClass, MeshPass[]>;
-  for (const cls of SHIP_CLASSES) {
-    passes[cls] = HULL_TIERS.map((tier) =>
+): Record<HullId, MeshPass[]> => {
+  const passes = {} as Record<HullId, MeshPass[]>;
+  for (const cls of HULL_IDS) {
+    passes[cls] = tiersOf(cls).map((tier) =>
       createHelperMeshPass(
         device,
         format,
         ub,
-        makeShipMesh(cls, TIER_LEVELS[tier]),
+        makeHullMesh(cls, TIER_LEVELS[tier]),
         shipWGSL,
         SHIP_LAYOUT,
         MAX_MESH_SHIPS,
@@ -444,7 +440,7 @@ interface ScenePassInput {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass[]>;
+  shipPasses: Record<HullId, MeshPass[]>;
   plumePass: MeshPass;
   frame: FrameInstances;
   /** Engine plumes are a whole extra instanced pass; the low tier drops them. */
@@ -505,8 +501,8 @@ const encodeScenePass = (
   drawSprites(frame.count - frame.portalCount, frame.portalCount);
 
   // Ship hulls: one instanced draw per class × tier mesh, over the sprite FX layer.
-  for (const cls of SHIP_CLASSES) {
-    for (const tier of HULL_TIERS) {
+  for (const cls of HULL_IDS) {
+    for (const tier of tiersOf(cls)) {
       input.shipPasses[cls][tier].draw(
         pass,
         frame.ships.instances[cls][tier],
@@ -537,7 +533,7 @@ interface RenderFnDeps {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<ShipClass, MeshPass[]>;
+  shipPasses: Record<HullId, MeshPass[]>;
   plumePass: MeshPass;
   bloomPass: BloomPassManager;
   getView: () => ViewProj;

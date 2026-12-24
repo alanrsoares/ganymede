@@ -16,8 +16,11 @@ import {
   ENEMY_BASTION,
   ENEMY_CYCLONE,
   ENEMY_LANCER,
+  ENEMY_LEECH,
   ENEMY_LOTUS,
   ENEMY_REAPER,
+  ENEMY_SEER,
+  ENEMY_VEIL,
   ENEMY_WASP,
   ENEMY_WEAVER,
   wave,
@@ -388,8 +391,10 @@ export const STAGE_ONE: StageScript = {
     name: "VALKYRIE-01",
     hull: "heavy",
     level: 5,
-    hp: 60,
-    shield: 20,
+    skin: "seraph",
+    radius: 16,
+    hp: 85,
+    shield: 25,
     holdY: 56,
     phases: [
       { emitter: "spread", hpFraction: 1.0, path: "hover" },
@@ -406,7 +411,7 @@ export const STAGE_ONE: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "spiral", hpFraction: 0.33, path: "hover" },
+      { emitter: "curtain", hpFraction: 0.33, path: "hover" },
     ],
   },
 };
@@ -439,8 +444,8 @@ export const STAGE_TWO: StageScript = {
 
     // --- Act 1 Climax: Cyclone pinwheel mini-boss before the flip ------------
     wave(940, 240, ENEMY_CYCLONE, { drop: MUSTER_KIND }),
-    wave(1020, 100, ENEMY_LANCER),
-    wave(1080, 380, ENEMY_LANCER),
+    wave(1020, 100, ENEMY_LEECH),
+    wave(1080, 380, ENEMY_LEECH),
 
     // --- Act 3 (post-flip): High-tempo crafted combinations ------------------
     wave(1240, 90, ENEMY_REAPER),
@@ -460,8 +465,8 @@ export const STAGE_TWO: StageScript = {
 
     // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
     wave(1900, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(1990, 95, ENEMY_WEAVER, { level: 3 }),
-    wave(2030, 385, ENEMY_WEAVER, { level: 3 }),
+    wave(1990, 95, ENEMY_SEER),
+    wave(2030, 385, ENEMY_SEER),
     wave(2170, 130, ENEMY_REAPER),
     wave(2210, 350, ENEMY_REAPER),
   ],
@@ -489,8 +494,10 @@ export const STAGE_TWO: StageScript = {
     name: "HYPERION-02",
     hull: "heavy",
     level: 5,
-    hp: 75,
-    shield: 25,
+    skin: "dreamer",
+    radius: 19,
+    hp: 115,
+    shield: 30,
     holdY: 54,
     phases: [
       { emitter: "cross", hpFraction: 1.0, path: "hover" },
@@ -507,7 +514,7 @@ export const STAGE_TWO: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "spiral", hpFraction: 0.45, path: "hover" },
+      { emitter: "vortex", hpFraction: 0.45, path: "hover" },
       { emitter: "ring", hpFraction: 0.22, path: "strafe" },
     ],
   },
@@ -547,8 +554,8 @@ export const STAGE_THREE: StageScript = {
 
     // --- Act 1 Escalation: Cyclone center + Reaper flanks --------------------
     wave(520, 240, ENEMY_CYCLONE, { drop: SHIELD_KIND }),
-    wave(600, 75, ENEMY_REAPER, { level: 2 }),
-    wave(650, 405, ENEMY_REAPER, { level: 2 }),
+    wave(600, 75, ENEMY_LEECH),
+    wave(650, 405, ENEMY_LEECH),
     wave(760, 110, ENEMY_WEAVER, { level: 3 }),
     wave(760, 370, ENEMY_WEAVER, { level: 3 }),
 
@@ -573,13 +580,13 @@ export const STAGE_THREE: StageScript = {
     wave(1470, 390, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
     wave(1620, 130, ENEMY_REAPER),
     wave(1660, 350, ENEMY_REAPER),
-    wave(1780, 240, ENEMY_AEGIS, { count: 3, shape: "vee", level: 3 }),
+    wave(1780, 240, ENEMY_VEIL),
 
     // --- Act 3 Finale: Dual Cyclones + Weavers into NEMESIS-03 ---------------
     wave(1920, 145, ENEMY_CYCLONE),
     wave(1920, 335, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(2050, 90, ENEMY_WEAVER, { level: 3 }),
-    wave(2090, 390, ENEMY_WEAVER, { level: 3 }),
+    wave(2050, 90, ENEMY_SEER),
+    wave(2090, 390, ENEMY_SEER),
     wave(2220, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
   ],
   flips: [
@@ -613,11 +620,13 @@ export const STAGE_THREE: StageScript = {
     name: "NEMESIS-03",
     hull: "heavy",
     level: 5,
-    hp: 90,
-    shield: 30,
+    skin: "maelstrom",
+    radius: 22,
+    hp: 140,
+    shield: 40,
     holdY: 54,
     phases: [
-      { emitter: "cross", hpFraction: 1.0, path: "hover" },
+      { emitter: "spiral", hpFraction: 1.0, path: "hover" },
       {
         emitter: "sweep",
         hpFraction: 0.78,
@@ -632,9 +641,9 @@ export const STAGE_THREE: StageScript = {
           emitter: "burst",
         },
       },
-      { emitter: "spiral", hpFraction: 0.56, path: "hover" },
+      { emitter: "vortex", hpFraction: 0.56, path: "hover" },
       {
-        emitter: "shotgun",
+        emitter: "curtain",
         hpFraction: 0.36,
         path: "strafe",
         escort: {

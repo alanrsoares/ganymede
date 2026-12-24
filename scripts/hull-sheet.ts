@@ -8,18 +8,17 @@
 //
 //   bun run hull:sheet              # all 4 classes (L1) -> /tmp/hull-sheet.png
 //   bun run hull:sheet heavy        # single class
+//   bun run hull:sheet horrors      # stage enemies and bosses
+//   bun run hull:sheet bosses --levels   # boss mutations
 //   bun run hull:sheet --levels     # all 4 classes × L1 / L3 / L5 progression
 //   OUT=docs/hull-sheet.png bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { init as initNode } from "vgpu/node";
-import { makeShipMesh } from "~/hull/bake";
-import {
-  HULL_TIERS,
-  SHIP_CLASSES,
-  type ShipClass,
-  TIER_LEVELS,
-} from "~/hull/catalog";
+import { makeHullMesh } from "~/hull/bake";
+import { HULL_TIERS, SHIP_CLASSES, TIER_LEVELS } from "~/hull/catalog";
+import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
+import { HULL_IDS, type HullId } from "~/hull/ids";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
@@ -176,12 +175,20 @@ const tinyStripInstances = (): Float32Array => {
 
 const args = process.argv.slice(2);
 const showLevels = args.includes("--levels");
-const clsArg = args.find((a) => !a.startsWith("--")) as ShipClass | undefined;
-const classes: readonly ShipClass[] =
-  clsArg && SHIP_CLASSES.includes(clsArg) ? [clsArg] : SHIP_CLASSES;
+const clsArg = args.find((a) => !a.startsWith("--")) as
+  | HullId
+  | "horrors"
+  | "bosses"
+  | undefined;
+const pickHulls = (arg: typeof clsArg): readonly HullId[] => {
+  if (arg === "horrors") return HORROR_IDS;
+  if (arg === "bosses") return GREAT_HORRORS;
+  return arg && HULL_IDS.includes(arg) ? [arg] : SHIP_CLASSES;
+};
+const classes = pickHulls(clsArg);
 const outPath = process.env.OUT ?? "/tmp/hull-sheet.png";
 
-const rows: readonly { cls: ShipClass; level: number }[] = showLevels
+const rows: readonly { cls: HullId; level: number }[] = showLevels
   ? classes.flatMap((cls) =>
       HULL_TIERS.map((tier) => ({ cls, level: TIER_LEVELS[tier] })),
     )
@@ -218,7 +225,7 @@ const colorTex = device.createTexture({
 
 for (let r = 0; r < rows.length; r++) {
   const { cls, level } = rows[r];
-  const mesh = makeShipMesh(cls, level);
+  const mesh = makeHullMesh(cls, level);
   const pass = createMeshPass(device, {
     format: "rgba8unorm",
     uniformBuffer: ub,

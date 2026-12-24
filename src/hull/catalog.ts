@@ -28,6 +28,9 @@ export const PALETTE = {
   acid: [1.4, 2.4, 0.5], // emissive portal green
   eye: [2.2, 0.5, 2.0], // emissive magenta iris
   maw: [0.1, 0.06, 0.12],
+  // Horror tissue (hull/horrors.ts). ship.wgsl reads flesh by its red bias.
+  flesh: [0.56, 0.2, 0.34],
+  ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
 } as const satisfies Record<string, V3>;
 export type PaletteKey = keyof typeof PALETTE;
 export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];

@@ -3,6 +3,7 @@
 // Stages compose these with `wave(at, x, ENEMY_*, overrides)` so every enemy
 // type has a consistent identity across stages instead of ad-hoc stat bags.
 
+import type { HorrorId } from "~/hull/horrors";
 import type {
   Archetype,
   Emitter,
@@ -11,6 +12,26 @@ import type {
   StageEntry,
   StagePathKind,
 } from "./types";
+
+/**
+ * The body a stage hostile wears. It follows the emitter, so a pilot who has
+ * met a body once knows its bullet pattern on sight, on every stage.
+ */
+const EMITTER_SKINS: Partial<Record<Emitter, HorrorId>> = {
+  burst: "gaunt",
+  spread: "fanshell",
+  curtain: "fanshell",
+  sweep: "mantle",
+  ring: "bloom",
+  spiral: "whorl",
+  vortex: "whorl",
+  cross: "cairn",
+  shotgun: "gullet",
+  "aimed-fan": "seer",
+};
+
+export const skinFor = (hull: Archetype, emitter?: Emitter): HorrorId =>
+  (emitter && EMITTER_SKINS[emitter]) ?? (hull === "scout" ? "mite" : "leech");
 
 export interface EnemyBlueprint {
   readonly name: string;
@@ -142,3 +163,39 @@ export const wave = (
   ...(bp.holdGens !== undefined ? { holdGens: bp.holdGens } : {}),
   ...overrides,
 });
+
+/** Serpent file that weaves down a lane, spitting straight at the pilot. */
+export const ENEMY_LEECH: EnemyBlueprint = {
+  name: "Leech",
+  hull: "interceptor",
+  level: 2,
+  shape: "column",
+  count: 3,
+  path: "sine",
+};
+
+/** Drifting brain that fans three aimed bolts from its crown of eyes. */
+export const ENEMY_SEER: EnemyBlueprint = {
+  name: "Seer",
+  hull: "fighter",
+  level: 3,
+  shape: "line",
+  count: 1,
+  path: "strafe",
+  holdY: 58,
+  holdGens: 200,
+  emitter: "aimed-fan",
+};
+
+/** Shell that lowers a wide wall whose gaps shift between beats. */
+export const ENEMY_VEIL: EnemyBlueprint = {
+  name: "Veil",
+  hull: "fighter",
+  level: 3,
+  shape: "line",
+  count: 1,
+  path: "hover",
+  holdY: 52,
+  holdGens: 210,
+  emitter: "curtain",
+};

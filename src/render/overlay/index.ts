@@ -1,7 +1,7 @@
 // view: projects the immutable World into a flat sprite instance buffer for
 // gpu.ts. Pure — it only reads world — animation is derived from `now`.
 
-import { HULL_TIERS, SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
+import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type World } from "~/world";
 import {
@@ -130,16 +130,16 @@ const drawDynamicEntities = (
 // Per-class, per-tier hull instance buffers for the 3D ship passes.
 const createShipBuckets = (): ShipBuckets => ({
   instances: Object.fromEntries(
-    SHIP_CLASSES.map((cls) => [
+    HULL_IDS.map((cls) => [
       cls,
-      HULL_TIERS.map(
+      tiersOf(cls).map(
         () => new Float32Array(MAX_MESH_SHIPS * SHIP_LAYOUT.floats),
       ),
     ]),
-  ) as Record<ShipClass, Float32Array<ArrayBuffer>[]>,
+  ) as Record<HullId, Float32Array<ArrayBuffer>[]>,
   counts: Object.fromEntries(
-    SHIP_CLASSES.map((cls) => [cls, HULL_TIERS.map(() => 0)]),
-  ) as Record<ShipClass, number[]>,
+    HULL_IDS.map((cls) => [cls, tiersOf(cls).map(() => 0)]),
+  ) as Record<HullId, number[]>,
   plumes: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),
   plumeCount: 0,
 });

@@ -6,14 +6,13 @@
 import { clamp01 } from "~/engine/physics";
 import { spineOffset } from "~/hull/articulation";
 import {
-  ARTICULATION,
   type ArticulationDef,
   classEnginesForLevel,
-  HULL_TIERS,
   hullTierForLevel,
   SHIP_CLASSES,
   type ShipClass,
 } from "~/hull/catalog";
+import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { hasRaidedAllEnemyBases } from "~/world/math";
@@ -44,12 +43,25 @@ const ROLL_MAX = 0.6;
 // spine through the turn (ship.wgsl spineDeform). Sign follows roll.
 const BEND_GAIN = 0.5;
 const BEND_MAX = 0.35;
+// Limbs reach past the body they grow from, so a horror draws wider than its
+// hitbox: only the core takes hits.
+const HORROR_SIZE_MULT = 1.5;
 
 /** Hull mesh for a ship: archetype = class, unknown archetypes fly the scout. */
 const hullClass = (archetype: string): ShipClass =>
   (SHIP_CLASSES as readonly string[]).includes(archetype)
     ? (archetype as ShipClass)
     : "scout";
+
+/** The body a ship wears: its horror skin on a stage, else its class hull. */
+const hullOf = (cycle: LightCycle): HullId =>
+  cycle.skin ?? hullClass(cycle.archetype);
+
+/** Drawn half-length in cells. */
+const drawnSize = (cycle: LightCycle): number =>
+  (cycle.bodyRadius ?? shipSize(cycle.level)) *
+  (cycle.droneShip ? MUSTER_DRONE_SIZE_MULT : 1) *
+  (cycle.skin ? HORROR_SIZE_MULT : 1);
 
 export interface ShipVisual {
   scx: number;
@@ -92,8 +104,7 @@ export function computeShipVisual(
   // Muster drone ships render pint-sized: every size-keyed layer (shadow,
   // exhaust, shield, hull) scales together so the escort reads as a wingman,
   // not a fifth hero. Sim hitbox (shipRadius) is unchanged.
-  const size =
-    shipSize(cycle.level) * (cycle.droneShip ? MUSTER_DRONE_SIZE_MULT : 1);
+  const size = drawnSize(cycle);
 
   // Banking: the hull angle lags its heading while turning, so the residual
   // is the turn amount — rolled continuously about the thrust axis.
@@ -112,7 +123,7 @@ export function computeShipVisual(
   // Spine articulation. Phase rate is fixed per class (speed changes modulate
   // amplitude, not rate — a rate change would jump the phase); a drifting
   // ship keeps a slow dying ripple instead of a confident swim.
-  const stock = ARTICULATION[hullClass(cycle.archetype)];
+  const stock = hullArticulation(hullOf(cycle));
   const art = {
     ...stock,
     amp: stock.amp * (drifting ? 0.25 : 0.4 + 0.6 * drive),
@@ -164,7 +175,8 @@ function packShipPlumes(
   v: ShipVisual,
   cellPx: number,
 ) {
-  if (cycle.fuel <= 0) return;
+  // Horrors swim; they have no engines.
+  if (cycle.fuel <= 0 || cycle.skin) return;
   const throttle = cycle.boostTime > 0 ? 1 : v.drive * 0.85;
   const P = PLUME_LAYOUT.idx;
   const d = ships.plumes;
@@ -242,7 +254,7 @@ function drawShipTrail(
   cellPy: number,
   now: number,
 ) {
-  if (cycle.fuel <= 0) return;
+  if (cycle.fuel <= 0 || cycle.skin) return;
   const speed = Math.hypot(cycle.vx, cycle.vy);
   const drive = Math.max(0.3, Math.min(1, speed / 3));
   const boost = cycle.boostTime > 0 ? 1.7 : 1;
@@ -314,6 +326,8 @@ function drawShipShield(
   v: ShipVisual,
   cellPx: number,
 ): number {
+  // A standing bubble would hide a horror's body, so its shield shows on hits.
+  if (cycle.skin && cycle.hitFlash <= 0) return shieldCount;
   const forceField = cycle.forceFieldTime > 0;
   if (!(cycle.shield > 0 || forceField) || shieldCount >= MAX_SHIELDS) {
     return shieldCount;
@@ -344,8 +358,8 @@ function packShipHull(
   cellPx: number,
   now: number,
 ) {
-  const cls = hullClass(cycle.archetype);
-  const tier = hullTierForLevel(cycle.level);
+  const cls = hullOf(cycle);
+  const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
   const n = ships.counts[cls][tier];
   if (n >= MAX_MESH_SHIPS) return;
   // Reddening dip: a distressed hull loses green/blue toward an angry red.
@@ -685,6 +699,10 @@ function drawFocusCore(
   );
 }
 
+// A horror shows its bar once wounded; a boss has the HUD bar instead.
+const showsHpBar = (cycle: LightCycle): boolean =>
+  !cycle.skin || (cycle.bodyRadius === undefined && cycle.hp < cycle.maxHp);
+
 function drawShip(
   push: PushFn,
   shieldInstances: Float32Array<ArrayBuffer>,
@@ -718,7 +736,8 @@ function drawShip(
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
   drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
-  if (showHp) drawShipHpBar(push, cycle, v, cellPx, cellPy);
+  if (showHp && showsHpBar(cycle))
+    drawShipHpBar(push, cycle, v, cellPx, cellPy);
   return nextShieldCount;
 }
 
@@ -735,8 +754,8 @@ export function drawShips(
   showHp: boolean,
 ): number {
   let shieldCount = 0;
-  for (const cls of SHIP_CLASSES) {
-    for (const tier of HULL_TIERS) ships.counts[cls][tier] = 0;
+  for (const cls of HULL_IDS) {
+    for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
   ships.plumeCount = 0;
   const focusHeld = Boolean(world.controlKeys.focus);

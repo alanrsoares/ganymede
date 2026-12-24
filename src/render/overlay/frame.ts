@@ -4,7 +4,7 @@
 // because they describe the projection (how many of each entity a frame may
 // carry, and how each record packs) — the GPU pipeline consumes them.
 
-import type { ShipClass } from "~/hull/catalog";
+import type { HullId } from "~/hull/ids";
 import { instanceLayout } from "~/render/mesh-pass";
 
 // --- Sprite/overlay quad instances (space shooter sprites and vector rings) ---
@@ -94,8 +94,8 @@ export const PLUME_LAYOUT = instanceLayout([
 
 /** Per-class, per-tier hull instance buffers + engine plume instances for the mesh passes. */
 export interface ShipBuckets {
-  instances: Record<ShipClass, Float32Array<ArrayBuffer>[]>;
-  counts: Record<ShipClass, number[]>;
+  instances: Record<HullId, Float32Array<ArrayBuffer>[]>;
+  counts: Record<HullId, number[]>;
   plumes: Float32Array<ArrayBuffer>;
   plumeCount: number;
 }

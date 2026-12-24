@@ -21,6 +21,7 @@ import {
   EMP_DAMAGE,
   EMP_RADIUS,
   fireCooldownForLevel,
+  hitRadius,
   MISSILE_DAMAGE,
   MISSILE_LIFE,
   MISSILE_SPEED,
@@ -32,7 +33,6 @@ import {
   SHIELD_FLASH,
   SHRAPNEL_LIFE,
   shieldForLevel,
-  shipRadius,
   targetPriority,
 } from "./tuning";
 import {
@@ -227,7 +227,7 @@ export function spawnMissile(
     [deltaX(s.x, target.x), deltaY(s.y, target.y)],
     [s.dx, s.dy],
   );
-  const nose = shipRadius(s.level) + 1;
+  const nose = hitRadius(s) + 1;
   return {
     id,
     x: wrapX(s.x + ax * nose),
@@ -368,7 +368,7 @@ export function spawnBullet(
   // (self first, matching every other "toward target" caller). Swapping these
   // fires the bolt out the ship's tail.
   const [ax, ay] = normalize([deltaX(s.x, tx), deltaY(s.y, ty)], [s.dx, s.dy]);
-  const nose = shipRadius(s.level) + 1;
+  const nose = hitRadius(s) + 1;
   const px = -ay; // unit perpendicular to the aim heading
   const py = ax;
   return {
