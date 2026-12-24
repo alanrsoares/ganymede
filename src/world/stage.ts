@@ -14,13 +14,19 @@ import { placePickup, placeShip } from "./factory";
 import { scrollSpeed } from "./scroll";
 import {
   activeTeams,
+  BOSS_BURST_GENS,
   BOSS_CLEAR_BONUS,
+  BOSS_CLEAR_GENS,
+  BOSS_RUPTURE_GENS,
   BULLET_CANCEL_ORB_CAP,
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
+  hitRadius,
 } from "./tuning";
 import {
   ARENA,
+  BURST_EXPLOSION,
+  type Burst,
   type FormationShape,
   type FormationSpec,
   type LightCycle,
@@ -447,6 +453,7 @@ const spawnBoss = (
       name: spec.name,
       phase: 0,
       maxHp: spec.hp + spec.shield,
+      body: bossShip,
     },
   };
 };
@@ -458,28 +465,123 @@ const BOSS_RECOIL = 3.5;
 const bossForm = (phase: number, phases: number): HullTier =>
   phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
 
+/** Where the k-th tear opens on a dying body: a golden-angle walk, so it never
+ * tears twice in one place and needs no roll. */
+const tearAt = (body: LightCycle, k: number): [number, number] => {
+  const r = hitRadius(body) * (0.35 + 0.65 * ((k * 0.618) % 1));
+  return [body.x + Math.cos(k * 2.4) * r, body.y + Math.sin(k * 2.4) * r];
+};
+
+/** The last burst: [tear, size] of smaller splashes round one over the body. */
+const BURST_SPLASHES = [
+  [1, 1.1],
+  [2, 0.9],
+  [4, 1.2],
+  [0, 2.3],
+] as const;
+
+type Splash = readonly [x: number, y: number, gore?: number];
+
+/** Splashes a dying body throws between two ages: a tear on each beat, then
+ * the burst. Half-open, so no batch size skips or repeats one. */
+const deathSplashes = (
+  body: LightCycle,
+  from: number,
+  to: number,
+): Splash[] => {
+  const out: Splash[] = [];
+  const r = hitRadius(body);
+  const last = Math.min(to, BOSS_BURST_GENS - 1);
+  const first = Math.ceil(from / BOSS_RUPTURE_GENS);
+  for (let k = first; k * BOSS_RUPTURE_GENS < last; k++)
+    out.push([...tearAt(body, k), r * 0.65]);
+  if (from >= BOSS_BURST_GENS || to < BOSS_BURST_GENS) return out;
+  for (const [k, size] of BURST_SPLASHES) {
+    const [x, y] = k ? tearAt(body, k) : [body.x, body.y];
+    out.push([x, y, r * size]);
+  }
+  return out;
+};
+
+/** One step of a boss death: its brood dies with it, it tears open, it bursts.
+ * Nothing hostile is left, so the pilot cannot lose a fight already won. */
+const bossDeath = (
+  world: World,
+  boss: StageBossState,
+  dying: number,
+  cfg: RunConfig,
+  now: number,
+): World => {
+  const ours = <T extends { readonly team: string }>(p: {
+    readonly items: readonly T[];
+    readonly nextId: number;
+  }) => ({ ...p, items: p.items.filter((e) => e.team === cfg.playerTeam) });
+  const mine = (s: LightCycle) => s.colorName === cfg.playerTeam;
+  const brood = world.ships.items.filter((s) => !mine(s));
+  const splashes: Splash[] = [
+    ...brood.map((s): Splash => [s.x, s.y, hitRadius(s)]),
+    ...world.asteroids.items.map((r): Splash => [r.x, r.y]),
+    ...deathSplashes(boss.body, boss.dying ?? 0, dying),
+  ];
+  const { items, nextId } = world.bursts;
+  return {
+    ...world,
+    bursts: {
+      items: [
+        ...items,
+        ...splashes.map(
+          ([x, y, gore], i): Burst => ({
+            id: nextId + i,
+            x,
+            y,
+            gore,
+            start: now,
+            variant: 0,
+            kind: BURST_EXPLOSION,
+          }),
+        ),
+      ],
+      nextId: nextId + splashes.length,
+    },
+    ships: { ...world.ships, items: world.ships.items.filter(mine) },
+    bullets: ours(world.bullets),
+    missiles: ours(world.missiles),
+    mines: ours(world.mines),
+    asteroids: { ...world.asteroids, items: [] },
+    boss: { ...boss, dying },
+  };
+};
+
+const clearBoss = (world: World, cfg: RunConfig): World => ({
+  ...world,
+  boss: null,
+  winner: cfg.playerTeam,
+  score: {
+    ...world.score,
+    [cfg.playerTeam]: (world.score[cfg.playerTeam] ?? 0) + BOSS_CLEAR_BONUS,
+  },
+  run: world.run ? { ...world.run, over: true } : world.run,
+});
+
 const advanceBoss = (
   world: World,
   boss: StageBossState,
   spec: StageBossSpec,
   cfg: RunConfig,
+  steps: number,
+  now: number,
 ): World => {
   const ship = world.ships.items.find((s) => s.id === boss.shipId);
   if (!ship) {
-    return {
-      ...world,
-      boss: null,
-      winner: cfg.playerTeam,
-      score: {
-        ...world.score,
-        [cfg.playerTeam]: (world.score[cfg.playerTeam] ?? 0) + BOSS_CLEAR_BONUS,
-      },
-      run: world.run ? { ...world.run, over: true } : world.run,
-    };
+    const dying = (boss.dying ?? 0) + steps;
+    // The death runs even on the step that clears, so a long batch skips none.
+    const dead = bossDeath(world, boss, dying, cfg, now);
+    return dying < BOSS_CLEAR_GENS ? dead : clearBoss(dead, cfg);
   }
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
   const nextPhase = bossPhaseIndex(spec, frac);
-  if (nextPhase <= boss.phase) return world;
+  if (nextPhase <= boss.phase)
+    return { ...world, boss: { ...boss, body: ship } };
   const phaseSpec = spec.phases[nextPhase];
   const nextEmitter = phaseSpec?.emitter ?? ship.emitter;
   const nextPathKind = phaseSpec?.path ?? ship.stagePath?.kind ?? "hover";
@@ -495,7 +597,7 @@ const advanceBoss = (
   const nextId = cancelled.ships.nextId + escorts.length;
   return {
     ...cancelled,
-    boss: { ...boss, phase: nextPhase },
+    boss: { ...boss, phase: nextPhase, body: ship },
     ships: {
       items: [
         ...cancelled.ships.items.map((s) =>
@@ -522,12 +624,12 @@ const advanceBoss = (
 };
 
 /** Clear the stage once all scripted beats (and optional boss) are resolved. */
-const checkStageClear = (world: World): World => {
+const checkStageClear = (world: World, steps: number, now: number): World => {
   const cfg = world.config.run;
   const script = cfg?.stage;
   if (!cfg || !script?.length || !world.run || world.run.over) return world;
   if (world.boss && script.boss) {
-    return advanceBoss(world, world.boss, script.boss, cfg);
+    return advanceBoss(world, world.boss, script.boss, cfg, steps, now);
   }
   if (stageTravelled(world) < script.length) return world;
   if (world.stageCursor < script.entries.length) return world;
@@ -565,8 +667,8 @@ export const stageRank = (world: World): StageGrade => {
  * fly for the first time on the next one — the same deal the wave director and
  * the trickle get.
  */
-export const stageStep = (world: World): World => {
+export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  return checkStageClear(resolveDrops(enterFormations(world)));
+  return checkStageClear(resolveDrops(enterFormations(world)), steps, now);
 };

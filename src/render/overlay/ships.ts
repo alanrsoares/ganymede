@@ -16,7 +16,12 @@ import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { hasRaidedAllEnemyBases } from "~/world/math";
-import { MUSTER_DRONE_SIZE_MULT, SHIELD_FLASH } from "~/world/tuning";
+import {
+  BOSS_BURST_GENS,
+  hitRadius,
+  MUSTER_DRONE_SIZE_MULT,
+  SHIELD_FLASH,
+} from "~/world/tuning";
 import {
   MAX_MESH_SHIPS,
   MAX_PLUMES,
@@ -311,7 +316,7 @@ function drawShipDistressSmoke(
   cellPy: number,
   now: number,
 ) {
-  if (v.distress <= 0) return;
+  if (v.distress <= 0 || cycle.skin) return; // flesh does not smoke
   for (let k = 0; k < 3; k++) {
     const phase = now * 0.004 + cycle.id * 1.7 + k * 0.37;
     const t = phase - Math.floor(phase); // 0..1 puff lifetime
@@ -768,6 +773,28 @@ function drawShip(
 
 // Every ship flies its class hull (team tint + controlled ring carry the
 // hero-vs-foe read that sprite-era role remapping used to fake).
+/** A boss in its death throes: it shakes, swells and claws until it bursts. */
+export const dyingBody = (world: World): LightCycle | null => {
+  const boss = world.boss;
+  if (boss?.dying === undefined || boss.dying >= BOSS_BURST_GENS) return null;
+  const { body, dying } = boss;
+  const k = dying / BOSS_BURST_GENS;
+  const shake = 0.6 + 2.2 * k;
+  return {
+    ...body,
+    x: body.x + Math.sin(dying * 2.9) * shake,
+    y: body.y + Math.cos(dying * 2.3) * shake,
+    angle: body.angle + Math.sin(dying * 0.7) * 0.22 * k,
+    vx: Math.sin(dying * 0.9) * 2,
+    vy: Math.cos(dying * 1.1) * 2,
+    hp: 0,
+    hitFlash: 0,
+    // Limbs clench and whip as if it still tried to fire, ever faster.
+    fireCooldown: 26 - ((dying * (1 + k)) % 26),
+    bodyRadius: hitRadius(body) * (1 + 0.22 * k * k),
+  };
+};
+
 export function drawShips(
   push: PushFn,
   shieldInstances: Float32Array<ArrayBuffer>,
@@ -785,7 +812,9 @@ export function drawShips(
   }
   ships.plumeCount = 0;
   const focusHeld = Boolean(world.controlKeys.focus);
-  for (const cycle of world.ships.items) {
+  const corpse = dyingBody(world);
+  const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;
+  for (const cycle of bodies) {
     const isControlled = cycle.id === world.controlledShipId;
     shieldCount = drawShip(
       push,

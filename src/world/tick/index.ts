@@ -50,7 +50,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   // Arcade rules run on the committed world (no-op in autobattle); a scroll
   // stage feeds itself enemies the same way, having no bases to muster from —
   // from its authored script if it has one, from the trickle if it does not.
-  return stageStep(scrollStep(arcadeStep(next), steps));
+  return stageStep(scrollStep(arcadeStep(next), steps), steps, now);
 };
 
 /**

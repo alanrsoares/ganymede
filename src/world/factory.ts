@@ -6,6 +6,7 @@
 
 import { angleTo, easeAngle, normalize, rotate } from "~/engine/physics";
 import { nextInt, nextRange, pick, rollMany, type Seed } from "~/engine/rng";
+import { shotFor } from "./enemies";
 import { applyHit, deltaX, deltaY, distSq, wrapX, wrapY } from "./math";
 import {
   ASTEROID_VARIANTS,
@@ -388,7 +389,7 @@ export function spawnBullet(
     ),
     owner: s.id,
     bounces: BULLET_RICOCHETS,
-    kind: boltKindFor(s.archetype),
+    kind: s.skin ? shotFor(s.emitter) : boltKindFor(s.archetype),
   };
 }
 

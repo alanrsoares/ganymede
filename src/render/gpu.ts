@@ -500,7 +500,7 @@ const encodeScenePass = (
   );
 
   // The rest of the overlay (actors, HUD, base/pad glow) over the 3D passes.
-  drawSprites(frame.count - frame.portalCount, frame.portalCount);
+  drawSprites(frame.topStart - frame.portalCount, frame.portalCount);
 
   // Ship hulls: one instanced draw per class × tier mesh, over the sprite FX layer.
   for (const cls of HULL_IDS) {
@@ -516,6 +516,8 @@ const encodeScenePass = (
     input.plumePass.draw(pass, frame.ships.plumes, frame.ships.plumeCount);
   }
 
+  // Shots and bursts over the hulls.
+  drawSprites(frame.count - frame.topStart, frame.topStart);
   input.orbPass.draw(pass, frame.orbInstances, frame.orbCount);
   input.shieldPass.draw(pass, frame.shieldInstances, frame.shieldCount);
   pass.end();

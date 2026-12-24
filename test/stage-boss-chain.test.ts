@@ -15,10 +15,14 @@ import {
 } from "~/world";
 import { tick } from "~/world/tick";
 import {
+  BOSS_BURST_GENS,
   BOSS_CLEAR_BONUS,
+  BOSS_CLEAR_GENS,
+  BOSS_RUPTURE_GENS,
   CHAIN_WINDOW_GENS,
   chainMultiplier,
   DEFAULT_CONFIG,
+  hitRadius,
   SCORE_KILL,
 } from "~/world/tuning";
 
@@ -197,15 +201,66 @@ test("boss phase transition swaps emitter and cancels live boss bullets into XP 
   ).toBeGreaterThanOrEqual(4);
 });
 
-test("destroying the boss clears the stage and awards BOSS_CLEAR_BONUS", () => {
+test("a killed boss dies on stage, harmlessly, then clears it for BOSS_CLEAR_BONUS", () => {
   const w = flyToBoss();
   const scoreBefore = w.score.cyan ?? 0;
-  const cleared = killAllEnemies(w);
+  let cleared = killAllEnemies(w);
+  // The body stays to die in view while the run is still open.
+  expect(cleared.boss?.dying).toBe(1);
+  expect(cleared.run?.over).toBe(false);
+  let tears = 0;
+  for (let i = 1; i < BOSS_CLEAR_GENS; i++) {
+    const before = cleared.bursts.nextId;
+    cleared = tick(cleared, 1, 1000 + i * 22);
+    tears += cleared.bursts.nextId - before;
+    const foes = cleared.ships.items.filter((s) => s.colorName !== "cyan");
+    expect(foes).toHaveLength(0);
+    expect(cleared.bullets.items.every((b) => b.team === "cyan")).toBe(true);
+  }
+  // One tear per rupture beat after the first, then the four-splash burst.
+  expect(tears).toBe(Math.floor((BOSS_BURST_GENS - 2) / BOSS_RUPTURE_GENS) + 4);
   expect(cleared.boss).toBeNull();
   expect(cleared.run?.over).toBe(true);
   expect(cleared.winner).toBe("cyan");
   expect((cleared.score.cyan ?? 0) - scoreBefore).toBeGreaterThanOrEqual(
     BOSS_CLEAR_BONUS,
+  );
+});
+
+test("a boss kill leaves no rock and no burst but its own first tear", () => {
+  const w = flyToBoss();
+  const rock = {
+    id: 1,
+    x: 20,
+    y: w.scrollY + 40,
+    vx: 0,
+    vy: 0,
+    spin: 0,
+    spinRate: 0,
+    curl: 0,
+    size: 4,
+    variant: 0,
+    portalCooldown: 0,
+    hp: 5,
+    maxHp: 5,
+  };
+  const dead = killAllEnemies({
+    ...w,
+    asteroids: { items: [rock], nextId: 2 },
+  });
+  expect(dead.boss?.dying).toBe(1);
+  expect(dead.asteroids.items).toHaveLength(0);
+  const gore = dead.bursts.items.flatMap((b) => b.gore ?? []);
+  const radius = w.boss ? hitRadius(w.boss.body) : 0;
+  expect(gore).toEqual([radius * 0.65]);
+});
+
+test("one long batch still throws every death splash before it clears", () => {
+  const w = killAllEnemies(flyToBoss());
+  const stepped = tick(w, BOSS_CLEAR_GENS, 1022);
+  expect(stepped.winner).toBe("cyan");
+  expect(stepped.bursts.nextId - w.bursts.nextId).toBe(
+    Math.floor((BOSS_BURST_GENS - 2) / BOSS_RUPTURE_GENS) + 4,
   );
 });
 

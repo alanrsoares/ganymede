@@ -22,7 +22,9 @@ import {
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
   carriesMissiles,
+  diesOnStage,
   fireCooldownFor,
+  goreOf,
   MINE_ARM,
   MINE_LIFE,
   maxHpFor,
@@ -374,6 +376,7 @@ const novaBurst = (id: number, e: LightCycle): Burst => ({
   y: Math.floor(e.y),
   kind: BURST_EXPLOSION,
   rgb: e.color,
+  gore: goreOf(e),
   rot: 0,
   start: performance.now(),
   variant: 0,
@@ -414,7 +417,8 @@ function handleNova(world: World, s: LightCycle, p: ActionPools): void {
   };
   const { survivors, dead } = applyNova(s, p.ships, cone);
   p.ships = survivors;
-  for (const e of dead) p.bursts.push(novaBurst(p.idBursts++, e));
+  for (const e of dead)
+    if (!diesOnStage(e)) p.bursts.push(novaBurst(p.idBursts++, e));
   p.scoreGain += dead.length * SCORE_KILL;
 }
 

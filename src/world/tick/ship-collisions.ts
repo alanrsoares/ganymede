@@ -1,6 +1,12 @@
 import { elastic, normalize } from "~/engine/physics";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
-import { HIT_COOLDOWN, meleeDamage, SCORE_KILL } from "~/world/tuning";
+import {
+  diesOnStage,
+  goreOf,
+  HIT_COOLDOWN,
+  meleeDamage,
+  SCORE_KILL,
+} from "~/world/tuning";
 import {
   ARENA,
   BURST_EXPLOSION,
@@ -112,11 +118,14 @@ function resolveDeaths(ctx: TickCtx, a: Ship, b: Ship): void {
   const dieA = a.hp <= 0;
   const dieB = b.hp <= 0;
   if (!dieA && !dieB) return;
-  ctx.burstAt.push({
-    x: Math.floor((a.x + b.x) / 2),
-    y: Math.floor((a.y + b.y) / 2),
-    kind: BURST_EXPLOSION,
-  });
+  const bursting = [a, b].filter((s) => s.hp <= 0 && !diesOnStage(s));
+  if (bursting.length > 0)
+    ctx.burstAt.push({
+      x: Math.floor((a.x + b.x) / 2),
+      y: Math.floor((a.y + b.y) / 2),
+      kind: BURST_EXPLOSION,
+      gore: bursting.map(goreOf).find((g) => g !== undefined),
+    });
   if (dieA) {
     ctx.removed.add(a.id);
     ctx.score[b.colorName] += SCORE_KILL;

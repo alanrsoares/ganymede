@@ -453,6 +453,13 @@ export const arcadeHandicap = (wave: number, adapt: number): number =>
 // these must be updated consciously (they gate burst lifetime, i.e. gameplay).
 export const EXPLOSION_VARIANTS = 3;
 export const EXPLOSION_DURATION = 495; // ms — longest clip (11 frames × 45ms)
+export const GORE_DURATION = 900; // ms an ichor splash takes to spread and rot
+const GORE_FULL = 14; // radius (cells) past which a splash hangs for longer
+// A dying boss convulses and tears open, bursts, then the stage clears once the
+// splash has been seen (gens).
+export const BOSS_RUPTURE_GENS = 7; // between tears while it convulses
+export const BOSS_BURST_GENS = 120;
+export const BOSS_CLEAR_GENS = 190;
 
 // --- Per-level stat tables (indexed by level-1) -----------------------------
 // Movement smarts unlock with rank: each rank dodges better, flocks tighter, and
@@ -803,6 +810,20 @@ export const hitRadius = (s: {
   readonly level: number;
   readonly bodyRadius?: number;
 }): number => s.bodyRadius ?? shipRadius(s.level);
+/** Ichor radius of a body that dies: only living horrors bleed. */
+export const goreOf = (s: {
+  readonly level: number;
+  readonly bodyRadius?: number;
+  readonly skin?: string;
+}): number | undefined => (s.skin ? hitRadius(s) : undefined);
+/** Only a boss wears a form. Its staged death owns every splash it throws, so
+ * the blow that kills it must not add an ordinary death burst. */
+export const diesOnStage = (s: { readonly form?: number }): boolean =>
+  s.form !== undefined;
+export const burstLife = (b: { readonly gore?: number }): number =>
+  b.gore === undefined
+    ? EXPLOSION_DURATION
+    : GORE_DURATION * Math.min(2, Math.max(1, b.gore / GORE_FULL));
 export const regenForLevel = (level: number): number =>
   REGEN_BY_LEVEL[level - 1] ?? REGEN_BY_LEVEL[0];
 export const shieldForLevel = (level: number): number =>

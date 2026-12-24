@@ -9,6 +9,8 @@ import {
   arcadeHandicap,
   armorFor,
   BASE_RAID_XP,
+  diesOnStage,
+  goreOf,
   isRammer,
   killXp,
   levelUpScale,
@@ -46,6 +48,7 @@ export type BurstSpec = {
   rot?: number;
   x2?: number; // arc far endpoint (BURST_ARC)
   y2?: number;
+  gore?: number; // radius of a living body that burst
 };
 
 /** Mutable scratch state for one simulation tick; phases read/write this in order. */
@@ -121,11 +124,13 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
   // the window as often as they blow up, and nothing there counts waves.
   const team = ctx.world.config.run?.playerTeam;
   if (team !== undefined && s.colorName !== team) ctx.kills += 1;
-  ctx.burstAt.push({
-    x: Math.floor(s.x),
-    y: Math.floor(s.y),
-    kind: BURST_EXPLOSION,
-  });
+  if (!diesOnStage(s))
+    ctx.burstAt.push({
+      x: Math.floor(s.x),
+      y: Math.floor(s.y),
+      kind: BURST_EXPLOSION,
+      gore: goreOf(s),
+    });
   ctx.removed.add(s.id);
   replace(ctx);
 }
