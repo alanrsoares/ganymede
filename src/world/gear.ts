@@ -1,0 +1,54 @@
+// Eases the pilot's hull toward what it carries. Cosmetic: nothing reads it back
+// into the fight. It lives in the sim so a replay grows the same ship.
+
+import { GEAR_CHANNELS, type Gear } from "~/hull/gear";
+import { type AugmentStacks, augCount } from "./augments";
+import type { LightCycle } from "./types";
+
+const STACK_GENS = 55; // to grow one stack's worth
+const BUFF_GENS = 22; // to take a power-up's shape, and to lose it
+
+/** On while a buff has time to spare, so the hull is back as it runs out. */
+const buff = (left: number): number => (left > BUFF_GENS ? 1 : 0);
+
+const wanted = (s: LightCycle, stacks: AugmentStacks): Gear => ({
+  boost: buff(s.boostTime),
+  overcharge: buff(s.overchargeTime),
+  cloak: buff(s.invulnTime),
+  force: buff(s.forceFieldTime),
+  spread: augCount(stacks, "spread"),
+  power: augCount(stacks, "caliber") + 2 * augCount(stacks, "overdrive"),
+  haste: augCount(stacks, "overclock"),
+  nova: augCount(stacks, "nova"),
+  armour:
+    augCount(stacks, "hull") +
+    augCount(stacks, "plating") +
+    2 * augCount(stacks, "aegis"),
+  thrust: augCount(stacks, "thrusters"),
+  rank: s.level,
+});
+
+const BUFFS: ReadonlySet<string> = new Set([
+  "boost",
+  "overcharge",
+  "cloak",
+  "force",
+]);
+
+/** A ship newly taken over already wears its gear; only changes are played. */
+export const growGear = (
+  s: LightCycle,
+  stacks: AugmentStacks = {},
+  steps: number,
+): Gear => {
+  const goal = wanted(s, stacks);
+  const now = s.gear;
+  if (!now) return goal;
+  return Object.fromEntries(
+    GEAR_CHANNELS.map((c) => {
+      const step = steps / (BUFFS.has(c) ? BUFF_GENS : STACK_GENS);
+      const gap = goal[c] - now[c];
+      return [c, now[c] + Math.max(-step, Math.min(step, gap))];
+    }),
+  ) as Gear;
+};

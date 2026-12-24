@@ -10,6 +10,7 @@
 //   bun run hull:sheet heavy        # single class
 //   bun run hull:sheet horrors      # stage enemies and bosses
 //   bun run hull:sheet bosses --levels   # boss mutations
+//   bun run hull:sheet bosses --levels --moult   # each form as it arrives
 //   bun run hull:sheet --levels     # all 4 classes × L1 / L3 / L5 progression
 //   OUT=docs/hull-sheet.png bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
@@ -22,6 +23,7 @@ import { HULL_IDS, type HullId } from "~/hull/ids";
 import { meshStride } from "~/render/mesh";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
+import { moultPose } from "~/render/overlay/horror-pose";
 import { orthoPixels } from "~/render/view";
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { TEAMS } from "~/world/types";
@@ -50,6 +52,8 @@ interface AngleSpec {
     clench?: number;
     dragX?: number;
     gaze?: number;
+    moult?: number;
+    heat?: number;
   };
 }
 
@@ -68,6 +72,19 @@ const MOTION: readonly AngleSpec[] = [
   { clock: 3.4, clench: 1 },
   { clock: 4.4, dragX: -0.8, gaze: -1.2 },
 ].map((pose) => ({ tilt: deg(28), roll: 0, rgb: CYAN, pose }));
+
+// --moult: a boss changing into the form of its row, start to finish.
+const MOULT: readonly AngleSpec[] = [0.12, 0.34, 0.5, 0.62, 0.74, 0.88].map(
+  (t) => {
+    const { clench, heat } = moultPose(t);
+    return {
+      tilt: deg(28),
+      roll: 0,
+      rgb: CYAN,
+      pose: { clock: t * 3, clench, heat, moult: 1 - t },
+    };
+  },
+);
 
 const TINY_RADII = [9, 14, 22] as const;
 
@@ -107,6 +124,8 @@ const packInstance = (
   d[S.clench] = spec.pose?.clench ?? 0;
   d[S.dragX] = spec.pose?.dragX ?? 0;
   d[S.gaze] = spec.pose?.gaze ?? 0;
+  d[S.moult] = spec.pose?.moult ?? 0;
+  d[S.heat] = spec.pose?.heat ?? 0;
   return d;
 };
 
@@ -195,7 +214,11 @@ const tinyStripInstances = (): Float32Array => {
 };
 
 const args = process.argv.slice(2);
-const views = args.includes("--motion") ? MOTION : ANGLES;
+const views = args.includes("--moult")
+  ? MOULT
+  : args.includes("--motion")
+    ? MOTION
+    : ANGLES;
 const showLevels = args.includes("--levels");
 const clsArg = args.find((a) => !a.startsWith("--")) as
   | HullId

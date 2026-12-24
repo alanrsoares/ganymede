@@ -155,3 +155,18 @@ Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
   has its rune page (`SHAPE.sigil`), the small ones have a haze.
 - A boss heaves on its own slow clock (`bossClench`). Never tie a large body's
   limbs to its reload: some forms fire twice a second and it reads as a spasm.
+- A boss wears three bodies, at levels 1, 3 and 5. Give each its own outline:
+  `minLevel` is the form that grows a part, `maxLevel` the last that keeps it.
+  The baker works out what sprouts and what is cast off (`formParts`), and the
+  shader plays the change (`vsRigged`). Check it with
+  `bun run hull:sheet bosses --levels --moult`. A sheet shows a boss upside down:
+  in play its +Y side hangs toward the pilot.
+
+## The pilot's hull: gear
+
+`src/hull/gear.ts` holds what the piloted ship grows from ranks, upgrade cards
+and power-ups. Each part names a channel and the stretch of it (`from`, `to`)
+that grows the part. One mesh per class carries every part, so a part may never
+retire: do not use `maxLevel` in a player recipe. The wing sweep of each power-up
+is in `vsPilot` (`ship.wgsl`); its stretch is mirrored by `gearStretch` for the
+plumes. In play the ship is about 40 pixels wide, so gear must change the outline.

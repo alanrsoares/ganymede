@@ -116,13 +116,13 @@ export interface PartDef {
 const deg = (d: number): number => (d * Math.PI) / 180;
 const SLAB = (tx: number, tz: number, bevel?: number): PrimDef =>
   bevel ? { kind: "slab", tx, tz, bevel } : { kind: "slab", tx, tz };
-const HEX = (taper: number): PrimDef => ({ kind: "hex", taper });
-const ORB: PrimDef = { kind: "orb" };
+export const HEX = (taper: number): PrimDef => ({ kind: "hex", taper });
+export const ORB: PrimDef = { kind: "orb" };
 
 type Extra = Pick<PartDef, "mirror" | "minLevel" | "maxLevel" | "seg" | "tip">;
 const PAIR: Extra = { mirror: true };
 
-const part = (
+export const part = (
   prim: PrimDef,
   pos: V3,
   scale: V3,
@@ -139,7 +139,7 @@ const part = (
 
 /** A horn growing from `pos` along `heading`, degrees clockwise from the nose,
  * turning by `curl` on the way. `flat` squashes it into a wing blade. */
-const horn = (
+export const horn = (
   pos: V3,
   heading: number,
   [length, width, curl]: V3,

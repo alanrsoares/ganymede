@@ -33,12 +33,17 @@ struct VSOut {
   @location(3) localPos: vec3f,
   @location(4) tissue: vec4f, // [hull px when organic, 1-3 eye pupil or 4 throat, u, v]
   @location(5) look: vec4f,   // [gaze x, gaze y, lid, reach]
+  @location(6) moult: vec3f,  // [heat, how new this part is, how far cast off;
+                              //  on a pilot's hull, how hot its tips are]
 }
 
 // Per-vertex rig (hull/bake.ts rigRow) and the per-ship state that plays it.
 struct RigIn {
   @location(4) state: vec4f, // [drag x, drag y, clench, gaze angle]
-  @location(9) root: vec4f,  // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw]
+  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, _, _]
+  // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw 3 throat], and the kind
+  // carries +8 on a part this form sprouts, +16 on one it casts off.
+  @location(9) root: vec4f,
   @location(10) play: vec4f, // [phase, swing, grip, lag]
 }
 
@@ -90,10 +95,18 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let clock = in.inst_att.z;
   var moved = in;
   let arm = in.pos.xy - rig.root.xy;
-  let kind = rig.root.w;
+  let age = floor(rig.root.w / 8.0);
+  let kind = rig.root.w - age * 8.0;
+  let sprouts = f32(age == 1.0);
+  let sheds = f32(age == 2.0);
+  // Every part turns in its own time, so a body comes apart limb by limb.
+  let late = fract(abs(rig.play.x) * 0.73) * 0.4;
+  let k = smoothstep(late, late + 0.6, 1.0 - rig.change.x);
   let limb = kind < 0.5 && rig.root.z > 0.0;
   if (limb) {
-    let th = limbAngle(rig, clock, arm / max(length(arm), 0.001));
+    // A new limb uncoils like a fern; an old one curls up as it withers.
+    let furl = (sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2) * select(-1.0, 1.0, rig.play.z >= 0.0);
+    let th = limbAngle(rig, clock, arm / max(length(arm), 0.001)) + rig.root.z * furl;
     let c = cos(th); let s = sin(th);
     let m = mat2x2f(c, s, -s, c);
     moved.pos = vec3f(rig.root.xy + m * arm, in.pos.z);
@@ -104,6 +117,13 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
     let shut = rig.play.z * clamp(bite * 0.7 + rig.state.z, -0.4, 1.0);
     moved.pos = vec3f(rig.root.xy + arm * (1.0 - shut), in.pos.z);
   }
+  let size = mix(1.0, k + 0.14 * sin(k * 3.1416), sprouts) * (1.0 - sheds * k * k * k);
+  let away = select(vec2f(0.0, -1.0), normalize(rig.root.xy + vec2f(0.0001)), length(rig.root.xy) > 0.05);
+  moved.pos = vec3f(rig.root.xy + (moved.pos.xy - rig.root.xy) * size + away * sheds * k * k * 0.7,
+    moved.pos.z * size);
+  // What stays heaves from inside, as if something there were turning over.
+  let heave = sin(u.time * 3.0 + in.pos.y * 5.0 + in.pos.x * 3.0);
+  moved.pos *= 1.0 + 0.07 * rig.change.y * heave * (1.0 - rig.root.z);
   // A limb rides the spine at its root, so the body wave cannot shear it.
   let spineY = select(in.pos.y, rig.root.y, limb || kind > 0.5);
   var out = place(moved, spineY);
@@ -114,9 +134,59 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let beat = floor(clock * 0.45 + rig.play.x);
   let jump = (fract(sin(vec2f(beat, beat + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.3;
   let blink = fract(clock * 0.055 + rig.play.x * 0.37);
-  let lid = 1.0 - smoothstep(0.0, 0.018, abs(blink - 0.5));
+  // It shuts its eyes to change, and a new one opens last.
+  let shut = max(rig.change.y, sprouts * (1.0 - smoothstep(0.7, 1.0, k)));
+  let lid = max(1.0 - smoothstep(0.0, 0.018, abs(blink - 0.5)), shut);
   out.look = vec4f(vec2f(sin(rig.state.w), cos(rig.state.w)) * 0.26 + jump, lid,
     select(0.0, rig.root.z, limb && rig.play.w > 0.0)); // banding: tubes, not plates
+  out.moult = vec3f(rig.change.y, sprouts * (1.0 - k), sheds * k);
+  return out;
+}
+
+// The pilot's own hull (hull/gear.ts): everything it can carry, grown by how
+// much of it the pilot holds.
+struct GearIn {
+  @location(4) buffs: vec4f,  // [boost, overcharge, cloak, force], 0..1
+  @location(5) arms: vec4f,   // [spread, power, haste, nova], in stacks
+  @location(11) frame: vec4f, // [armour, thrust, rank, flux]
+  @location(9) root: vec4f,   // [pivot x, pivot y, reach, 1 + channel, or 0]
+  @location(10) grow: vec4f,  // [starts at, full grown at, _, _]
+}
+
+@vertex
+fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
+  var held = array<f32, 12>(
+    g.buffs.x, g.buffs.y, g.buffs.z, g.buffs.w,
+    g.arms.x, g.arms.y, g.arms.z, g.arms.w,
+    g.frame.x, g.frame.y, g.frame.z, g.frame.w);
+  let channel = i32(g.root.w);
+  var k = 1.0;
+  if (channel > 0) { k = smoothstep(g.grow.x, g.grow.y, held[channel - 1]); }
+  let boost = g.buffs.x; let charge = g.buffs.y; let cloak = g.buffs.z; let force = g.buffs.w;
+
+  // Each power-up has a stance. Boost sweeps the wings back, overcharge throws
+  // them forward like claws, a cloak folds them flat, a force field bristles.
+  let arm = in.pos.xy - g.root.xy;
+  let dir = arm / max(length(arm), 0.001);
+  let wing = abs(dir.x);
+  let sweep = wing * (0.75 * boost + 1.15 * cloak - 0.6 * charge)
+    + max(dir.y, 0.0) * (0.45 * charge - 0.25 * boost)
+    + force * 0.10 * sin(u.time * 7.0 + g.root.y * 9.0);
+  let th = -sign(g.root.x) * g.root.z * clamp(sweep, -1.2, 1.3);
+  let c = cos(th); let s = sin(th);
+  let m = mat2x2f(c, s, -s, c);
+
+  var moved = in;
+  // Grown parts spring a little past their size before they settle.
+  let size = k + 0.22 * sin(k * 3.1416) * (1.0 - k);
+  let stretch = vec2f(1.0 - 0.14 * boost - 0.28 * cloak + 0.08 * force,
+    1.0 + 0.16 * boost + 0.06 * cloak + 0.08 * force); // mirror: gearStretch
+  moved.pos = vec3f((g.root.xy + m * arm * size) * stretch, in.pos.z * size);
+  moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
+  var out = place(moved, moved.pos.y);
+  out.localPos = in.pos;
+  // New growth glows until it hardens; an overcharge heats the wing tips.
+  out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k) * f32(channel > 0), 0.4 * g.frame.w), charge * g.root.z * g.root.z);
   return out;
 }
 
@@ -155,6 +225,7 @@ fn place(in: VSIn, spineY: f32) -> VSOut {
   out.localPos = in.pos;
   out.tissue = vec4f(0.0);
   out.look = vec4f(0.0);
+  out.moult = vec3f(0.0);
   return out;
 }
 
@@ -314,6 +385,28 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   return col + vec3f(0.02, 0.23, 0.25) * vein * vein * (0.15 + 0.85 * surge * surge) * (1.0 - limb * 0.75);
 }
 
+// A body changing form: light leaks through the splits in its skin, what grows
+// comes in raw and pale, and what is cast off chars away from the edges in.
+fn moulting(in: VSOut, skin: vec3f, N: vec3f) -> vec3f {
+  let p = in.localPos;
+  let grain = noise3D(p * 3.4 + vec3f(5.0)) + 0.5 * noise3D(p * 8.0);
+  let heat = in.moult.x;
+  // The light is in the trunk: it splits the body wide, a limb hardly at all.
+  let deep = exp(-dot(p.xy, p.xy) * 1.5) * (1.0 - 0.6 * in.look.w);
+  let crack = (1.0 - smoothstep(0.0, 0.012 + 0.10 * heat * (0.25 + deep), abs(grain))) * (0.22 + deep);
+  let raw = vec3f(0.56, 0.34, 0.36) * (0.25 + 0.75 * max(N.z, 0.0));
+  var col = mix(skin, raw, 0.75 * smoothstep(0.0, 0.5, in.moult.y));
+  col = mix(col, vec3f(0.030, 0.024, 0.024), smoothstep(0.0, 0.4, in.moult.z));
+  col += vec3f(0.62, 0.20, 0.05) * deep * heat * 0.55;
+  col += mix(vec3f(0.95, 0.34, 0.07), vec3f(1.0, 0.90, 0.66), crack * heat) * crack * heat * 1.6;
+  if (in.moult.z > 0.0) {
+    let left = 0.5 + 0.5 * grain - in.moult.z * 1.1;
+    if (left < 0.0) { discard; }
+    col += vec3f(1.0, 0.42, 0.10) * (1.0 - smoothstep(0.0, 0.09, left));
+  }
+  return col;
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
   let baseN = normalize(in.normal);
@@ -349,7 +442,8 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   }
 
   if (organic > 0.5) {
-    return vec4f(horrorSkin(in, normalize(baseN - vec3f(bump, 0.0)), L, folds), in.color.a);
+    let skin = horrorSkin(in, normalize(baseN - vec3f(bump, 0.0)), L, folds);
+    return vec4f(moulting(in, skin, baseN), in.color.a);
   }
 
   // Bilaterally symmetric hull coordinates for crisp surface patterns
@@ -397,5 +491,6 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let rim = fresnel * 0.28 * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
 
   let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim;
-  return vec4f(shade, in.color.a);
+  let growth = in.color.rgb * in.moult.y * 1.1 + vec3f(1.0, 0.40, 0.10) * in.moult.z * 0.55;
+  return vec4f(shade + growth, in.color.a);
 }

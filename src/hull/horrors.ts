@@ -101,6 +101,7 @@ const batWings = (w: {
   swing: number;
   phase?: number;
   minLevel?: number;
+  maxLevel?: number;
 }): PartDef[] =>
   [true, false].map((skin) => ({
     prim: {
@@ -116,7 +117,6 @@ const batWings = (w: {
     pos: [w.at[0], w.at[1], w.at[2] + (skin ? 0 : 0.01)],
     color: skin ? "carapace" : "bone",
     tip: skin ? "flesh" : "fang",
-    mirror: true,
     rig: {
       kind: "limb",
       pivot: [w.at[0], w.at[1]],
@@ -126,7 +126,7 @@ const batWings = (w: {
       grip: -0.5,
       lag: 1.1,
     },
-    ...(w.minLevel ? { minLevel: w.minLevel } : {}),
+    ...extra({ ...w, mirror: true }),
   }));
 
 // Absent keys stay absent, so recipes survive a JSON round-trip verbatim.
@@ -676,11 +676,34 @@ const SEER: PartDef[] = [
 ];
 
 // --- the great ones -------------------------------------------------------------
-// Bosses mutate: minLevel 3 and 5 parts erupt as the fight reaches its middle
-// and last third (StageBoss form, world/stage.ts).
+// Each wears three bodies (StageBoss form, world/stage.ts): levels 1, 3 and 5.
+// A part's minLevel is the form that grows it, its maxLevel the last that keeps
+// it. In play +Y hangs toward the pilot, so a sheet shows them upside down.
 
-/** Seraph: six ragged wings folded round a lidless eye. */
+/** Seraph: a shroud of feathers, then six ragged wings round a lidless eye,
+ * then a burning wheel. */
 const SERAPH: PartDef[] = [
+  // Shrouded: two layers of feathers crossed over the eye, down to a point.
+  ...[0, 1].flatMap((row) =>
+    [0, 1, 2, 3].flatMap((k) =>
+      limb({
+        at: [0.1 + k * 0.07, -0.42 + k * 0.07, 0.34 - row * 0.2 - k * 0.05],
+        heading: 34 + k * 12 + row * 14,
+        curl: -11 - k * 3 - row * 2,
+        joints: 6,
+        length: 1.5 - k * 0.13 - row * 0.1,
+        width: 0.3 - k * 0.02,
+        flat: 0.5,
+        color: (k + row) % 2 ? "carapace" : "bone",
+        tip: "fang",
+        mirror: true,
+        paired: true,
+        swing: 0.07,
+        phase: 0 - k * 0.5 - row * 0.8,
+        maxLevel: 2,
+      }),
+    ),
+  ),
   ...[24, 76, 124].flatMap((h, i) =>
     [0, 1, 2, 3].flatMap((k) =>
       limb({
@@ -699,6 +722,9 @@ const SERAPH: PartDef[] = [
         paired: true,
         swing: 0.2,
         phase: 0 - i * 0.9 - k * 0.45,
+        minLevel: 3,
+        // The last pair burns away.
+        ...(i === 2 ? { maxLevel: 4 } : {}),
       }),
     ),
   ),
@@ -725,7 +751,56 @@ const SERAPH: PartDef[] = [
       minLevel: 3,
     }),
   ),
-  // Last form: the wings catch fire along their longest feathers.
+  // Last form: a wheel of fire behind it, and flames uneven along the rim.
+  ...radial(10, 0, (h, i) => {
+    const at = [
+      Math.sin(h * RAD) * 1.05,
+      0.02 + Math.cos(h * RAD) * 1.05,
+      -0.22,
+    ] as const;
+    const fire = { color: "ichor", minLevel: 5 } as const;
+    return [
+      ...limb({
+        ...fire,
+        at,
+        heading: h + 90,
+        curl: 18,
+        joints: 2,
+        length: 0.8,
+        width: 0.12,
+        // Rigid, or the wheel breaks up when the body clenches.
+      }).map(({ rig, ...arc }) => arc),
+      ...limb({
+        ...fire,
+        at,
+        heading: h + 34,
+        curl: 11,
+        joints: 3,
+        length: 0.42 + ((i * 7) % 5) * 0.07,
+        width: 0.13,
+        swing: 0.24,
+        phase: i * 0.57,
+      }),
+    ];
+  }),
+  // Two tall wings rise over it, and the rest catch fire.
+  ...[158, 170].flatMap((h, k) =>
+    limb({
+      at: [0.12 + k * 0.02, -0.3, -0.02 - k * 0.04],
+      heading: h,
+      curl: -8 + k * 3,
+      joints: 6,
+      length: 1.75 - k * 0.25,
+      width: 0.27,
+      color: k ? "carapace" : "bone",
+      tip: "ichor",
+      mirror: true,
+      paired: true,
+      swing: 0.16,
+      phase: 0 - k * 0.5,
+      minLevel: 5,
+    }),
+  ),
   ...[36, 64, 92, 120, 146].flatMap((h, i) =>
     limb({
       at: [0.14, 0.1 - i * 0.08, 0.14],
@@ -744,8 +819,39 @@ const SERAPH: PartDef[] = [
   ),
 ];
 
-/** Dreamer: the sleeper under the ice, face first, beard of arms. */
+/** Dreamer: the sleeper under the ice, face first, beard of arms. It lies shut
+ * in a cowl, wakes and opens its wings, then takes its crown. */
 const DREAMER: PartDef[] = [
+  // Asleep: plates of bone closed over the brow, wings shut like an umbrella.
+  ...[0, 1, 2, 3].flatMap((i) =>
+    limb({
+      at: [0.06 + i * 0.13, -0.86 + i * 0.09, 0.42 - i * 0.12],
+      heading: 12 + i * 17,
+      curl: -5 - i * 7,
+      joints: 4,
+      length: 1.12 - i * 0.03,
+      width: 0.46 - i * 0.03,
+      flat: 0.5,
+      barbs: 5,
+      color: i % 2 ? "carapace" : "bone",
+      tip: i % 2 ? "bone" : "fang",
+      mirror: true,
+      paired: true,
+      swing: 0.06,
+      phase: 0 - i * 0.6,
+      maxLevel: 2,
+    }),
+  ),
+  ...batWings({
+    at: [0.2, -0.5, -0.24],
+    heading: 158,
+    span: 0.95,
+    fingers: 3,
+    spread: 22,
+    torn: 0.4,
+    swing: 0.06,
+    maxLevel: 2,
+  }),
   ...batWings({
     // Rooted across the spine: the arm rises behind the head and the fingers
     // fan out and down from it, like an idol's.
@@ -756,6 +862,7 @@ const DREAMER: PartDef[] = [
     spread: 98,
     torn: 0.55,
     swing: 0.12,
+    minLevel: 3,
   }),
   orb([0, -0.3, 0], [1.04, 1.2, 0.86], "flesh"),
   // A heavy brow, and a beard of arms where a mouth should be.
@@ -794,6 +901,8 @@ const DREAMER: PartDef[] = [
       mirror: true,
       pupil: "bar",
       iris: "acid",
+      // One pair watches from under the cowl.
+      ...(i ? { minLevel: 3 } : {}),
     }),
   ),
   ...[0, 1, 2].flatMap((i) =>
@@ -807,6 +916,7 @@ const DREAMER: PartDef[] = [
       color: "carapace",
       tip: "fang",
       mirror: true,
+      minLevel: 3,
     }),
   ),
   // Second form: the skull splits and light leaks out.
@@ -832,22 +942,42 @@ const DREAMER: PartDef[] = [
     mirror: true,
     minLevel: 3,
   }),
-  // Last form: a crown of horns.
-  ...[100, 125, 150].flatMap((h) =>
-    limb({
-      at: [Math.sin(h * RAD) * 0.46, -0.3 + Math.cos(h * RAD) * 0.46, 0.16],
+  // Last form: a crown of horns, tallest in the middle, each lit at its root.
+  ...[112, 134, 156, 176].flatMap((h, i) => [
+    ...limb({
+      at: [Math.sin(h * RAD) * 0.44, -0.34 + Math.cos(h * RAD) * 0.46, 0.2],
       heading: h,
-      curl: 15,
+      curl: 9 - i * 6,
       joints: 4,
-      length: 0.78,
-      width: 0.24,
+      length: 0.8 + i * 0.17,
+      width: 0.3 - i * 0.015,
       lift: 0.05,
       color: "bone",
       tip: "fang",
       mirror: true,
+      paired: true,
+      swing: 0.06,
       minLevel: 5,
     }),
-  ),
+    orb(
+      [Math.sin(h * RAD) * 0.5, -0.34 + Math.cos(h * RAD) * 0.52, 0.27],
+      [0.13, 0.13, 0.1],
+      "ichor",
+      { mirror: true, minLevel: 5 },
+    ),
+  ]),
+  // And a second pair of wings under the first.
+  ...batWings({
+    at: [0.1, -0.24, -0.36],
+    heading: 84,
+    span: 1.7,
+    fingers: 4,
+    spread: -58,
+    torn: 0.7,
+    swing: 0.14,
+    phase: 1.2,
+    minLevel: 5,
+  }),
 ];
 
 /** Point at `s` (0 root .. 1 tip) of a limb at rest: hull/bake.ts `tube`. */
@@ -994,6 +1124,26 @@ const lantern = (): PartDef[] => {
 /** Elder: a star-headed thing older than the moon, carrying its own light.
  * Everything on it comes in fives, like the fight. */
 const ELDER: PartDef[] = [
+  // Furled: the same fans, shut and laid up along the back.
+  ...[0, 1, 2, 3].flatMap((k) =>
+    limb({
+      at: [0.12 + k * 0.05, -0.02 - k * 0.05, -0.08 - k * 0.04],
+      heading: 172 - k * 13,
+      curl: k * 3 - 4,
+      joints: 4,
+      length: 1.42 - k * 0.12,
+      width: 0.34,
+      flat: 0.3,
+      barbs: 5,
+      color: k % 2 ? "sinew" : "carapace",
+      tip: "flesh",
+      swing: 0.06,
+      phase: 0 - k * 0.42,
+      paired: true,
+      mirror: true,
+      maxLevel: 2,
+    }),
+  ),
   // Wings: two torn fans, and a wave that runs down each.
   ...[0, 1].flatMap((row) =>
     Array.from({ length: 6 - row }, (_, k) =>
@@ -1012,6 +1162,7 @@ const ELDER: PartDef[] = [
         phase: 0 - k * 0.42 - row * 0.8,
         paired: true,
         mirror: true,
+        minLevel: 3,
       }),
     ).flat(),
   ),
@@ -1080,7 +1231,30 @@ const ELDER: PartDef[] = [
   }),
   ...lantern(),
   ...shift(ELDER_HEAD, 0.6, 0.3),
-  // Last form: the light gets into its wings.
+  // Last form: more arms than it had, each with a coal in its grip,
+  ...[52, 78, 136].flatMap((h, i) => {
+    const arm: Limb = {
+      at: [0.22, 0.14 - i * 0.16, 0.2],
+      heading: h,
+      curl: [-13, 14, -12][i],
+      joints: 8,
+      length: [1.5, 1.95, 1.85][i],
+      width: 0.17,
+      color: "sinew",
+      tip: "bone",
+      swing: 0.3,
+      phase: 0.7 + i * 1.9,
+      paired: true,
+      mirror: true,
+      minLevel: 5,
+    };
+    const [x, y, z] = alongLimb(arm, 1);
+    return [
+      ...limb(arm),
+      carried(arm, 1, [x, y, z], [0.17, 0.17, 0.16], "ichor"),
+    ];
+  }),
+  // and the light gets into its wings.
   ...[0, 1, 2, 3, 4].flatMap((k) =>
     limb({
       at: [0.2, 0.06 - k * 0.12, 0.0],

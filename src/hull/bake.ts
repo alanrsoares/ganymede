@@ -14,7 +14,8 @@ import {
   type ShipClass,
   type V3,
 } from "./catalog";
-import { type HullId, hullParts } from "./ids";
+import { GEAR_CHANNELS, type GearPart, pilotParts } from "./gear";
+import { type FormPart, formParts, type HullId } from "./ids";
 
 type Tri = [V3, V3, V3];
 
@@ -483,7 +484,7 @@ const mulV = (m: number[], v: V3): V3 => [
 const PLATE_OVERLAP = 1.5; // plate height ÷ pitch — joints stay sealed mid-bend
 const PLATE_TUCK = 0.85; // extra nose taper so each plate nests into the next
 
-const expandSeg = (def: PartDef): PartDef[] => {
+const expandSeg = <P extends PartDef>(def: P): P[] => {
   const n = Math.round(def.seg ?? 1);
   const { prim } = def;
   // Round and grown shapes have no plates to cut.
@@ -493,7 +494,7 @@ const expandSeg = (def: PartDef): PartDef[] => {
   const [nx, nz] =
     prim.kind === "slab" ? [prim.tx, prim.tz] : [prim.taper, prim.taper];
   const ext = (f: number, t: number): number => 1 + (f - 1) * t;
-  const out: PartDef[] = [];
+  const out: P[] = [];
   for (let i = 0; i < n; i++) {
     const t0 = i / n;
     const t1 = (i + 1) / n;
@@ -521,6 +522,44 @@ const expandSeg = (def: PartDef): PartDef[] => {
 
 const RIG_KIND = { limb: 0, eye: 1, jaw: 2, throat: 3 } as const;
 const UNRIGGED = [0, 0, 0, 0, 0, 0, 0, 0];
+/** Added to a vertex's rig kind; ship.wgsl `vsRigged` divides it back out. */
+const MOULT_AGE = { sprout: 8, shed: 16 } as const;
+
+/** A rig row for a part that comes or goes. One with no rig of its own turns
+ * about its centre, at a moment picked by where it sits. */
+const moultRow = (def: FormPart, row: number[], centre: V3): number[] => {
+  if (!def.moult) return row;
+  const own = def.rig
+    ? [...row]
+    : [centre[0], centre[1], 0, 0, Math.abs(centre[1]) * 5 + 1, 0, 0, 0];
+  own[3] += MOULT_AGE[def.moult];
+  return own;
+};
+
+/** What one vertex carries for the entry point that will read it. */
+type RowOf<P extends PartDef> = (
+  def: P,
+  mx: number,
+  v: V3,
+  reach: number | undefined,
+  centre: V3,
+) => number[];
+
+/** The 8 floats ship.wgsl `vsPilot` reads: see GearIn there. A horn turns about
+ * its root; anything else swells from its middle. */
+const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
+  def.pos[0] * mx,
+  centre[1],
+  reach ?? 0,
+  def.gear ? GEAR_CHANNELS.indexOf(def.gear.channel) + 1 : 0,
+  def.gear?.from ?? 0,
+  def.gear?.to ?? 1,
+  0,
+  0,
+];
+
+const formRow: RowOf<FormPart> = (def, mx, v, reach, centre) =>
+  moultRow(def, rigRow(def.rig, mx, v, reach), centre);
 
 /** The 8 floats ship.wgsl `vsRigged` reads: see RigIn there. */
 const rigRow = (
@@ -567,7 +606,12 @@ interface Baked {
 }
 
 /** Bake one part (and its optional mirror) into triangles. */
-const bakePart = (def: PartDef, prim: Prim, out: Baked[]): void => {
+const bakePart = <P extends PartDef>(
+  def: P,
+  prim: Prim,
+  row: RowOf<P>,
+  out: Baked[],
+): void => {
   const m = partRotMat(def.rot ?? [0, 0, 0]);
   const [sx, sy, sz] = def.scale;
   for (const mx of def.mirror ? [1, -1] : [1]) {
@@ -583,7 +627,7 @@ const bakePart = (def: PartDef, prim: Prim, out: Baked[]): void => {
     const normals = prim.normals?.map((n) =>
       norm(place([n[0] / sx, n[1] / sy, n[2] / sz])),
     );
-    const rig = verts.map((v, i) => rigRow(def.rig, mx, v, prim.reach?.[i]));
+    const rig = verts.map((v, i) => row(def, mx, v, prim.reach?.[i], centre));
     const cols = verts.map((_, i) => partColor(def, prim.reach?.[i] ?? 0));
     for (const [a, b, c] of prim.faces) {
       out.push({
@@ -616,10 +660,10 @@ const outwardNormal = (tri: Tri, centre: V3): V3 | null => {
 
 /** Every triangle of one part. A segmented part bakes plate by plate: each is
  * convex about its own centre, so the outward-normal fix stays exact. */
-const bakeTris = (def: PartDef): Baked[] => {
+const bakeTris = <P extends PartDef>(def: P, row: RowOf<P>): Baked[] => {
   const baked: Baked[] = [];
   for (const plate of expandSeg(def))
-    bakePart(plate, buildPrim(plate.prim), baked);
+    bakePart(plate, buildPrim(plate.prim), row, baked);
   return baked;
 };
 
@@ -646,9 +690,13 @@ const writeTri = (
  * (pos, outward normal, part rgb), plus the 8 rig floats when any part has a
  * rig. A hull with none keeps the short vertex and the plain `vs` entry point.
  */
-export const assembleShipMesh = (parts: readonly PartDef[]): Mesh => {
-  const baked = parts.flatMap(bakeTris);
-  const rigged = parts.some((p) => p.rig);
+export const assembleShipMesh = (parts: readonly PartDef[]): Mesh =>
+  assemble(
+    parts.flatMap((p) => bakeTris(p, formRow)),
+    parts.some((p) => p.rig),
+  );
+
+const assemble = (baked: Baked[], rigged: boolean): Mesh => {
   const stride = rigged ? 17 : 9;
   const data = new Float32Array(baked.length * 3 * stride);
   let o = 0;
@@ -717,7 +765,8 @@ const rayTri = (o: V3, d: V3, t0: V3, t1: V3, t2: V3): number | null => {
 
 /** Bake one part's triangles (mirror + seg plates included) in ship-local
  * space — picking any plate of a chain selects the owning PartDef. */
-const bakePartTris = (def: PartDef): Tri[] => bakeTris(def).map((b) => b.tri);
+const bakePartTris = (def: PartDef): Tri[] =>
+  bakeTris(def, formRow).map((b) => b.tri);
 
 export interface PartBounds {
   min: V3;
@@ -776,4 +825,13 @@ export const makeShipMesh = (cls: ShipClass, level = 1): Mesh =>
 
 /** Bake any hull, player class or horror, at a rank. */
 export const makeHullMesh = (id: HullId, level = 1): Mesh =>
-  assembleShipMesh(hullParts(id, level));
+  assembleShipMesh(formParts(id, level));
+
+/** The pilot's hull: the class plus everything it can grow. */
+export const makePilotMesh = (cls: ShipClass): Mesh => ({
+  ...assemble(
+    pilotParts(cls).flatMap((p) => bakeTris(p, gearRow)),
+    true,
+  ),
+  entry: "vsPilot",
+});

@@ -4,6 +4,8 @@
 // because they describe the projection (how many of each entity a frame may
 // carry, and how each record packs) — the GPU pipeline consumes them.
 
+import type { ShipClass } from "~/hull/catalog";
+import { GEAR_CHANNELS } from "~/hull/gear";
 import type { HullId } from "~/hull/ids";
 import { instanceLayout } from "~/render/mesh-pass";
 import type { SceneView } from "~/render/scenery";
@@ -51,7 +53,7 @@ export const SHIELD_LAYOUT = instanceLayout([
 // class, so each class's baked part-assembly mesh draws all its ships at once.
 export const MAX_MESH_SHIPS = 16;
 // prettier-ignore
-export const SHIP_LAYOUT = instanceLayout([
+const SHIP_FIELDS = [
   "cx",
   "cy",
   "radius",
@@ -68,10 +70,25 @@ export const SHIP_LAYOUT = instanceLayout([
   "g",
   "b",
   "alpha",
+] as const;
+// prettier-ignore
+export const SHIP_LAYOUT = instanceLayout([
+  ...SHIP_FIELDS,
   "dragX", // rigged hulls only: how hard limbs trail the body, ship-local
   "dragY",
   "clench", // 1 = limbs coiled for a shot, negative = flung open
   "gaze", // ship-local angle to the pilot, from the nose
+  "moult", // changing form: 1 as it begins, 0 once the body has settled
+  "heat", // light leaking through the skin while it does
+  "_a",
+  "_b",
+]);
+// The pilot's own hull (hull/gear.ts): the same row, then what it has grown.
+// Each vec4 is one row of GearIn in ship.wgsl; keep the order of GEAR_CHANNELS.
+export const PILOT_LAYOUT = instanceLayout([
+  ...SHIP_FIELDS,
+  ...GEAR_CHANNELS,
+  "flux", // lights the hull while any of it is changing
 ]);
 // Engine plume cones, one instance per nozzle anchor per ship (plume.wgsl).
 // Headroom for Ace hulls that mount up to 5 nozzles.
@@ -100,6 +117,9 @@ export const PLUME_LAYOUT = instanceLayout([
 export interface ShipBuckets {
   instances: Record<HullId, Float32Array<ArrayBuffer>[]>;
   counts: Record<HullId, number[]>;
+  /** The piloted ship's one instance, and the class it flies this frame. */
+  pilot: Float32Array<ArrayBuffer>;
+  pilotClass: ShipClass | null;
   plumes: Float32Array<ArrayBuffer>;
   plumeCount: number;
 }

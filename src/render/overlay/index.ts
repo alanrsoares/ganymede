@@ -23,6 +23,7 @@ import {
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
+  PILOT_LAYOUT,
   PLUME_LAYOUT,
   ROCK_LAYOUT,
   SHIELD_LAYOUT,
@@ -136,6 +137,8 @@ const createShipBuckets = (): ShipBuckets => ({
   counts: Object.fromEntries(
     HULL_IDS.map((cls) => [cls, tiersOf(cls).map(() => 0)]),
   ) as Record<HullId, number[]>,
+  pilot: new Float32Array(PILOT_LAYOUT.floats),
+  pilotClass: null,
   plumes: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),
   plumeCount: 0,
 });

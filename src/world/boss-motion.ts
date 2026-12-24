@@ -11,7 +11,7 @@ import {
   type World,
 } from "./types";
 
-export type BossPathKind = "prowl" | "stalk" | "lunge" | "orbit";
+export type BossPathKind = "prowl" | "stalk" | "lunge" | "orbit" | "moult";
 
 const STIFFNESS = 0.012;
 const DAMPING = 0.17;
@@ -79,11 +79,17 @@ const targetFor = (
       return [px, hold + Math.sin(age * 0.05) * 9, STIFFNESS * 0.45];
     case "lunge":
       return lunge(s, age, hold, px);
+    case "moult": // sinks to the middle and hangs there while it changes
+      return [mid, hold + 12, STIFFNESS * 0.7];
   }
 };
 
 export const isBossPath = (kind: StagePathKind): kind is BossPathKind =>
-  kind === "prowl" || kind === "stalk" || kind === "lunge" || kind === "orbit";
+  kind === "prowl" ||
+  kind === "stalk" ||
+  kind === "lunge" ||
+  kind === "orbit" ||
+  kind === "moult";
 
 /** Velocity for one gen, plus a heading that keeps the face on the pilot. */
 export const bossVelocity = (

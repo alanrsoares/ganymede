@@ -26,6 +26,7 @@ import { tick } from "~/world/tick";
 import {
   CROSS_EMITTER_BARRELS,
   DEFAULT_CONFIG,
+  MOULT_GENS,
   SHOTGUN_EMITTER_BARRELS,
   SPIRAL_EMITTER_BARRELS,
 } from "~/world/tuning";
@@ -194,8 +195,10 @@ test("boss phase transition switches path to strafe and summons phase escorts", 
       items: w.ships.items.map((s) => (s.id === bossId ? { ...s, hp: 18 } : s)),
     },
   };
-  const next = tick(hurt, 1, 500);
+  let next = tick(hurt, 1, 500);
   expect(next.boss?.phase).toBe(1);
+  // It changes body first; the new behaviour comes with the new form.
+  for (let i = 0; i < MOULT_GENS; i++) next = tick(next, 1, 520 + i * 20);
   const bossShip = next.ships.items.find((s) => s.id === bossId);
   expect(bossShip?.emitter).toBe("shotgun");
   expect(bossShip?.stagePath?.kind).toBe("strafe");

@@ -431,7 +431,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         }
         let page = sigil(in.local, u.time, fract(in.layer), px);
         if page.a < 0.01 { discard; }
-        return vec4f(page.rgb, page.a * in.color.a);
+        return vec4f(page.rgb * in.color.rgb, page.a * in.color.a);
     } else if in.shape > 13.5 {
         let mine = urchin(in.local, u.time + fract(in.layer) * 6.28, floor(in.layer), in.color.rgb, px);
         if mine.a < 0.02 { discard; }

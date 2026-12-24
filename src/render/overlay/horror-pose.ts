@@ -1,13 +1,19 @@
 // What a horror's limbs and eyes are doing right now, read off the sim. The
 // rig itself plays in ship.wgsl `vsRigged`; this only says how hard to pull.
 
+import { clamp01 } from "~/engine/physics";
 import type { LightCycle } from "~/world";
+import { FORM_GROWTH, MOULT_GENS } from "~/world/tuning";
 
 export interface HorrorPose {
   dragX: number;
   dragY: number;
   clench: number;
   gaze: number;
+  /** Change of form: 1 as it begins, 0 once the body has settled. */
+  moult: number;
+  /** Light leaking through the skin while it changes. */
+  heat: number;
 }
 
 /** Gens before a shot in which the limbs coil, then the gens they whip open. */
@@ -34,6 +40,42 @@ const KICK = 0.08;
 export const bossClench = (now: number, fireCooldown: number): number =>
   0.42 * Math.sin(now * HEAVE) + KICK * clenchFor(fireCooldown);
 
+/** 0 before `a`, 1 after `b`, eased between. */
+const ramp = (a: number, b: number, t: number): number =>
+  smooth(clamp01((t - a) / (b - a)));
+
+/** How a body changes form, by age 0..1: it coils in and shuts, light builds
+ * under the skin, then it throws itself open bigger than it was. `hold` is how
+ * far this overrides the body's own heave, so it leaves and returns without a
+ * snap. */
+export const moultPose = (
+  t: number,
+): { clench: number; hold: number; heat: number; girth: number } => {
+  const coil = ramp(0, 0.34, t);
+  const open = ramp(0.6, 0.82, t);
+  return {
+    clench: coil - 1.6 * open,
+    hold: ramp(0, 0.16, t) * (1 - ramp(0.82, 1, t)),
+    heat: ramp(0.06, 0.5, t) * (1 - ramp(0.7, 1, t)),
+    girth: 1 - 0.14 * coil + 0.26 * open - 0.12 * ramp(0.82, 1, t),
+  };
+};
+
+/** Drawn size against the settled body: the sim takes the new radius at once,
+ * the picture grows into it. */
+export const moultScale = (s: LightCycle): number => {
+  if (s.moult === undefined) return 1;
+  const t = clamp01(s.moult / MOULT_GENS);
+  const was = FORM_GROWTH[Math.max(0, (s.form ?? 0) - 1)];
+  const now = FORM_GROWTH[s.form ?? 0];
+  return (
+    (was / now + (1 - was / now) * ramp(0.55, 0.85, t)) * moultPose(t).girth
+  );
+};
+
+const restClench = (s: LightCycle, now: number): number =>
+  s.bodyRadius ? bossClench(now, s.fireCooldown) : clenchFor(s.fireCooldown);
+
 /** `heading` is the drawn game angle, so a spinning body still looks and
  * trails the right way. */
 export const horrorPose = (
@@ -49,12 +91,15 @@ export const horrorPose = (
   const k = -Math.min(DRAG, DRAG_MAX / Math.max(speed, 0.001));
   const [dragX, dragY] = local(s.vx * k, s.vy * k);
   const [gx, gy] = pilot ? local(pilot.x - s.x, pilot.y - s.y) : [0, 1];
+  const t = s.moult === undefined ? 1 : clamp01(s.moult / MOULT_GENS);
+  const change = moultPose(t);
+  const rest = restClench(s, now);
   return {
     dragX,
     dragY,
-    clench: s.bodyRadius
-      ? bossClench(now, s.fireCooldown)
-      : clenchFor(s.fireCooldown),
+    clench: rest + (change.clench - rest) * change.hold,
     gaze: Math.atan2(gx, gy),
+    moult: 1 - t,
+    heat: change.heat,
   };
 };

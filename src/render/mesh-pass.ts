@@ -31,7 +31,8 @@ export const instanceLayout = <T extends string>(
 ): InstanceLayout<T> => ({
   floats: fields.length,
   attrs: Array.from({ length: fields.length / 4 }, (_, i) => ({
-    shaderLocation: i,
+    // The mesh holds 6 to 10, so a seventh row carries on after it.
+    shaderLocation: i < MESH_POS_LOC ? i : i + 5,
     offset: i * 16,
     format: "float32x4" as const,
   })),
@@ -102,7 +103,7 @@ export const createMeshPass = <T extends string>(
     layout: "auto",
     vertex: {
       module,
-      entryPoint: mesh.rigged ? "vsRigged" : "vs",
+      entryPoint: mesh.entry ?? (mesh.rigged ? "vsRigged" : "vs"),
       buffers: [
         {
           arrayStride: layout.floats * 4,
