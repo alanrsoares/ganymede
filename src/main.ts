@@ -119,6 +119,7 @@ const wireTouchControls = (
 ) =>
   mountMobileControls({
     controlledShip: ui.controlledShip,
+    scrollHud: ui.scrollHud,
     onKeys: (k) => dispatch({ kind: "controlKeys", ...k }),
     onAction: (id) => dispatch({ kind: "action", actionId: id }),
     onCycle: (dir) => dispatch({ kind: "cycleTarget", dir }),
@@ -313,7 +314,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
     c.loopState.deployRemaining > 0 ? 0 : c.sim.reinforceRate;
   stepSimulation(c.advanceSim, c.dispatch, dt, now, reinforceRate, c.loopState);
   if (c.sim.world.run)
-    handleArcadeEnd(c.sim.world, c.ui, c.loopState, c.flow.lobby);
+    handleArcadeEnd(c.sim.world, c.ui, c.loopState, c.flow.lobby, c.dispatch);
   else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
 };
 

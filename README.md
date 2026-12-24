@@ -26,6 +26,10 @@ Or pilot one ship through escalating enemy waves.
   Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
+- **Arcade stages**: a vertical shmup run through three authored stages, each
+  with an all-range brawl halfway and a boss at the end. Score, lives, rank and
+  augments carry from stage to stage. Pick any stage to start from. Stage runs
+  keep their own best-run board.
 
 ## Controls
 
@@ -42,6 +46,9 @@ Or pilot one ship through escalating enemy waves.
 | `M`                       | Mute / unmute audio                   |
 | `.`                       | Skip to the next soundtrack variation |
 | `C`                       | Codex (pauses the game)               |
+| `Shift` (hold)            | Focus: slow, tight fire (stages)      |
+| `R`                       | Break: cancel enemy bullets (stages)  |
+| `I`                       | Toggle direct / inertial stick        |
 
 ## Ship classes
 

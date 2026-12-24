@@ -28,7 +28,7 @@ import {
   SectionHeading,
   useDialogOpen,
 } from "./dialog";
-import { type HighScore, topScores } from "./highscores";
+import { type Board, type HighScore, topScores } from "./highscores";
 import { CLASS_TINT } from "./shipStats";
 
 // The hull's top-down silhouette in its class tint — the arcade picker's glyph.
@@ -140,16 +140,30 @@ const HULLS: readonly HullBlurb[] = [
   },
 ];
 
-const DIFFICULTIES: readonly ArcadeDifficulty[] = [
-  "easy",
-  "normal",
-  "hard",
-  "endless",
-];
+// A stage run ends at the last boss, so it has no Endless tier.
+const DIFFICULTIES: Record<RunFormat, readonly ArcadeDifficulty[]> = {
+  arena: ["easy", "normal", "hard", "endless"],
+  stage: ["easy", "normal", "hard"],
+};
 
-// One banked run: rank, points, and the wave/kills it got there on, glyphed
+// Stages are authored, so a tier there sets lives and aim assist, not waves.
+const tierBlurb = (key: ArcadeDifficulty, shape: RunFormat): string => {
+  const tier = ARCADE_TIERS[key];
+  if (shape === "arena") return tier.blurb;
+  return `${tier.lives} lives · ${key === "hard" ? "no aim assist" : "aim assist"}`;
+};
+
+// One banked run: rank, points, and the wave or stage/kills it got there on, glyphed
 // with the hull that flew it.
-const ScoreRow = ({ rank, run }: { rank: number; run: HighScore }) => (
+const ScoreRow = ({
+  rank,
+  run,
+  shape,
+}: {
+  rank: number;
+  run: HighScore;
+  shape: RunFormat;
+}) => (
   <HStack gap={2} vAlign="center" className="min-w-0">
     <Text color="secondary" className="w-4 shrink-0 text-[10px]! tabular-nums">
       {rank + 1}
@@ -159,20 +173,31 @@ const ScoreRow = ({ rank, run }: { rank: number; run: HighScore }) => (
       {run.score.toLocaleString()}
     </Text>
     <Text color="secondary" className="ml-auto text-[10px]! tabular-nums">
-      wave {run.wave} · {run.kills} kills
+      {shape === "stage" ? "stage" : "wave"} {run.wave} · {run.kills} kills
     </Text>
   </HStack>
 );
 
 // Best runs for the selected tier. Absent until there is something to show —
 // an empty board is just noise above the launch button.
-const ScoreBoard = ({ runs }: { runs: readonly HighScore[] }) =>
+const ScoreBoard = ({
+  runs,
+  shape,
+}: {
+  runs: readonly HighScore[];
+  shape: RunFormat;
+}) =>
   runs.length === 0 ? null : (
     <>
       <SectionHeading>best runs</SectionHeading>
       <VStack gap={1.5}>
         {runs.map((run, i) => (
-          <ScoreRow key={`${run.at}-${run.score}`} rank={i} run={run} />
+          <ScoreRow
+            key={`${run.at}-${run.score}`}
+            rank={i}
+            run={run}
+            shape={shape}
+          />
         ))}
       </VStack>
     </>
@@ -193,8 +218,8 @@ const StagePicker = ({
   onSelect: (stage: StageScript) => void;
 }) => (
   <>
-    <SectionHeading>stage</SectionHeading>
-    <Grid columns={3} gap={2}>
+    <SectionHeading>starting stage</SectionHeading>
+    <Grid columns={1} gap={2}>
       {STAGES.map((st, i) => (
         <ChoiceCard
           key={st.name}
@@ -210,21 +235,46 @@ const StagePicker = ({
 
 const DifficultyPicker = ({
   difficulty,
+  shape,
   onSelect,
 }: {
   difficulty: ArcadeDifficulty;
+  shape: RunFormat;
   onSelect: (d: ArcadeDifficulty) => void;
 }) => (
   <>
     <SectionHeading>difficulty</SectionHeading>
     <Grid columns={2} gap={2}>
-      {DIFFICULTIES.map((key) => (
+      {DIFFICULTIES[shape].map((key) => (
         <ChoiceCard
           key={key}
           title={ARCADE_TIERS[key].label}
-          blurb={ARCADE_TIERS[key].blurb}
+          blurb={tierBlurb(key, shape)}
           pressed={difficulty === key}
           onClick={() => onSelect(key)}
+        />
+      ))}
+    </Grid>
+  </>
+);
+
+const ShapePicker = ({
+  shape,
+  onSelect,
+}: {
+  shape: RunFormat;
+  onSelect: (shape: RunFormat) => void;
+}) => (
+  <>
+    <SectionHeading>flight plan</SectionHeading>
+    <Grid columns={2} gap={2}>
+      {SHAPES.map((s) => (
+        <ChoiceCard
+          key={s.key}
+          title={s.title}
+          blurb={s.blurb}
+          pressed={shape === s.key}
+          onClick={() => onSelect(s.key)}
         />
       ))}
     </Grid>
@@ -249,8 +299,13 @@ const LobbyView = ({
   // was banked by the loop between the two openings.
   const open = useDialogOpen(store);
   useEffect(() => {
-    setRuns(open ? topScores(difficulty) : []);
-  }, [open, difficulty]);
+    const board: Board = shape === "stage" ? `stage-${difficulty}` : difficulty;
+    setRuns(open ? topScores(board) : []);
+  }, [open, difficulty, shape]);
+  const pickShape = (next: RunFormat) => {
+    setShape(next);
+    if (!DIFFICULTIES[next].includes(difficulty)) setDifficulty("normal");
+  };
   const start = () => {
     store.close();
     onStart(buildRunConfig(selected, difficulty, shape, stage));
@@ -264,21 +319,10 @@ const LobbyView = ({
       store={store}
       label="Arcade setup"
       title="Arcade"
-      subtitle="Pilot one ship. Hold the arena against rising waves, or fly a stage."
+      subtitle="Pilot one ship. Hold the arena against rising waves, or fly the stages to the last boss."
       onClose={close}
     >
-      <SectionHeading>flight plan</SectionHeading>
-      <Grid columns={2} gap={2}>
-        {SHAPES.map((s) => (
-          <ChoiceCard
-            key={s.key}
-            title={s.title}
-            blurb={s.blurb}
-            pressed={shape === s.key}
-            onClick={() => setShape(s.key)}
-          />
-        ))}
-      </Grid>
+      <ShapePicker shape={shape} onSelect={pickShape} />
       {shape === "stage" ? (
         <StagePicker selected={stage} onSelect={setStage} />
       ) : null}
@@ -296,8 +340,12 @@ const LobbyView = ({
           />
         ))}
       </Grid>
-      <DifficultyPicker difficulty={difficulty} onSelect={setDifficulty} />
-      {shape === "arena" ? <ScoreBoard runs={runs} /> : null}
+      <DifficultyPicker
+        difficulty={difficulty}
+        shape={shape}
+        onSelect={setDifficulty}
+      />
+      <ScoreBoard runs={runs} shape={shape} />
       <Cta label="Start run" onClick={start} />
     </DialogShell>
   );

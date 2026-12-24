@@ -18,6 +18,12 @@ export {
   scrollStep,
 } from "./scroll";
 export { type StageGrade, stageRank, stageStep, stageTravelled } from "./stage";
-export { STAGE_ONE, STAGE_THREE, STAGE_TWO, STAGES } from "./stages";
+export {
+  nextStage,
+  STAGE_ONE,
+  STAGE_THREE,
+  STAGE_TWO,
+  STAGES,
+} from "./stages";
 export * from "./types";
 export { update } from "./update";

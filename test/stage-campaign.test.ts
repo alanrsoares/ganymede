@@ -1,0 +1,179 @@
+// A stage run is one run through the whole roster: a clear hands the pilot to
+// the next stage with what they earned, and only the end of the run is banked.
+
+import { afterEach, expect, jest, test } from "bun:test";
+import {
+  createStarters,
+  handleArcadeEnd,
+  initLoopState,
+  type Sim,
+} from "~/runtime/frame";
+import { buildRunConfig, type Lobby } from "~/ui/arcade-lobby";
+import { runScore } from "~/ui/highscores";
+import { signal } from "~/ui/signal";
+import type { Ui } from "~/ui/ui";
+import {
+  DEFAULT_GRID_H,
+  DEFAULT_GRID_W,
+  initArcadeWorld,
+  nextStage,
+  STAGE_ONE,
+  STAGE_THREE,
+  STAGE_TWO,
+  type StageScript,
+  setGridBounds,
+  stageRank,
+  update,
+  type World,
+} from "~/world";
+import { tick } from "~/world/tick";
+import { patchRun, runOf } from "./arcade-helpers";
+
+afterEach(() => {
+  jest.useRealTimers();
+  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
+});
+
+const cleared = (stage: StageScript): World => {
+  const w = initArcadeWorld(
+    7,
+    buildRunConfig("heavy", "normal", "stage", stage),
+  );
+  return patchRun(
+    { ...w, winner: "cyan", scrollY: -2000, score: { ...w.score, cyan: 4200 } },
+    {
+      over: true,
+      lives: 2,
+      kills: 31,
+      playerLevel: 4,
+      breakCharge: 40,
+      maxChain: 9,
+      augments: { hull: 2 },
+    },
+  );
+};
+
+test("a clear flies on with the run intact and the field fresh", () => {
+  const next = update({ kind: "nextStage" }, cleared(STAGE_ONE));
+  expect(next.config.run?.stage).toBe(STAGE_TWO);
+  expect(next.winner).toBeNull();
+  expect(next.scrollY).toBe(0);
+  expect(next.score.cyan).toBe(4200);
+  expect(runOf(next)).toMatchObject({
+    over: false,
+    lives: 2,
+    kills: 31,
+    breakCharge: 40,
+    augments: { hull: 2 },
+  });
+  expect(next.ships.items).toHaveLength(1);
+  const [me] = next.ships.items;
+  expect(me.id).toBe(next.controlledShipId as number);
+  expect(me).toMatchObject({ archetype: "heavy", level: 4 });
+  // The hull augment is baked into the new ship, not only listed on the run.
+  const bare = update(
+    { kind: "nextStage" },
+    patchRun(cleared(STAGE_ONE), { augments: {} }),
+  );
+  expect(me.maxHp).toBeGreaterThan(bare.ships.items[0].maxHp);
+  // The stage really flies: its script musters and no life is burned.
+  let flown = next;
+  for (let i = 0; i < 200; i++) flown = tick(flown, 1, i * 16);
+  expect(flown.stageCursor).toBeGreaterThan(0);
+  expect(runOf(flown).lives).toBe(2);
+});
+
+test("a clear survives the ticks that run under its banner", () => {
+  let w = cleared(STAGE_ONE);
+  for (let i = 0; i < 200; i++) w = tick(w, 1, i * 16);
+  expect(w.winner).toBe("cyan");
+  expect(nextStage(w)).toBe(STAGE_TWO);
+});
+
+test("rank grades the deaths on this stage, not on earlier ones", () => {
+  const next = update({ kind: "nextStage" }, cleared(STAGE_ONE));
+  expect(stageRank(next)).toBe("S");
+  expect(stageRank(patchRun(next, { lives: 1 }))).toBe("C");
+});
+
+test("there is no next stage mid-run, after a loss, or past the last boss", () => {
+  const live = initArcadeWorld(7, buildRunConfig("heavy", "normal", "stage"));
+  const lost = { ...cleared(STAGE_ONE), winner: null };
+  for (const w of [live, lost, cleared(STAGE_THREE)]) {
+    expect(nextStage(w)).toBeNull();
+    expect(update({ kind: "nextStage" }, w)).toBe(w);
+  }
+});
+
+test("only the end of a stage run is banked, on its own board", () => {
+  expect(runScore(cleared(STAGE_ONE))).toBeNull();
+  expect(runScore(cleared(STAGE_THREE), 42)).toEqual({
+    board: "stage-normal",
+    entry: { score: 4200, wave: 3, kills: 31, archetype: "heavy", at: 42 },
+  });
+  const lost = { ...cleared(STAGE_TWO), winner: null };
+  expect(runScore(lost)?.entry.wave).toBe(2);
+});
+
+const runtime = (stage: StageScript) => {
+  jest.useFakeTimers();
+  const sim: Sim = { world: cleared(stage), simRate: 0, reinforceRate: 0 };
+  const ui = {
+    banner: signal(""),
+    directOn: signal(false),
+    activeTeamCount: signal(0),
+    hudTitle: signal(""),
+    setSimKnobsHidden: () => {},
+    setScoreHidden: () => {},
+  } as unknown as Ui;
+  const state = initLoopState();
+  let lobbyShown = 0;
+  const lobby: Lobby = {
+    show: () => {
+      lobbyShown += 1;
+    },
+    hide: () => {},
+    isOpen: () => false,
+  };
+  const end = () =>
+    handleArcadeEnd(sim.world, ui, state, lobby, (msg) => {
+      sim.world = update(msg, sim.world);
+    });
+  return { sim, ui, state, end, lobbyShown: () => lobbyShown };
+};
+
+test("the runtime flies the next stage, and reopens the lobby after the last", () => {
+  const mid = runtime(STAGE_ONE);
+  mid.end();
+  expect(mid.ui.banner.val).toContain(`NEXT: ${STAGE_TWO.name}`);
+  jest.advanceTimersByTime(4000);
+  expect(mid.sim.world.config.run?.stage).toBe(STAGE_TWO);
+  expect(mid.state.resetScheduled).toBe(false);
+  expect(mid.lobbyShown()).toBe(0);
+
+  const last = runtime(STAGE_THREE);
+  last.end();
+  expect(last.ui.banner.val).toContain("ALL STAGES CLEAR");
+  jest.advanceTimersByTime(4000);
+  expect(last.lobbyShown()).toBe(1);
+});
+
+test("a restart under the clear banner is not overwritten by the next stage", () => {
+  const r = runtime(STAGE_ONE);
+  r.end();
+  createStarters(r.sim, r.ui, r.state).startArcadeMatch(
+    buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
+  );
+  const restarted = r.sim.world;
+  jest.advanceTimersByTime(4000);
+  expect(r.sim.world).toBe(restarted);
+});
+
+test("a launch opens the stick toggle on the format's own control model", () => {
+  const r = runtime(STAGE_ONE);
+  const { startArcadeMatch } = createStarters(r.sim, r.ui, r.state);
+  startArcadeMatch(buildRunConfig("heavy", "normal", "stage"));
+  expect(r.ui.directOn.val).toBe(true);
+  startArcadeMatch(buildRunConfig("heavy", "normal", "arena"));
+  expect(r.ui.directOn.val).toBe(false);
+});
