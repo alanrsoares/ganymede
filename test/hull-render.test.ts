@@ -28,6 +28,10 @@ const SHIP_INSTANCE = new Float32Array([
   1,
   1,
   1,
+  0,
+  0,
+  0,
+  0, // limb pose: unused by a rigless hull
 ]);
 
 const DEPTH_SCALE = 0.0016;

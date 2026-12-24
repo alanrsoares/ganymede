@@ -13,7 +13,19 @@ export type V3 = [number, number, number];
 export type PrimDef =
   | { kind: "slab"; tx: number; tz: number; bevel?: number }
   | { kind: "hex"; taper: number }
-  | { kind: "orb" };
+  | { kind: "orb" }
+  // A tapered, curling tentacle grown from the part origin along +Y. Sizes are
+  // ship-local, so leave the part's scale at 1. `from`/`to` bake only a stretch
+  // of it (0 root .. 1 tip), which is how a claw gets its own colour.
+  | {
+      kind: "tube";
+      length: number;
+      width: number;
+      curl: number; // total turn, radians clockwise
+      lift: number; // total rise toward the viewer
+      from: number;
+      to: number;
+    };
 
 // --- palette ------------------------------------------------------------------
 // Bone carapace over void-purple sinew, acid-green emissives (values > 1 mark
@@ -36,6 +48,29 @@ export type PaletteKey = keyof typeof PALETTE;
 export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
 
 /** One hull part: prim + placement + palette colour. Plain serializable data. */
+/**
+ * How a part moves on its own, relative to the body. Baked into every vertex
+ * and played back by ship.wgsl `vsRigged`.
+ */
+export interface RigDef {
+  /** limb: bends from its root. jaw: closes toward its root. eye: looks, blinks. */
+  kind: "limb" | "jaw" | "eye" | "throat";
+  /** Ship-local xy of the root (or eye centre). */
+  pivot: readonly [number, number];
+  /** Distance from the root to the free end (eye: its radius). */
+  length: number;
+  /** Offset into the cycle, so neighbours never move in step. */
+  phase: number;
+  /** Radians the free end swings either way. */
+  swing?: number;
+  /** limb: radians the tip coils before a shot. jaw: share of length closed. */
+  grip?: number;
+  /** limb: radians the tip runs behind the root. eye: 0 round, 1 slit, 2 bar. */
+  lag?: number;
+  /** Extra phase for the mirrored copy; unset keeps a pair in step. */
+  stagger?: number;
+}
+
 export interface PartDef {
   prim: PrimDef;
   /** Per-axis scale applied before rotation. */
@@ -46,6 +81,9 @@ export interface PartDef {
   color: PaletteKey;
   /** Also bake an x-mirrored copy. */
   mirror?: boolean;
+  rig?: RigDef;
+  /** Colour a tube fades to at its far end. */
+  tip?: PaletteKey;
   /** Bake as a chain of this many overlapping carapace plates along the
    * part's local Y (centipede segmentation, hull/bake.ts expandSeg). Long
    * prims only have vertices at their ends, so the spine wave (ship.wgsl)
@@ -832,6 +870,8 @@ export interface ArticulationDef {
   headStiff: number;
   /** 0 = smooth flex; > 0 = rigid hinged segments of this length. */
   segLen: number;
+  /** Constant turn about the viewing axis, radians per second. */
+  spin?: number;
 }
 
 // Stock articulation per class. Serpent-shaped hulls (scout "Lamprey",

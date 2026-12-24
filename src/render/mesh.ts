@@ -11,7 +11,13 @@ export interface Mesh {
   readonly vertexCount: number;
   /** True when each vertex carries a trailing rgb colour (see mesh-pass). */
   readonly hasColor?: boolean;
+  /** True when each vertex also carries 8 rig floats (hull/bake.ts). */
+  readonly rigged?: boolean;
 }
+
+/** Floats per vertex. */
+export const meshStride = (m: Mesh): number =>
+  (m.hasColor ? 9 : 6) + (m.rigged ? 8 : 0);
 
 type V3 = [number, number, number];
 

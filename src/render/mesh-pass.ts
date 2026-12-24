@@ -4,12 +4,13 @@
 // a third 3D effect (a bloom sphere, a missile trail) is one more config object,
 // not another ~57 lines of copy-pasted pipeline wiring.
 
-import type { Mesh } from "./mesh";
+import { type Mesh, meshStride } from "./mesh";
 
 // Mesh vertices live at fixed high shader locations so per-instance attributes
 // (0..N-1) never collide with them, regardless of how many an instance has.
 const MESH_POS_LOC = 6;
 const MESH_NRM_LOC = 7;
+const MESH_RIG_LOC = 9; // and 10: two vec4 (meshes with `rigged`)
 const MESH_COL_LOC = 8; // optional per-vertex rgb (meshes with `hasColor`)
 
 /**
@@ -58,7 +59,7 @@ export interface MeshPassSpec<T extends string> {
 // The per-vertex buffer layout: pos + normal, plus rgb at MESH_COL_LOC when the
 // mesh carries per-vertex colour.
 const meshVertexBufferLayout = (mesh: Mesh): GPUVertexBufferLayout => ({
-  arrayStride: (mesh.hasColor ? 9 : 6) * 4,
+  arrayStride: meshStride(mesh) * 4,
   stepMode: "vertex",
   attributes: [
     { shaderLocation: MESH_POS_LOC, offset: 0, format: "float32x3" },
@@ -71,6 +72,13 @@ const meshVertexBufferLayout = (mesh: Mesh): GPUVertexBufferLayout => ({
             format: "float32x3" as const,
           },
         ]
+      : []),
+    ...(mesh.rigged
+      ? [0, 1].map((i) => ({
+          shaderLocation: MESH_RIG_LOC + i,
+          offset: 36 + i * 16,
+          format: "float32x4" as const,
+        }))
       : []),
   ],
 });
@@ -94,7 +102,7 @@ export const createMeshPass = <T extends string>(
     layout: "auto",
     vertex: {
       module,
-      entryPoint: "vs",
+      entryPoint: mesh.rigged ? "vsRigged" : "vs",
       buffers: [
         {
           arrayStride: layout.floats * 4,

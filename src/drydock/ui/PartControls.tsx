@@ -93,6 +93,7 @@ const TaperFields = ({ prim }: { prim: PrimDef }): ReactElement | null => {
     case "hex":
       return <HexProfile prim={prim} />;
     case "orb":
+    case "tube": // grown by the horror recipes, not designed here
       return null;
   }
 };
