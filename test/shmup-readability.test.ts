@@ -10,6 +10,8 @@ import {
   stepSimulation,
 } from "~/runtime/frame";
 import {
+  BOLT_EYE,
+  BOLT_SPIT,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
@@ -20,7 +22,7 @@ import {
   update,
   type World,
 } from "~/world";
-import { DEFAULT_CONFIG } from "~/world/tuning";
+import { BOSS_BURST_GENS, DEFAULT_CONFIG } from "~/world/tuning";
 
 afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
 
@@ -46,7 +48,7 @@ const scrollWorld = (): World => {
   return w;
 };
 
-test("scroll mode renders enemy bullets as high-contrast magenta/white orbs and player shots translucent", () => {
+test("scroll mode renders enemy bullets as high-contrast living shots and player shots translucent", () => {
   const w: World = {
     ...scrollWorld(),
     bullets: {
@@ -64,7 +66,7 @@ test("scroll mode renders enemy bullets as high-contrast magenta/white orbs and 
           life: 40,
           owner: 99,
           bounces: 0,
-          kind: 0,
+          kind: BOLT_EYE,
         },
         {
           id: 2,
@@ -85,22 +87,20 @@ test("scroll mode renders enemy bullets as high-contrast magenta/white orbs and 
       nextId: 3,
     },
   };
-  const calls: { shape: number; rgba: readonly number[] }[] = [];
-  const push: PushFn = (_x, _y, _w, _h, _rot, shape, rgba) => {
-    calls.push({ shape, rgba });
+  const calls: { shape: number; rgba: readonly number[]; layer: number }[] = [];
+  const push: PushFn = (_x, _y, _w, _h, _rot, shape, rgba, layer = 0) => {
+    calls.push({ shape, rgba, layer });
   };
   drawBolts(push, 4, 4, 1000, w);
-  expect(calls).toHaveLength(4);
-  // Enemy bullet → magenta halo + white core (both SHAPE.solid).
-  expect(calls[0].shape).toBe(SHAPE.solid);
-  expect(calls[0].rgba[0]).toBe(1.0);
-  expect(calls[0].rgba[2]).toBeGreaterThan(0.5);
-  expect(calls[1].shape).toBe(SHAPE.solid);
-  expect(calls[1].rgba[3]).toBe(1.0);
+  expect(calls).toHaveLength(3);
+  // Enemy bullet → one opaque living shot; the layer's whole part picks it.
+  expect(calls[0].shape).toBe(SHAPE.spawn);
+  expect(calls[0].rgba[3]).toBe(1);
+  expect(Math.floor(calls[0].layer)).toBe(BOLT_EYE - BOLT_SPIT);
   // Player bullet → translucent SHAPE.bolt + SHAPE.sprite.
-  expect(calls[2].shape).toBe(SHAPE.bolt);
-  expect(calls[2].rgba[3]).toBeLessThan(0.75);
-  expect(calls[3].shape).toBe(SHAPE.sprite);
+  expect(calls[1].shape).toBe(SHAPE.bolt);
+  expect(calls[1].rgba[3]).toBeLessThan(0.75);
+  expect(calls[2].shape).toBe(SHAPE.sprite);
 });
 
 test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame", () => {
@@ -172,15 +172,27 @@ test("Break Special and Boss phase transitions trigger hitstop and flash, pausin
   expect(ticked).toBe(1);
 
   // Boss phase break triggers impact punch as well.
+  const body = afterBreak.ships.items[0];
   const bossP0: World = {
     ...afterBreak,
-    boss: { shipId: 99, name: "VALKYRIE-01", phase: 0, maxHp: 80 },
+    boss: { shipId: 99, name: "VALKYRIE-01", phase: 0, maxHp: 80, body },
   };
   detectImpactEvents(bossP0, state, 2000);
   const bossP1: World = {
     ...bossP0,
-    boss: { shipId: 99, name: "VALKYRIE-01", phase: 1, maxHp: 80 },
+    boss: { shipId: 99, name: "VALKYRIE-01", phase: 1, maxHp: 80, body },
   };
   expect(detectImpactEvents(bossP1, state, 2016)).toBe(true);
   expect(state.hitstopUntil).toBeGreaterThan(2016);
+
+  // The kill punch waits for the body to burst, not for the killing blow.
+  const dying = (gens: number): World => ({
+    ...bossP1,
+    boss: bossP1.boss && { ...bossP1.boss, dying: gens },
+  });
+  expect(detectImpactEvents(dying(1), state, 3000)).toBe(false);
+  expect(detectImpactEvents(dying(BOSS_BURST_GENS), state, 3016)).toBe(true);
+  expect(detectImpactEvents(dying(BOSS_BURST_GENS + 1), state, 3032)).toBe(
+    false,
+  );
 });

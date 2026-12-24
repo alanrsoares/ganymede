@@ -57,6 +57,127 @@ fn fbm2(p: vec2f) -> f32 {
     return v;
 }
 
+// Signed distance to a living shot (< 0 inside). +y is its heading. `k` matches
+// BOLT_SPIT.. in world/types.ts; `t` runs per shot so a volley never syncs.
+fn foeShot(k: i32, p: vec2f, t: f32) -> f32 {
+    let r = length(p);
+    let a = atan2(p.x, p.y);
+    switch k {
+        case 1: { // barb: a thorn with back-swept hooks
+            let ax = abs(p.x);
+            var d = ax - 0.31 * (1.0 - p.y * p.y);
+            for (var i = 0; i < 2; i++) {
+                let q = p.y - 0.42 + 0.62 * f32(i) + ax * 1.5;
+                d = min(d, max(abs(q) - 0.17 * (1.0 - ax / 0.52), ax - 0.52));
+            }
+            return d * 0.8;
+        }
+        case 2: { // scale: a shell blade, edge first
+            return max(length(p - vec2f(0.0, -0.18)) - 0.82, 0.70 - length(p - vec2f(0.0, -0.66)));
+        }
+        case 3: { // larva: segments that swim
+            var d = 9.0;
+            for (var i = 0; i < 5; i++) {
+                let f = f32(i);
+                let c = vec2f(sin(t * 11.0 + f * 1.2) * (0.06 + 0.05 * f), 0.62 - f * 0.36);
+                d = min(d, length(p - c) - (0.34 - 0.045 * f));
+            }
+            return d;
+        }
+        case 4: { // spore: a pod in a coat of spines
+            return (r - 0.50 - 0.44 * pow(0.5 + 0.5 * cos(a * 7.0 + t * 2.5), 5.0)) * 0.8;
+        }
+        case 5: { // hook: three claws wound round a hub
+            let arm = pow(0.5 + 0.5 * cos(3.0 * (a + r * 1.7 - t * 6.0)), 1.5);
+            return (r - 0.38 - 0.58 * arm) * 0.72;
+        }
+        case 6: { // splinter: a tumbling four-point shard of bone
+            let c = cos(t * 4.0);
+            let s = sin(t * 4.0);
+            let q = abs(vec2f(p.x * c - p.y * s, p.x * s + p.y * c));
+            return (pow(q.x, 0.74) + pow(q.y, 0.74) - 0.95) * 0.55;
+        }
+        case 7: { // tooth: a curved fang, point first
+            let x = p.x - 0.30 * (p.y + 0.2) * (p.y + 0.2) + 0.08;
+            return max(abs(x) - 0.42 * pow(max(0.0, 0.95 - p.y) / 1.6, 0.8), -0.72 - p.y) * 0.85;
+        }
+        case 8: { // eye: trailing its nerve
+            let nerve = max(abs(p.x + sin(t * 9.0 + p.y * 7.0) * 0.12) - 0.09, max(p.y, -0.98 - p.y));
+            return min(length(p - vec2f(0.0, 0.18)) - 0.60, nerve);
+        }
+        default: { // spit: a drop with a lashing tail
+            let x = p.x + sin(t * 12.0 + p.y * 5.0) * 0.16 * max(0.0, 0.2 - p.y);
+            let tail = max(abs(x) - 0.38 * smoothstep(-1.0, 0.35, p.y), max(-0.98 - p.y, p.y - 0.28));
+            return min(length(p - vec2f(0.0, 0.30)) - 0.42, tail);
+        }
+    }
+}
+
+// Ink edge, hot rim, white heart: the ink holds the shape over any backdrop.
+fn shadeShot(k: i32, p: vec2f, t: f32, rim: vec3f, px: f32) -> vec4f {
+    let d = foeShot(k, p, t);
+    let ink = 1.0 - smoothstep(0.10, 0.10 + px + 0.04, d);
+    let skin = 1.0 - smoothstep(-px, px, d);
+    let heart = smoothstep(0.06, 0.20, -d);
+    var rgb = mix(vec3f(0.05, 0.0, 0.05), rim * 1.15, skin);
+    rgb = mix(rgb, vec3f(1.0, 0.95, 0.98), heart);
+    if k == 8 {
+        let q = (p - vec2f(0.0, 0.26)) / vec2f(0.15, 0.36);
+        rgb = mix(vec3f(0.16, 0.0, 0.05), rgb, smoothstep(0.75, 1.1, length(q)));
+    }
+    return vec4f(rgb, max(ink * 0.8, skin));
+}
+
+// A burst body: thick liquid thrown out in strands that stretch, thin and snap
+// into drops, then rot away. `t` is its age, 0..1. The smooth union carries the
+// surface direction along with the distance, so it is lit without resampling.
+fn ichor(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let grow = 1.0 - pow(1.0 - t, 5.0);
+    let r = length(p);
+    if r > 0.30 + 0.80 * grow { return vec4f(0.0); }
+    var g = p / max(r, 0.001);
+    let lump = valueNoise2(g * 1.9 + seed * 4.1);
+    var d = r - (0.14 + 0.34 * lump) * sqrt(grow) * (1.0 - 0.6 * t);
+    for (var i = 0; i < 11; i++) {
+        let f = f32(i);
+        let h = vec3f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)), hash21(vec2f(f + 7.7, seed + 1.3)));
+        let a = (f + h.x * 0.9) * 0.571;
+        let dir = vec2f(cos(a), sin(a));
+        let far = (0.24 + 0.62 * h.y) * grow;
+        let s = clamp(dot(p, dir) / max(far, 0.001), 0.0, 1.0);
+        let snap = smoothstep(0.14, 0.45 + 0.4 * h.z, t);
+        let q = p - dir * far * s;
+        let drop = p - dir * far;
+        let strand = length(q) - mix(0.13, 0.028, sqrt(s)) + 0.15 * snap;
+        let bead = length(drop) - (0.035 + 0.13 * h.z * h.z * (1.25 - h.y)) * (1.0 - 0.5 * t);
+        let closest = select(q, drop, bead < strand);
+        let e = min(strand, bead);
+        let w = clamp(0.5 + 0.5 * (e - d) / 0.075, 0.0, 1.0);
+        d = mix(e, d, w) - 0.075 * w * (1.0 - w);
+        g = mix(closest / max(length(closest), 0.001), g, w);
+    }
+    // A big splash is one body seen closer, so it gains detail, not a fatter rim.
+    let near = clamp(0.03 / px, 1.0, 3.0);
+    let clot = fbm2(p * 5.0 * near + seed * 5.3);
+    let rot = (1.35 * smoothstep(0.3, 1.0, t) - 0.35 - clot) * 0.4;
+    let f = -max(d + (clot - 0.45) * 0.17, rot);
+    if f <= 0.0 { return vec4f(0.0); }
+    let bulge = smoothstep(0.0, 0.14 / near, f);
+    // Ripples across the skin: the slope of a finer noise.
+    let rp = p * 7.0 * near + seed * 2.9 + clot * 1.5;
+    let r0 = valueNoise2(rp);
+    let slope = vec2f(valueNoise2(rp + vec2f(0.25, 0.0)), valueNoise2(rp + vec2f(0.0, 0.25))) - r0;
+    let n = normalize(vec3f(g * (1.0 - bulge) - slope * 3.0, 0.30 + 0.6 * bulge));
+    let lit = max(0.0, dot(n, vec3f(-0.50, -0.62, 0.60)));
+    let wet = pow(lit, 22.0);
+    let edge = 1.0 - smoothstep(0.0, 0.07 / near, f);
+    var rgb = mix(mix(vec3f(0.05, 0.10, 0.03), vec3f(0.24, 0.04, 0.20), smoothstep(0.32, 0.62, clot)), tint, edge * (1.0 - 0.7 * t));
+    rgb *= 0.45 + 1.0 * lit;
+    rgb += vec3f(0.9, 1.0, 0.75) * wet * 0.9 * (1.0 - t);
+    rgb += tint * pow(1.0 - t, 8.0) * 0.7;
+    return vec4f(rgb, smoothstep(0.0, 0.02, f) * (1.0 - smoothstep(0.75, 1.0, t)));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -88,6 +209,7 @@ fn vs(in: VSIn) -> VSOut {
 fn fs(in: VSOut) -> @location(0) vec4f {
     var alpha = in.color.a;
     let d = length(in.local);
+    let px = fwidth(in.local.x) + fwidth(in.local.y);
 
     // Sample the sprite atlas in uniform control flow. WGSL forbids textureSample
     // inside branches that depend on a non-uniform value (in.shape), so hoist it
@@ -99,7 +221,15 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 9.5 {
+    if in.shape > 11.5 {
+        let splash = ichor(in.local, floor(in.layer), fract(in.layer), in.color.rgb, px);
+        if splash.a < 0.02 { discard; }
+        return vec4f(splash.rgb, splash.a * in.color.a);
+    } else if in.shape > 10.5 {
+        let shot = shadeShot(i32(floor(in.layer)), in.local, u.time + fract(in.layer) * 6.28, in.color.rgb, px);
+        if shot.a < 0.02 { discard; }
+        return vec4f(shot.rgb, shot.a * in.color.a);
+    } else if in.shape > 9.5 {
         // Sprite silhouette: alpha mask from texture, color purely from instance tint
         if texColor.a < 0.15 { discard; }
         return vec4f(in.color.rgb * 1.25, texColor.a * in.color.a);

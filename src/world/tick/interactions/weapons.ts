@@ -42,6 +42,7 @@ import {
   FOCUS_SPREAD,
   fireCooldownFor,
   fireRangeFor,
+  hitRadius,
   MISSILE_FIRE_CHANCE,
   MISSILE_MIN_LEVEL,
   MISSILE_RANGE,
@@ -64,7 +65,6 @@ import {
   SWEEP_EMITTER_BARRELS,
   SWEEP_EMITTER_CD_MULT,
   SWEEP_EMITTER_STEP,
-  shipRadius,
   VORTEX_EMITTER_BARRELS,
   VORTEX_EMITTER_CD_MULT,
   VORTEX_EMITTER_STEP,
@@ -80,6 +80,7 @@ import {
   MAX_LEVEL,
   type Missile,
   type Mutable,
+  type Rgb,
   TEAM_BASES,
 } from "~/world/types";
 
@@ -114,18 +115,21 @@ const nearestEnemyBaseAim = (
   return tx !== null && ty !== null ? { x: tx, y: ty } : null;
 };
 
+/** A horror spits in the colour of its shots, not in its team tint. */
+const SPIT_FLASH: Rgb = [1.0, 0.25, 0.6];
+
 /** Tinted muzzle flash at the ship's nose, oriented along the bolt heading. */
 const muzzleFlash = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
   angle: number,
 ): void => {
-  const muzzle = shipRadius(s.level) + 1;
+  const muzzle = hitRadius(s) + 1; // where the bolt leaves the body
   ctx.burstAt.push({
     x: Math.floor(wrapX(s.x + Math.sin(angle) * muzzle)),
     y: Math.floor(wrapY(s.y + Math.cos(angle) * muzzle)),
     kind: BURST_MUZZLE,
-    rgb: s.color,
+    rgb: s.skin ? SPIT_FLASH : s.color,
     rot: angle,
   });
 };

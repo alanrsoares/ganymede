@@ -116,6 +116,8 @@ export interface FrameInstances {
   instances: Float32Array<ArrayBuffer>;
   count: number;
   portalCount: number;
+  /** First sprite instance drawn over the hulls (shots and bursts). */
+  topStart: number;
   rockInstances: Float32Array<ArrayBuffer>;
   rockCount: number;
   shieldInstances: Float32Array<ArrayBuffer>;

@@ -9,6 +9,7 @@ import {
   arcadeHandicap,
   armorFor,
   BASE_RAID_XP,
+  goreOf,
   isRammer,
   killXp,
   levelUpScale,
@@ -46,6 +47,7 @@ export type BurstSpec = {
   rot?: number;
   x2?: number; // arc far endpoint (BURST_ARC)
   y2?: number;
+  gore?: number; // radius of a living body that burst
 };
 
 /** Mutable scratch state for one simulation tick; phases read/write this in order. */
@@ -125,6 +127,7 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
     x: Math.floor(s.x),
     y: Math.floor(s.y),
     kind: BURST_EXPLOSION,
+    gore: goreOf(s),
   });
   ctx.removed.add(s.id);
   replace(ctx);

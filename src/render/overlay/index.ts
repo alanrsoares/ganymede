@@ -78,6 +78,7 @@ const drawFieldFurniture = (
 
 const drawDynamicEntities = (
   push: PushFn,
+  getCount: () => number,
   rockInstances: Float32Array<ArrayBuffer>,
   shieldInstances: Float32Array<ArrayBuffer>,
   orbInstances: Float32Array<ArrayBuffer>,
@@ -108,8 +109,6 @@ const drawDynamicEntities = (
     now,
     world,
   );
-  drawBolts(push, cellPx, cellPy, now, world);
-
   const exhaustL = clipLayer(CLIP.exhaust, 0, now);
   drawMissiles(push, cellPx, cellPy, now, world, exhaustL);
   const shieldCount = drawShips(
@@ -123,9 +122,13 @@ const drawDynamicEntities = (
     showHp,
   );
   drawDrones(push, cellPx, cellPy, now, world);
+  // Everything from here draws over the hulls: a shot must never hide behind a
+  // body, and a body that bursts must burst in front of itself.
+  const topStart = getCount();
+  drawBolts(push, cellPx, cellPy, now, world);
   drawBursts(push, cellPx, cellPy, now, world);
 
-  return { rockCount, orbCount, shieldCount };
+  return { rockCount, orbCount, shieldCount, topStart };
 };
 
 // Per-class, per-tier hull instance buffers for the 3D ship passes.
@@ -190,24 +193,27 @@ export const createOverlay = (): Overlay => {
             world,
           )
         : { baseCount: 0, centerPadCount: 0 };
-      const { rockCount, orbCount, shieldCount } = drawDynamicEntities(
-        push,
-        bufs.rockInstances,
-        bufs.shieldInstances,
-        bufs.orbInstances,
-        bufs.ships,
-        cellPx,
-        cellPy,
-        now,
-        world,
-        showHp,
-        detail,
-      );
+      const { rockCount, orbCount, shieldCount, topStart } =
+        drawDynamicEntities(
+          push,
+          getCount,
+          bufs.rockInstances,
+          bufs.shieldInstances,
+          bufs.orbInstances,
+          bufs.ships,
+          cellPx,
+          cellPy,
+          now,
+          world,
+          showHp,
+          detail,
+        );
 
       return {
         ...bufs,
         count: getCount(),
         portalCount,
+        topStart,
         rockCount,
         shieldCount,
         orbCount,

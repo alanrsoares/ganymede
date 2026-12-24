@@ -23,7 +23,11 @@ import {
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
-import { BREAK_MAX_CHARGE, chainMultiplier } from "~/world/tuning";
+import {
+  BOSS_BURST_GENS,
+  BREAK_MAX_CHARGE,
+  chainMultiplier,
+} from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
@@ -284,6 +288,10 @@ const punchImpact = (
   state.shake = Math.min(7, state.shake + shakeAdd);
 };
 
+/** A dying boss still counts: the kill punch lands when its body bursts. */
+const bossStands = (world: World): boolean =>
+  world.boss != null && (world.boss.dying ?? 0) < BOSS_BURST_GENS;
+
 /**
  * Detect high-impact scroll events (Break Special, Boss phase break, Boss kill)
  * and trigger brief hitstop + screen-flash + shake punch.
@@ -294,7 +302,7 @@ export const detectImpactEvents = (
   now: number,
 ): boolean => {
   const breakCharge = world.run?.breakCharge ?? 0;
-  const bossActive = world.boss != null;
+  const bossActive = bossStands(world);
   const bossPhase = world.boss?.phase ?? 0;
   let triggered = false;
   if (state.prevBreakCharge >= BREAK_MAX_CHARGE && breakCharge === 0) {
@@ -310,7 +318,7 @@ export const detectImpactEvents = (
   } else if (
     state.prevBossActive &&
     !bossActive &&
-    world.winner === world.config.run?.playerTeam
+    (world.boss != null || world.winner === world.config.run?.playerTeam)
   ) {
     punchImpact(state, now, 90, 1.0, 7.0);
     triggered = true;

@@ -10,6 +10,7 @@ import {
   SHAPE,
 } from "~/render/sprites";
 import {
+  BOLT_SPIT,
   BURST_ARC,
   BURST_COUNTER,
   BURST_DETONATION,
@@ -21,11 +22,57 @@ import {
   type Burst,
   type World,
 } from "~/world";
-import { DRONE_RADIUS, EMP_RADIUS, EXPLOSION_DURATION } from "~/world/tuning";
+import {
+  burstLife,
+  DRONE_RADIUS,
+  EMP_RADIUS,
+  EXPLOSION_DURATION,
+} from "~/world/tuning";
 import type { PushFn, Rgba } from "./push";
+
+// Rim colours of the living shots, by BOLT_* from BOLT_SPIT up. All stay in the
+// hot violet-to-coral band that no pickup, pilot bolt or backdrop uses, so the
+// shape names the attack and the colour still says "enemy".
+const SHOT_RIM: readonly Rgba[] = [
+  [1.0, 0.2, 0.6, 1], // spit
+  [1.0, 0.26, 0.34, 1], // barb
+  [1.0, 0.24, 0.72, 1], // scale
+  [0.88, 0.3, 1.0, 1], // larva
+  [1.0, 0.2, 0.5, 1], // spore
+  [0.74, 0.34, 1.0, 1], // hook
+  [1.0, 0.4, 0.3, 1], // splinter
+  [1.0, 0.3, 0.26, 1], // tooth
+  [1.0, 0.16, 0.36, 1], // eye
+];
+/** Half-extent (cells) of a shot's quad; its white core stays near hit size. */
+const SHOT_SIZE = 5.4;
+
+const drawSpawnShot = (
+  push: PushFn,
+  x: number,
+  y: number,
+  angle: number,
+  kind: number,
+  id: number,
+  cellPx: number,
+  cellPy: number,
+) => {
+  const shot = Math.max(0, kind - BOLT_SPIT);
+  push(
+    x,
+    y,
+    SHOT_SIZE * cellPx,
+    SHOT_SIZE * cellPy,
+    angle,
+    SHAPE.spawn,
+    SHOT_RIM[shot] ?? SHOT_RIM[0],
+    shot + ((id * 0.618) % 1) * 0.98,
+  );
+};
 
 const drawScrollBolt = (
   push: PushFn,
+  id: number,
   x: number,
   y: number,
   angle: number,
@@ -38,26 +85,7 @@ const drawScrollBolt = (
   layers: readonly number[],
 ) => {
   if (!isPlayer) {
-    // Blue Revolver / Cave readability: hot-magenta halo + pure white core so
-    // enemy patterns pop instantly against the dark nebula background.
-    push(
-      x,
-      y,
-      3.2 * cellPx,
-      3.2 * cellPy,
-      0,
-      SHAPE.solid,
-      [1.0, 0.22, 0.62, 0.88],
-    );
-    push(
-      x,
-      y,
-      1.5 * cellPx,
-      1.5 * cellPy,
-      0,
-      SHAPE.solid,
-      [1.0, 0.96, 0.98, 1.0],
-    );
+    drawSpawnShot(push, x, y, angle, kind, id, cellPx, cellPy);
     return;
   }
   const boltW = focused ? 0.95 : 1.1;
@@ -80,7 +108,7 @@ const drawScrollBolt = (
 
 // Weapon bolts — a shader-drawn streak (team glow + tapered tips) with the
 // shooter class's SpaceRage projectile sprite riding on top. In scroll mode,
-// hostile bullets switch to high-contrast magenta/white orbs and player fire
+// hostile bullets switch to living shots with a white core and player fire
 // stays translucent so enemy patterns always read clearly.
 export function drawBolts(
   push: PushFn,
@@ -101,6 +129,7 @@ export function drawBolts(
     if (isScroll) {
       drawScrollBolt(
         push,
+        b.id,
         x,
         y,
         b.angle,
@@ -617,6 +646,36 @@ function drawKillFlash(
   );
 }
 
+const ICHOR: Rgba = [0.62, 1.0, 0.2, 1];
+
+// A horror does not explode, it bursts: a splash that spreads and rots (`ichor`
+// in overlay.wgsl). No white flash: a dying boss tears several times a second,
+// and that would strobe.
+function drawGore(
+  push: PushFn,
+  burst: Burst,
+  gore: number,
+  cellPx: number,
+  cellPy: number,
+  now: number,
+) {
+  const t = (now - burst.start) / burstLife(burst);
+  if (t < 0 || t >= 1) return;
+  const cx = (burst.x + 0.5) * cellPx;
+  const cy = (burst.y + 0.5) * cellPy;
+  const reach = gore * 2.6 + 4;
+  push(
+    cx,
+    cy,
+    reach * cellPx,
+    reach * cellPy,
+    burst.id * 1.618,
+    SHAPE.ichor,
+    ICHOR,
+    (burst.id % 32) + t * 0.98,
+  );
+}
+
 // Animated blast FX at their sites.
 export function drawBursts(
   push: PushFn,
@@ -627,6 +686,10 @@ export function drawBursts(
 ) {
   for (const burst of world.bursts.items) {
     if (drawFieldBurst(push, burst, cellPx, cellPy, now)) continue;
+    if (burst.gore !== undefined) {
+      drawGore(push, burst, burst.gore, cellPx, cellPy, now);
+      continue;
+    }
     const style = burstStyle(burst);
     const layer = clipLayer(style.clip, burst.start, now);
     if (layer < 0) continue;

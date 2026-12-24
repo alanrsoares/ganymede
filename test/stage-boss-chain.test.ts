@@ -15,7 +15,10 @@ import {
 } from "~/world";
 import { tick } from "~/world/tick";
 import {
+  BOSS_BURST_GENS,
   BOSS_CLEAR_BONUS,
+  BOSS_CLEAR_GENS,
+  BOSS_RUPTURE_GENS,
   CHAIN_WINDOW_GENS,
   chainMultiplier,
   DEFAULT_CONFIG,
@@ -197,10 +200,24 @@ test("boss phase transition swaps emitter and cancels live boss bullets into XP 
   ).toBeGreaterThanOrEqual(4);
 });
 
-test("destroying the boss clears the stage and awards BOSS_CLEAR_BONUS", () => {
+test("a killed boss dies on stage, harmlessly, then clears it for BOSS_CLEAR_BONUS", () => {
   const w = flyToBoss();
   const scoreBefore = w.score.cyan ?? 0;
-  const cleared = killAllEnemies(w);
+  let cleared = killAllEnemies(w);
+  // The body stays to die in view while the run is still open.
+  expect(cleared.boss?.dying).toBe(1);
+  expect(cleared.run?.over).toBe(false);
+  let tears = 0;
+  for (let i = 1; i < BOSS_CLEAR_GENS; i++) {
+    const before = cleared.bursts.nextId;
+    cleared = tick(cleared, 1, 1000 + i * 22);
+    tears += cleared.bursts.nextId - before;
+    const foes = cleared.ships.items.filter((s) => s.colorName !== "cyan");
+    expect(foes).toHaveLength(0);
+    expect(cleared.bullets.items.every((b) => b.team === "cyan")).toBe(true);
+  }
+  // One tear per rupture beat after the first, then the four-splash burst.
+  expect(tears).toBe(Math.floor((BOSS_BURST_GENS - 2) / BOSS_RUPTURE_GENS) + 4);
   expect(cleared.boss).toBeNull();
   expect(cleared.run?.over).toBe(true);
   expect(cleared.winner).toBe("cyan");

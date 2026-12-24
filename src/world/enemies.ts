@@ -4,13 +4,22 @@
 // type has a consistent identity across stages instead of ad-hoc stat bags.
 
 import type { HorrorId } from "~/hull/horrors";
-import type {
-  Archetype,
-  Emitter,
-  FormationShape,
-  PickupKind,
-  StageEntry,
-  StagePathKind,
+import {
+  type Archetype,
+  BOLT_BARB,
+  BOLT_EYE,
+  BOLT_HOOK,
+  BOLT_LARVA,
+  BOLT_SCALE,
+  BOLT_SPIT,
+  BOLT_SPLINTER,
+  BOLT_SPORE,
+  BOLT_TOOTH,
+  type Emitter,
+  type FormationShape,
+  type PickupKind,
+  type StageEntry,
+  type StagePathKind,
 } from "./types";
 
 /**
@@ -32,6 +41,23 @@ const EMITTER_SKINS: Partial<Record<Emitter, HorrorId>> = {
 
 export const skinFor = (hull: Archetype, emitter?: Emitter): HorrorId =>
   (emitter && EMITTER_SKINS[emitter]) ?? (hull === "scout" ? "mite" : "leech");
+
+const EMITTER_SHOTS: Partial<Record<Emitter, number>> = {
+  burst: BOLT_BARB,
+  spread: BOLT_SCALE,
+  curtain: BOLT_SCALE,
+  sweep: BOLT_LARVA,
+  ring: BOLT_SPORE,
+  spiral: BOLT_HOOK,
+  vortex: BOLT_HOOK,
+  cross: BOLT_SPLINTER,
+  shotgun: BOLT_TOOTH,
+  "aimed-fan": BOLT_EYE,
+};
+
+/** The living shot a horror spits. It follows the emitter, like the body. */
+export const shotFor = (emitter?: Emitter): number =>
+  (emitter && EMITTER_SHOTS[emitter]) ?? BOLT_SPIT;
 
 export interface EnemyBlueprint {
   readonly name: string;

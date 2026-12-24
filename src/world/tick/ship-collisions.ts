@@ -1,6 +1,6 @@
 import { elastic, normalize } from "~/engine/physics";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
-import { HIT_COOLDOWN, meleeDamage, SCORE_KILL } from "~/world/tuning";
+import { goreOf, HIT_COOLDOWN, meleeDamage, SCORE_KILL } from "~/world/tuning";
 import {
   ARENA,
   BURST_EXPLOSION,
@@ -116,6 +116,7 @@ function resolveDeaths(ctx: TickCtx, a: Ship, b: Ship): void {
     x: Math.floor((a.x + b.x) / 2),
     y: Math.floor((a.y + b.y) / 2),
     kind: BURST_EXPLOSION,
+    gore: (dieA ? goreOf(a) : undefined) ?? (dieB ? goreOf(b) : undefined),
   });
   if (dieA) {
     ctx.removed.add(a.id);

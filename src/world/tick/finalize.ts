@@ -9,9 +9,9 @@ import {
   BULLET_CANCEL_ORB_CAP,
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
+  burstLife,
   CHAIN_WINDOW_GENS,
   chainMultiplier,
-  EXPLOSION_DURATION,
   EXPLOSION_VARIANTS,
   MAX_ARCADE_SHIPS,
   MAX_SCROLL_SHIPS,
@@ -63,9 +63,10 @@ const commitBursts = (
       rot: b.rot,
       x2: b.x2,
       y2: b.y2,
+      gore: b.gore,
     }));
   }
-  return [retain(bursts, (b) => now - b.start < EXPLOSION_DURATION), s];
+  return [retain(bursts, (b) => now - b.start < burstLife(b)), s];
 };
 
 /** Top a survivor pool back up to `target` with seed-rolled fresh entities. */

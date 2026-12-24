@@ -271,6 +271,10 @@ export interface StageBossState {
   readonly name: string;
   readonly phase: number;
   readonly maxHp: number;
+  /** The boss as last seen alive, so its death can play out on its body. */
+  readonly body: LightCycle;
+  /** Gens since the killing blow; unset while it lives. */
+  readonly dying?: number;
 }
 
 /** The place a stage flies through, drawn behind the play plane. */
@@ -467,6 +471,17 @@ export interface Bullet extends Entity {
 export const BOLT_VULCAN = 0;
 export const BOLT_PLASMA = 1;
 export const BOLT_PROTON = 2;
+// Living shots spat by stage horrors. One shape per attack, so a pilot reads
+// the pattern off the shot itself. Order matches `foeShot` in overlay.wgsl.
+export const BOLT_SPIT = 3;
+export const BOLT_BARB = 4;
+export const BOLT_SCALE = 5;
+export const BOLT_LARVA = 6;
+export const BOLT_SPORE = 7;
+export const BOLT_HOOK = 8;
+export const BOLT_SPLINTER = 9;
+export const BOLT_TOOTH = 10;
+export const BOLT_EYE = 11;
 /** scout/fighter → vulcan, interceptor → plasma, heavy → proton. */
 export const boltKindFor = (a: Archetype): number =>
   a === "interceptor" ? BOLT_PLASMA : a === "heavy" ? BOLT_PROTON : BOLT_VULCAN;
@@ -493,6 +508,8 @@ export interface Burst extends Entity {
   readonly rot?: number; // orientation for directional FX (muzzle flash)
   readonly x2?: number; // far endpoint for arc bursts (BURST_ARC)
   readonly y2?: number;
+  // Radius (cells) of the living body that burst: draws ichor, not fire.
+  readonly gore?: number;
 }
 
 // A proximity mine dropped by an L3+ ship. Stationary; arms after a delay, then
