@@ -10,7 +10,6 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import type { SceneView } from "~/render/scenery";
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
 import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
-import orbWGSL from "~/shaders/orb.wgsl" with { type: "text" };
 import overlayWGSL from "~/shaders/overlay.wgsl" with { type: "text" };
 import plumeWGSL from "~/shaders/plume.wgsl" with { type: "text" };
 import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
@@ -36,7 +35,6 @@ import {
   MAX_CENTER_PADS,
   MAX_INSTANCES,
   MAX_MESH_SHIPS,
-  MAX_ORBS,
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
@@ -215,7 +213,6 @@ const createSpritePipeline = (
 interface MeshPasses {
   rockPass: MeshPass;
   shieldPass: MeshPass;
-  orbPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
   shipPasses: Record<HullId, MeshPass[]>;
@@ -322,20 +319,10 @@ const createTransparentPasses = (
     "src-alpha",
     "one",
   ),
-  orbPass: createAdditivePass(
-    device,
-    format,
-    ub,
-    2,
-    orbWGSL,
-    MAX_ORBS,
-    "src-alpha",
-    "one-minus-src-alpha",
-  ),
 });
 
-// --- 3D mesh passes: opaque tumbling rocks + additive translucent shields +
-// solid-lit power-up orbs. All are adapters of createMeshPass; they differ
+// --- 3D mesh passes: opaque tumbling rocks + additive translucent shields.
+// All are adapters of createMeshPass; they differ
 // only in mesh, layout, blend, and depth mode. ---
 // Hull passes: one per ship class × visual tier, each drawing its baked
 // part-assembly for every ship of that class and rank tier. Alpha-blended
@@ -438,7 +425,6 @@ interface ScenePassInput {
   spritePipeline: GPURenderPipeline;
   spriteBindGroup: GPUBindGroup;
   instanceBuffer: GPUBuffer;
-  orbPass: MeshPass;
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
@@ -451,8 +437,8 @@ interface ScenePassInput {
 
 // Pass 1: the scene, into the offscreen sceneTex (+depth for the rocks).
 // Background (behind, no depth) → 3D rocks/bases/pads (depth-tested) → sprites
-// (trails/exhaust/FX) → 3D ship hulls (over their own trails) → translucent
-// orbs + shields (last, over the ships).
+// (trails/exhaust/FX) → 3D ship hulls (over their own trails) → pickups,
+// shots and bursts → translucent shields (last, over the ships).
 const encodeScenePass = (
   encoder: GPUCommandEncoder,
   bloomPass: BloomPassManager,
@@ -518,7 +504,6 @@ const encodeScenePass = (
 
   // Shots and bursts over the hulls.
   drawSprites(frame.count - frame.topStart, frame.topStart);
-  input.orbPass.draw(pass, frame.orbInstances, frame.orbCount);
   input.shieldPass.draw(pass, frame.shieldInstances, frame.shieldCount);
   pass.end();
 };
@@ -533,7 +518,6 @@ interface RenderFnDeps {
   rockPass: MeshPass;
   spritePipeline: GPURenderPipeline;
   spriteBindGroup: GPUBindGroup;
-  orbPass: MeshPass;
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;

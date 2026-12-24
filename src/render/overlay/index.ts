@@ -20,7 +20,6 @@ import {
   MAX_CENTER_PADS,
   MAX_INSTANCES,
   MAX_MESH_SHIPS,
-  MAX_ORBS,
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
@@ -30,7 +29,7 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
-import { drawMines, drawPickupOrbs, drawRocks, drawShrapnel } from "./hazards";
+import { drawMines, drawPickups, drawRocks, drawShrapnel } from "./hazards";
 import { drawBolts, drawBursts, drawDrones, drawMissiles } from "./projectiles";
 import { createPusher, type PushFn } from "./push";
 import { drawShips } from "./ships";
@@ -81,7 +80,6 @@ const drawDynamicEntities = (
   getCount: () => number,
   rockInstances: Float32Array<ArrayBuffer>,
   shieldInstances: Float32Array<ArrayBuffer>,
-  orbInstances: Float32Array<ArrayBuffer>,
   ships: ShipBuckets,
   cellPx: number,
   cellPy: number,
@@ -91,7 +89,7 @@ const drawDynamicEntities = (
   detail: number,
 ) => {
   let rockCount = drawRocks(rockInstances, cellPx, cellPy, now, world);
-  drawMines(push, cellPx, cellPy, now, world);
+  drawMines(push, cellPx, cellPy, world);
   rockCount = drawShrapnel(
     rockInstances,
     rockCount,
@@ -100,14 +98,6 @@ const drawDynamicEntities = (
     now,
     world,
     detail,
-  );
-  const orbCount = drawPickupOrbs(
-    push,
-    orbInstances,
-    cellPx,
-    cellPy,
-    now,
-    world,
   );
   const exhaustL = clipLayer(CLIP.exhaust, 0, now);
   drawMissiles(push, cellPx, cellPy, now, world, exhaustL);
@@ -125,10 +115,11 @@ const drawDynamicEntities = (
   // Everything from here draws over the hulls: a shot must never hide behind a
   // body, and a body that bursts must burst in front of itself.
   const topStart = getCount();
+  drawPickups(push, cellPx, cellPy, now, world);
   drawBolts(push, cellPx, cellPy, now, world);
   drawBursts(push, cellPx, cellPy, now, world);
 
-  return { rockCount, orbCount, shieldCount, topStart };
+  return { rockCount, shieldCount, topStart };
 };
 
 // Per-class, per-tier hull instance buffers for the 3D ship passes.
@@ -154,7 +145,6 @@ const createOverlayBuffers = () => ({
   instances: new Float32Array(MAX_INSTANCES * FLOATS_PER_INSTANCE),
   rockInstances: new Float32Array(MAX_ROCKS * ROCK_LAYOUT.floats),
   shieldInstances: new Float32Array(MAX_SHIELDS * SHIELD_LAYOUT.floats),
-  orbInstances: new Float32Array(MAX_ORBS * SHIELD_LAYOUT.floats),
   baseInstances: new Float32Array(MAX_BASES * ROCK_LAYOUT.floats),
   centerPadInstances: new Float32Array(MAX_CENTER_PADS * ROCK_LAYOUT.floats),
   ships: createShipBuckets(),
@@ -193,21 +183,19 @@ export const createOverlay = (): Overlay => {
             world,
           )
         : { baseCount: 0, centerPadCount: 0 };
-      const { rockCount, orbCount, shieldCount, topStart } =
-        drawDynamicEntities(
-          push,
-          getCount,
-          bufs.rockInstances,
-          bufs.shieldInstances,
-          bufs.orbInstances,
-          bufs.ships,
-          cellPx,
-          cellPy,
-          now,
-          world,
-          showHp,
-          detail,
-        );
+      const { rockCount, shieldCount, topStart } = drawDynamicEntities(
+        push,
+        getCount,
+        bufs.rockInstances,
+        bufs.shieldInstances,
+        bufs.ships,
+        cellPx,
+        cellPy,
+        now,
+        world,
+        showHp,
+        detail,
+      );
 
       return {
         ...bufs,
@@ -216,7 +204,6 @@ export const createOverlay = (): Overlay => {
         topStart,
         rockCount,
         shieldCount,
-        orbCount,
         baseCount,
         centerPadCount,
         scene: sceneOf(world),

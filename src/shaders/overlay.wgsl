@@ -178,6 +178,117 @@ fn ichor(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, smoothstep(0.0, 0.02, f) * (1.0 - smoothstep(0.75, 1.0, t)));
 }
 
+fn sdBox(p: vec2f, b: vec2f) -> f32 {
+    let q = abs(p) - b;
+    return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
+}
+
+// The organ held in a pickup, one per PickupKind. Signed distance, y up.
+fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
+    let r = length(q);
+    switch kind {
+        case 0: { return min(sdBox(q, vec2f(0.24, 0.78)), sdBox(q, vec2f(0.78, 0.24))) - 0.04; } // heal: cross
+        case 1: { // shield: a plate, open in the middle
+            let w = 0.70 * sqrt(max(0.0, 1.0 - pow(max(0.0, -q.y + 0.15) / 1.05, 2.0)));
+            let d = max(max(abs(q.x) - w, q.y - 0.72), -0.88 - q.y);
+            return max(d, -(d + 0.24));
+        }
+        case 2: { // speed: two chevrons
+            let y = q.y + abs(q.x) * 0.9;
+            return max(min(abs(y - 0.72), abs(y - 0.02)) - 0.19, abs(q.x) - 0.72);
+        }
+        case 3: { // overcharge: a bolt
+            let a = q - vec2f(0.10, 0.40);
+            let b = q + vec2f(0.10, 0.40);
+            let top = max(abs(a.x - a.y * 0.42) - 0.26, abs(a.y) - 0.48);
+            let low = max(abs(b.x - b.y * 0.42) - 0.26 * (0.5 + 0.5 * smoothstep(-0.5, 0.4, b.y)), abs(b.y) - 0.48);
+            return min(min(top, low), sdBox(q, vec2f(0.44, 0.10)));
+        }
+        case 4: { return min(abs(r - 0.66) - 0.11, r - 0.26); } // EMP: a wave leaving a core
+        case 5: { // rank up: a star
+            let a = atan2(q.x, q.y);
+            let s = abs(fract(a * 0.7958 + 0.5) - 0.5) * 2.0;
+            return (r - mix(0.88, 0.40, pow(s, 0.8))) * 0.6;
+        }
+        case 6: { // cloak: an eye struck out
+            let lens = max(length(q - vec2f(0.0, 0.60)), length(q + vec2f(0.0, 0.60))) - 1.04;
+            let slash = sdBox(vec2f(q.x + q.y, q.y - q.x) * 0.7071, vec2f(0.09, 0.95));
+            return min(min(max(lens, -(lens + 0.17)), r - 0.20), slash);
+        }
+        case 7: { // force field: a cell wall
+            let h = abs(q);
+            let d = max(h.y, h.x * 0.866 + h.y * 0.5) - 0.76;
+            return min(max(d, -(d + 0.17)), r - 0.24);
+        }
+        case 8: { // fuel: a drop
+            let w = 0.52 * pow(clamp((0.92 - q.y) / 1.2, 0.0, 1.0), 1.3);
+            return min(length(q + vec2f(0.0, 0.28)) - 0.52, max(abs(q.x) - w, abs(q.y - 0.32) - 0.60));
+        }
+        case 9: { // muster: three hulls in a vee
+            var d = 9.0;
+            for (var i = -1; i < 2; i++) {
+                let c = q - vec2f(f32(i) * 0.56, select(-0.36, 0.34, i == 0));
+                d = min(d, max(abs(c.x) - 0.30 * clamp((0.40 - c.y) / 0.72, 0.0, 1.0), abs(c.y) - 0.34));
+            }
+            return d;
+        }
+        case 10: { // drones: two motes round a heart
+            let c = vec2f(cos(t * 3.0), sin(t * 3.0)) * 0.68;
+            return min(r - 0.26, min(length(q - c), length(q + c)) - 0.19);
+        }
+        default: { return (pow(abs(q.x), 0.7) + pow(abs(q.y), 0.7) - 0.8) * 0.5; } // XP: a glint
+    }
+}
+
+// A pickup: an organ glowing in a wet, dark sac. The round, soft-edged sac says
+// "take me"; every hostile thing is ink-edged and hot.
+fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let halo = pow(max(0.0, 1.0 - r), 1.6);
+    let beat = 1.0 + 0.07 * pow(0.5 + 0.5 * sin(t * 4.2), 4.0);
+    let scale = select(0.42, 0.62, kind == 11) * beat;
+    let d = organ(kind, vec2f(p.x, -p.y) / scale, t) * scale;
+    let glow = exp(-max(d, 0.0) * 13.0);
+    let mark = 1.0 - smoothstep(-px, px, d);
+    let hot = mix(tint, vec3f(1.0), 0.72);
+    if kind == 11 { return vec4f(mix(tint, hot, mark), max(mark, glow * halo)); }
+    let wall = 0.68 + 0.022 * sin(a * 3.0 + t * 2.1) + 0.016 * sin(a * 5.0 - t * 1.4);
+    let inside = 1.0 - smoothstep(-px, px, r - wall);
+    let depth = clamp(r / wall, 0.0, 1.0);
+    // Veins run in from the wall and stop short of the organ.
+    let vein = pow(1.0 - abs(2.0 * valueNoise2(vec2f(a * 2.6, r * 3.0 - t * 0.15)) - 1.0), 9.0) * smoothstep(0.55, 0.95, depth);
+    var sac = tint * (0.07 + 0.95 * pow(depth, 7.0) + 0.30 * vein + 0.38 * glow);
+    let n = normalize(vec3f(p / wall, sqrt(max(0.02, 1.0 - depth * depth))));
+    sac += vec3f(0.9) * pow(max(0.0, dot(n, normalize(vec3f(-0.5, -0.62, 0.72)))), 48.0);
+    let rgb = mix(tint, mix(sac, hot, mark), inside);
+    return vec4f(rgb, mix(halo * 0.55, mix(0.86, 1.0, depth), inside));
+}
+
+// A mine: a black urchin that sleeps until armed, then opens its eye and stares.
+fn urchin(p: vec2f, t: f32, awake: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let sway = sin(t * 1.7 + a * 2.0) * 0.10;
+    let spine = pow(0.5 + 0.5 * cos((a + sway * r) * 9.0), 2.6) * (0.8 + 0.2 * sin(a * 4.0 + 1.0));
+    let d = (r - 0.36 - spine * mix(0.30, 0.60, awake)) * 0.6;
+    if d > 0.10 { return vec4f(0.0); }
+    let skin = 1.0 - smoothstep(-px, px, d);
+    let n = normalize(vec3f(p * 2.0, 0.55 + 0.5 * (1.0 - smoothstep(0.0, 0.45, r))));
+    let lit = max(0.0, dot(n, vec3f(-0.50, -0.62, 0.60)));
+    let edge = 1.0 - smoothstep(0.0, 0.10, -d);
+    var rgb = vec3f(0.035, 0.030, 0.045) + vec3f(0.16, 0.13, 0.19) * lit + tint * edge * (0.40 + 0.55 * awake);
+    let gape = 0.05 + 0.19 * awake;
+    let lid = abs(p.y) - gape * (1.0 - p.x * p.x / 0.075);
+    let open = 1.0 - smoothstep(-px, px, lid);
+    let pulse = 0.7 + 0.3 * sin(t * 9.0);
+    var eye = mix(tint * 1.3 * pulse, vec3f(1.0, 0.97, 0.88), 1.0 - smoothstep(0.05, 0.22, r));
+    eye *= smoothstep(0.03, 0.07, abs(p.x));
+    rgb = mix(rgb, eye, open * awake);
+    rgb = mix(rgb, tint * 0.5, open * (1.0 - awake));
+    return vec4f(rgb, max(skin, (1.0 - smoothstep(0.03, 0.10, d)) * 0.7));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -221,7 +332,15 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 11.5 {
+    if in.shape > 13.5 {
+        let mine = urchin(in.local, u.time + fract(in.layer) * 6.28, floor(in.layer), in.color.rgb, px);
+        if mine.a < 0.02 { discard; }
+        return vec4f(mine.rgb, mine.a * in.color.a);
+    } else if in.shape > 12.5 {
+        let sac = relic(i32(floor(in.layer)), in.local, u.time + fract(in.layer) * 6.28, in.color.rgb, px);
+        if sac.a < 0.02 { discard; }
+        return vec4f(sac.rgb, sac.a * in.color.a);
+    } else if in.shape > 11.5 {
         let splash = ichor(in.local, floor(in.layer), fract(in.layer), in.color.rgb, px);
         if splash.a < 0.02 { discard; }
         return vec4f(splash.rgb, splash.a * in.color.a);
