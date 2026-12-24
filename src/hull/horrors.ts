@@ -42,6 +42,8 @@ interface Limb extends Extra {
   swing?: number;
   /** Place in the cycle. Set it to run a wave down a row of limbs. */
   phase?: number;
+  /** Depth against width: under 0.5 it is a fin or a wing blade. */
+  flat?: number;
   /** Mirrored pair moves in step: wings and legs, not tentacles. */
   paired?: boolean;
   /** Colour of the end: a claw, sucker or lure. */
@@ -62,7 +64,7 @@ const limb = (l: Limb): PartDef[] => {
       from: 0,
       to: 1,
     },
-    scale: [1, 1, 1],
+    scale: [1, 1, l.flat ?? 1],
     rot: [0, 0, 0 - heading * RAD],
     pos: [at[0], at[1], at[2]],
     color,
@@ -262,15 +264,24 @@ const MITE: PartDef[] = [
 
 /** Gaunt: a flayed jaw on a spine. Three-round burst from three mandibles. */
 const GAUNT: PartDef[] = [
-  {
-    prim: SLAB(0.35, 0.5, 0.16),
-    scale: [0.5, 0.85, 0.42],
-    pos: [0, 0.2, 0],
-    color: "bone",
-  },
-  orb([0, 0.55, -0.04], [0.32, 0.6, 0.26], "maw"),
+  orb([0, 0.14, 0], [0.62, 0.62, 0.46], "bone"),
+  orb([0, 0.42, 0.03], [0.4, 0.74, 0.36], "bone"),
+  orb([0, 0.68, -0.05], [0.34, 0.5, 0.24], "maw"),
   ...limb({
-    at: [0.2, 0.4, 0.02],
+    at: [0.2, 0.08, 0.06],
+    heading: 128,
+    curl: -30,
+    joints: 4,
+    length: 0.7,
+    width: 0.2,
+    color: "bone",
+    tip: "fang",
+    swing: 0.06,
+    paired: true,
+    mirror: true,
+  }),
+  ...limb({
+    at: [0.13, 0.36, 0.0],
     heading: 22,
     curl: -12,
     joints: 4,
@@ -292,11 +303,11 @@ const GAUNT: PartDef[] = [
   },
   ...[0, 1, 2].flatMap((i) =>
     limb({
-      at: [0.1, -0.12 - i * 0.26, 0.04],
+      at: [0.02, -0.12 - i * 0.26, 0.04],
       heading: 95 + i * 12,
       curl: 22,
       joints: 3,
-      length: 0.58 - i * 0.1,
+      length: 0.66 - i * 0.1,
       width: 0.12,
       color: "bone",
       tip: "fang",
@@ -307,16 +318,22 @@ const GAUNT: PartDef[] = [
 
 /** Fanshell: a scalloped shield with five breathing siphons, one per bolt. */
 const FANSHELL: PartDef[] = [
-  ...radial(9, 0, (_, i) => [
-    spoke(
-      SLAB(1.5, 0.4, 0.08),
-      [0.24, 0.92, 0.16],
-      100 + i * 20,
-      0.05,
-      i % 2 ? "carapace" : "bone",
-      { cy: 0.1, pitch: 8, beat: 0.09, phase: 0 - i * 0.5 },
-    ),
-  ]),
+  // Two overlapping rows of petals; the beat runs round the fan.
+  ...radial(9, 0, (_, i) =>
+    limb({
+      at: [0, 0.12, i % 2 ? -0.06 : 0],
+      heading: 100 + i * 20,
+      curl: (i - 4) * 2.2,
+      joints: 4,
+      length: i % 2 ? 1.16 : 1.0,
+      width: i % 2 ? 0.4 : 0.52,
+      flat: 0.36,
+      color: i % 2 ? "carapace" : "bone",
+      tip: i % 2 ? "ichor" : "flesh",
+      swing: 0.12,
+      phase: 0 - i * 0.5,
+    }),
+  ),
   orb([0, 0.12, 0.08], [0.85, 0.6, 0.5], "flesh"),
   ...[-64, -32, 0, 32, 64].flatMap((h, i) =>
     limb({
@@ -345,44 +362,47 @@ const FANSHELL: PartDef[] = [
   }),
 ];
 
-const WING = (i: number): RigDef => ({
+const LEADING_WING: RigDef = {
   kind: "limb",
-  pivot: [0.08, 0.2 - i * 0.12],
-  length: 1.2,
-  phase: 0 - i * 0.8,
+  pivot: [0.06, 0.4],
+  length: 1.5,
+  phase: 0,
   swing: 0.26,
-  grip: -0.5,
-});
+  grip: -1.02, // these three match what `limb` gives the wing itself
+  lag: 2.6,
+};
 
 /** Mantle: a ray that sweeps the corridor under two torn wings. */
 const MANTLE: PartDef[] = [
-  {
-    prim: SLAB(0.4, 0.4, 0.2),
-    scale: [0.52, 1.1, 0.34],
-    pos: [0, 0.2, 0.02],
-    color: "flesh",
-  },
-  ...[0, 1, 2, 3].map(
-    (i): PartDef => ({
-      prim: SLAB(0.1, 0.4, 0.06),
-      scale: [0.36, 1.32 - i * 0.2, 0.11],
-      rot: [0, 0, -(74 + i * 17) * RAD],
-      pos: [0.62 - i * 0.05, 0.3 - i * 0.2, 0.02 - i * 0.015],
+  orb([0, 0.16, 0.02], [0.56, 1.16, 0.4], "flesh"),
+  orb([0, 0.5, 0.05], [0.5, 0.5, 0.36], "carapace"),
+  ...[0, 1, 2, 3].flatMap((i) =>
+    limb({
+      at: [0.06, 0.4 - i * 0.16, 0.02 - i * 0.03],
+      heading: 62 + i * 17,
+      curl: 20 - i * 2,
+      joints: 4,
+      length: 1.5 - i * 0.2,
+      width: 0.52 - i * 0.05,
+      flat: 0.3,
       color: i % 2 ? "carapace" : "flesh",
+      tip: i % 2 ? "sinew" : "fang",
+      swing: 0.26,
+      phase: 0 - i * 0.8,
+      paired: true,
       mirror: true,
-      rig: WING(i),
     }),
   ),
   // Lures riding the leading wing.
   ...[0, 1, 2].map(
     (i): PartDef => ({
       ...orb(
-        [0.36 + i * 0.22, 0.26 + i * 0.03, 0.1],
+        [0.36 + i * 0.2, 0.58 + i * 0.02 - i * i * 0.03, 0.12],
         [0.1, 0.1, 0.08],
         "ichor",
       ),
       mirror: true,
-      rig: WING(0),
+      rig: LEADING_WING,
     }),
   ),
   ...limb({

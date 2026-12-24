@@ -106,664 +106,205 @@ const SLAB = (tx: number, tz: number, bevel?: number): PrimDef =>
 const HEX = (taper: number): PrimDef => ({ kind: "hex", taper });
 const ORB: PrimDef = { kind: "orb" };
 
-// Hull design language (see .agents/skills/hull-design): masses overlap
-// deeply along the spine so silhouettes stay continuous — nothing floats.
-// Wings root INSIDE the fuselage and sweep back; engines embed in the tail
-// mass with only the acid lip protruding. Big → medium → small rhythm:
-// one dominant mass, secondary pods/wings, then greebles.
+type Extra = Pick<PartDef, "mirror" | "minLevel" | "maxLevel" | "seg" | "tip">;
+const PAIR: Extra = { mirror: true };
 
-/** scout — "Lamprey": Naboo N-1 style — sleek crescent wings, twin needle nacelles, long central tail spire. */
+const part = (
+  prim: PrimDef,
+  pos: V3,
+  scale: V3,
+  color: PaletteKey,
+  { rot, ...extra }: Extra & { rot?: V3 } = {},
+): PartDef => ({
+  prim,
+  scale,
+  ...(rot ? { rot: [deg(rot[0]), deg(rot[1]), deg(rot[2])] } : {}),
+  pos,
+  color,
+  ...extra,
+});
+
+/** A horn growing from `pos` along `heading`, degrees clockwise from the nose,
+ * turning by `curl` on the way. `flat` squashes it into a wing blade. */
+const horn = (
+  pos: V3,
+  heading: number,
+  [length, width, curl]: V3,
+  color: PaletteKey,
+  {
+    flat = 1,
+    lift = 0,
+    ...extra
+  }: Extra & { flat?: number; lift?: number } = {},
+): PartDef =>
+  part(
+    { kind: "tube", length, width, curl: deg(curl), lift, from: 0, to: 1 },
+    pos,
+    [1, 1, flat],
+    color,
+    { rot: [0, 0, 0 - heading], ...extra },
+  );
+
+const L3: Extra = { mirror: true, minLevel: 3 };
+const L5: Extra = { mirror: true, minLevel: 5 };
+
+/** The one eye, with a slit pupil so it stares instead of glowing like a lamp. */
+const eye = ([x, y, z]: V3, [w, h, d]: V3): PartDef[] => [
+  part(ORB, [x, y, z], [w, h, d], "eye"),
+  part(ORB, [x, y, z + d * 0.42], [w * 0.26, h * 0.78, d * 0.4], "maw"),
+];
+
+// Hull design language (see .agents/skills/hull-design): one curved line per
+// class carries the read at ten pixels, and every mass is rooted in the spine
+// so nothing floats. Domes and blades, not boards: a flat slab vanishes in a
+// bank and looks bolted on.
+
+/** scout "Lamprey": an eel. Sucker mouth, crescent fins, a long bare tail. */
 const SCOUT: PartDef[] = [
-  // Sleek teardrop forward fuselage
-  {
-    prim: SLAB(0.28, 0.45, 0.14),
-    scale: [0.34, 0.92, 0.24],
-    pos: [0, 0.42, 0],
-    color: "bone",
-  },
-  // Rounded nose cap
-  {
-    prim: SLAB(0.18, 0.3, 0.12),
-    scale: [0.24, 0.34, 0.18],
-    pos: [0, 0.94, -0.01],
-    color: "carapace",
-  },
-  // Long signature N-1 needle tail spire
-  {
-    prim: SLAB(0.06, 0.12, 0.06),
-    scale: [0.16, 1.15, 0.14],
-    rot: [deg(180), 0, 0],
-    pos: [0, -0.58, 0],
-    color: "carapace",
-    seg: 4,
-  },
-  // Centred cockpit eye orb + sleek canopy fairing
-  {
-    prim: ORB,
-    scale: [0.17, 0.22, 0.16],
-    pos: [0, 0.42, 0.12],
-    color: "eye",
-  },
-  {
-    prim: SLAB(0.35, 0.4, 0.08),
-    scale: [0.22, 0.26, 0.1],
-    rot: [deg(-10), 0, 0],
-    pos: [0, 0.2, 0.12],
-    color: "sinew",
-  },
-  // Swept crescent inner wing roots
-  {
-    prim: SLAB(0.26, 0.42, 0.08),
-    scale: [1.08, 0.3, 0.09],
-    rot: [0, deg(8), deg(14)],
-    pos: [0.34, 0.24, 0],
-    color: "bone",
-    mirror: true,
-  },
-  // Outer curved wingtips sweeping slightly back from the nacelles
-  {
-    prim: SLAB(0.12, 0.38, 0.06),
-    scale: [0.56, 0.22, 0.08],
-    rot: [0, deg(10), deg(-26)],
-    pos: [0.76, 0.18, 0],
-    color: "carapace",
-    mirror: true,
-  },
-  // Twin N-1 forward-mounted wing nacelles
-  {
-    prim: HEX(0.68),
-    scale: [0.2, 0.78, 0.2],
-    pos: [0.54, 0.18, 0],
-    color: "carapace",
-    mirror: true,
-  },
-  // Long needle-tapered tail spikes trailing behind each nacelle
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.1, 0.64, 0.1],
-    rot: [deg(180), 0, 0],
-    pos: [0.54, -0.46, 0],
-    color: "fang",
-    mirror: true,
-  },
-  // Twin glowing acid exhaust rings at the nacelle exits
-  {
-    prim: HEX(0.88),
-    scale: [0.12, 0.14, 0.12],
-    pos: [0.54, -0.22, 0],
-    color: "acid",
-    mirror: true,
-  },
-  // --- L3+ Veteran evolution: recon mandibles, dorsal fin, wingtip winglets ---
-  {
-    prim: SLAB(0.06, 0.12),
-    scale: [0.08, 0.54, 0.08],
-    rot: [0, 0, deg(-8)],
-    pos: [0.14, 0.96, 0.02],
-    color: "fang",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.18, 0.32, 0.06),
-    scale: [0.08, 0.58, 0.22],
-    rot: [deg(-10), 0, 0],
-    pos: [0, -0.14, 0.14],
-    color: "carapace",
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.1, 0.25, 0.06),
-    scale: [0.14, 0.52, 0.1],
-    rot: [deg(180), deg(12), deg(18)],
-    pos: [0.98, 0.02, 0.04],
-    color: "bone",
-    mirror: true,
-    minLevel: 3,
-  },
-  // --- L5 Ace evolution: forked crescent blades, acid sensor pods, aux thruster ---
-  {
-    prim: SLAB(0.06, 0.18, 0.05),
-    scale: [0.48, 0.18, 0.07],
-    rot: [0, deg(-14), deg(-34)],
-    pos: [1.14, -0.02, 0.04],
-    color: "fang",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.65),
-    scale: [0.09, 0.2, 0.09],
-    pos: [0.34, 0.36, 0.07],
-    color: "acid",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.76),
-    scale: [0.14, 0.34, 0.14],
-    pos: [0, -0.74, 0.11],
-    color: "sinew",
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.09, 0.12, 0.09],
-    pos: [0, -0.92, 0.11],
-    color: "acid",
-    minLevel: 5,
-  },
+  part(ORB, [0, 0.46, 0], [0.46, 1.04, 0.38], "bone"),
+  horn([0, 0.2, -0.02], 180, [1.42, 0.46, 0], "carapace", { tip: "fang" }),
+  part(SLAB(0.3, 0.4, 0.1), [0, -0.12, 0.13], [0.17, 0.9, 0.12], "bone", {
+    rot: [180, 0, 0],
+    seg: 6,
+  }),
+  // The mouth: a dark ring that the teeth close over.
+  part(ORB, [0, 0.93, 0.03], [0.27, 0.2, 0.26], "maw"),
+  horn([0.13, 0.84, 0.03], 14, [0.34, 0.13, -62], "fang", PAIR),
+  ...eye([0, 0.5, 0.14], [0.23, 0.29, 0.18]),
+  horn([0.08, 0.42, 0], 88, [0.98, 0.52, 78], "bone", {
+    ...PAIR,
+    flat: 0.32,
+    tip: "carapace",
+  }),
+  horn([0.08, 0.02, -0.03], 122, [0.62, 0.32, 44], "carapace", {
+    ...PAIR,
+    flat: 0.34,
+  }),
+  // Gill engines, half sunk in the fins.
+  part(ORB, [0.31, 0.2, 0.05], [0.18, 0.66, 0.2], "sinew", PAIR),
+  part(HEX(0.8), [0.31, -0.13, 0.05], [0.13, 0.13, 0.13], "acid", PAIR),
+  // Veteran: barbels that taste ahead, and a leading spur.
+  horn([0.15, 0.72, 0.02], 34, [0.52, 0.09, -40], "sinew", {
+    ...L3,
+    tip: "fang",
+  }),
+  horn([0.4, 0.4, 0.02], 58, [0.5, 0.2, 80], "fang", { ...L3, flat: 0.45 }),
+  // Ace: tail flukes round a third engine.
+  horn([0.03, -0.72, 0], 128, [0.5, 0.24, 50], "bone", { ...L5, flat: 0.36 }),
+  part(ORB, [0, -0.72, 0.1], [0.17, 0.4, 0.17], "sinew", { minLevel: 5 }),
+  part(HEX(0.8), [0, -0.94, 0.1], [0.11, 0.12, 0.11], "acid", { minLevel: 5 }),
 ];
 
-/** fighter — "Ossuary": aggressive X-wing S-foil gunboat, quad wingtip cannons. */
+/** fighter "Ossuary": a winged ribcage behind a beaked skull. */
 const FIGHTER: PartDef[] = [
-  // Slim tapered fuselage
-  {
-    prim: SLAB(0.28, 0.48, 0.12),
-    scale: [0.38, 1.56, 0.28],
-    pos: [0, 0.08, 0],
-    color: "carapace",
-  },
-  // Long sharp nose cone
-  {
-    prim: SLAB(0.12, 0.26, 0.08),
-    scale: [0.26, 0.72, 0.2],
-    pos: [0, 0.88, 0],
-    color: "bone",
-  },
-  // Rear engine block
-  {
-    prim: SLAB(0.66, 0.72, 0.12),
-    scale: [0.5, 0.62, 0.3],
-    pos: [0, -0.62, 0],
-    color: "carapace",
-  },
-  // Upper X-wing S-foils (Ry(-20°) tilts the +X tip upward in +Z)
-  {
-    prim: SLAB(0.18, 0.45, 0.08),
-    scale: [1.38, 0.34, 0.09],
-    rot: [0, deg(-20), deg(-10)],
-    pos: [0.48, -0.22, 0.08],
-    color: "bone",
-    mirror: true,
-  },
-  // Lower X-wing S-foils (Ry(+20°) tilts the +X tip downward in -Z)
-  {
-    prim: SLAB(0.18, 0.45, 0.08),
-    scale: [1.38, 0.34, 0.09],
-    rot: [0, deg(20), deg(-10)],
-    pos: [0.48, -0.22, -0.08],
-    color: "carapace",
-    mirror: true,
-  },
-  // Armoured X-wing intake fairings at the roots
-  {
-    prim: HEX(0.78),
-    scale: [0.16, 0.44, 0.16],
-    pos: [0.28, -0.34, 0.1],
-    color: "sinew",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.78),
-    scale: [0.16, 0.44, 0.16],
-    pos: [0.28, -0.34, -0.1],
-    color: "sinew",
-    mirror: true,
-  },
-  // Quad wingtip laser-fang cannons seated directly on the 4 S-foil tips
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.06, 0.74, 0.06],
-    pos: [1.08, -0.06, 0.3],
-    color: "fang",
-    mirror: true,
-  },
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.06, 0.74, 0.06],
-    pos: [1.08, -0.06, -0.3],
-    color: "fang",
-    mirror: true,
-  },
-  // Angled ossuary ribs crowning the dorsal spine
-  {
-    prim: SLAB(0.6, 0.45, 0.08),
-    scale: [0.32, 0.14, 0.13],
-    rot: [deg(10), 0, 0],
-    pos: [0, 0.28, 0.16],
-    color: "bone",
-  },
-  {
-    prim: SLAB(0.66, 0.45, 0.08),
-    scale: [0.4, 0.14, 0.13],
-    rot: [deg(8), 0, 0],
-    pos: [0, 0.0, 0.18],
-    color: "bone",
-  },
-  {
-    prim: SLAB(0.66, 0.45, 0.08),
-    scale: [0.4, 0.13, 0.12],
-    rot: [deg(6), 0, 0],
-    pos: [0, -0.28, 0.18],
-    color: "bone",
-  },
-  // Centred cyclopean eye under an angry brow crest
-  {
-    prim: ORB,
-    scale: [0.17, 0.17, 0.17],
-    pos: [0, 0.56, 0.14],
-    color: "eye",
-  },
-  {
-    prim: SLAB(0.4, 0.4, 0.08),
-    scale: [0.26, 0.16, 0.11],
-    rot: [deg(-16), 0, 0],
-    pos: [0, 0.68, 0.14],
-    color: "carapace",
-  },
-  // Rear thruster housings + acid nozzles
-  {
-    prim: HEX(0.75),
-    scale: [0.16, 0.46, 0.16],
-    pos: [0.2, -0.95, 0],
-    color: "sinew",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.1, 0.13, 0.1],
-    pos: [0.2, -1.18, 0],
-    color: "acid",
-    mirror: true,
-  },
-  // --- L3+ Veteran evolution: arc conduits, chin fangs, armoured spine crest ---
-  {
-    prim: HEX(0.7),
-    scale: [0.11, 0.28, 0.11],
-    pos: [0.34, 0.06, 0.11],
-    color: "acid",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.06, 0.06),
-    scale: [0.07, 0.52, 0.07],
-    pos: [0.16, 0.72, -0.05],
-    color: "fang",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.28, 0.35, 0.06),
-    scale: [0.14, 0.78, 0.14],
-    rot: [deg(6), 0, 0],
-    pos: [0, -0.02, 0.23],
-    color: "carapace",
-    minLevel: 3,
-  },
-  // --- L5 Ace evolution: 3rd central cannon, S-foil winglets, twin aux nozzles ---
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.08, 0.56, 0.08],
-    pos: [0, 1.04, 0.08],
-    color: "fang",
-    minLevel: 5,
-  },
-  {
-    prim: SLAB(0.14, 0.32, 0.06),
-    scale: [0.12, 0.54, 0.22],
-    rot: [deg(-12), deg(-16), deg(-8)],
-    pos: [1.14, -0.34, 0.3],
-    color: "bone",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.75),
-    scale: [0.13, 0.38, 0.13],
-    pos: [0.42, -0.82, 0],
-    color: "sinew",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.08, 0.11, 0.08],
-    pos: [0.42, -1.02, 0],
-    color: "acid",
-    mirror: true,
-    minLevel: 5,
-  },
+  part(ORB, [0, -0.1, 0], [0.4, 1.5, 0.36], "carapace"),
+  part(ORB, [0, 0.62, 0.04], [0.42, 0.66, 0.4], "bone"),
+  horn([0, 0.72, 0.03], 0, [0.6, 0.36, 0], "bone", { tip: "fang" }),
+  horn([0.15, 0.66, -0.02], 24, [0.56, 0.16, -52], "fang", PAIR),
+  ...eye([0, 0.64, 0.17], [0.22, 0.27, 0.17]),
+  // Finger bones of the wing, longest first, each tucked under the last.
+  horn([0.08, 0.3, 0.04], 60, [1.42, 0.4, 74], "bone", {
+    ...PAIR,
+    flat: 0.34,
+    tip: "fang",
+  }),
+  horn([0.08, 0.1, 0], 80, [1.16, 0.42, 66], "carapace", {
+    ...PAIR,
+    flat: 0.32,
+  }),
+  horn([0.08, -0.12, -0.04], 104, [0.86, 0.36, 52], "bone", {
+    ...PAIR,
+    flat: 0.34,
+  }),
+  // Ribs over the spine.
+  ...[0.26, 0.06, -0.14, -0.34].map((y, i) =>
+    horn([0.02, y, 0.18], 74, [0.34 - i * 0.03, 0.1, 80], "fang", {
+      ...PAIR,
+      lift: -0.12,
+    }),
+  ),
+  part(ORB, [0.17, -0.74, 0], [0.22, 0.66, 0.24], "sinew", PAIR),
+  part(HEX(0.8), [0.17, -1.06, 0], [0.15, 0.14, 0.15], "acid", PAIR),
+  // Veteran: horns on the skull and spurs at the wing roots.
+  horn([0.14, 0.52, 0.12], 142, [0.5, 0.15, -34], "fang", { ...L3, lift: 0.1 }),
+  horn([0.66, 0.5, 0.03], 20, [0.4, 0.14, 40], "fang", L3),
+  // Ace: a second engine pair under a tail fan.
+  horn([0.1, -0.5, 0.02], 142, [0.72, 0.28, 30], "bone", { ...L5, flat: 0.36 }),
+  part(ORB, [0.4, -0.5, 0.02], [0.18, 0.5, 0.2], "sinew", L5),
+  part(HEX(0.8), [0.4, -0.76, 0.02], [0.12, 0.13, 0.12], "acid", L5),
 ];
 
-/** heavy — "Leviathan": armoured twin-tank fuel barge — giant flanking silos, central core, twin-pod tail boom. */
+/** heavy "Leviathan": overlapping domes, tusks, and a gun slung on each flank. */
 const HEAVY: PartDef[] = [
-  // Compact armoured central command hull nestled between the two giant fuel tanks
-  {
-    prim: SLAB(0.82, 0.78, 0.14),
-    scale: [0.48, 0.94, 0.3],
-    pos: [0, 0.24, 0],
-    color: "carapace",
-  },
-  // Dorsal armoured command deck plate
-  {
-    prim: SLAB(0.76, 0.65, 0.1),
-    scale: [0.36, 0.78, 0.14],
-    pos: [0, 0.28, 0.18],
-    color: "bone",
-    seg: 3,
-  },
-  // Recessed dark forward brow intake
-  {
-    prim: SLAB(0.7, 0.5, 0.06),
-    scale: [0.28, 0.16, 0.14],
-    pos: [0, 0.74, -0.02],
-    color: "maw",
-  },
-  // Centred bridge eye orb on the command deck
-  {
-    prim: ORB,
-    scale: [0.2, 0.2, 0.2],
-    pos: [0, 0.44, 0.24],
-    color: "eye",
-  },
-  // Heavy structural saddle clamping the two giant tanks to the core
-  {
-    prim: SLAB(0.85, 0.7, 0.08),
-    scale: [1.18, 0.22, 0.18],
-    pos: [0, 0.34, -0.02],
-    color: "sinew",
-  },
-  // TWO MASSIVE FLANKING FUEL TANKS (front & rear tapered drum halves + central collar)
-  {
-    prim: HEX(0.72),
-    scale: [0.56, 0.66, 0.52],
-    pos: [0.62, 0.58, 0],
-    color: "bone",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.72),
-    scale: [0.56, 0.66, 0.52],
-    rot: [deg(180), 0, 0],
-    pos: [0.62, -0.04, 0],
-    color: "bone",
-    mirror: true,
-  },
-  // Dark clamping collar ring wrapping each fuel tank's waist
-  {
-    prim: HEX(1),
-    scale: [0.6, 0.11, 0.56],
-    pos: [0.62, 0.27, 0],
-    color: "sinew",
-    mirror: true,
-  },
-  // Recessed dark rear bulkhead cap on each tank
-  {
-    prim: HEX(0.85),
-    scale: [0.32, 0.08, 0.3],
-    pos: [0.62, -0.37, 0],
-    color: "maw",
-    mirror: true,
-  },
-  // Long central aft tail boom (forming the Y-silhouette behind the twin tanks)
-  {
-    prim: SLAB(0.75, 0.72, 0.1),
-    scale: [0.3, 0.96, 0.24],
-    pos: [0, -0.56, -0.02],
-    color: "sinew",
-    seg: 3,
-  },
-  // Twin dorsal fuel/mine canisters mounted atop the tail boom
-  {
-    prim: HEX(0.62),
-    scale: [0.16, 0.68, 0.16],
-    pos: [0.14, -0.58, 0.14],
-    color: "carapace",
-    mirror: true,
-  },
-  // Twin glowing acid auxiliary nozzles at the canister tails
-  {
-    prim: HEX(0.9),
-    scale: [0.1, 0.12, 0.1],
-    pos: [0.14, -0.94, 0.14],
-    color: "acid",
-    mirror: true,
-  },
-  // Single massive central thruster bell at the tail boom tip
-  {
-    prim: HEX(0.78),
-    scale: [0.24, 0.28, 0.24],
-    pos: [0, -1.04, -0.02],
-    color: "carapace",
-  },
-  {
-    prim: HEX(0.92),
-    scale: [0.18, 0.16, 0.18],
-    pos: [0, -1.2, -0.02],
-    color: "acid",
-  },
-  // --- L3+ Veteran evolution: ram brow, outer mine sacs, silo pauldrons ---
-  {
-    prim: SLAB(0.62, 0.48, 0.1),
-    scale: [0.82, 0.26, 0.22],
-    rot: [deg(8), 0, 0],
-    pos: [0, 0.86, 0.02],
-    color: "bone",
-    minLevel: 3,
-  },
-  {
-    prim: HEX(0.72),
-    scale: [0.2, 0.36, 0.2],
-    pos: [0.96, 0.24, 0.04],
-    color: "acid",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.55, 0.5, 0.1),
-    scale: [0.32, 0.76, 0.16],
-    rot: [0, deg(18), 0],
-    pos: [0.76, 0.28, 0.26],
-    color: "carapace",
-    mirror: true,
-    minLevel: 3,
-  },
-  // --- L5 Ace evolution: siege tusks, citadel crown, twin outer silo boosters ---
-  {
-    prim: SLAB(0.08, 0.12, 0.06),
-    scale: [0.18, 0.66, 0.18],
-    rot: [0, 0, deg(10)],
-    pos: [0.46, 0.96, 0.02],
-    color: "fang",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: SLAB(0.42, 0.38, 0.08),
-    scale: [0.22, 0.62, 0.22],
-    rot: [deg(-8), 0, 0],
-    pos: [0, -0.04, 0.28],
-    color: "bone",
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.76),
-    scale: [0.2, 0.34, 0.2],
-    pos: [0.62, -0.52, 0],
-    color: "sinew",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.14, 0.14, 0.14],
-    pos: [0.62, -0.7, 0],
-    color: "acid",
-    mirror: true,
-    minLevel: 5,
-  },
+  part(ORB, [0, -0.7, -0.04], [0.62, 0.8, 0.42], "carapace"),
+  part(ORB, [0, -0.34, 0], [0.94, 0.8, 0.5], "bone"),
+  part(ORB, [0, 0.06, 0.04], [1.16, 0.84, 0.54], "carapace"),
+  part(ORB, [0, 0.46, 0.06], [1.06, 0.8, 0.54], "bone"),
+  // The jaw hangs open under the brow.
+  part(ORB, [0, 0.8, -0.02], [0.68, 0.38, 0.34], "maw"),
+  horn([0.38, 0.56, 0], 14, [0.86, 0.32, -74], "fang", PAIR),
+  horn([0.16, 0.76, 0.1], 10, [0.28, 0.13, -40], "fang", PAIR),
+  ...eye([0, 0.5, 0.26], [0.3, 0.35, 0.2]),
+  // Flank guns on stub wings, their barrels level with the brow.
+  horn([0.2, 0.16, -0.02], 92, [0.95, 0.62, 30], "sinew", {
+    ...PAIR,
+    flat: 0.4,
+  }),
+  part(ORB, [0.72, 0.02, 0], [0.38, 1.1, 0.42], "carapace", PAIR),
+  part(ORB, [0.72, -0.04, 0.12], [0.26, 0.76, 0.26], "bone", PAIR),
+  part(HEX(0.8), [0.72, 0.6, 0], [0.19, 0.42, 0.19], "sinew", PAIR),
+  horn([0.3, -0.44, -0.02], 128, [0.72, 0.4, 44], "bone", {
+    ...PAIR,
+    flat: 0.42,
+  }),
+  part(HEX(0.8), [0, -1.1, -0.02], [0.27, 0.2, 0.24], "acid"),
+  part(HEX(0.8), [0.24, -0.96, 0], [0.16, 0.2, 0.16], "acid", PAIR),
+  // Veteran: a row of back spines.
+  ...[0.3, 0, -0.3].map((y) =>
+    horn([0.2, y, 0.2], 150, [0.36, 0.16, -20], "fang", { ...L3, lift: 0.16 }),
+  ),
+  // Ace: shoulder horns, and the guns gain engines of their own.
+  horn([0.78, 0.26, 0.04], 38, [0.6, 0.24, -50], "fang", L5),
+  part(HEX(0.8), [0.72, -0.56, 0], [0.18, 0.18, 0.18], "acid", L5),
 ];
 
-/** interceptor — "Stinger": H-wing twin-boom hunter, razor nose, missile pods. */
+/** interceptor "Stinger": a mantis. Lance first, scythes reaching past it. */
 const INTERCEPTOR: PartDef[] = [
-  // Compact central core fuselage
-  {
-    prim: SLAB(0.32, 0.52, 0.12),
-    scale: [0.3, 0.96, 0.26],
-    pos: [0, -0.06, 0],
-    color: "carapace",
-  },
-  // Razor proboscis stinger nose
-  {
-    prim: SLAB(0.04, 0.04),
-    scale: [0.12, 0.58, 0.1],
-    pos: [0, 0.68, 0],
-    color: "fang",
-  },
-  // Horizontal H-wing cross-spar linking the fuselage to the twin outer booms
-  {
-    prim: SLAB(0.75, 0.55, 0.08),
-    scale: [1.38, 0.22, 0.11],
-    pos: [0, -0.14, 0],
-    color: "bone",
-  },
-  {
-    prim: SLAB(0.6, 0.5, 0.06),
-    scale: [1.1, 0.14, 0.16],
-    pos: [0, -0.14, 0],
-    color: "sinew",
-  },
-  // Twin H-wing outer booms (forward half — tapered to sharp predator blades)
-  {
-    prim: SLAB(0.12, 0.28, 0.08),
-    scale: [0.2, 1.12, 0.34],
-    rot: [0, deg(8), 0],
-    pos: [0.7, 0.34, 0],
-    color: "bone",
-    mirror: true,
-  },
-  // Twin H-wing outer booms (aft half — swept back into vertical stabilizer fins)
-  {
-    prim: SLAB(0.18, 0.32, 0.08),
-    scale: [0.2, 0.92, 0.34],
-    rot: [deg(180), deg(8), 0],
-    pos: [0.7, -0.58, 0],
-    color: "carapace",
-    mirror: true,
-  },
-  // Forward fang tips extending the H-wing booms
-  {
-    prim: SLAB(0.04, 0.04),
-    scale: [0.07, 0.44, 0.07],
-    pos: [0.7, 0.96, 0],
-    color: "fang",
-    mirror: true,
-  },
-  // Dorsal ridge on the central core
-  {
-    prim: SLAB(0.16, 0.35, 0.06),
-    scale: [0.08, 0.62, 0.24],
-    pos: [0, -0.42, 0.16],
-    color: "carapace",
-  },
-  // Symmetric glowing acid missile pods slung on the H-spar
-  {
-    prim: HEX(0.68),
-    scale: [0.11, 0.24, 0.11],
-    pos: [0.38, -0.14, 0.1],
-    color: "acid",
-    mirror: true,
-  },
-  // Centred cyclopean eye under a sharp visor crest
-  {
-    prim: ORB,
-    scale: [0.18, 0.18, 0.18],
-    pos: [0, 0.24, 0.14],
-    color: "eye",
-  },
-  {
-    prim: SLAB(0.38, 0.38, 0.06),
-    scale: [0.22, 0.16, 0.1],
-    rot: [deg(-14), 0, 0],
-    pos: [0, 0.36, 0.14],
-    color: "carapace",
-  },
-  // Rear twin engine stalks + acid nozzles
-  {
-    prim: HEX(0.72),
-    scale: [0.12, 0.48, 0.12],
-    pos: [0.13, -0.94, -0.02],
-    color: "sinew",
-    mirror: true,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.08, 0.11, 0.08],
-    pos: [0.13, -1.2, -0.02],
-    color: "acid",
-    mirror: true,
-  },
-  // --- L3+ Veteran evolution: quad missile pods, boom fins, cheek fangs ---
-  {
-    prim: HEX(0.68),
-    scale: [0.12, 0.3, 0.12],
-    pos: [0.46, -0.02, -0.1],
-    color: "acid",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.14, 0.28, 0.06),
-    scale: [0.09, 0.64, 0.26],
-    rot: [deg(-14), deg(12), 0],
-    pos: [0.76, -0.34, 0.2],
-    color: "carapace",
-    mirror: true,
-    minLevel: 3,
-  },
-  {
-    prim: SLAB(0.05, 0.05),
-    scale: [0.07, 0.44, 0.07],
-    rot: [0, 0, deg(-6)],
-    pos: [0.14, 0.58, 0.02],
-    color: "fang",
-    mirror: true,
-    minLevel: 3,
-  },
-  // --- L5 Ace evolution: outer scythe blades, boom injectors, central booster ---
-  {
-    prim: SLAB(0.1, 0.22, 0.06),
-    scale: [0.34, 0.86, 0.1],
-    rot: [0, deg(-16), deg(-14)],
-    pos: [0.92, 0.14, 0.02],
-    color: "bone",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.7),
-    scale: [0.09, 0.18, 0.09],
-    pos: [0.7, 0.72, 0.12],
-    color: "acid",
-    mirror: true,
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.74),
-    scale: [0.14, 0.36, 0.14],
-    pos: [0, -0.82, 0.14],
-    color: "sinew",
-    minLevel: 5,
-  },
-  {
-    prim: HEX(0.9),
-    scale: [0.1, 0.12, 0.1],
-    pos: [0, -1.02, 0.14],
-    color: "acid",
-    minLevel: 5,
-  },
+  part(ORB, [0, 0.22, 0], [0.36, 0.72, 0.34], "carapace"),
+  horn([0, 0.3, 0.02], 0, [1.02, 0.34, 0], "bone", { tip: "fang" }),
+  ...eye([0, 0.36, 0.14], [0.2, 0.28, 0.17]),
+  // Wasp waist, then a banded abdomen.
+  part(ORB, [0, -0.18, 0], [0.18, 0.4, 0.2], "sinew"),
+  part(ORB, [0, -0.86, -0.02], [0.24, 0.62, 0.24], "carapace"),
+  part(ORB, [0, -0.64, 0], [0.33, 0.5, 0.3], "bone"),
+  part(ORB, [0, -0.42, 0.02], [0.4, 0.42, 0.35], "carapace"),
+  // The scythes: out from the shoulder, then hooked forward.
+  horn([0.1, 0.12, 0], 118, [1.62, 0.36, -150], "bone", {
+    ...PAIR,
+    flat: 0.42,
+    tip: "fang",
+  }),
+  horn([0.08, 0.28, 0.02], 96, [0.6, 0.24, -70], "carapace", {
+    ...PAIR,
+    flat: 0.5,
+  }),
+  horn([0.1, -0.46, 0], 136, [0.6, 0.24, 36], "bone", {
+    ...PAIR,
+    flat: 0.42,
+  }),
+  part(ORB, [0.15, -0.74, 0], [0.15, 0.44, 0.17], "sinew", PAIR),
+  part(HEX(0.8), [0.15, -0.98, 0], [0.12, 0.13, 0.12], "acid", PAIR),
+  // Veteran: barbs along the scythes.
+  horn([0.42, -0.02, 0], 152, [0.42, 0.2, 40], "fang", L3),
+  horn([0.76, -0.02, 0], 122, [0.38, 0.17, 40], "fang", L3),
+  // Ace: a sting over the third engine, and a second pair of blades.
+  horn([0.12, 0.0, -0.04], 132, [1.0, 0.26, -84], "carapace", {
+    ...L5,
+    flat: 0.42,
+    tip: "fang",
+  }),
+  part(ORB, [0, -0.86, 0.13], [0.15, 0.5, 0.18], "sinew", { minLevel: 5 }),
+  part(HEX(0.8), [0, -1.13, 0.13], [0.13, 0.14, 0.13], "acid", { minLevel: 5 }),
 ];
 
 export const RECIPES = {
@@ -787,27 +328,27 @@ export interface EngineAnchor {
 // pairs listed explicitly so the plume pass needs no mirror logic).
 export const ENGINES: Record<keyof typeof RECIPES, readonly EngineAnchor[]> = {
   scout: [
-    { pos: [0.54, -0.28, 0], w: 0.13 },
-    { pos: [-0.54, -0.28, 0], w: 0.13 },
-    { pos: [0, -0.98, 0.11], w: 0.11, minLevel: 5 },
+    { pos: [0.31, -0.18, 0.05], w: 0.13 },
+    { pos: [-0.31, -0.18, 0.05], w: 0.13 },
+    { pos: [0, -0.98, 0.1], w: 0.11, minLevel: 5 },
   ],
   fighter: [
-    { pos: [0.2, -1.24, 0], w: 0.14 },
-    { pos: [-0.2, -1.24, 0], w: 0.14 },
-    { pos: [0.42, -1.08, 0], w: 0.11, minLevel: 5 },
-    { pos: [-0.42, -1.08, 0], w: 0.11, minLevel: 5 },
+    { pos: [0.17, -1.11, 0], w: 0.14 },
+    { pos: [-0.17, -1.11, 0], w: 0.14 },
+    { pos: [0.4, -0.8, 0.02], w: 0.11, minLevel: 5 },
+    { pos: [-0.4, -0.8, 0.02], w: 0.11, minLevel: 5 },
   ],
   heavy: [
-    { pos: [0, -1.26, -0.02], w: 0.24 },
-    { pos: [0.14, -1.0, 0.14], w: 0.12 },
-    { pos: [-0.14, -1.0, 0.14], w: 0.12 },
-    { pos: [0.62, -0.76, 0], w: 0.15, minLevel: 5 },
-    { pos: [-0.62, -0.76, 0], w: 0.15, minLevel: 5 },
+    { pos: [0, -1.19, -0.02], w: 0.24 },
+    { pos: [0.24, -1.05, 0], w: 0.14 },
+    { pos: [-0.24, -1.05, 0], w: 0.14 },
+    { pos: [0.72, -0.64, 0], w: 0.15, minLevel: 5 },
+    { pos: [-0.72, -0.64, 0], w: 0.15, minLevel: 5 },
   ],
   interceptor: [
-    { pos: [0.13, -1.25, -0.02], w: 0.12 },
-    { pos: [-0.13, -1.25, -0.02], w: 0.12 },
-    { pos: [0, -1.08, 0.14], w: 0.13, minLevel: 5 },
+    { pos: [0.15, -1.03, 0], w: 0.11 },
+    { pos: [-0.15, -1.03, 0], w: 0.11 },
+    { pos: [0, -1.19, 0.13], w: 0.12, minLevel: 5 },
   ],
 };
 

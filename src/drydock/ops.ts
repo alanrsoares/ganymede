@@ -17,6 +17,48 @@ import type {
 } from "~/hull/catalog";
 import type { HullDef } from "./store";
 
+const PRIM_DEFAULTS = {
+  slab: { kind: "slab", tx: 0.5, tz: 0.5 },
+  hex: { kind: "hex", taper: 0.7 },
+  orb: { kind: "orb" },
+  tube: {
+    kind: "tube",
+    length: 0.6,
+    width: 0.2,
+    curl: 0.8,
+    lift: 0,
+    from: 0,
+    to: 1,
+  },
+} as const satisfies { [K in PrimDef["kind"]]: PrimDef };
+
+export const PRIM_KINDS = Object.keys(PRIM_DEFAULTS) as PrimDef["kind"][];
+
+/** What the designer calls a shape: "tube" says how it is built, not what it is. */
+export const primLabel = (kind: PrimDef["kind"]): string =>
+  kind === "tube" ? "horn" : kind;
+
+export const defaultPrim = (kind: PrimDef["kind"]): PrimDef => ({
+  ...PRIM_DEFAULTS[kind],
+});
+
+/** Swap a part's shape and keep its size: a tube carries its own length and
+ * width, where every other shape takes them from the part's scale. */
+export const reshapePart = (part: PartDef, kind: PrimDef["kind"]): void => {
+  const was = part.prim;
+  const [x, y, z] = part.scale;
+  const next = defaultPrim(kind);
+  if (next.kind === "tube" && was.kind !== "tube") {
+    next.width = x;
+    next.length = y;
+    part.scale = [1, 1, z / x];
+  } else if (was.kind === "tube" && next.kind !== "tube") {
+    part.scale = [was.width * x, was.length * y, was.width * z];
+    delete part.tip;
+  }
+  part.prim = next;
+};
+
 export type HullOp =
   | { op: "addPart"; part: PartDef }
   | { op: "removePart"; index: number }
@@ -26,6 +68,7 @@ export type HullOp =
   | { op: "setPos"; index: number; pos: V3 }
   | { op: "setRot"; index: number; rot: V3 }
   | { op: "setColor"; index: number; color: PaletteKey }
+  | { op: "setTip"; index: number; tip?: PaletteKey }
   | { op: "setMirror"; index: number; mirror: boolean }
   | { op: "setSeg"; index: number; seg: number }
   | { op: "setLevelRange"; index: number; minLevel?: number; maxLevel?: number }
@@ -59,6 +102,10 @@ type HandlerMap = { [K in HullOp["op"]]: Handler<K> };
 
 const partAt = (hull: HullDef, i: number): PartDef | undefined => hull.parts[i];
 
+// An op may leave shape fields out; a missing one would bake as NaN.
+const fullPrim = (prim: PrimDef): PrimDef =>
+  ({ ...PRIM_DEFAULTS[prim.kind], ...prim }) as PrimDef;
+
 const applyLevelRange = (
   item: { minLevel?: number; maxLevel?: number },
   minLevel?: number,
@@ -78,7 +125,7 @@ const applyLevelRange = (
 
 const HANDLERS: HandlerMap = {
   addPart: (hull, op) => {
-    hull.parts.push(op.part);
+    hull.parts.push({ ...op.part, prim: fullPrim(op.part.prim) });
     return `+ part ${hull.parts.length - 1} (${op.part.prim.kind})`;
   },
   removePart: (hull, op) => {
@@ -95,7 +142,7 @@ const HANDLERS: HandlerMap = {
   setPrim: (hull, op) => {
     const p = partAt(hull, op.index);
     if (!p) return null;
-    p.prim = op.prim;
+    p.prim = fullPrim(op.prim);
     return `part ${op.index} → ${op.prim.kind}`;
   },
   setScale: (hull, op) => {
@@ -124,6 +171,13 @@ const HANDLERS: HandlerMap = {
     if (!p) return null;
     p.color = op.color;
     return `part ${op.index} → ${op.color}`;
+  },
+  setTip: (hull, op) => {
+    const p = partAt(hull, op.index);
+    if (p?.prim.kind !== "tube") return null;
+    if (op.tip) p.tip = op.tip;
+    else delete p.tip;
+    return `part ${op.index} tip ${op.tip ?? "none"}`;
   },
   setMirror: (hull, op) => {
     const p = partAt(hull, op.index);
@@ -193,15 +247,24 @@ const V3_SCHEMA = {
 const PRIM_SCHEMA = {
   type: "object",
   description:
-    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
+    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
   properties: {
-    kind: { type: "string", enum: ["slab", "hex", "orb"] },
+    kind: { type: "string", enum: PRIM_KINDS },
     tx: { type: "number", description: "slab nose x-taper 0.02–1" },
     tz: { type: "number", description: "slab nose z-taper 0.02–1" },
     bevel: { type: "number", description: "slab edge bevel 0–0.24" },
     taper: { type: "number", description: "hex nose taper 0.02–1" },
+    length: { type: "number", description: "tube length 0.05–2" },
+    width: { type: "number", description: "tube root width 0.02–1" },
+    curl: { type: "number", description: "tube total turn, radians clockwise" },
+    lift: { type: "number", description: "tube rise toward the viewer" },
   },
   required: ["kind"],
+} as const;
+
+const COLOR_SCHEMA = {
+  type: "string",
+  enum: ["bone", "carapace", "sinew", "fang", "acid", "eye", "maw"],
 } as const;
 
 const PART_SCHEMA = {
@@ -211,10 +274,8 @@ const PART_SCHEMA = {
     scale: { ...V3_SCHEMA, description: "per-axis scale before rotation" },
     rot: { ...V3_SCHEMA, description: "Euler radians, applied Rz·Ry·Rx" },
     pos: { ...V3_SCHEMA, description: "position; nose is +Y, body ≈ ±1.1" },
-    color: {
-      type: "string",
-      enum: ["bone", "carapace", "sinew", "fang", "acid", "eye", "maw"],
-    },
+    color: COLOR_SCHEMA,
+    tip: { ...COLOR_SCHEMA, description: "colour a tube fades to at its end" },
     mirror: { type: "boolean", description: "also bake an x-mirrored copy" },
     seg: {
       type: "integer",
@@ -261,6 +322,7 @@ export const HULL_OPS_TOOL = {
                 "setPos",
                 "setRot",
                 "setColor",
+                "setTip",
                 "setMirror",
                 "setSeg",
                 "setLevelRange",
@@ -276,9 +338,10 @@ export const HULL_OPS_TOOL = {
             scale: V3_SCHEMA,
             pos: V3_SCHEMA,
             rot: V3_SCHEMA,
-            color: {
-              type: "string",
-              enum: ["bone", "carapace", "sinew", "fang", "acid", "eye", "maw"],
+            color: COLOR_SCHEMA,
+            tip: {
+              ...COLOR_SCHEMA,
+              description: "setTip: omit to clear the tip colour",
             },
             mirror: { type: "boolean" },
             seg: { type: "integer" },

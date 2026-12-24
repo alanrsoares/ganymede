@@ -5,6 +5,7 @@
 
 import { Text } from "@astryxdesign/core/Text";
 import { type ReactElement, useState } from "react";
+import { primLabel } from "~/drydock/ops";
 import {
   addPart,
   delPart,
@@ -23,7 +24,7 @@ import {
   undoLabel,
   view,
 } from "~/drydock/store";
-import { PALETTE, type PartDef } from "~/hull/catalog";
+import { activeAtLevel, PALETTE, type PartDef } from "~/hull/catalog";
 import { ArticulationControls } from "./ArticulationControls";
 import { CodePreview } from "./CodePreview";
 import {
@@ -96,8 +97,17 @@ const swatchCss = (rgb: readonly number[]): string => {
   return `rgb(${rgb.map((c) => Math.round((c / peak) * 255)).join(",")})`;
 };
 
+const rankSpan = ({ minLevel = 1, maxLevel = 5 }: PartDef): string | false =>
+  (minLevel > 1 || maxLevel < 5) &&
+  (maxLevel < 5 ? `L${minLevel}–${maxLevel}` : `L${minLevel}+`);
+
 const partMeta = (part: PartDef): string =>
-  [part.color, part.mirror && "×2", (part.seg ?? 1) > 1 && `seg ${part.seg}`]
+  [
+    part.color,
+    part.mirror && "×2",
+    (part.seg ?? 1) > 1 && `seg ${part.seg}`,
+    rankSpan(part),
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -113,6 +123,7 @@ const PartList = (): ReactElement => {
         {parts.map((part, i) => {
           const active = i === sel.part;
           const rgb = PALETTE[part.color];
+          const flown = activeAtLevel(part, view.level);
           return (
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
@@ -120,7 +131,8 @@ const PartList = (): ReactElement => {
               type="button"
               role="option"
               aria-selected={active}
-              className={`part-row${active ? " is-selected" : ""}`}
+              className={`part-row${active ? " is-selected" : ""}${flown ? "" : " is-grounded"}`}
+              title={flown ? undefined : `Not fitted at rank ${view.level}`}
               onClick={() => selectPart(i)}
             >
               <span className="part-row__idx">
@@ -131,7 +143,9 @@ const PartList = (): ReactElement => {
                 style={{ background: swatchCss(rgb) }}
                 aria-hidden="true"
               />
-              <span className="part-row__kind">{part.prim.kind}</span>
+              <span className="part-row__kind">
+                {primLabel(part.prim.kind)}
+              </span>
               <span className="part-row__meta">{partMeta(part)}</span>
             </button>
           );

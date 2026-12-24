@@ -47,18 +47,24 @@ Prims (`PrimDef`):
   to a spike. The workhorse: hull masses, plates, fins, fangs.
 - `{ kind: "hex", taper }` — tapered hex prism along Y: engine polyps, barrels,
   pods, eye stalks.
-- `{ kind: "orb" }` — subdivided octahedron sphere (r=0.5): eyes, sacs.
+- `{ kind: "orb" }` — subdivided octahedron sphere (r=0.5): eyes, sacs, domes.
+- `{ kind: "tube", length, width, curl, lift, from, to }` — a horn that grows
+  from the part origin along +Y, tapers and curls (radians, clockwise). The
+  designer calls it "horn". It has its own length and width, so keep the scale
+  at `[1, 1, z]`; a `z` under 0.5 flattens it into a wing blade. `tip` on the
+  part fades it to a second colour. Prefer it to a slab for wings, claws and
+  tusks. In `catalog.ts`, write one with the `horn()` helper.
 
 ### The convexity contract
 
-Every prim MUST be convex. Normals are not authored: `assembleShipMesh` gives
+Every prim except `tube`, which carries its own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
 each face a flat normal flipped to point **away from the part's centre**
 (`outwardNormal`). A concave prim gets wrong-facing normals and shades inside
 out. If you add a new prim kind, keep it convex (or convex enough that
 centre-outward normals hold), and:
 
 1. Extend the `PrimDef` union + `buildPrim` switch in `ship-parts.ts`.
-2. Add a default in `defaultPrim` (`src/drydock/store.ts`) and parameter
+2. Add a default in `PRIM_DEFAULTS` (`src/drydock/ops.ts`) and parameter
    fields in `src/drydock/ui/PartControls.tsx` so the designer can edit it.
 3. Old localStorage hulls (`drydock-hulls-v1`) won't have the new kind — fine;
    loader falls back per-class only when data is missing, not per-prim.

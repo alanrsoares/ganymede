@@ -7,10 +7,12 @@ import { Collapsible, CollapsibleGroup } from "@astryxdesign/core/Collapsible";
 import { VStack } from "@astryxdesign/core/Stack";
 import { Switch } from "@astryxdesign/core/Switch";
 import type { ReactElement } from "react";
-import { beginEdit, defaultPrim, pushUndo, touchHull } from "~/drydock/store";
+import { PRIM_KINDS, primLabel, reshapePart } from "~/drydock/ops";
+import { beginEdit, pushUndo, touchHull } from "~/drydock/store";
 import {
   PALETTE,
   PALETTE_KEYS,
+  type PaletteKey,
   type PartDef,
   type PrimDef,
 } from "~/hull/catalog";
@@ -86,14 +88,76 @@ const HexProfile = ({
   />
 );
 
+const RAD = Math.PI / 180;
+
+const HornProfile = ({
+  prim,
+}: {
+  prim: Extract<PrimDef, { kind: "tube" }>;
+}): ReactElement => (
+  <ScalarKnobFields
+    fields={[
+      {
+        id: "length",
+        marker: "len",
+        label: "length",
+        min: 0.05,
+        max: 2,
+        step: 0.01,
+        value: prim.length,
+        onChange: (v) => {
+          prim.length = v;
+        },
+      },
+      {
+        id: "width",
+        marker: "wid",
+        label: "root width",
+        min: 0.02,
+        max: 1,
+        step: 0.01,
+        value: prim.width,
+        onChange: (v) => {
+          prim.width = v;
+        },
+      },
+      {
+        id: "curl",
+        marker: "crl",
+        label: "curl °",
+        min: -270,
+        max: 270,
+        step: 1,
+        value: Math.round(prim.curl / RAD),
+        onChange: (v) => {
+          prim.curl = v * RAD;
+        },
+      },
+      {
+        id: "lift",
+        marker: "lft",
+        label: "lift",
+        min: -0.6,
+        max: 0.6,
+        step: 0.01,
+        value: prim.lift,
+        onChange: (v) => {
+          prim.lift = v;
+        },
+      },
+    ]}
+  />
+);
+
 const TaperFields = ({ prim }: { prim: PrimDef }): ReactElement | null => {
   switch (prim.kind) {
     case "slab":
       return <SlabProfile prim={prim} />;
     case "hex":
       return <HexProfile prim={prim} />;
+    case "tube":
+      return <HornProfile prim={prim} />;
     case "orb":
-    case "tube": // grown by the horror recipes, not designed here
       return null;
   }
 };
@@ -140,13 +204,21 @@ const swatchCss = (rgb: readonly number[]): string => {
 
 const isEmissive = (rgb: readonly number[]): boolean => rgb.some((v) => v > 1);
 
-const ColorPicker = ({ part }: { part: PartDef }): ReactElement => (
+const ColorPicker = ({
+  label,
+  value,
+  onPick,
+}: {
+  label: string;
+  value: PaletteKey;
+  onPick: (key: PaletteKey) => void;
+}): ReactElement => (
   <div className="color-picker">
-    <span className="color-picker__label">color</span>
+    <span className="color-picker__label">{label}</span>
     {/* Real radios rather than buttons: it is a one-of-N choice, and it buys
         arrow-key traversal across the palette for free. */}
     <fieldset className="color-swatches">
-      <legend className="drydock-sr-only">part color</legend>
+      <legend className="drydock-sr-only">part {label}</legend>
       {PALETTE_KEYS.map((key) => {
         const rgb = PALETTE[key];
         const emissive = isEmissive(rgb);
@@ -158,15 +230,15 @@ const ColorPicker = ({ part }: { part: PartDef }): ReactElement => (
           >
             <input
               type="radio"
-              name="part-color"
+              name={`part-${label}`}
               className="drydock-sr-only"
               value={key}
-              checked={part.color === key}
+              checked={value === key}
               onChange={() => {
                 // Coalesced, not discrete: arrow-keying across the palette is a
                 // sweep, and it should cost one undo step, not one per hue.
-                beginEdit("part color");
-                part.color = key;
+                beginEdit(`part ${label}`);
+                onPick(key);
                 touchHull();
               }}
             />
@@ -187,9 +259,16 @@ const ColorPicker = ({ part }: { part: PartDef }): ReactElement => (
   </div>
 );
 
+const PRIM_COPY = {
+  slab: "panel",
+  hex: "faceted",
+  orb: "volume",
+  tube: "curved",
+} as const satisfies Record<PrimDef["kind"], string>;
+
 const PrimitivePicker = ({ part }: { part: PartDef }): ReactElement => (
   <div className="primitive-picker">
-    {(["slab", "hex", "orb"] as const).map((kind) => (
+    {PRIM_KINDS.map((kind) => (
       <button
         key={kind}
         type="button"
@@ -199,8 +278,8 @@ const PrimitivePicker = ({ part }: { part: PartDef }): ReactElement => (
         aria-pressed={part.prim.kind === kind}
         onClick={() => {
           if (part.prim.kind === kind) return;
-          pushUndo(`part shape ${kind}`);
-          part.prim = defaultPrim(kind);
+          pushUndo(`part shape ${primLabel(kind)}`);
+          reshapePart(part, kind);
           touchHull();
         }}
       >
@@ -209,14 +288,124 @@ const PrimitivePicker = ({ part }: { part: PartDef }): ReactElement => (
           aria-hidden="true"
         />
         <span className="primitive-card__copy">
-          <strong>{kind}</strong>
-          <small>
-            {kind === "slab" ? "panel" : kind === "hex" ? "faceted" : "volume"}
-          </small>
+          <strong>{primLabel(kind)}</strong>
+          <small>{PRIM_COPY[kind]}</small>
         </span>
       </button>
     ))}
   </div>
+);
+
+const ShapeFields = ({ part }: { part: PartDef }): ReactElement => (
+  <div className="shape-editor">
+    <div className="shape-subhead">
+      <span>shape type</span>
+      <span>changes the recipe</span>
+    </div>
+    <PrimitivePicker part={part} />
+    <div className="shape-subhead">
+      <span>shape profile</span>
+      <span>drag or enter a value</span>
+    </div>
+    <TaperFields prim={part.prim} />
+    {part.prim.kind !== "orb" && part.prim.kind !== "tube" && (
+      <ScalarKnobFields
+        fields={[
+          {
+            id: "segments",
+            marker: "seg",
+            label: "segments (1 = solid)",
+            min: 1,
+            max: 9,
+            step: 1,
+            value: part.seg ?? 1,
+            onChange: (v) => {
+              part.seg = v;
+            },
+          },
+        ]}
+      />
+    )}
+    {part.prim.kind === "tube" && (
+      <div className="shape-empty-note">
+        Lower scale z to flatten a horn into a wing blade.
+      </div>
+    )}
+    {part.prim.kind === "orb" && (
+      <div className="shape-empty-note">
+        Orbs have no taper or segment controls.
+      </div>
+    )}
+  </div>
+);
+
+const RankFields = ({ part }: { part: PartDef }): ReactElement => (
+  <ScalarKnobFields
+    fields={[
+      {
+        id: "min-level",
+        marker: "lvl",
+        label: "min rank (1 = stock)",
+        min: 1,
+        max: 5,
+        step: 1,
+        value: part.minLevel ?? 1,
+        onChange: (v) => {
+          const n = Math.round(v);
+          if (n <= 1) delete part.minLevel;
+          else part.minLevel = n;
+        },
+      },
+      {
+        id: "max-level",
+        marker: "top",
+        label: "max rank (5 = always)",
+        min: 1,
+        max: 5,
+        step: 1,
+        value: part.maxLevel ?? 5,
+        onChange: (v) => {
+          const n = Math.round(v);
+          if (n >= 5) delete part.maxLevel;
+          else part.maxLevel = n;
+        },
+      },
+    ]}
+  />
+);
+
+const LookFields = ({ part }: { part: PartDef }): ReactElement => (
+  <VStack gap={1}>
+    <ColorPicker
+      label="color"
+      value={part.color}
+      onPick={(key) => {
+        // An unset tip follows the part, so only a real fade is stored.
+        if (part.tip === key) delete part.tip;
+        part.color = key;
+      }}
+    />
+    {part.prim.kind === "tube" && (
+      <ColorPicker
+        label="tip color"
+        value={part.tip ?? part.color}
+        onPick={(key) => {
+          if (key === part.color) delete part.tip;
+          else part.tip = key;
+        }}
+      />
+    )}
+    <Switch
+      label="mirror x"
+      value={!!part.mirror}
+      onChange={(checked) => {
+        pushUndo("part mirror");
+        part.mirror = checked;
+        touchHull();
+      }}
+    />
+    <RankFields part={part} />
+  </VStack>
 );
 
 export const PartControls = ({ part }: { part: PartDef }): ReactElement => (
@@ -231,41 +420,7 @@ export const PartControls = ({ part }: { part: PartDef }): ReactElement => (
       hasDividers
     >
       <Collapsible trigger="shape / geometry" value="shape">
-        <div className="shape-editor">
-          <div className="shape-subhead">
-            <span>shape type</span>
-            <span>changes the recipe</span>
-          </div>
-          <PrimitivePicker part={part} />
-          <div className="shape-subhead">
-            <span>shape profile</span>
-            <span>drag or enter a value</span>
-          </div>
-          <TaperFields prim={part.prim} />
-          {part.prim.kind !== "orb" && (
-            <ScalarKnobFields
-              fields={[
-                {
-                  id: "segments",
-                  marker: "seg",
-                  label: "segments (1 = solid)",
-                  min: 1,
-                  max: 9,
-                  step: 1,
-                  value: part.seg ?? 1,
-                  onChange: (v) => {
-                    part.seg = v;
-                  },
-                },
-              ]}
-            />
-          )}
-          {part.prim.kind === "orb" && (
-            <div className="shape-empty-note">
-              Orbs have no taper or segment controls.
-            </div>
-          )}
-        </div>
+        <ShapeFields part={part} />
       </Collapsible>
       <Collapsible trigger="transform / placement" value="transform">
         <div className="transform-grid">
@@ -277,36 +432,7 @@ export const PartControls = ({ part }: { part: PartDef }): ReactElement => (
         </div>
       </Collapsible>
       <Collapsible trigger="look / finish" value="look">
-        <VStack gap={1}>
-          <ColorPicker part={part} />
-          <Switch
-            label="mirror x"
-            value={!!part.mirror}
-            onChange={(checked) => {
-              pushUndo("part mirror");
-              part.mirror = checked;
-              touchHull();
-            }}
-          />
-          <ScalarKnobFields
-            fields={[
-              {
-                id: "min-level",
-                marker: "lvl",
-                label: "min rank (1 = stock)",
-                min: 1,
-                max: 5,
-                step: 1,
-                value: part.minLevel ?? 1,
-                onChange: (v) => {
-                  const n = Math.round(v);
-                  if (n <= 1) delete part.minLevel;
-                  else part.minLevel = n;
-                },
-              },
-            ]}
-          />
-        </VStack>
+        <LookFields part={part} />
       </Collapsible>
     </CollapsibleGroup>
   </div>
