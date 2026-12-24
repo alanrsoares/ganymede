@@ -217,7 +217,7 @@ body {
 
 /* Stage chrome on an upright phone: the boss bar drops below the status readout,
    and the Break gauge takes the space above the stick, left of the buttons. */
-@media (max-width: 700px) and (min-height: 501px) {
+@media (max-width: 700px) and (min-height: 501px), (max-width: 473px) {
   .hud-boss {
     top: calc(env(safe-area-inset-top) + 11rem);
   }
@@ -269,8 +269,9 @@ body {
 
 /* Landscape phone: the action buttons reach most of the way up the right edge.
    Keep the status readout small enough to sit above them, and the boss bar in
-   the gap between the codex opener and the readout. */
-@media (max-height: 500px) {
+   the gap between the codex opener and the readout. 474px is the narrowest
+   screen that fits the stick beside the six-across ability row. */
+@media (max-height: 500px) and (min-width: 474px) {
   .hud-status {
     top: 0.5rem;
     max-width: 46vw;
@@ -285,5 +286,16 @@ body {
       env(safe-area-inset-left) -
       env(safe-area-inset-right)
     );
+  }
+}
+
+/* The shortest phones (320px tall): every spare pixel goes to keeping the
+   buttons off the status readout without shrinking a touch target. */
+@media (max-height: 380px) and (min-width: 474px) {
+  .hud-status {
+    top: 0.25rem;
+  }
+  [data-mobile-controls] {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 }

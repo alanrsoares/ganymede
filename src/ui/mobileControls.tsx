@@ -370,7 +370,7 @@ const MobileControls = ({
         data-mobile-controls="1"
       >
         <Stick keys={keys} emit={emit} />
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-col items-end gap-2 [@media(max-height:380px)_and_(min-width:474px)]:gap-1">
           <div className="flex flex-wrap justify-end gap-1.5">
             <StageButtons
               scrollHud={scrollHud}
@@ -380,7 +380,7 @@ const MobileControls = ({
             />
             <CycleButton onCycle={onCycle} />
           </div>
-          <div className="grid grid-cols-3 gap-1.5 [@media(max-height:380px)]:grid-cols-6">
+          <div className="grid grid-cols-3 gap-1.5 [@media(max-height:380px)_and_(min-width:474px)]:grid-cols-6">
             {ABILITIES.map((a) => (
               <AbilityButton key={a.id} ability={a} onAction={onAction} />
             ))}
