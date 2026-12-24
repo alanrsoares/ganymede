@@ -480,7 +480,7 @@ const BURST_SPLASHES = [
   [0, 2.3],
 ] as const;
 
-type Splash = readonly [x: number, y: number, gore: number];
+type Splash = readonly [x: number, y: number, gore?: number];
 
 /** Splashes a dying body throws between two ages: a tear on each beat, then
  * the burst. Half-open, so no batch size skips or repeats one. */
@@ -520,6 +520,7 @@ const bossDeath = (
   const brood = world.ships.items.filter((s) => !mine(s));
   const splashes: Splash[] = [
     ...brood.map((s): Splash => [s.x, s.y, hitRadius(s)]),
+    ...world.asteroids.items.map((r): Splash => [r.x, r.y]),
     ...deathSplashes(boss.body, boss.dying ?? 0, dying),
   ];
   const { items, nextId } = world.bursts;
@@ -546,6 +547,7 @@ const bossDeath = (
     bullets: ours(world.bullets),
     missiles: ours(world.missiles),
     mines: ours(world.mines),
+    asteroids: { ...world.asteroids, items: [] },
     boss: { ...boss, dying },
   };
 };
@@ -572,8 +574,9 @@ const advanceBoss = (
   const ship = world.ships.items.find((s) => s.id === boss.shipId);
   if (!ship) {
     const dying = (boss.dying ?? 0) + steps;
-    if (dying < BOSS_CLEAR_GENS) return bossDeath(world, boss, dying, cfg, now);
-    return clearBoss(world, cfg);
+    // The death runs even on the step that clears, so a long batch skips none.
+    const dead = bossDeath(world, boss, dying, cfg, now);
+    return dying < BOSS_CLEAR_GENS ? dead : clearBoss(dead, cfg);
   }
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
   const nextPhase = bossPhaseIndex(spec, frac);

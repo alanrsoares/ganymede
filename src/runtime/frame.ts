@@ -308,11 +308,9 @@ export const detectImpactEvents = (
   if (state.prevBreakCharge >= BREAK_MAX_CHARGE && breakCharge === 0) {
     punchImpact(state, now, 55, 0.9, 4.5);
     triggered = true;
-  } else if (
-    bossActive &&
-    state.prevBossActive &&
-    bossPhase > state.prevBossPhase
-  ) {
+  }
+  // Not an else: a boss can burst on the very step a Break Special fires.
+  if (bossActive && state.prevBossActive && bossPhase > state.prevBossPhase) {
     punchImpact(state, now, 60, 1.0, 5.0);
     triggered = true;
   } else if (

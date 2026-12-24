@@ -195,4 +195,10 @@ test("Break Special and Boss phase transitions trigger hitstop and flash, pausin
   expect(detectImpactEvents(dying(BOSS_BURST_GENS + 1), state, 3032)).toBe(
     false,
   );
+
+  // A Break Special on the same step must not swallow the longer boss punch.
+  const both = initLoopState();
+  detectImpactEvents({ ...dying(1), run: w0.run }, both, 4000);
+  detectImpactEvents(dying(BOSS_BURST_GENS), both, 4016);
+  expect(both.hitstopUntil).toBe(4016 + 90);
 });
