@@ -816,6 +816,10 @@ export const goreOf = (s: {
   readonly bodyRadius?: number;
   readonly skin?: string;
 }): number | undefined => (s.skin ? hitRadius(s) : undefined);
+/** Only a boss wears a form. Its staged death owns every splash it throws, so
+ * the blow that kills it must not add an ordinary death burst. */
+export const diesOnStage = (s: { readonly form?: number }): boolean =>
+  s.form !== undefined;
 export const burstLife = (b: { readonly gore?: number }): number =>
   b.gore === undefined
     ? EXPLOSION_DURATION
