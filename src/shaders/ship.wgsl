@@ -31,7 +31,7 @@ struct VSOut {
   @location(1) color: vec4f,
   @location(2) baseCol: vec3f,
   @location(3) localPos: vec3f,
-  @location(4) tissue: vec4f, // [organic, eye pupil + 1, eye u, eye v]
+  @location(4) tissue: vec4f, // [hull px when organic, 1-3 eye pupil or 4 throat, u, v]
   @location(5) look: vec4f,   // [gaze x, gaze y, lid, reach]
 }
 
@@ -99,7 +99,7 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
     moved.pos = vec3f(rig.root.xy + m * arm, in.pos.z);
     moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
   }
-  if (kind > 1.5) {
+  if (kind > 1.5 && kind < 2.5) {
     let bite = 0.5 + 0.5 * sin(clock + rig.play.x);
     let shut = rig.play.z * clamp(bite * 0.7 + rig.state.z, -0.4, 1.0);
     moved.pos = vec3f(rig.root.xy + arm * (1.0 - shut), in.pos.z);
@@ -109,7 +109,7 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   var out = place(moved, spineY);
   out.localPos = in.pos;
   let eye = f32(kind > 0.5 && kind < 1.5);
-  out.tissue = vec4f(1.0, eye * (1.0 + rig.play.w), arm / max(rig.root.z, 0.001));
+  out.tissue = vec4f(in.inst_loc.z, eye * (1.0 + rig.play.w) + 4.0 * f32(kind > 2.5), arm / max(rig.root.z, 0.001));
   // Saccades: the gaze holds, then jumps a little.
   let beat = floor(clock * 0.45 + rig.play.x);
   let jump = (fract(sin(vec2f(beat, beat + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.3;
@@ -244,24 +244,39 @@ fn squadronTrim(sym: vec3f) -> f32 {
   return clamp(wingTrim + spineTrim * 0.65, 0.0, 1.0);
 }
 
-// A wet eyeball: dark sclera, fibrous iris, a pupil per species, a lid.
-fn eyeball(in: VSOut, tint: vec3f) -> vec3f {
+// A wet eyeball: veined sclera, fibrous iris, a pupil per species, two lids.
+fn eyeball(in: VSOut) -> vec3f {
   let uv = in.tissue.zw;
   let q = uv - in.look.xy;
   let d = length(q);
   let shape = in.tissue.y - 1.0;
-  let fibre = 0.72 + 0.4 * noise3D(vec3f(atan2(q.y, q.x) * 5.0, d * 3.0, 1.0));
-  let glow = mix(vec3f(1.5, 0.95, 0.35), in.baseCol * 0.62, smoothstep(0.16, 0.5, d));
-  var col = mix(glow * fibre, vec3f(0.10, 0.05, 0.10), smoothstep(0.5, 0.62, d));
-  var hole = d / 0.24;
-  if (shape > 0.5) { hole = length(q * vec2f(1.0, 0.26)) / 0.115; }
-  if (shape > 1.5) { hole = length(q * vec2f(0.26, 1.0)) / 0.115; }
-  col = mix(vec3f(0.012, 0.0, 0.02), col, smoothstep(0.85, 1.1, hole));
-  let wet = 1.0 - smoothstep(0.05, 0.17, length(uv - vec2f(-0.3, 0.34)));
-  col = (col + vec3f(0.95) * wet) * (1.0 - 0.5 * smoothstep(0.65, 1.0, length(uv)));
-  let open = mix(0.74, -0.1, in.look.z);
-  let skin = vec3f(0.24, 0.11, 0.17) * (0.7 + 0.5 * uv.y) * tint;
-  return mix(col, skin, smoothstep(open, open + 0.06, abs(uv.y + 0.08) + uv.x * uv.x * 0.3));
+  let iris = in.baseCol / max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b);
+  let fibre = 0.6 + 0.8 * abs(noise3D(vec3f(normalize(q + 0.0001) * 4.0, d * 2.0)));
+  let veins = 1.0 - smoothstep(0.0, 0.1, abs(noise3D(vec3f(uv * 3.2, 5.0))));
+  let white = mix(vec3f(0.42, 0.36, 0.30), vec3f(0.38, 0.05, 0.05), veins * 0.7);
+  var col = mix(iris * fibre * mix(1.25, 0.3, smoothstep(0.12, 0.46, d)), white,
+    smoothstep(0.44, 0.5, d));
+  var hole = d / 0.15;
+  if (shape > 0.5) { hole = length(q * vec2f(1.0, 0.24)) / 0.09; }
+  if (shape > 1.5) { hole = length(q * vec2f(0.24, 1.0)) / 0.09; }
+  col = mix(vec3f(0.01, 0.0, 0.015), col, smoothstep(0.8, 1.15, hole));
+  let ball = sqrt(max(0.0, 1.0 - dot(uv, uv)));
+  col *= 0.25 + 0.85 * ball;
+  col += vec3f(0.8) * (1.0 - smoothstep(0.03, 0.1, length(uv - vec2f(-0.24, 0.26))));
+  let open = mix(0.56, -0.1, in.look.z) - uv.x * uv.x * 0.6;
+  let skin = PAL_FLESH * (0.55 + 0.35 * uv.y);
+  return mix(col, skin, smoothstep(open - 0.03, open + 0.05, abs(uv.y + 0.05)));
+}
+const PAL_FLESH = vec3f(0.34, 0.12, 0.17);
+
+// Rings of muscle falling away to an ember. log(d) makes them read as depth.
+fn gullet(in: VSOut) -> vec3f {
+  let d = max(length(in.tissue.zw), 0.02);
+  let wob = noise3D(vec3f(in.tissue.zw * 3.0, u.time * 0.25));
+  let ring = 0.5 + 0.5 * sin(log(d) * 11.0 + u.time * 2.2 + wob * 3.0);
+  let wall = PAL_FLESH * pow(d, 1.3) * (0.35 + 0.9 * ring);
+  let ember = vec3f(1.0, 0.42, 0.08) * exp(-d * 7.0) * (0.7 + 0.3 * sin(u.time * 2.2));
+  return wall + ember;
 }
 
 @fragment
@@ -273,10 +288,17 @@ fn fs(in: VSOut) -> @location(0) vec4f {
 
   // Team tint: near-white multiply (k = 0.55), the same read the sprite
   // hulls had — carapace keeps its bone/void palette, team hue soaks in.
-  let k = 0.55;
+  let organic = min(in.tissue.x, 1.0);
+  // Wrinkles, taken in uniform control flow because they need derivatives.
+  let folds = sin(in.look.w * 60.0 + noise3D(in.localPos * 5.0) * 5.0) * 0.007 * step(0.001, in.look.w);
+  let height = noise3D(in.localPos * 9.0) * 0.022 + folds;
+  let bump = clamp(vec2f(dpdx(height), dpdy(height)) * in.tissue.x, vec2f(-0.7), vec2f(0.7));
+  // Creatures keep more of their own colour than a painted hull does.
+  let k = mix(0.55, 0.22, organic);
   let tint = (1.0 - k) + k * in.color.rgb;
 
-  if (in.tissue.y > 0.5) { return vec4f(eyeball(in, tint), in.color.a); }
+  if (in.tissue.y > 3.5) { return vec4f(gullet(in), in.color.a); }
+  if (in.tissue.y > 0.5) { return vec4f(eyeball(in), in.color.a); }
 
   // Emissive parts (baked colour components > 1) skip the lambert term and
   // breathe slowly with procedural bio-luminescent pulse waves.
@@ -300,8 +322,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   // 1. Multi-scale machined plating + bump-perturbed normal at seams
   let plate = hullPlating(sym.xy);
   let bumpStrength = (isBone * 0.22 + isCarapace * 0.16);
-  let organic = in.tissue.x;
-  let N = normalize(baseN + vec3f(plate.z, plate.w, 0.0) * bumpStrength * (1.0 - organic));
+  let N = normalize(baseN - vec3f(bump, 0.0) + vec3f(plate.z, plate.w, 0.0) * bumpStrength * (1.0 - organic));
 
   let seamAO = mix(0.84, 1.0, plate.x);
   let alloy = brushedAlloy(sym);
@@ -314,9 +335,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
 
   // Grown shell in place of plating: soft blotches, and muscle bands on limbs.
   let blotch = 0.88 + 0.55 * noise3D(in.localPos * 4.3 + vec3f(9.0));
-  let bands = 1.0 - 0.24 * smoothstep(0.1, 0.9, sin(in.look.w * 74.0) * 0.5 + 0.5)
-    * smoothstep(0.02, 0.12, in.look.w);
-  let depth = mix(0.72, 1.18, smoothstep(0.0, 0.7, in.look.w));
+  let bands = 1.0 + folds * 12.0;
+  // Roots sink into shadow, so a limb grows out of the body, not onto it.
+  let depth = mix(0.34, 1.15, smoothstep(0.0, 0.4, in.look.w));
   let grown = blotch * bands * select(1.0, depth, in.look.w > 0.0);
   let surfaceMod = mix(machined, grown, organic);
 
@@ -325,7 +346,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     * smoothstep(0.12, 0.2, baseLum);
   let vein = 1.0 - smoothstep(0.0, 0.14, abs(noise3D(in.localPos * 6.5)));
   let mottle = 0.86 + 0.5 * noise3D(in.localPos * 3.2 + vec3f(4.0));
-  let skin = in.baseCol * mottle * mix(1.0, bands * depth, step(0.001, in.look.w)) * mix(vec3f(1.0), vec3f(0.5, 0.55, 1.15), vein);
+  let skin = in.baseCol * 0.82 * mottle * mix(1.0, bands * depth, step(0.001, in.look.w)) * mix(vec3f(1.0), vec3f(0.55, 0.5, 0.8), vein);
 
   // 2. Subtle squadron trim painted onto bone armor (respects panel seams)
   let trim = squadronTrim(sym) * isBone * plate.x * (1.0 - organic);
@@ -342,12 +363,14 @@ fn fs(in: VSOut) -> @location(0) vec4f {
 
   let H = normalize(L + V);
   let roughSpec = mix(22.0, 42.0, isBone * clamp((plate.y - 0.9) * 5.0, 0.0, 1.0));
-  let specAmt = mix((0.24 + 0.18 * isBone) * mix(plate.x, 1.0, organic), 0.5, isFlesh);
+  let specAmt = mix((0.24 + 0.18 * isBone) * mix(plate.x, 0.55, organic), 0.2, isFlesh);
   let spec = pow(max(dot(N, H), 0.0), roughSpec) * specAmt;
   let specTint = mix(vec3f(0.85, 0.92, 1.0), tint, 0.45);
 
   let fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  let rim = fresnel * 0.28 * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
+  // Thin flesh lets light through at its edges.
+  let glow = in.baseCol * organic * pow(1.0 - max(dot(N, V), 0.0), 2.0) * 0.55;
+  let rim = glow + fresnel * mix(0.28, 0.1, organic) * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
 
   let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim;
   return vec4f(shade, in.color.a);

@@ -54,7 +54,7 @@ export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
  */
 export interface RigDef {
   /** limb: bends from its root. jaw: closes toward its root. eye: looks, blinks. */
-  kind: "limb" | "jaw" | "eye";
+  kind: "limb" | "jaw" | "eye" | "throat";
   /** Ship-local xy of the root (or eye centre). */
   pivot: readonly [number, number];
   /** Distance from the root to the free end (eye: its radius). */
@@ -82,6 +82,8 @@ export interface PartDef {
   /** Also bake an x-mirrored copy. */
   mirror?: boolean;
   rig?: RigDef;
+  /** Colour a tube fades to at its far end. */
+  tip?: PaletteKey;
   /** Bake as a chain of this many overlapping carapace plates along the
    * part's local Y (centipede segmentation, hull/bake.ts expandSeg). Long
    * prims only have vertices at their ends, so the spine wave (ship.wgsl)

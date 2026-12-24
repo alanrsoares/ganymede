@@ -198,7 +198,10 @@ const TUBE_RINGS = 14;
 
 /** Radius along a tentacle: swollen root, long taper, blunt tip. */
 const tubeRadius = (s: number): number =>
-  0.5 * (0.06 + 0.94 * (1 - s) ** 0.85) * (1 + 0.18 * Math.exp(-s * 14));
+  0.5 *
+  (0.05 + 0.95 * (1 - s) ** 1.15) *
+  (1 + 0.3 * Math.exp(-s * 12)) *
+  Math.sqrt(Math.min(1, 0.02 + s * 16)); // closes the root into a dome
 
 const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
   const verts: V3[] = [];
@@ -340,7 +343,7 @@ const expandSeg = (def: PartDef): PartDef[] => {
   return out;
 };
 
-const RIG_KIND = { limb: 0, eye: 1, jaw: 2 } as const;
+const RIG_KIND = { limb: 0, eye: 1, jaw: 2, throat: 3 } as const;
 const UNRIGGED = [0, 0, 0, 0, 0, 0, 0, 0];
 
 /** The 8 floats ship.wgsl `vsRigged` reads: see RigIn there. */
@@ -356,7 +359,9 @@ const rigRow = (
   return [
     px,
     rig.pivot[1],
-    rig.kind === "eye" ? rig.length : (reach ?? Math.min(1, far)),
+    rig.kind === "eye" || rig.kind === "throat"
+      ? rig.length
+      : (reach ?? Math.min(1, far)),
     RIG_KIND[rig.kind],
     rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
     (rig.swing ?? 0) * mx,
@@ -365,10 +370,20 @@ const rigRow = (
   ];
 };
 
+/** Part colour, faded toward `tip` over the far half of a tube. */
+const partColor = (def: PartDef, reach: number): V3 => {
+  const from = PALETTE[def.color];
+  if (!def.tip) return [from[0], from[1], from[2]];
+  const to = PALETTE[def.tip];
+  const t = Math.min(1, Math.max(0, (reach - 0.45) / 0.5));
+  const k = t * t * (3 - 2 * t);
+  return [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k) as V3;
+};
+
 /** One baked triangle and everything its vertices carry. */
 interface Baked {
   tri: Tri;
-  color: V3;
+  colors: [V3, V3, V3];
   centre: V3;
   normals?: [V3, V3, V3];
   rig: [number[], number[], number[]];
@@ -392,10 +407,11 @@ const bakePart = (def: PartDef, prim: Prim, out: Baked[]): void => {
       norm(place([n[0] / sx, n[1] / sy, n[2] / sz])),
     );
     const rig = verts.map((v, i) => rigRow(def.rig, mx, v, prim.reach?.[i]));
+    const cols = verts.map((_, i) => partColor(def, prim.reach?.[i] ?? 0));
     for (const [a, b, c] of prim.faces) {
       out.push({
         tri: [verts[a], verts[b], verts[c]],
-        color: PALETTE[def.color],
+        colors: [cols[a], cols[b], cols[c]],
         centre,
         ...(normals ? { normals: [normals[a], normals[b], normals[c]] } : {}),
         rig: [rig[a], rig[b], rig[c]],
@@ -434,13 +450,13 @@ const bakeTris = (def: PartDef): Baked[] => {
 const writeTri = (
   data: Float32Array,
   o: number,
-  { tri, color, normals, rig }: Baked,
+  { tri, colors, normals, rig }: Baked,
   flat: V3,
   rigged: boolean,
 ): number => {
   let at = o;
   for (let i = 0; i < 3; i++) {
-    const row = [...tri[i], ...(normals?.[i] ?? flat), ...color];
+    const row = [...tri[i], ...(normals?.[i] ?? flat), ...colors[i]];
     if (rigged) row.push(...rig[i]);
     data.set(row, at);
     at += row.length;
