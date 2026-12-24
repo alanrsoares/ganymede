@@ -39,10 +39,12 @@ const HULL_TILT = (28 * Math.PI) / 180;
 // residual drives a continuous roll about the thrust axis.
 const ROLL_GAIN = 1.4;
 const ROLL_MAX = 0.6;
+const BOSS_BANK = 0.14; // roll per cell/gen of sideways speed
 // Spine bend: the same turn residual that drives roll leans the flexible
 // spine through the turn (ship.wgsl spineDeform). Sign follows roll.
 const BEND_GAIN = 0.5;
 const BEND_MAX = 0.35;
+const BOSS_DRAG = 0.05; // limbs trail behind a sideways move
 // Limbs reach past the body they grow from, so a horror draws wider than its
 // hitbox: only the core takes hits.
 const HORROR_SIZE_MULT = 1.5;
@@ -104,7 +106,12 @@ export function computeShipVisual(
   // Muster drone ships render pint-sized: every size-keyed layer (shadow,
   // exhaust, shield, hull) scales together so the escort reads as a wingman,
   // not a fifth hero. Sim hitbox (shipRadius) is unchanged.
-  const size = drawnSize(cycle);
+  const boss = cycle.bodyRadius !== undefined;
+  // A boss breathes, faster as it mutates.
+  const breath = boss
+    ? 1 + 0.035 * Math.sin(now * (0.002 + 0.0012 * (cycle.form ?? 0)))
+    : 1;
+  const size = drawnSize(cycle) * breath;
 
   // Banking: the hull angle lags its heading while turning, so the residual
   // is the turn amount — rolled continuously about the thrust axis.
@@ -112,7 +119,9 @@ export function computeShipVisual(
   turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // wrap to [-π, π]
   // Negated with heading (see below): the x-mirror flips handedness, so the
   // roll sign flips with it to keep the hull banking into the turn.
-  const roll = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, -turn * ROLL_GAIN));
+  // A boss keeps its face on the pilot, so it banks by its sideways speed.
+  const bank = boss ? cycle.vx * BOSS_BANK : -turn * ROLL_GAIN;
+  const roll = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, bank));
 
   // Distress ramp: 0 above 30% HP → 1 near death. Drives smoke + a reddening
   // hull so a dying ship reads at a glance. Render-only (no sim state).
@@ -141,7 +150,10 @@ export function computeShipVisual(
     hy: Math.cos(cycle.angle),
     drive,
     wavePhase: now * 0.004 * stock.speed + cycle.id * 1.7,
-    bendCurve: Math.max(-BEND_MAX, Math.min(BEND_MAX, -turn * BEND_GAIN)),
+    bendCurve: Math.max(
+      -BEND_MAX,
+      Math.min(BEND_MAX, boss ? -cycle.vx * BOSS_DRAG : -turn * BEND_GAIN),
+    ),
     art,
   };
 }

@@ -15,6 +15,27 @@ type Ship = Mutable<LightCycle>;
 // Hull hard-contact gap (px): overlapping ships bounce apart to at least this
 // centre distance, so hulls never stack into a single blob.
 const CONTACT_DIST = 13;
+const BOSS_SHOVE = 3; // cells/gen a hull is thrown off a boss body
+
+/** Contact distance for a pair: a boss is solid across most of its body. */
+const contactDist = (a: Ship, b: Ship): number =>
+  Math.max(
+    CONTACT_DIST,
+    Math.max(a.bodyRadius ?? 0, b.bodyRadius ?? 0) * 0.8 + 4,
+  );
+
+// Nothing in the field can shove a boss: the other hull takes the whole bounce.
+function bounceOffBoss(boss: Ship, s: Ship): void {
+  const [ux, uy] = normalize(
+    [deltaX(boss.x, s.x), deltaY(boss.y, s.y)],
+    [0, 1],
+  );
+  const gap = contactDist(boss, s);
+  s.x = wrapX(boss.x + ux * gap);
+  s.y = wrapY(boss.y + uy * gap);
+  s.vx = ux * BOSS_SHOVE + boss.vx;
+  s.vy = uy * BOSS_SHOVE + boss.vy;
+}
 
 /** Elastic bounce + heading update + positional separation for a ship pair. */
 function bounceShips(a: Ship, b: Ship): void {
@@ -114,7 +135,9 @@ function resolveDeaths(ctx: TickCtx, a: Ship, b: Ship): void {
 // a rammer crushing its countered prey trades far better than a scout tapping a
 // heavy.
 function dogfight(ctx: TickCtx, a: Ship, b: Ship): void {
-  bounceShips(a, b);
+  if (a.bodyRadius) bounceOffBoss(a, b);
+  else if (b.bodyRadius) bounceOffBoss(b, a);
+  else bounceShips(a, b);
   if (a.hitCooldown > 0 || b.hitCooldown > 0) return;
   hit(ctx, a, meleeDamage(b, a), "melee", b.id);
   hit(ctx, b, meleeDamage(a, b), "melee", a.id);
@@ -127,16 +150,18 @@ function dogfight(ctx: TickCtx, a: Ship, b: Ship): void {
 
 // Hard-contact radius² (ships overlapping) vs the wider semitouch band² where
 // allies swap resources without touching.
-const CONTACT_D2 = CONTACT_DIST * CONTACT_DIST;
 const SEMITOUCH_D2 = 484; // 22px
 
 // One ally/enemy pair already known to be within the semitouch band (`d2`).
 // Allies swap resources and bounce apart on overlap; enemies dogfight on contact.
 function resolvePair(ctx: TickCtx, a: Ship, b: Ship, d2: number): void {
+  const contact = contactDist(a, b);
   if (a.colorName === b.colorName) {
+    // Escorts neither prop up a boss's health nor knock it off its path.
+    if (a.bodyRadius || b.bodyRadius) return;
     exchangeResources(a, b, ctx.steps);
-    if (d2 < CONTACT_D2) bounceShips(a, b); // still separate on overlap
-  } else if (d2 < CONTACT_D2) {
+    if (d2 < contact * contact) bounceShips(a, b); // still separate on overlap
+  } else if (d2 < contact * contact) {
     dogfight(ctx, a, b);
   }
 }
