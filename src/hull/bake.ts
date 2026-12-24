@@ -9,6 +9,7 @@ import {
   PALETTE,
   type PartDef,
   type PrimDef,
+  type RigDef,
   recipeForLevel,
   type ShipClass,
   type V3,
@@ -37,6 +38,10 @@ const norm = (v: V3): V3 => {
 interface Prim {
   verts: V3[];
   faces: [number, number, number][];
+  /** Smooth per-vertex normals; absent = flat faces. */
+  normals?: V3[];
+  /** 0 at the root .. 1 at the tip, for prims that bend along themselves. */
+  reach?: number[];
 }
 
 /**
@@ -185,7 +190,60 @@ const orb = (): Prim => {
     const n = norm(v);
     return [n[0] * 0.5, n[1] * 0.5, n[2] * 0.5];
   });
-  return { verts, faces };
+  return { verts, faces, normals: verts.map(norm) };
+};
+
+const TUBE_SIDES = 7;
+const TUBE_RINGS = 14;
+
+/** Radius along a tentacle: swollen root, long taper, blunt tip. */
+const tubeRadius = (s: number): number =>
+  0.5 * (0.06 + 0.94 * (1 - s) ** 0.85) * (1 + 0.18 * Math.exp(-s * 14));
+
+const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
+  const verts: V3[] = [];
+  const normals: V3[] = [];
+  const reach: number[] = [];
+  const faces: [number, number, number][] = [];
+  const rings = Math.max(3, Math.ceil(TUBE_RINGS * (d.to - d.from)));
+  // Curl gathers toward the tip, the way a real tentacle holds itself.
+  const angle = (s: number) => d.curl * s ** 1.35;
+  let x = 0;
+  let y = 0;
+  let at = 0;
+  const walk = (to: number) => {
+    const steps = 8;
+    const ds = (to - at) / steps;
+    for (let i = 0; i < steps; i++) {
+      const a = angle(at + ds * (i + 0.5));
+      x += Math.sin(a) * ds * d.length;
+      y += Math.cos(a) * ds * d.length;
+    }
+    at = to;
+  };
+  for (let r = 0; r <= rings; r++) {
+    const s = d.from + ((d.to - d.from) * r) / rings;
+    walk(s);
+    const a = angle(s);
+    const rad = tubeRadius(s) * d.width;
+    for (let k = 0; k < TUBE_SIDES; k++) {
+      const t = (k / TUBE_SIDES) * Math.PI * 2;
+      const n: V3 = [
+        Math.cos(t) * Math.cos(a),
+        -Math.cos(t) * Math.sin(a),
+        Math.sin(t),
+      ];
+      verts.push([x + n[0] * rad, y + n[1] * rad, d.lift * s + n[2] * rad]);
+      normals.push(n);
+      reach.push(s);
+      if (r === 0) continue;
+      const k2 = (k + 1) % TUBE_SIDES;
+      const lo = (r - 1) * TUBE_SIDES;
+      const hi = r * TUBE_SIDES;
+      faces.push([lo + k, lo + k2, hi + k], [lo + k2, hi + k2, hi + k]);
+    }
+  }
+  return { verts, faces, normals, reach };
 };
 
 export const buildPrim = (def: PrimDef): Prim => {
@@ -198,6 +256,8 @@ export const buildPrim = (def: PrimDef): Prim => {
       return hexPrism(def.taper);
     case "orb":
       return orb();
+    case "tube":
+      return tube(def);
   }
 };
 
@@ -243,7 +303,8 @@ const PLATE_TUCK = 0.85; // extra nose taper so each plate nests into the next
 
 const expandSeg = (def: PartDef): PartDef[] => {
   const n = Math.round(def.seg ?? 1);
-  if (n <= 1 || def.prim.kind === "orb") return [def];
+  if (n <= 1 || def.prim.kind === "orb" || def.prim.kind === "tube")
+    return [def];
   const m = partRotMat(def.rot ?? [0, 0, 0]);
   // Cross-section factor at t (0 base → 1 nose) of the original prim.
   const [nx, nz] =
@@ -279,33 +340,67 @@ const expandSeg = (def: PartDef): PartDef[] => {
   return out;
 };
 
-/** Bake one part (and its optional mirror) into flat-shaded triangles. */
-const bakePart = (def: PartDef, prim: Prim, out: Tri[], colors: V3[]): void => {
-  const m = partRotMat(def.rot ?? [0, 0, 0]);
-  const col = PALETTE[def.color];
-  for (const mx of def.mirror ? [1, -1] : [1]) {
-    const centre: V3 = [def.pos[0] * mx, def.pos[1], def.pos[2]];
-    const verts = prim.verts.map((v): V3 => {
-      const s = mulV(m, [
-        v[0] * def.scale[0],
-        v[1] * def.scale[1],
-        v[2] * def.scale[2],
-      ]);
-      return [s[0] * mx + centre[0], s[1] + centre[1], s[2] + centre[2]];
-    });
-    for (const [a, b, c] of prim.faces) {
-      out.push([verts[a], verts[b], verts[c]]);
-      colors.push(col);
-    }
-  }
+const RIG_KIND = { limb: 0, eye: 1, jaw: 2 } as const;
+const UNRIGGED = [0, 0, 0, 0, 0, 0, 0, 0];
+
+/** The 8 floats ship.wgsl `vsRigged` reads: see RigIn there. */
+const rigRow = (
+  rig: RigDef | undefined,
+  mx: number,
+  v: V3,
+  reach: number | undefined,
+): number[] => {
+  if (!rig) return UNRIGGED;
+  const px = rig.pivot[0] * mx;
+  const far = Math.hypot(v[0] - px, v[1] - rig.pivot[1]) / rig.length;
+  return [
+    px,
+    rig.pivot[1],
+    rig.kind === "eye" ? rig.length : (reach ?? Math.min(1, far)),
+    RIG_KIND[rig.kind],
+    rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
+    (rig.swing ?? 0) * mx,
+    (rig.grip ?? 0) * (rig.kind === "limb" ? mx : 1),
+    rig.lag ?? 0,
+  ];
 };
 
-/** Record each baked tri's part centre (mirror-aware) for the outward fix. */
-const trackCentres = (def: PartDef, added: number, centres: V3[]): void => {
-  const half = def.mirror ? added / 2 : added;
-  for (let i = 0; i < added; i++) {
-    const mx = def.mirror && i >= half ? -1 : 1;
-    centres.push([def.pos[0] * mx, def.pos[1], def.pos[2]]);
+/** One baked triangle and everything its vertices carry. */
+interface Baked {
+  tri: Tri;
+  color: V3;
+  centre: V3;
+  normals?: [V3, V3, V3];
+  rig: [number[], number[], number[]];
+}
+
+/** Bake one part (and its optional mirror) into triangles. */
+const bakePart = (def: PartDef, prim: Prim, out: Baked[]): void => {
+  const m = partRotMat(def.rot ?? [0, 0, 0]);
+  const [sx, sy, sz] = def.scale;
+  for (const mx of def.mirror ? [1, -1] : [1]) {
+    const place = (v: V3): V3 => {
+      const r = mulV(m, v);
+      return [r[0] * mx, r[1], r[2]];
+    };
+    const centre: V3 = [def.pos[0] * mx, def.pos[1], def.pos[2]];
+    const verts = prim.verts.map((v): V3 => {
+      const s = place([v[0] * sx, v[1] * sy, v[2] * sz]);
+      return [s[0] + centre[0], s[1] + centre[1], s[2] + centre[2]];
+    });
+    const normals = prim.normals?.map((n) =>
+      norm(place([n[0] / sx, n[1] / sy, n[2] / sz])),
+    );
+    const rig = verts.map((v, i) => rigRow(def.rig, mx, v, prim.reach?.[i]));
+    for (const [a, b, c] of prim.faces) {
+      out.push({
+        tri: [verts[a], verts[b], verts[c]],
+        color: PALETTE[def.color],
+        centre,
+        ...(normals ? { normals: [normals[a], normals[b], normals[c]] } : {}),
+        rig: [rig[a], rig[b], rig[c]],
+      });
+    }
   }
 };
 
@@ -326,56 +421,53 @@ const outwardNormal = (tri: Tri, centre: V3): V3 | null => {
   return dot(n, sub(cen, centre)) < 0 ? [-n[0], -n[1], -n[2]] : n;
 };
 
-/** Write one flat-shaded tri (pos, normal, rgb per vertex). Returns new offset. */
+/** Every triangle of one part. A segmented part bakes plate by plate: each is
+ * convex about its own centre, so the outward-normal fix stays exact. */
+const bakeTris = (def: PartDef): Baked[] => {
+  const baked: Baked[] = [];
+  for (const plate of expandSeg(def))
+    bakePart(plate, buildPrim(plate.prim), baked);
+  return baked;
+};
+
+/** Write one triangle's three vertices at `o`; the rig floats are optional. */
 const writeTri = (
   data: Float32Array,
   o: number,
-  tri: Tri,
-  n: V3,
-  col: V3,
+  { tri, color, normals, rig }: Baked,
+  flat: V3,
+  rigged: boolean,
 ): number => {
   let at = o;
-  for (const p of tri) {
-    data[at++] = p[0];
-    data[at++] = p[1];
-    data[at++] = p[2];
-    data[at++] = n[0];
-    data[at++] = n[1];
-    data[at++] = n[2];
-    data[at++] = col[0];
-    data[at++] = col[1];
-    data[at++] = col[2];
+  for (let i = 0; i < 3; i++) {
+    const row = [...tri[i], ...(normals?.[i] ?? flat), ...color];
+    if (rigged) row.push(...rig[i]);
+    data.set(row, at);
+    at += row.length;
   }
   return at;
 };
 
 /**
- * Assemble part defs into a mesh-pass `Mesh`: non-indexed flat-shaded tris,
- * 9 floats/vertex (pos, outward normal, part rgb), `hasColor` set.
+ * Assemble part defs into a mesh-pass `Mesh`: non-indexed tris, 9 floats/vertex
+ * (pos, outward normal, part rgb), plus the 8 rig floats when any part has a
+ * rig. A hull with none keeps the short vertex and the plain `vs` entry point.
  */
 export const assembleShipMesh = (parts: readonly PartDef[]): Mesh => {
-  const tris: Tri[] = [];
-  const colors: V3[] = [];
-  const centres: V3[] = [];
-  for (const def of parts) {
-    // Segmented parts bake plate-by-plate: each plate is its own convex prim
-    // with its own centre, so the outward-normal fix stays exact.
-    for (const plate of expandSeg(def)) {
-      const before = tris.length;
-      bakePart(plate, buildPrim(plate.prim), tris, colors);
-      trackCentres(plate, tris.length - before, centres);
-    }
-  }
-  const data = new Float32Array(tris.length * 3 * 9);
+  const baked = parts.flatMap(bakeTris);
+  const rigged = parts.some((p) => p.rig);
+  const stride = rigged ? 17 : 9;
+  const data = new Float32Array(baked.length * 3 * stride);
   let o = 0;
-  for (let t = 0; t < tris.length; t++) {
-    const n = outwardNormal(tris[t], centres[t]);
-    if (n) o = writeTri(data, o, tris[t], n, colors[t]);
+  for (const b of baked) {
+    const flat = outwardNormal(b.tri, b.centre);
+    if (flat) o = writeTri(data, o, b, flat, rigged);
   }
   return {
     data: data.subarray(0, o) as Float32Array,
-    vertexCount: o / 9,
+    vertexCount: o / stride,
     hasColor: true,
+    ...(rigged ? { rigged } : {}),
   };
 };
 
@@ -432,13 +524,7 @@ const rayTri = (o: V3, d: V3, t0: V3, t1: V3, t2: V3): number | null => {
 
 /** Bake one part's triangles (mirror + seg plates included) in ship-local
  * space — picking any plate of a chain selects the owning PartDef. */
-const bakePartTris = (def: PartDef): Tri[] => {
-  const tris: Tri[] = [];
-  for (const plate of expandSeg(def)) {
-    bakePart(plate, buildPrim(plate.prim), tris, []);
-  }
-  return tris;
-};
+const bakePartTris = (def: PartDef): Tri[] => bakeTris(def).map((b) => b.tri);
 
 export interface PartBounds {
   min: V3;

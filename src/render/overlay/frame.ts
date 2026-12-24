@@ -69,6 +69,10 @@ export const SHIP_LAYOUT = instanceLayout([
   "g",
   "b",
   "alpha",
+  "dragX", // rigged hulls only: how hard limbs trail the body, ship-local
+  "dragY",
+  "clench", // 1 = limbs coiled for a shot, negative = flung open
+  "gaze", // ship-local angle to the pilot, from the nose
 ]);
 // Engine plume cones, one instance per nozzle anchor per ship (plume.wgsl).
 // Headroom for Ace hulls that mount up to 5 nozzles.

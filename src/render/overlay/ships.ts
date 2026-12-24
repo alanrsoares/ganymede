@@ -26,6 +26,7 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
+import { horrorPose } from "./horror-pose";
 import type { PushFn, Rgba } from "./push";
 
 const SHIP_LEVEL_SIZES = [4.5, 5.9, 7.0, 8.1, 9.2];
@@ -369,6 +370,7 @@ function packShipHull(
   v: ShipVisual,
   cellPx: number,
   now: number,
+  pilot: LightCycle | undefined,
 ) {
   const cls = hullOf(cycle);
   const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
@@ -387,8 +389,11 @@ function packShipHull(
   data[o + S.cx] = v.scx;
   data[o + S.cy] = v.scy;
   data[o + S.radius] = v.size * cellPx;
-  data[o + S.roll] = v.roll;
-  data[o + S.heading] = v.heading;
+  const spin = ((v.art.spin ?? 0) * now) / 1000;
+  data[o + S.heading] = v.heading - spin;
+  // Roll is about the hull's own axis, so a spinning body banks only while
+  // that axis lines up with its travel.
+  data[o + S.roll] = v.roll * Math.cos(spin);
   data[o + S.tilt] = HULL_TILT;
   data[o + S.wavePhase] = v.wavePhase;
   data[o + S.bendCurve] = v.bendCurve;
@@ -400,6 +405,13 @@ function packShipHull(
   data[o + S.g] = cycle.color[1] * (1 - dr) * lvl;
   data[o + S.b] = cycle.color[2] * (1 - dr) * lvl;
   data[o + S.alpha] = 0.95 * cloak;
+  if (cycle.skin) {
+    const pose = horrorPose(cycle, cycle.angle + spin, pilot);
+    data[o + S.dragX] = pose.dragX;
+    data[o + S.dragY] = pose.dragY;
+    data[o + S.clench] = pose.clench;
+    data[o + S.gaze] = pose.gaze;
+  }
   ships.counts[cls][tier] = n + 1;
 }
 
@@ -728,6 +740,7 @@ function drawShip(
   showHp: boolean,
   isControlled: boolean,
   isFocused: boolean,
+  pilot: LightCycle | undefined,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
   drawShipShadow(push, v, cellPx, cellPy);
@@ -744,7 +757,7 @@ function drawShip(
   );
   drawShipControlledRing(push, cycle, v, cellPx, cellPy, now, isControlled);
   drawShipPrimed(push, cycle, v, baseHp, cellPx, cellPy, now);
-  packShipHull(ships, cycle, v, cellPx, now);
+  packShipHull(ships, cycle, v, cellPx, now, pilot);
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
   drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
@@ -766,6 +779,7 @@ export function drawShips(
   showHp: boolean,
 ): number {
   let shieldCount = 0;
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
   for (const cls of HULL_IDS) {
     for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
@@ -786,6 +800,7 @@ export function drawShips(
       showHp,
       isControlled,
       isControlled && focusHeld,
+      pilot,
     );
   }
   return shieldCount;

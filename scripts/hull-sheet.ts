@@ -19,6 +19,7 @@ import { makeHullMesh } from "~/hull/bake";
 import { HULL_TIERS, SHIP_CLASSES, TIER_LEVELS } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
 import { HULL_IDS, type HullId } from "~/hull/ids";
+import { meshStride } from "~/render/mesh";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
@@ -43,6 +44,13 @@ interface AngleSpec {
   readonly tilt: number;
   readonly roll: number;
   readonly rgb: readonly [number, number, number];
+  /** Spine wave for the hull on show; still sheets hold it at rest. */
+  readonly pose?: {
+    clock: number;
+    clench?: number;
+    dragX?: number;
+    gaze?: number;
+  };
 }
 
 const ANGLES: readonly AngleSpec[] = [
@@ -52,11 +60,20 @@ const ANGLES: readonly AngleSpec[] = [
   { tilt: deg(28), roll: deg(12), rgb: MONO }, // Mono tint check
 ];
 
+// --motion: half a cycle at rest, then coiled for a shot, then sliding right.
+const MOTION: readonly AngleSpec[] = [
+  { clock: 0 },
+  { clock: 1.6 },
+  { clock: 3.2, gaze: 1.2 },
+  { clock: 3.4, clench: 1 },
+  { clock: 4.4, dragX: -0.8, gaze: -1.2 },
+].map((pose) => ({ tilt: deg(28), roll: 0, rgb: CYAN, pose }));
+
 const TINY_RADII = [9, 14, 22] as const;
 
-const maxExtentOf = (data: Float32Array): number => {
+const maxExtentOf = (data: Float32Array, stride: number): number => {
   let m = 0.001;
-  for (let i = 0; i < data.length; i += 9) {
+  for (let i = 0; i < data.length; i += stride) {
     const r = Math.max(
       Math.abs(data[i] ?? 0),
       Math.abs(data[i + 1] ?? 0),
@@ -86,6 +103,10 @@ const packInstance = (
   d[S.g] = spec.rgb[1];
   d[S.b] = spec.rgb[2];
   d[S.alpha] = 1;
+  d[S.wavePhase] = spec.pose?.clock ?? 0;
+  d[S.clench] = spec.pose?.clench ?? 0;
+  d[S.dragX] = spec.pose?.dragX ?? 0;
+  d[S.gaze] = spec.pose?.gaze ?? 0;
   return d;
 };
 
@@ -174,6 +195,7 @@ const tinyStripInstances = (): Float32Array => {
 };
 
 const args = process.argv.slice(2);
+const views = args.includes("--motion") ? MOTION : ANGLES;
 const showLevels = args.includes("--levels");
 const clsArg = args.find((a) => !a.startsWith("--")) as
   | HullId
@@ -194,7 +216,7 @@ const rows: readonly { cls: HullId; level: number }[] = showLevels
     )
   : classes.map((cls) => ({ cls, level: 1 }));
 
-const cols = ANGLES.length + 1;
+const cols = views.length + 1;
 const sheetW = PAD + cols * (CELL + PAD);
 const sheetH = PAD + rows.length * (CELL + PAD);
 const sheet = new Uint8Array(sheetW * sheetH * 4);
@@ -237,10 +259,11 @@ for (let r = 0; r < rows.length; r++) {
     depthWrite: true,
     depthCompare: "less",
   });
-  const radius = (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data);
+  const radius =
+    (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data, meshStride(mesh));
   const cy = PAD + r * (CELL + PAD);
 
-  for (let c = 0; c < ANGLES.length; c++) {
+  for (let c = 0; c < views.length; c++) {
     const cx = PAD + c * (CELL + PAD);
     fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
     const tile = await drawPass(
@@ -248,13 +271,13 @@ for (let r = 0; r < rows.length; r++) {
       pass,
       colorTex,
       depthTex,
-      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, ANGLES[c]),
+      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, views[c]),
       1,
     );
     blitRgba(sheet, sheetW, sheetH, tile, CELL, CELL, cx, cy);
   }
 
-  const sx = PAD + ANGLES.length * (CELL + PAD);
+  const sx = PAD + views.length * (CELL + PAD);
   fillRect(sheet, sheetW, sx, cy, CELL, CELL, CELL_BG);
   const strip = await drawPass(
     device,

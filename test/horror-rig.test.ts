@@ -1,0 +1,41 @@
+// The limb rig: what gets baked per vertex, and the pose the sim asks for.
+import { expect, test } from "bun:test";
+import { makeHullMesh } from "~/hull/bake";
+import { HORROR_IDS, HORRORS } from "~/hull/horrors";
+import { meshStride } from "~/render/mesh";
+import { clenchFor } from "~/render/overlay/horror-pose";
+
+test("every horror has limbs that move, and no two share a beat", () => {
+  for (const id of HORROR_IDS) {
+    const limbs = HORRORS[id].filter((p) => p.rig?.kind === "limb");
+    expect(limbs.length).toBeGreaterThan(0);
+    for (const l of limbs)
+      expect(Math.abs(l.rig?.swing ?? 0)).toBeGreaterThan(0.05);
+    const beats = limbs.map((l) => l.rig?.phase.toFixed(3));
+    expect(new Set(beats).size).toBeGreaterThan(1);
+  }
+});
+
+test("a limb vertex carries a still root, a free tip and its hinge", () => {
+  const mesh = makeHullMesh("dreamer", 1);
+  const n = meshStride(mesh);
+  expect(n).toBe(17);
+  const reach: number[] = [];
+  for (let i = 0; i < mesh.data.length; i += n)
+    if (mesh.data[i + 12] === 0 && mesh.data[i + 14] !== 0)
+      reach.push(mesh.data[i + 11]);
+  expect(Math.min(...reach)).toBe(0);
+  expect(Math.max(...reach)).toBe(1);
+});
+
+test("player hulls keep the plain vertex", () => {
+  expect(meshStride(makeHullMesh("fighter", 1))).toBe(9);
+});
+
+test("limbs coil before a shot without ever snapping", () => {
+  expect(clenchFor(0)).toBe(0);
+  expect(clenchFor(200)).toBe(0);
+  expect(clenchFor(7)).toBeGreaterThan(0.9);
+  for (let f = 0; f < 60; f++)
+    expect(Math.abs(clenchFor(f + 1) - clenchFor(f))).toBeLessThan(0.3);
+});

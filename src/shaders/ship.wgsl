@@ -31,6 +31,15 @@ struct VSOut {
   @location(1) color: vec4f,
   @location(2) baseCol: vec3f,
   @location(3) localPos: vec3f,
+  @location(4) tissue: vec4f, // [organic, eye pupil + 1, eye u, eye v]
+  @location(5) look: vec4f,   // [gaze x, gaze y, lid, reach]
+}
+
+// Per-vertex rig (hull/bake.ts rigRow) and the per-ship state that plays it.
+struct RigIn {
+  @location(4) state: vec4f, // [drag x, drag y, clench, gaze angle]
+  @location(9) root: vec4f,  // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw]
+  @location(10) play: vec4f, // [phase, swing, grip, lag]
 }
 
 // heading about Z (screen plane, y-down), tilt about X, roll about Y (the
@@ -64,9 +73,60 @@ fn spineDeform(y: f32, phase: f32, curve: f32, art: vec4f) -> vec2f {
   return vec2f(offset, slope);
 }
 
+// Limb bend at this vertex. Two detuned waves run root to tip so the cycle
+// never visibly repeats; drag trails the limb behind the body's own motion;
+// clench coils it ahead of a shot and throws it open as the shot leaves.
+fn limbAngle(rig: RigIn, clock: f32, dir: vec2f) -> f32 {
+  let r = rig.root.z;
+  let a = clock + rig.play.x - rig.play.w * r;
+  let b = clock * 0.43 + rig.play.x * 2.1 - rig.play.w * 0.6 * r;
+  let wave = rig.play.y * (sin(a) + 0.4 * sin(b));
+  let pull = dir.y * rig.state.x - dir.x * rig.state.y;
+  return r * (wave * (1.0 - 0.6 * abs(rig.state.z))) + r * r * (pull + rig.play.z * rig.state.z);
+}
+
+@vertex
+fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
+  let clock = in.inst_att.z;
+  var moved = in;
+  let arm = in.pos.xy - rig.root.xy;
+  let kind = rig.root.w;
+  let limb = kind < 0.5 && rig.root.z > 0.0;
+  if (limb) {
+    let th = limbAngle(rig, clock, arm / max(length(arm), 0.001));
+    let c = cos(th); let s = sin(th);
+    let m = mat2x2f(c, s, -s, c);
+    moved.pos = vec3f(rig.root.xy + m * arm, in.pos.z);
+    moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
+  }
+  if (kind > 1.5) {
+    let bite = 0.5 + 0.5 * sin(clock + rig.play.x);
+    let shut = rig.play.z * clamp(bite * 0.7 + rig.state.z, -0.4, 1.0);
+    moved.pos = vec3f(rig.root.xy + arm * (1.0 - shut), in.pos.z);
+  }
+  // A limb rides the spine at its root, so the body wave cannot shear it.
+  let spineY = select(in.pos.y, rig.root.y, limb || kind > 0.5);
+  var out = place(moved, spineY);
+  out.localPos = in.pos;
+  let eye = f32(kind > 0.5 && kind < 1.5);
+  out.tissue = vec4f(1.0, eye * (1.0 + rig.play.w), arm / max(rig.root.z, 0.001));
+  // Saccades: the gaze holds, then jumps a little.
+  let beat = floor(clock * 0.45 + rig.play.x);
+  let jump = (fract(sin(vec2f(beat, beat + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.3;
+  let blink = fract(clock * 0.055 + rig.play.x * 0.37);
+  let lid = 1.0 - smoothstep(0.0, 0.018, abs(blink - 0.5));
+  out.look = vec4f(vec2f(sin(rig.state.w), cos(rig.state.w)) * 0.26 + jump, lid,
+    select(0.0, rig.root.z, limb && rig.play.w > 0.0)); // banding: tubes, not plates
+  return out;
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
-  let ds = spineDeform(in.pos.y, in.inst_att.z, in.inst_att.w, in.inst_art);
+  return place(in, in.pos.y);
+}
+
+fn place(in: VSIn, spineY: f32) -> VSOut {
+  let ds = spineDeform(spineY, in.inst_att.z, in.inst_att.w, in.inst_art);
   var lp = in.pos;
   lp.x += ds.x;
   // Small-angle Rz(atan(slope)) on the normal — enough for flat shading.
@@ -93,6 +153,8 @@ fn vs(in: VSIn) -> VSOut {
   out.color = in.inst_col;
   out.baseCol = in.col;
   out.localPos = in.pos;
+  out.tissue = vec4f(0.0);
+  out.look = vec4f(0.0);
   return out;
 }
 
@@ -182,6 +244,26 @@ fn squadronTrim(sym: vec3f) -> f32 {
   return clamp(wingTrim + spineTrim * 0.65, 0.0, 1.0);
 }
 
+// A wet eyeball: dark sclera, fibrous iris, a pupil per species, a lid.
+fn eyeball(in: VSOut, tint: vec3f) -> vec3f {
+  let uv = in.tissue.zw;
+  let q = uv - in.look.xy;
+  let d = length(q);
+  let shape = in.tissue.y - 1.0;
+  let fibre = 0.72 + 0.4 * noise3D(vec3f(atan2(q.y, q.x) * 5.0, d * 3.0, 1.0));
+  let glow = mix(vec3f(1.5, 0.95, 0.35), in.baseCol * 0.62, smoothstep(0.16, 0.5, d));
+  var col = mix(glow * fibre, vec3f(0.10, 0.05, 0.10), smoothstep(0.5, 0.62, d));
+  var hole = d / 0.24;
+  if (shape > 0.5) { hole = length(q * vec2f(1.0, 0.26)) / 0.115; }
+  if (shape > 1.5) { hole = length(q * vec2f(0.26, 1.0)) / 0.115; }
+  col = mix(vec3f(0.012, 0.0, 0.02), col, smoothstep(0.85, 1.1, hole));
+  let wet = 1.0 - smoothstep(0.05, 0.17, length(uv - vec2f(-0.3, 0.34)));
+  col = (col + vec3f(0.95) * wet) * (1.0 - 0.5 * smoothstep(0.65, 1.0, length(uv)));
+  let open = mix(0.74, -0.1, in.look.z);
+  let skin = vec3f(0.24, 0.11, 0.17) * (0.7 + 0.5 * uv.y) * tint;
+  return mix(col, skin, smoothstep(open, open + 0.06, abs(uv.y + 0.08) + uv.x * uv.x * 0.3));
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
   let baseN = normalize(in.normal);
@@ -194,13 +276,17 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let k = 0.55;
   let tint = (1.0 - k) + k * in.color.rgb;
 
+  if (in.tissue.y > 0.5) { return vec4f(eyeball(in, tint), in.color.a); }
+
   // Emissive parts (baked colour components > 1) skip the lambert term and
   // breathe slowly with procedural bio-luminescent pulse waves.
   let emissive = max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b) > 1.0;
   if (emissive) {
     let n = noise3D(in.localPos * 10.0 + vec3f(0.0, u.time * 2.5, 0.0));
     let pulse = 0.84 + 0.16 * sin(u.time * 2.6 + in.localPos.y * 3.0) + 0.08 * n;
-    return vec4f(in.baseCol * tint * pulse, in.color.a);
+    // A burning limb is an ember at the root and white-hot at the tip.
+    let heat = select(1.0, mix(0.22, 1.25, in.look.w * in.look.w), in.look.w > 0.0);
+    return vec4f(in.baseCol * tint * pulse * heat, in.color.a);
   }
 
   // Bilaterally symmetric hull coordinates for crisp surface patterns
@@ -214,26 +300,35 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   // 1. Multi-scale machined plating + bump-perturbed normal at seams
   let plate = hullPlating(sym.xy);
   let bumpStrength = (isBone * 0.22 + isCarapace * 0.16);
-  let N = normalize(baseN + vec3f(plate.z, plate.w, 0.0) * bumpStrength);
+  let organic = in.tissue.x;
+  let N = normalize(baseN + vec3f(plate.z, plate.w, 0.0) * bumpStrength * (1.0 - organic));
 
   let seamAO = mix(0.84, 1.0, plate.x);
   let alloy = brushedAlloy(sym);
   let louvers = mechanicalLouvers(sym.xy);
 
-  let surfaceMod = mix(1.0, plate.y * seamAO, isBone)
+  let machined = mix(1.0, plate.y * seamAO, isBone)
     * mix(1.0, mix(0.92, 1.04, plate.y) * mix(0.88, 1.0, plate.x), isCarapace)
     * mix(1.0, louvers, isSinew)
     * alloy;
+
+  // Grown shell in place of plating: soft blotches, and muscle bands on limbs.
+  let blotch = 0.88 + 0.55 * noise3D(in.localPos * 4.3 + vec3f(9.0));
+  let bands = 1.0 - 0.24 * smoothstep(0.1, 0.9, sin(in.look.w * 74.0) * 0.5 + 0.5)
+    * smoothstep(0.02, 0.12, in.look.w);
+  let depth = mix(0.72, 1.18, smoothstep(0.0, 0.7, in.look.w));
+  let grown = blotch * bands * select(1.0, depth, in.look.w > 0.0);
+  let surfaceMod = mix(machined, grown, organic);
 
   // Horror tissue (hull/horrors.ts): no panels, just wet, veined skin.
   let isFlesh = smoothstep(1.7, 2.1, in.baseCol.r / max(in.baseCol.g, 0.01))
     * smoothstep(0.12, 0.2, baseLum);
   let vein = 1.0 - smoothstep(0.0, 0.14, abs(noise3D(in.localPos * 6.5)));
   let mottle = 0.86 + 0.5 * noise3D(in.localPos * 3.2 + vec3f(4.0));
-  let skin = in.baseCol * mottle * mix(vec3f(1.0), vec3f(0.5, 0.55, 1.15), vein);
+  let skin = in.baseCol * mottle * mix(1.0, bands * depth, step(0.001, in.look.w)) * mix(vec3f(1.0), vec3f(0.5, 0.55, 1.15), vein);
 
   // 2. Subtle squadron trim painted onto bone armor (respects panel seams)
-  let trim = squadronTrim(sym) * isBone * plate.x;
+  let trim = squadronTrim(sym) * isBone * plate.x * (1.0 - organic);
   let trimCol = mix(in.baseCol, in.color.rgb * 1.1, 0.52);
   let albedo = mix(mix(in.baseCol, trimCol, trim * 0.55) * surfaceMod, skin, isFlesh);
 
@@ -247,7 +342,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
 
   let H = normalize(L + V);
   let roughSpec = mix(22.0, 42.0, isBone * clamp((plate.y - 0.9) * 5.0, 0.0, 1.0));
-  let specAmt = mix((0.24 + 0.18 * isBone) * plate.x, 0.5, isFlesh);
+  let specAmt = mix((0.24 + 0.18 * isBone) * mix(plate.x, 1.0, organic), 0.5, isFlesh);
   let spec = pow(max(dot(N, H), 0.0), roughSpec) * specAmt;
   let specTint = mix(vec3f(0.85, 0.92, 1.0), tint, 0.45);
 
