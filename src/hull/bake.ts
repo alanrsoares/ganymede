@@ -203,12 +203,34 @@ const tubeRadius = (s: number): number =>
   (1 + 0.3 * Math.exp(-s * 12)) *
   Math.sqrt(Math.min(1, 0.02 + s * 16)); // closes the root into a dome
 
+/** Where to cut rings along a tube, and how far the tooth stands out there. */
+const tubeRings = (from: number, to: number, barbs = 0): [number, number][] => {
+  if (!barbs) {
+    const n = Math.max(3, Math.ceil(TUBE_RINGS * (to - from)));
+    return Array.from({ length: n + 1 }, (_, r) => [
+      from + ((to - from) * r) / n,
+      0,
+    ]);
+  }
+  // Rise slowly, drop at once: a hook. Uneven, or it reads as a saw blade.
+  const at = (i: number, f: number) => from + ((to - from) * (i + f)) / barbs;
+  const teeth = Array.from({ length: barbs }, (_, i): [number, number][] => [
+    [at(i, 0), 0],
+    [at(i, 0.62), 0.65 + ((i * 0.618) % 1) * 0.75],
+    [at(i, 0.74), 0.05],
+  ]).flat();
+  return [...teeth, [to, 0]];
+};
+
 const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
+  // A feeler is a few pixels wide: four sides are enough.
+  const sides = d.width < 0.08 ? 4 : TUBE_SIDES;
   const verts: V3[] = [];
   const normals: V3[] = [];
   const reach: number[] = [];
   const faces: [number, number, number][] = [];
-  const rings = Math.max(3, Math.ceil(TUBE_RINGS * (d.to - d.from)));
+  const rings = tubeRings(d.from, d.to, d.barbs);
+  const inside = d.curl < 0 ? -1 : 1;
   // Curl gathers toward the tip, the way a real tentacle holds itself.
   const angle = (s: number) => d.curl * s ** 1.35;
   let x = 0;
@@ -224,13 +246,14 @@ const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
     }
     at = to;
   };
-  for (let r = 0; r <= rings; r++) {
-    const s = d.from + ((d.to - d.from) * r) / rings;
+  rings.forEach(([s, tooth], r) => {
     walk(s);
     const a = angle(s);
-    const rad = tubeRadius(s) * d.width;
-    for (let k = 0; k < TUBE_SIDES; k++) {
-      const t = (k / TUBE_SIDES) * Math.PI * 2;
+    const base = tubeRadius(s) * d.width;
+    for (let k = 0; k < sides; k++) {
+      const t = (k / sides) * Math.PI * 2;
+      const edge = Math.max(0, inside * Math.cos(t)) ** 3;
+      const rad = base * (1 + tooth * edge);
       const n: V3 = [
         Math.cos(t) * Math.cos(a),
         -Math.cos(t) * Math.sin(a),
@@ -240,13 +263,167 @@ const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
       normals.push(n);
       reach.push(s);
       if (r === 0) continue;
-      const k2 = (k + 1) % TUBE_SIDES;
-      const lo = (r - 1) * TUBE_SIDES;
-      const hi = r * TUBE_SIDES;
+      const k2 = (k + 1) % sides;
+      const lo = (r - 1) * sides;
+      const hi = r * sides;
       faces.push([lo + k, lo + k2, hi + k], [lo + k2, hi + k2, hi + k]);
     }
-  }
+  });
   return { verts, faces, normals, reach };
+};
+
+type WingDef = Extract<PrimDef, { kind: "wing" }>;
+type P2 = readonly [number, number];
+interface Shell {
+  verts: V3[];
+  faces: [number, number, number][];
+  normals: V3[];
+}
+
+const WEB_ACROSS = 8;
+const WEB_ALONG = 7;
+const BONE_SIDES = 5;
+
+/** Wrist and finger curves of a bat wing, in its own plane. */
+const wingFrame = (d: WingDef) => {
+  const wrist: P2 = [-0.1 * d.span, 0.4 * d.span];
+  // Each finger bows aft on its way out, the last ones most.
+  const finger = (i: number, v: number): P2 => {
+    const k = i / Math.max(1, d.fingers - 1);
+    const a = 0.12 + d.spread * k ** 1.15 + (0.5 + 0.25 * k) * v;
+    const l = d.span * (0.66 - 0.16 * k + 0.07 * Math.sin(i * 2.4)) * v;
+    return [wrist[0] + Math.sin(a) * l, wrist[1] + Math.cos(a) * l];
+  };
+  return { wrist, finger };
+};
+
+/** The skin between finger `panel` and the next: it sags, scallops and tears. */
+const webPoint = (d: WingDef, panel: number, u: number, v: number): V3 => {
+  const { finger, wrist } = wingFrame(d);
+  const bite = Math.sin(Math.PI * u) ** 0.6;
+  const rag = Math.abs(Math.sin((panel + u) * WEB_ACROSS * 12.9)) * d.torn;
+  const out = v * (1 - bite * (0.15 + 0.24 * rag));
+  const a = finger(panel, out);
+  // The last panel closes on the flank, so its inner edge walks down the arm.
+  const last = panel === d.fingers - 1;
+  const b: P2 = last
+    ? [
+        wrist[0] * (1 - out) ** 2 + 0.34 * d.span * out,
+        wrist[1] * (1 - out) ** 2 - 0.06 * d.span * out,
+      ]
+    : finger(panel + 1, out);
+  return [
+    a[0] + (b[0] - a[0]) * u,
+    a[1] + (b[1] - a[1]) * u,
+    -0.07 * d.span * Math.sin(Math.PI * u) * v,
+  ];
+};
+
+const webNormal = (d: WingDef, panel: number, u: number, v: number): V3 => {
+  const p = webPoint(d, panel, u, v);
+  const n = cross(
+    sub(webPoint(d, panel, u + 0.02, v), p),
+    sub(webPoint(d, panel, u, v + 0.02), p),
+  );
+  if (Math.hypot(...n) < 1e-9) return [0, 0, 1];
+  return norm(n[2] < 0 ? [-n[0], -n[1], -n[2]] : n);
+};
+
+const wingSkin = (d: WingDef): Shell => {
+  const row = WEB_ALONG + 1;
+  const cells = Array.from({ length: d.fingers * (WEB_ACROSS + 1) * row });
+  const at = cells.map((_, c): [number, number, number] => {
+    const i = Math.floor(c / row);
+    const u = (i % (WEB_ACROSS + 1)) / WEB_ACROSS;
+    return [
+      Math.floor(i / (WEB_ACROSS + 1)),
+      Math.min(0.98, Math.max(0.02, u)),
+      0.02 + (0.98 * (c % row)) / WEB_ALONG,
+    ];
+  });
+  const inner = (c: number) =>
+    c % row > 0 && Math.floor(c / row) % (WEB_ACROSS + 1) > 0;
+  return {
+    verts: at.map((a) => webPoint(d, ...a)),
+    normals: at.map((a) => webNormal(d, ...a)),
+    faces: cells.flatMap((_, c): [number, number, number][] =>
+      inner(c)
+        ? [
+            [c, c - 1, c - row],
+            [c - 1, c - row - 1, c - row],
+          ]
+        : [],
+    ),
+  };
+};
+
+/** One tapered bone along the curve `at`, added to `mesh`. */
+const pushBone = (
+  mesh: Shell,
+  at: (v: number) => P2,
+  thick: number,
+  tip: number,
+  steps: number,
+): void => {
+  for (let i = 0; i < (steps + 1) * BONE_SIDES; i++) {
+    const v = Math.floor(i / BONE_SIDES) / steps;
+    const [x, y] = at(v);
+    const [x2, y2] = at(v + 0.01);
+    const l = Math.hypot(x2 - x, y2 - y) || 1;
+    const rad = thick + (tip - thick) * v;
+    const t = (i / BONE_SIDES) * Math.PI * 2;
+    const n: V3 = [
+      (Math.cos(t) * (y2 - y)) / l,
+      (-Math.cos(t) * (x2 - x)) / l,
+      Math.sin(t),
+    ];
+    const c = mesh.verts.length;
+    mesh.verts.push([x + n[0] * rad, y + n[1] * rad, n[2] * rad]);
+    mesh.normals.push(n);
+    if (i < BONE_SIDES) continue;
+    const next = i % BONE_SIDES === BONE_SIDES - 1 ? c - BONE_SIDES + 1 : c + 1;
+    mesh.faces.push(
+      [c, next, c - BONE_SIDES],
+      [next, next - BONE_SIDES, c - BONE_SIDES],
+    );
+  }
+};
+
+/** Arm, fingers and thumb claw as tapered bones over the skin. */
+const wingBones = (d: WingDef): Shell => {
+  const { finger, wrist } = wingFrame(d);
+  const mesh: Shell = { verts: [], normals: [], faces: [] };
+  const w = d.span;
+  pushBone(
+    mesh,
+    (v) => [wrist[0] * v * (2 - v), wrist[1] * v],
+    0.055 * w,
+    0.034 * w,
+    5,
+  );
+  for (let i = 0; i < d.fingers; i++)
+    pushBone(
+      mesh,
+      (v) => finger(i, v * 1.07),
+      (0.026 - i * 0.002) * w,
+      0.002 * w,
+      9,
+    );
+  const thumb = (v: number): P2 => [
+    wrist[0] + w * (0.12 * v * v - 0.07 * v),
+    wrist[1] + w * 0.17 * v,
+  ];
+  pushBone(mesh, thumb, 0.03 * w, 0.002 * w, 5);
+  return mesh;
+};
+
+const wing = (d: WingDef): Prim => {
+  const mesh = d.skin ? wingSkin(d) : wingBones(d);
+  // One shoulder drives the whole wing, so skin and bone bend by the same rule.
+  const reach = mesh.verts.map((v) =>
+    Math.min(1, Math.hypot(v[0], v[1]) / d.span),
+  );
+  return { ...mesh, reach };
 };
 
 export const buildPrim = (def: PrimDef): Prim => {
@@ -261,6 +438,8 @@ export const buildPrim = (def: PrimDef): Prim => {
       return orb();
     case "tube":
       return tube(def);
+    case "wing":
+      return wing(def);
   }
 };
 
@@ -306,14 +485,13 @@ const PLATE_TUCK = 0.85; // extra nose taper so each plate nests into the next
 
 const expandSeg = (def: PartDef): PartDef[] => {
   const n = Math.round(def.seg ?? 1);
-  if (n <= 1 || def.prim.kind === "orb" || def.prim.kind === "tube")
-    return [def];
+  const { prim } = def;
+  // Round and grown shapes have no plates to cut.
+  if (n <= 1 || (prim.kind !== "slab" && prim.kind !== "hex")) return [def];
   const m = partRotMat(def.rot ?? [0, 0, 0]);
   // Cross-section factor at t (0 base → 1 nose) of the original prim.
   const [nx, nz] =
-    def.prim.kind === "slab"
-      ? [def.prim.tx, def.prim.tz]
-      : [def.prim.taper, def.prim.taper];
+    prim.kind === "slab" ? [prim.tx, prim.tz] : [prim.taper, prim.taper];
   const ext = (f: number, t: number): number => 1 + (f - 1) * t;
   const out: PartDef[] = [];
   for (let i = 0; i < n; i++) {
@@ -329,9 +507,7 @@ const expandSeg = (def: PartDef): PartDef[] => {
       ...def,
       seg: 1,
       prim:
-        def.prim.kind === "slab"
-          ? { ...def.prim, tx, tz }
-          : { kind: "hex", taper: tx },
+        prim.kind === "slab" ? { ...prim, tx, tz } : { kind: "hex", taper: tx },
       scale: [
         def.scale[0] * bx,
         (def.scale[1] / n) * PLATE_OVERLAP,
@@ -370,12 +546,13 @@ const rigRow = (
   ];
 };
 
-/** Part colour, faded toward `tip` over the far half of a tube. */
+/** Part colour, faded toward `tip` over the far half; only the end burns. */
 const partColor = (def: PartDef, reach: number): V3 => {
   const from = PALETTE[def.color];
   if (!def.tip) return [from[0], from[1], from[2]];
   const to = PALETTE[def.tip];
-  const t = Math.min(1, Math.max(0, (reach - 0.45) / 0.5));
+  const start = Math.max(...to) > 1 ? 0.7 : 0.45;
+  const t = Math.min(1, Math.max(0, (reach - start) / (0.95 - start)));
   const k = t * t * (3 - 2 * t);
   return [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k) as V3;
 };

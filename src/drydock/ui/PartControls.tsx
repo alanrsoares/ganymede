@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleGroup } from "@astryxdesign/core/Collapsible";
 import { VStack } from "@astryxdesign/core/Stack";
 import { Switch } from "@astryxdesign/core/Switch";
 import type { ReactElement } from "react";
-import { PRIM_KINDS, primLabel, reshapePart } from "~/drydock/ops";
+import { hasTip, PRIM_KINDS, primLabel, reshapePart } from "~/drydock/ops";
 import { beginEdit, pushUndo, touchHull } from "~/drydock/store";
 import {
   PALETTE,
@@ -90,6 +90,26 @@ const HexProfile = ({
 
 const RAD = Math.PI / 180;
 
+/** One knob that writes a number straight onto the shape. */
+const knob = <K extends string>(
+  prim: Record<K, number>,
+  id: K,
+  marker: string,
+  label: string,
+  [min, max, step]: readonly [number, number, number],
+) => ({
+  id,
+  marker,
+  label,
+  min,
+  max,
+  step,
+  value: prim[id],
+  onChange: (v: number) => {
+    prim[id] = v as Record<K, number>[K];
+  },
+});
+
 const HornProfile = ({
   prim,
 }: {
@@ -97,30 +117,8 @@ const HornProfile = ({
 }): ReactElement => (
   <ScalarKnobFields
     fields={[
-      {
-        id: "length",
-        marker: "len",
-        label: "length",
-        min: 0.05,
-        max: 2,
-        step: 0.01,
-        value: prim.length,
-        onChange: (v) => {
-          prim.length = v;
-        },
-      },
-      {
-        id: "width",
-        marker: "wid",
-        label: "root width",
-        min: 0.02,
-        max: 1,
-        step: 0.01,
-        value: prim.width,
-        onChange: (v) => {
-          prim.width = v;
-        },
-      },
+      knob(prim, "length", "len", "length", [0.05, 2, 0.01]),
+      knob(prim, "width", "wid", "root width", [0.02, 1, 0.01]),
       {
         id: "curl",
         marker: "crl",
@@ -133,20 +131,49 @@ const HornProfile = ({
           prim.curl = v * RAD;
         },
       },
+      knob(prim, "lift", "lft", "lift", [-0.6, 0.6, 0.01]),
       {
-        id: "lift",
-        marker: "lft",
-        label: "lift",
-        min: -0.6,
-        max: 0.6,
-        step: 0.01,
-        value: prim.lift,
+        id: "barbs",
+        marker: "brb",
+        label: "barbs (0 = smooth)",
+        min: 0,
+        max: 14,
+        step: 1,
+        value: prim.barbs ?? 0,
         onChange: (v) => {
-          prim.lift = v;
+          const n = Math.round(v);
+          if (n > 0) prim.barbs = n;
+          else delete prim.barbs;
         },
       },
     ]}
   />
+);
+
+const WingProfile = ({
+  prim,
+}: {
+  prim: Extract<PrimDef, { kind: "wing" }>;
+}): ReactElement => (
+  <>
+    <ScalarKnobFields
+      fields={[
+        knob(prim, "span", "spn", "span", [0.2, 2, 0.01]),
+        knob(prim, "fingers", "fin", "fingers", [2, 6, 1]),
+        knob(prim, "spread", "spr", "spread (radians)", [0.3, 2.6, 0.01]),
+        knob(prim, "torn", "trn", "torn", [0, 1, 0.01]),
+      ]}
+    />
+    <Switch
+      label="skin (off = bones)"
+      value={prim.skin}
+      onChange={(checked) => {
+        pushUndo("wing layer");
+        prim.skin = checked;
+        touchHull();
+      }}
+    />
+  </>
 );
 
 const TaperFields = ({ prim }: { prim: PrimDef }): ReactElement | null => {
@@ -157,6 +184,8 @@ const TaperFields = ({ prim }: { prim: PrimDef }): ReactElement | null => {
       return <HexProfile prim={prim} />;
     case "tube":
       return <HornProfile prim={prim} />;
+    case "wing":
+      return <WingProfile prim={prim} />;
     case "orb":
       return null;
   }
@@ -264,6 +293,7 @@ const PRIM_COPY = {
   hex: "faceted",
   orb: "volume",
   tube: "curved",
+  wing: "webbed",
 } as const satisfies Record<PrimDef["kind"], string>;
 
 const PrimitivePicker = ({ part }: { part: PartDef }): ReactElement => (
@@ -308,7 +338,7 @@ const ShapeFields = ({ part }: { part: PartDef }): ReactElement => (
       <span>drag or enter a value</span>
     </div>
     <TaperFields prim={part.prim} />
-    {part.prim.kind !== "orb" && part.prim.kind !== "tube" && (
+    {(part.prim.kind === "slab" || part.prim.kind === "hex") && (
       <ScalarKnobFields
         fields={[
           {
@@ -329,6 +359,11 @@ const ShapeFields = ({ part }: { part: PartDef }): ReactElement => (
     {part.prim.kind === "tube" && (
       <div className="shape-empty-note">
         Lower scale z to flatten a horn into a wing blade.
+      </div>
+    )}
+    {part.prim.kind === "wing" && (
+      <div className="shape-empty-note">
+        A wing needs two parts in one place: its skin and its bones.
       </div>
     )}
     {part.prim.kind === "orb" && (
@@ -385,7 +420,7 @@ const LookFields = ({ part }: { part: PartDef }): ReactElement => (
         part.color = key;
       }}
     />
-    {part.prim.kind === "tube" && (
+    {hasTip(part.prim.kind) && (
       <ColorPicker
         label="tip color"
         value={part.tip ?? part.color}

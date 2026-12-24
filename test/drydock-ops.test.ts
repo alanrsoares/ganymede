@@ -173,3 +173,25 @@ describe("horn parts", () => {
     }
   });
 });
+
+describe("wing parts", () => {
+  test("a wing keeps its span and exports with its barbed neighbour", () => {
+    const h = hull();
+    const [skin, spike] = h.parts;
+    skin.scale = [0.4, 0.9, 0.1];
+    reshapePart(skin, "wing");
+    expect(skin.prim).toMatchObject({ kind: "wing", span: 0.9 });
+    expect(skin.scale).toEqual([1, 1, 1]);
+    reshapePart(spike, "tube");
+    if (spike.prim.kind === "tube") spike.prim.barbs = 7;
+    const code = hullToCatalogTs("scout", h);
+    expect(code).toContain('kind: "wing", span: 0.9');
+    expect(code).toContain("barbs: 7");
+    for (const layer of [true, false]) {
+      if (skin.prim.kind === "wing") skin.prim.skin = layer;
+      const { data } = assembleShipMesh([skin]);
+      expect(data.length).toBeGreaterThan(0);
+      expect(data.every(Number.isFinite)).toBe(true);
+    }
+  });
+});

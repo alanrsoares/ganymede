@@ -183,6 +183,30 @@ function drawShipShadow(
   );
 }
 
+const HAZE: Rgba = [0.8, 0.43, 0.16, 0.62];
+
+/** Lamplight behind a small horror. Its skin is ink, so without this it is a
+ * black shape on a black sky; a boss has its page instead. */
+function drawHorrorHaze(
+  push: PushFn,
+  id: number,
+  v: ShipVisual,
+  cellPx: number,
+  cellPy: number,
+) {
+  const reach = v.size * 2.4;
+  push(
+    v.scx,
+    v.scy,
+    reach * cellPx,
+    reach * cellPy,
+    0,
+    SHAPE.sigil,
+    HAZE,
+    1 + (id % 16) / 16,
+  );
+}
+
 // Engine plumes: one additive 3D cone per ENGINES nozzle anchor, carried
 // through the same heading/tilt/roll transform as the hull (plume.wgsl), so
 // every tail sits exactly on its nozzle at any bank angle. Throttle scales
@@ -411,7 +435,7 @@ function packShipHull(
   data[o + S.b] = cycle.color[2] * (1 - dr) * lvl;
   data[o + S.alpha] = 0.95 * cloak;
   if (cycle.skin) {
-    const pose = horrorPose(cycle, cycle.angle + spin, pilot);
+    const pose = horrorPose(cycle, cycle.angle + spin, pilot, now);
     data[o + S.dragX] = pose.dragX;
     data[o + S.dragY] = pose.dragY;
     data[o + S.clench] = pose.clench;
@@ -748,7 +772,9 @@ function drawShip(
   pilot: LightCycle | undefined,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
-  drawShipShadow(push, v, cellPx, cellPy);
+  if (cycle.skin && !cycle.bodyRadius)
+    drawHorrorHaze(push, cycle.id, v, cellPx, cellPy);
+  else drawShipShadow(push, v, cellPx, cellPy);
   drawShipTrail(push, cycle, v, cellPx, cellPy, now);
   packShipPlumes(ships, cycle, v, cellPx);
   drawShipBoostDiamonds(push, cycle, v, cellPx, cellPy, now);
@@ -773,26 +799,52 @@ function drawShip(
 
 // Every ship flies its class hull (team tint + controlled ring carry the
 // hero-vs-foe read that sprite-era role remapping used to fake).
-/** A boss in its death throes: it shakes, swells and claws until it bursts. */
+/** A boss in its death throes: it writhes and swells until it bursts. Slow, as
+ * something that size must be. */
 export const dyingBody = (world: World): LightCycle | null => {
   const boss = world.boss;
   if (boss?.dying === undefined || boss.dying >= BOSS_BURST_GENS) return null;
   const { body, dying } = boss;
   const k = dying / BOSS_BURST_GENS;
-  const shake = 0.6 + 2.2 * k;
+  const shake = 0.3 + 1.5 * k;
   return {
     ...body,
-    x: body.x + Math.sin(dying * 2.9) * shake,
-    y: body.y + Math.cos(dying * 2.3) * shake,
-    angle: body.angle + Math.sin(dying * 0.7) * 0.22 * k,
-    vx: Math.sin(dying * 0.9) * 2,
-    vy: Math.cos(dying * 1.1) * 2,
+    x: body.x + Math.sin(dying * 0.95) * shake,
+    y: body.y + Math.cos(dying * 0.75) * shake,
+    angle: body.angle + Math.sin(dying * 0.16) * 0.24 * k,
+    // Limbs trail behind a body speed, so this is what thrashes them.
+    vx: body.vx * (1 - k) + Math.sin(dying * 0.2) * 2.4 * k,
+    vy: body.vy * (1 - k) + Math.sin(dying * 0.26) * 2.4 * k,
     hp: 0,
     hitFlash: 0,
-    // Limbs clench and whip as if it still tried to fire, ever faster.
-    fireCooldown: 26 - ((dying * (1 + k)) % 26),
     bodyRadius: hitRadius(body) * (1 + 0.22 * k * k),
   };
+};
+
+const SIGIL_REACH = 2.3; // page radius, in drawn half-lengths
+
+/** The lit page a boss stands against; it goes out with the body. */
+export const drawBossPage = (
+  push: PushFn,
+  cellPx: number,
+  cellPy: number,
+  world: World,
+): void => {
+  const boss = world.boss;
+  if (!boss) return;
+  const k = (boss.dying ?? 0) / BOSS_BURST_GENS;
+  if (k >= 1) return;
+  const reach = drawnSize(boss.body) * SIGIL_REACH;
+  push(
+    (boss.body.x + 0.5) * cellPx,
+    (boss.body.y + 0.5) * cellPy,
+    reach * cellPx,
+    reach * cellPy,
+    0,
+    SHAPE.sigil,
+    [1, 1, 1, 1 - k * k],
+    Math.min(0.95, boss.phase * 0.24),
+  );
 };
 
 export function drawShips(

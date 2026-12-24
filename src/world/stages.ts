@@ -623,7 +623,7 @@ export const STAGE_THREE: StageScript = {
     name: "NEMESIS-03",
     hull: "heavy",
     level: 5,
-    skin: "maelstrom",
+    skin: "elder",
     radius: 22,
     hp: 90,
     shield: 30,

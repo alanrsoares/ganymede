@@ -27,12 +27,20 @@ export const clenchFor = (fireCooldown: number): number => {
     : smooth(fireCooldown / WHIP_GENS);
 };
 
+/** A boss reloads twice a second in some forms, so coiling fully for each shot
+ * reads as a spasm. It heaves on its own slow clock; a shot only kicks it. */
+const HEAVE = 0.0017; // radians per ms: one heave in about 3.7 s
+const KICK = 0.08;
+export const bossClench = (now: number, fireCooldown: number): number =>
+  0.42 * Math.sin(now * HEAVE) + KICK * clenchFor(fireCooldown);
+
 /** `heading` is the drawn game angle, so a spinning body still looks and
  * trails the right way. */
 export const horrorPose = (
   s: LightCycle,
   heading: number,
   pilot: LightCycle | undefined,
+  now: number,
 ): HorrorPose => {
   const c = Math.cos(heading);
   const n = Math.sin(heading);
@@ -44,7 +52,9 @@ export const horrorPose = (
   return {
     dragX,
     dragY,
-    clench: clenchFor(s.fireCooldown),
+    clench: s.bodyRadius
+      ? bossClench(now, s.fireCooldown)
+      : clenchFor(s.fireCooldown),
     gaze: Math.atan2(gx, gy),
   };
 };

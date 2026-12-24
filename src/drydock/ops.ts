@@ -30,6 +30,14 @@ const PRIM_DEFAULTS = {
     from: 0,
     to: 1,
   },
+  wing: {
+    kind: "wing",
+    span: 1,
+    fingers: 4,
+    spread: 1.5,
+    torn: 0.4,
+    skin: true,
+  },
 } as const satisfies { [K in PrimDef["kind"]]: PrimDef };
 
 export const PRIM_KINDS = Object.keys(PRIM_DEFAULTS) as PrimDef["kind"][];
@@ -42,20 +50,32 @@ export const defaultPrim = (kind: PrimDef["kind"]): PrimDef => ({
   ...PRIM_DEFAULTS[kind],
 });
 
-/** Swap a part's shape and keep its size: a tube carries its own length and
- * width, where every other shape takes them from the part's scale. */
+/** Shapes that fade from `color` at the root to `tip` at the end. */
+export const hasTip = (kind: PrimDef["kind"]): boolean =>
+  kind === "tube" || kind === "wing";
+
+/** A horn and a wing carry their own size; the others take it from the scale. */
+const partSize = ({ prim, scale: [x, y, z] }: PartDef): V3 => {
+  if (prim.kind === "tube")
+    return [prim.width * x, prim.length * y, prim.width * z];
+  if (prim.kind === "wing")
+    return [prim.span * x, prim.span * y, prim.span * 0.1 * z];
+  return [x, y, z];
+};
+
+/** Swap a part's shape and keep its size. */
 export const reshapePart = (part: PartDef, kind: PrimDef["kind"]): void => {
-  const was = part.prim;
-  const [x, y, z] = part.scale;
+  const [x, y, z] = partSize(part);
   const next = defaultPrim(kind);
-  if (next.kind === "tube" && was.kind !== "tube") {
+  if (next.kind === "tube") {
     next.width = x;
     next.length = y;
     part.scale = [1, 1, z / x];
-  } else if (was.kind === "tube" && next.kind !== "tube") {
-    part.scale = [was.width * x, was.length * y, was.width * z];
-    delete part.tip;
-  }
+  } else if (next.kind === "wing") {
+    next.span = y;
+    part.scale = [1, 1, 1];
+  } else part.scale = [x, y, z];
+  if (!hasTip(kind)) delete part.tip;
   part.prim = next;
 };
 
@@ -174,7 +194,7 @@ const HANDLERS: HandlerMap = {
   },
   setTip: (hull, op) => {
     const p = partAt(hull, op.index);
-    if (p?.prim.kind !== "tube") return null;
+    if (!p || !hasTip(p.prim.kind)) return null;
     if (op.tip) p.tip = op.tip;
     else delete p.tip;
     return `part ${op.index} tip ${op.tip ?? "none"}`;
@@ -247,7 +267,7 @@ const V3_SCHEMA = {
 const PRIM_SCHEMA = {
   type: "object",
   description:
-    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
+    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade; wing = bat wing along +Y with its skin trailing to +X, one part for the skin and one for the bones. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
   properties: {
     kind: { type: "string", enum: PRIM_KINDS },
     tx: { type: "number", description: "slab nose x-taper 0.02–1" },
@@ -258,6 +278,12 @@ const PRIM_SCHEMA = {
     width: { type: "number", description: "tube root width 0.02–1" },
     curl: { type: "number", description: "tube total turn, radians clockwise" },
     lift: { type: "number", description: "tube rise toward the viewer" },
+    barbs: { type: "integer", description: "tube teeth along the curl, 0–14" },
+    span: { type: "number", description: "wing root to tip, 0.2–2" },
+    fingers: { type: "integer", description: "wing finger bones, 2–6" },
+    spread: { type: "number", description: "wing fan angle, radians" },
+    torn: { type: "number", description: "wing damage 0–1" },
+    skin: { type: "boolean", description: "wing: true skin, false bones" },
   },
   required: ["kind"],
 } as const;

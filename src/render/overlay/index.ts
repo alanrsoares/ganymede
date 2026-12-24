@@ -32,7 +32,7 @@ import {
 import { drawMines, drawPickups, drawRocks, drawShrapnel } from "./hazards";
 import { drawBolts, drawBursts, drawDrones, drawMissiles } from "./projectiles";
 import { createPusher, type PushFn } from "./push";
-import { drawShips } from "./ships";
+import { drawBossPage, drawShips } from "./ships";
 
 export interface OverlayFrame {
   /** Drawing-buffer pixels per cell — `fieldViewport().scale`. */
@@ -89,6 +89,7 @@ const drawDynamicEntities = (
   detail: number,
 ) => {
   let rockCount = drawRocks(rockInstances, cellPx, cellPy, now, world);
+  drawBossPage(push, cellPx, cellPy, world);
   drawMines(push, cellPx, cellPy, world);
   rockCount = drawShrapnel(
     rockInstances,

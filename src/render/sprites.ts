@@ -280,4 +280,5 @@ export const SHAPE = {
   ichor: 12.0, // splash of a burst body; layer = seed index + age (0..1)
   relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
+  sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;

@@ -289,6 +289,73 @@ fn urchin(p: vec2f, t: f32, awake: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, max(skin, (1.0 - smoothstep(0.03, 0.10, d)) * 0.7));
 }
 
+fn sdSeg(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+    let ab = b - a;
+    return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
+}
+
+// One invented letter in a [-1, 1] box: a stem, then strokes picked by `h`.
+fn rune(q: vec2f, h: f32) -> f32 {
+    let bits = i32(h * 255.0);
+    let x = select(-0.45, 0.0, (bits & 1) == 1);
+    var d = sdSeg(q, vec2f(x, -0.8), vec2f(x, 0.8));
+    if (bits & 2) != 0 { d = min(d, sdSeg(q, vec2f(x, -0.8), vec2f(0.55, -0.2))); }
+    if (bits & 4) != 0 { d = min(d, sdSeg(q, vec2f(0.55, -0.2), vec2f(x, 0.3))); }
+    if (bits & 8) != 0 { d = min(d, sdSeg(q, vec2f(-0.55, 0.1), vec2f(0.55, 0.75))); }
+    if (bits & 16) != 0 { d = min(d, sdSeg(q, vec2f(0.55, -0.8), vec2f(0.55, 0.8))); }
+    if (bits & 32) != 0 { d = min(d, sdSeg(q, vec2f(-0.55, -0.1), vec2f(0.55, -0.1))); }
+    return d;
+}
+
+// A ring of letters: x = distance to the nearest stroke, y = which letter.
+fn runeRing(p: vec2f, turn: f32, slots: f32, mid: f32, half: f32) -> vec2f {
+    let band = (atan2(p.y, p.x) - turn) * slots / 6.2832;
+    // Wrapped, or the letter that sits on the atan2 seam is two half letters.
+    let id = floor(band) - slots * floor(floor(band) / slots);
+    let q = vec2f((fract(band) - 0.5) * 1.64, (mid - length(p)) * 1.05 / half);
+    let d = select(1.0, rune(q, hash21(vec2f(id, 7.0))) * half * 0.94, abs(q.y) < 1.26);
+    return vec2f(d, id);
+}
+
+// The page a boss is drawn on: old paper lit from behind, with a star chart
+// and a ring of letters etched into it. It gives a black body an edge.
+fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let grain = fbm2(p * 5.0 + 3.0);
+    let torn = r + (fbm2(vec2f(a * 2.0, 4.0) + p * 2.0) - 0.5) * 0.34;
+    let page = 1.0 - smoothstep(0.42, 0.96, torn);
+    let warm = mix(vec3f(0.34, 0.185, 0.072), vec3f(0.86, 0.62, 0.33), exp(-r * r * 5.0));
+    var col = mix(warm, vec3f(0.52, 0.12, 0.05), anger * 0.35) * (0.62 + 0.70 * grain);
+
+    let w = max(px * 0.7, 0.0032);
+    var d = min(min(abs(r - 0.40), abs(r - 0.415)), min(abs(r - 0.60), abs(r - 0.775)));
+    d = min(d, abs(r - 0.80));
+    // Degree marks, longer at every fifth.
+    let turn = t * 0.035;
+    let mark = (a + turn) * 60.0 / 6.2832;
+    let fifth = step(abs(fract(floor(mark + 0.5) / 5.0) - 0.0), 0.01);
+    let tick = abs(fract(mark + 0.5) - 0.5) * r * 0.1047;
+    d = min(d, max(tick, abs(r - 0.80 + 0.012 + 0.012 * fifth) - 0.012 - 0.012 * fifth));
+    // Five circles strung on the inner ring, and the star that joins them.
+    let fold = 6.2832 / 5.0;
+    let b = a - turn * 1.6;
+    let near = (floor(b / fold) + 0.5) * fold + turn * 1.6;
+    let hub = vec2f(cos(near), sin(near)) * 0.505;
+    d = min(d, min(abs(length(p - hub) - 0.075), abs(length(p - hub) - 0.028)));
+    let other = near + fold * 2.0;
+    d = min(d, sdSeg(p, hub, vec2f(cos(other), sin(other)) * 0.505));
+    let mirror = near - fold * 2.0;
+    d = min(d, sdSeg(p, hub, vec2f(cos(mirror), sin(mirror)) * 0.505));
+    // Letters.
+    d = min(d, runeRing(p, turn * 0.7, 34.0, 0.6875, 0.062).x - 0.002);
+
+    let etch = 1.0 - smoothstep(w * 0.4, w * 1.5, d);
+    let worn = 0.35 + 0.65 * smoothstep(0.30, 0.55, fbm2(p * 9.0));
+    col = mix(col, vec3f(0.035, 0.016, 0.010), etch * worn * 0.85);
+    return vec4f(col, page * (0.72 + 0.22 * etch * worn));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -332,7 +399,17 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 13.5 {
+    if in.shape > 14.5 {
+        if in.layer >= 1.0 {
+            // Bare lamplight: the same page, too small to carry any writing.
+            let smoke = 0.55 + 0.9 * fbm2(in.local * 2.2 + vec2f(in.layer * 7.0, u.time * 0.12));
+            let fade = exp(-d * d * 3.6) * (1.0 - smoothstep(0.65, 1.0, d));
+            return vec4f(in.color.rgb, clamp(fade * smoke, 0.0, 1.0) * in.color.a);
+        }
+        let page = sigil(in.local, u.time, fract(in.layer), px);
+        if page.a < 0.01 { discard; }
+        return vec4f(page.rgb, page.a * in.color.a);
+    } else if in.shape > 13.5 {
         let mine = urchin(in.local, u.time + fract(in.layer) * 6.28, floor(in.layer), in.color.rgb, px);
         if mine.a < 0.02 { discard; }
         return vec4f(mine.rgb, mine.a * in.color.a);

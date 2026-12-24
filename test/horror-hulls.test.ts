@@ -4,8 +4,15 @@ import { makeHullMesh } from "~/hull/bake";
 import { HULL_TIERS, PALETTE, TIER_LEVELS } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS, HORRORS } from "~/hull/horrors";
 import { hullParts, tiersOf } from "~/hull/ids";
-import { meshStride } from "~/render/mesh";
+import { type Mesh, meshStride } from "~/render/mesh";
 import { STAGES, skinFor } from "~/world";
+
+const reachOf = (mesh: Mesh): number => {
+  let reach = 0;
+  for (let i = 0; i < mesh.data.length; i += meshStride(mesh))
+    reach = Math.max(reach, Math.hypot(mesh.data[i], mesh.data[i + 1]));
+  return reach;
+};
 
 test("horror recipes are serializable, coloured from the palette and in bounds", () => {
   expect(JSON.parse(JSON.stringify(HORRORS))).toEqual(HORRORS);
@@ -13,12 +20,10 @@ test("horror recipes are serializable, coloured from the palette and in bounds",
     for (const p of HORRORS[id]) expect(PALETTE[p.color]).toBeDefined();
     for (const tier of tiersOf(id)) {
       const mesh = makeHullMesh(id, TIER_LEVELS[tier]);
-      const { data } = mesh;
-      let reach = 0;
-      for (let i = 0; i < data.length; i += meshStride(mesh))
-        reach = Math.max(reach, Math.hypot(data[i], data[i + 1]));
+      const reach = reachOf(mesh);
       expect(reach).toBeGreaterThan(0.8);
-      expect(reach).toBeLessThan(1.7);
+      // Nobody aims at a wingtip: a great one may spread past its body.
+      expect(reach).toBeLessThan(GREAT_HORRORS.includes(id) ? 2.3 : 1.7);
     }
   }
 });

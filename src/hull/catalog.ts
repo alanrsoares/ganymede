@@ -25,6 +25,18 @@ export type PrimDef =
       lift: number; // total rise toward the viewer
       from: number;
       to: number;
+      /** Hooked teeth along the inside of the curl; ragged on a flat wing. */
+      barbs?: number;
+    }
+  // A bat wing rooted at the part origin. The leading edge runs along +Y and
+  // the skin trails toward +X. Bake it twice: once for bones, once for skin.
+  | {
+      kind: "wing";
+      span: number;
+      fingers: number;
+      spread: number; // radians the fingers fan through
+      torn: number; // 0 whole skin .. 1 rags
+      skin: boolean;
     };
 
 // --- palette ------------------------------------------------------------------
@@ -43,6 +55,7 @@ export const PALETTE = {
   // Horror tissue (hull/horrors.ts). ship.wgsl reads flesh by its red bias.
   flesh: [0.56, 0.2, 0.34],
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
+  gleam: [0.6, 1.9, 2.4], // emissive cold light: eyes in the dark
 } as const satisfies Record<string, V3>;
 export type PaletteKey = keyof typeof PALETTE;
 export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
