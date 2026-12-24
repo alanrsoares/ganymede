@@ -3,8 +3,11 @@
 // compact telemetry scorecard (~250 tokens) to guide pacing & balance tuning.
 //
 // Usage: bun run scripts/playtest-stage.ts [--difficulty=normal] [--hull=fighter]
+// Add --campaign to fly all stages as one run, on the lobby's own config, with
+// each carried stage printed next to the same stage flown fresh.
 
 import type { Seed } from "~/engine/rng";
+import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
   ARENA,
   type ArcadeDifficulty,
@@ -231,6 +234,7 @@ const stepBot = (bot: BotKind, w0: World, t: Tracker, gens: number): World => {
 interface RunMetrics {
   bot: BotKind;
   outcome: "CLEAR" | "GAME_OVER" | "TIMEOUT";
+  end: World;
   secs: number;
   lives: number;
   score: number;
@@ -249,14 +253,8 @@ interface RunMetrics {
 const resolveOutcome = (w: World): RunMetrics["outcome"] =>
   !w.run?.over ? "TIMEOUT" : w.winner === "cyan" ? "CLEAR" : "GAME_OVER";
 
-const runBot = (
-  bot: BotKind,
-  difficulty: ArcadeDifficulty,
-  hull: Archetype,
-  stage: StageScript,
-): RunMetrics => {
-  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
-  let w = initArcadeWorld(7 as Seed, stageConfig(difficulty, hull, stage));
+const runBot = (bot: BotKind, start: World): RunMetrics => {
+  let w = start;
   syncField(w);
   const t = makeTracker(w.run?.lives ?? 3);
   let gens = 0;
@@ -271,6 +269,7 @@ const runBot = (
   return {
     bot,
     outcome: resolveOutcome(w),
+    end: w,
     secs: +(gens / TEMPO).toFixed(1),
     lives: w.run?.lives ?? 0,
     score: w.score.cyan ?? 0,
@@ -314,10 +313,41 @@ const selectedStages =
     ? STAGES
     : [STAGES[Math.max(0, Number.parseInt(stageArg, 10) - 1)] ?? STAGES[0]];
 
+const SEEDS = [7, 11, 23, 42, 77];
+
+const campaignLine = (m: RunMetrics): string =>
+  `${m.outcome} ${m.secs}s lives:${m.lives} L${m.peakLevel} deaths:${Object.values(m.deathsByAct).reduce((a, b) => a + b, 0)} boss:${m.bossPhaseSecs.reduce((a, b) => a + b, 0).toFixed(1)}s`;
+
+const flyCampaign = (bot: BotKind, seed: number): void => {
+  const fresh = (stage: StageScript) =>
+    initArcadeWorld(
+      seed as Seed,
+      buildRunConfig(hull, difficulty, "stage", stage),
+    );
+  let w = fresh(STAGES[0]);
+  for (const stage of STAGES) {
+    const carried = runBot(bot, w);
+    const alone = stage === STAGES[0] ? null : runBot(bot, fresh(stage));
+    console.log(
+      `${bot} seed=${seed} ${stage.name.padEnd(14)} | ${campaignLine(carried)}${alone ? ` | fresh: ${campaignLine(alone)}` : ""} | augments ${JSON.stringify(carried.end.run?.augments)}`,
+    );
+    if (carried.outcome !== "CLEAR") return;
+    w = update({ kind: "nextStage" }, carried.end);
+  }
+};
+
+setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
+if (process.argv.includes("--campaign")) {
+  for (const bot of ["casual", "skilled"] as const) {
+    for (const seed of SEEDS) flyCampaign(bot, seed);
+  }
+  process.exit(0);
+}
+
 for (const stage of selectedStages) {
   const t0 = performance.now();
   const results = (["center-hold", "casual", "skilled"] as const).map((b) =>
-    runBot(b, difficulty, hull, stage),
+    runBot(b, initArcadeWorld(7 as Seed, stageConfig(difficulty, hull, stage))),
   );
   const elapsedMs = Math.round(performance.now() - t0);
   console.log(
