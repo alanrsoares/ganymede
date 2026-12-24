@@ -7,6 +7,8 @@
 // run with no script (see scrollStep).
 
 import { normalize } from "~/engine/physics";
+import type { HullTier } from "~/hull/catalog";
+import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { scrollSpeed } from "./scroll";
 import {
@@ -128,6 +130,7 @@ export const buildFormation = (
     const stagePath = makeStagePath(spec, sx);
     return {
       ...ship,
+      skin: skinFor(spec.hull, spec.emitter),
       ...(spec.emitter ? { emitter: spec.emitter } : {}),
       ...(stagePath ? { stagePath } : {}),
     };
@@ -418,6 +421,9 @@ const spawnBoss = (
   );
   const bossShip: LightCycle = {
     ...base,
+    skin: spec.skin,
+    form: 0,
+    bodyRadius: spec.radius,
     hp: spec.hp,
     maxHp: spec.hp,
     shield: spec.shield,
@@ -442,6 +448,10 @@ const spawnBoss = (
     },
   };
 };
+
+/** Spread the three body forms over however many phases a boss has. */
+const bossForm = (phase: number, phases: number): HullTier =>
+  phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
 
 const advanceBoss = (
   world: World,
@@ -488,6 +498,7 @@ const advanceBoss = (
             ? {
                 ...s,
                 emitter: nextEmitter,
+                form: bossForm(nextPhase, spec.phases.length),
                 ...(s.stagePath
                   ? { stagePath: { ...s.stagePath, kind: nextPathKind } }
                   : {}),

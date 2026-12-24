@@ -4,6 +4,8 @@
 
 import type { Entity, EntityList } from "~/engine/entities";
 import type { Seed } from "~/engine/rng";
+import type { HullTier } from "~/hull/catalog";
+import type { HorrorId } from "~/hull/horrors";
 import type { AugmentId, AugmentStacks } from "~/world/augments";
 
 export const DEFAULT_GRID_W = 480;
@@ -133,6 +135,8 @@ export type Emitter =
   | "sweep"
   | "spiral"
   | "cross"
+  | "curtain"
+  | "vortex"
   | "shotgun";
 
 /**
@@ -246,6 +250,9 @@ export interface StageBossSpec {
   readonly name: string;
   readonly hull: Archetype;
   readonly level: number;
+  readonly skin?: HorrorId;
+  /** Hit radius in cells (default: the rank's own). */
+  readonly radius?: number;
   readonly hp: number;
   readonly shield: number;
   readonly holdY: number;
@@ -416,6 +423,12 @@ export interface LightCycle extends Entity {
   // the scrolling corridor; during an all-range flip fight the ship reverts to
   // normal boids dogfighting.
   readonly stagePath?: StagePathState;
+  // Horror body worn on an authored stage; unset flies the class hull.
+  readonly skin?: HorrorId;
+  // How far a boss has mutated. Drives the body only.
+  readonly form?: HullTier;
+  // Hit radius for a body larger than its rank (bosses); unset = shipRadius.
+  readonly bodyRadius?: number;
   // Hits landed on each enemy base since the last level, keyed by base name.
   // Hit every alive enemy base `level` times → level up, then this resets.
   readonly baseHits: Readonly<Record<string, number>>;

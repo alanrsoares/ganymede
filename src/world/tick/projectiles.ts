@@ -11,6 +11,7 @@ import {
   CENTER_PAD_XP_LIFE,
   CENTER_PAD_XP_SHOTS,
   CENTER_PAD_XP_SPEED,
+  hitRadius,
   MISSILE_RADIUS,
   SCORE_KILL,
   shipRadius,
@@ -92,7 +93,7 @@ const bulletVsShip = (
   projectiles: ProjectileState,
 ): Step => {
   if (ctx.removed.has(s.id) || s.colorName === bt.team) return "next";
-  const rad = BULLET_RADIUS + shipRadius(s.level);
+  const rad = BULLET_RADIUS + hitRadius(s);
   if (!within(s.x, s.y, bt.x, bt.y, rad)) return "next";
   projectiles.removedBullets.add(bt.id);
   ctx.burstAt.push({
@@ -192,7 +193,7 @@ const missileVsShip = (
   projectiles: ProjectileState,
 ): Step => {
   if (ctx.removed.has(s.id) || s.colorName === mi.team) return "next";
-  const rad = MISSILE_RADIUS + shipRadius(s.level);
+  const rad = MISSILE_RADIUS + hitRadius(s);
   if (!within(s.x, s.y, mi.x, mi.y, rad)) return "next";
   projectiles.removedMissiles.add(mi.id);
   // AoE missile: contact is just the fuse — damage everything in the blast.
@@ -213,6 +214,16 @@ const missileVsShip = (
   return "break";
 };
 
+// A boss is wider than any rank, so its fight widens the broad-phase band.
+const shipBand = (ctx: TickCtx, rankBand: number): number => {
+  const boss = ctx.world.boss;
+  const ship = boss && ctx.moved.find((s) => s.id === boss.shipId);
+  return Math.max(
+    rankBand,
+    ship ? BULLET_RADIUS + MISSILE_RADIUS + hitRadius(ship) : 0,
+  );
+};
+
 // Widest bullet↔ship hit radius (bullet + the largest ship). Ships don't move
 // during projectile resolution, so the snapshot grid is exact — no drift margin.
 const BULLET_SHIP_BAND = BULLET_RADIUS + shipRadius(MAX_LEVEL);
@@ -222,7 +233,12 @@ export const bulletShipPairs = (
   ctx: TickCtx,
   motion: MotionState,
 ): PairList | null =>
-  gridCrossPairs(motion.bullets, ctx.moved, ARENA, BULLET_SHIP_BAND);
+  gridCrossPairs(
+    motion.bullets,
+    ctx.moved,
+    ARENA,
+    shipBand(ctx, BULLET_SHIP_BAND),
+  );
 
 // With `pairs`, replay only the candidate bullet×ship pairs (broad-phase); the
 // per-bullet break and per-pair narrow-phase are identical to the nested loop, so
@@ -296,7 +312,12 @@ export const missileShipPairs = (
   ctx: TickCtx,
   motion: MotionState,
 ): PairList | null =>
-  gridCrossPairs(motion.missiles, ctx.moved, ARENA, MISSILE_SHIP_BAND);
+  gridCrossPairs(
+    motion.missiles,
+    ctx.moved,
+    ARENA,
+    shipBand(ctx, MISSILE_SHIP_BAND),
+  );
 
 // Broad-phase (with `pairs`) or brute nested scan — bit-identical (see bulletsVsShips).
 export const missilesVsShips = (

@@ -294,6 +294,15 @@ export const CROSS_EMITTER_CD_MULT = 0.9;
 export const SHOTGUN_EMITTER_BARRELS = 7;
 export const SHOTGUN_EMITTER_STEP = 0.14;
 export const SHOTGUN_EMITTER_CD_MULT = 1.45;
+// "curtain": a wide wall whose gaps shift half a step every beat, so the safe
+// lane is never where it was. "vortex": five arms that turn, slow and reverse.
+export const CURTAIN_EMITTER_BARRELS = 9;
+export const CURTAIN_EMITTER_STEP = 0.24;
+export const CURTAIN_EMITTER_CD_MULT = 1.2;
+export const CURTAIN_BEAT_GENS = 24;
+export const VORTEX_EMITTER_BARRELS = 5;
+export const VORTEX_EMITTER_STEP = (Math.PI * 2) / VORTEX_EMITTER_BARRELS;
+export const VORTEX_EMITTER_CD_MULT = 0.6;
 // Bullet-cancel payoff when an anchor enemy (emitter or heavy) dies in scroll
 // mode: all of its live bolts vanish, and up to this many convert into XP orbs.
 export const BULLET_CANCEL_ORB_CAP = 12;
@@ -789,6 +798,11 @@ export const speedForLevel = (level: number): number =>
   SPEED_BY_LEVEL[level - 1] ?? SPEED_BY_LEVEL[0];
 export const shipRadius = (level: number): number =>
   RADIUS_BY_LEVEL[level - 1] ?? RADIUS_BY_LEVEL[0];
+/** A ship's hit radius: a boss body overrides the one its rank gives. */
+export const hitRadius = (s: {
+  readonly level: number;
+  readonly bodyRadius?: number;
+}): number => s.bodyRadius ?? shipRadius(s.level);
 export const regenForLevel = (level: number): number =>
   REGEN_BY_LEVEL[level - 1] ?? REGEN_BY_LEVEL[0];
 export const shieldForLevel = (level: number): number =>

@@ -13,6 +13,7 @@ import {
   type ShipClass,
   type V3,
 } from "./catalog";
+import { type HullId, hullParts } from "./ids";
 
 type Tri = [V3, V3, V3];
 
@@ -134,7 +135,7 @@ const hexPrism = (taper: number): Prim => {
   return { verts, faces };
 };
 
-/** Faceted eye orb: octahedron subdivided once — 32 faces, reads round. */
+/** Faceted eye orb: octahedron subdivided twice — 128 faces, reads round. */
 const orb = (): Prim => {
   let verts: V3[] = [
     [0, 0.5, 0],
@@ -154,29 +155,32 @@ const orb = (): Prim => {
     [1, 5, 3],
     [1, 2, 5],
   ];
-  // One subdivision, midpoints pushed to the r=0.5 sphere.
-  const mid = new Map<string, number>();
-  const gm = (a: number, b: number): number => {
-    const k = a < b ? `${a}_${b}` : `${b}_${a}`;
-    const hit = mid.get(k);
-    if (hit !== undefined) return hit;
-    const p = norm([
-      verts[a][0] + verts[b][0],
-      verts[a][1] + verts[b][1],
-      verts[a][2] + verts[b][2],
-    ]);
-    mid.set(k, verts.length);
-    verts.push([p[0] * 0.5, p[1] * 0.5, p[2] * 0.5]);
-    return verts.length - 1;
-  };
-  const out: [number, number, number][] = [];
-  for (const [a, b, c] of faces) {
-    const ab = gm(a, b);
-    const bc = gm(b, c);
-    const ca = gm(c, a);
-    out.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+  // Two subdivisions, midpoints pushed to the r=0.5 sphere: boss eyes are
+  // drawn large enough that one shows its corners.
+  for (let pass = 0; pass < 2; pass++) {
+    const mid = new Map<string, number>();
+    const gm = (a: number, b: number): number => {
+      const k = a < b ? `${a}_${b}` : `${b}_${a}`;
+      const hit = mid.get(k);
+      if (hit !== undefined) return hit;
+      const p = norm([
+        verts[a][0] + verts[b][0],
+        verts[a][1] + verts[b][1],
+        verts[a][2] + verts[b][2],
+      ]);
+      mid.set(k, verts.length);
+      verts.push([p[0] * 0.5, p[1] * 0.5, p[2] * 0.5]);
+      return verts.length - 1;
+    };
+    const out: [number, number, number][] = [];
+    for (const [a, b, c] of faces) {
+      const ab = gm(a, b);
+      const bc = gm(b, c);
+      const ca = gm(c, a);
+      out.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+    }
+    faces = out;
   }
-  faces = out;
   verts = verts.map((v) => {
     const n = norm(v);
     return [n[0] * 0.5, n[1] * 0.5, n[2] * 0.5];
@@ -490,3 +494,7 @@ export const pickPart = (
 /** Build the baked hull mesh for a ship class at a given rank (defaults to L1 stock). */
 export const makeShipMesh = (cls: ShipClass, level = 1): Mesh =>
   assembleShipMesh(recipeForLevel(cls, level));
+
+/** Bake any hull, player class or horror, at a rank. */
+export const makeHullMesh = (id: HullId, level = 1): Mesh =>
+  assembleShipMesh(hullParts(id, level));

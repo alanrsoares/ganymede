@@ -225,10 +225,17 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     * mix(1.0, louvers, isSinew)
     * alloy;
 
+  // Horror tissue (hull/horrors.ts): no panels, just wet, veined skin.
+  let isFlesh = smoothstep(1.7, 2.1, in.baseCol.r / max(in.baseCol.g, 0.01))
+    * smoothstep(0.12, 0.2, baseLum);
+  let vein = 1.0 - smoothstep(0.0, 0.14, abs(noise3D(in.localPos * 6.5)));
+  let mottle = 0.86 + 0.5 * noise3D(in.localPos * 3.2 + vec3f(4.0));
+  let skin = in.baseCol * mottle * mix(vec3f(1.0), vec3f(0.5, 0.55, 1.15), vein);
+
   // 2. Subtle squadron trim painted onto bone armor (respects panel seams)
   let trim = squadronTrim(sym) * isBone * plate.x;
   let trimCol = mix(in.baseCol, in.color.rgb * 1.1, 0.52);
-  let albedo = mix(in.baseCol, trimCol, trim * 0.55) * surfaceMod;
+  let albedo = mix(mix(in.baseCol, trimCol, trim * 0.55) * surfaceMod, skin, isFlesh);
 
   // 3. Cavity depth AO + subtle weathering in lower recesses
   let cavityAO = clamp(0.82 + 0.24 * (in.localPos.z + 0.2), 0.76, 1.06);
@@ -240,7 +247,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
 
   let H = normalize(L + V);
   let roughSpec = mix(22.0, 42.0, isBone * clamp((plate.y - 0.9) * 5.0, 0.0, 1.0));
-  let specAmt = (0.24 + 0.18 * isBone) * plate.x;
+  let specAmt = mix((0.24 + 0.18 * isBone) * plate.x, 0.5, isFlesh);
   let spec = pow(max(dot(N, H), 0.0), roughSpec) * specAmt;
   let specTint = mix(vec3f(0.85, 0.92, 1.0), tint, 0.45);
 

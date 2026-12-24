@@ -29,6 +29,10 @@ import {
   CROSS_EMITTER_BARRELS,
   CROSS_EMITTER_CD_MULT,
   CROSS_EMITTER_STEP,
+  CURTAIN_BEAT_GENS,
+  CURTAIN_EMITTER_BARRELS,
+  CURTAIN_EMITTER_CD_MULT,
+  CURTAIN_EMITTER_STEP,
   carriesArc,
   carriesMissiles,
   EMITTER_AIM_REACH,
@@ -61,6 +65,9 @@ import {
   SWEEP_EMITTER_CD_MULT,
   SWEEP_EMITTER_STEP,
   shipRadius,
+  VORTEX_EMITTER_BARRELS,
+  VORTEX_EMITTER_CD_MULT,
+  VORTEX_EMITTER_STEP,
   type WeaponProfile,
   WIDE_CORRIDOR_FAN_STEP,
   weaponFor,
@@ -361,6 +368,15 @@ const aiAim = (
       return projectedAim(s, Math.sin(ctx.world.age * 0.06 + s.id) * 0.65);
     case "spiral":
       return projectedAim(s, ctx.world.age * 0.085 + s.id * 0.7);
+    case "curtain":
+      return projectedAim(
+        s,
+        Math.floor(ctx.world.age / CURTAIN_BEAT_GENS) % 2
+          ? CURTAIN_EMITTER_STEP / 2
+          : 0,
+      );
+    case "vortex":
+      return projectedAim(s, Math.sin(ctx.world.age * 0.012) * Math.PI);
     case "cross":
       return projectedAim(
         s,
@@ -395,6 +411,12 @@ const FAN_EMITTERS: Readonly<
   sweep: [SWEEP_EMITTER_BARRELS, SWEEP_EMITTER_STEP, SWEEP_EMITTER_CD_MULT],
   spiral: [SPIRAL_EMITTER_BARRELS, SPIRAL_EMITTER_STEP, SPIRAL_EMITTER_CD_MULT],
   cross: [CROSS_EMITTER_BARRELS, CROSS_EMITTER_STEP, CROSS_EMITTER_CD_MULT],
+  curtain: [
+    CURTAIN_EMITTER_BARRELS,
+    CURTAIN_EMITTER_STEP,
+    CURTAIN_EMITTER_CD_MULT,
+  ],
+  vortex: [VORTEX_EMITTER_BARRELS, VORTEX_EMITTER_STEP, VORTEX_EMITTER_CD_MULT],
   shotgun: [
     SHOTGUN_EMITTER_BARRELS,
     SHOTGUN_EMITTER_STEP,
