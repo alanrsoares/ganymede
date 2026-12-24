@@ -152,7 +152,12 @@ export type StagePathKind =
   | "hover"
   | "pincer"
   | "strafe"
-  | "dive";
+  | "dive"
+  // Boss behaviours (boss-motion.ts).
+  | "prowl"
+  | "stalk"
+  | "lunge"
+  | "orbit";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {

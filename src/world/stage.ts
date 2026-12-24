@@ -8,6 +8,7 @@
 
 import { normalize } from "~/engine/physics";
 import type { HullTier } from "~/hull/catalog";
+import { bossVelocity, isBossPath } from "./boss-motion";
 import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { scrollSpeed } from "./scroll";
@@ -241,6 +242,7 @@ export const stagePathVelocity = (
 ): { vx: number; vy: number; hx: number; hy: number } => {
   const path = s.stagePath;
   if (!path) return { vx: s.vx, vy: s.vy, hx: s.dx, hy: s.dy };
+  if (isBossPath(path.kind)) return bossVelocity(s, world, path.kind);
   switch (path.kind) {
     case "straight":
       return { vx: 0, vy: cruise * 0.55, hx: 0, hy: 1 };
@@ -449,6 +451,9 @@ const spawnBoss = (
   };
 };
 
+/** Upward kick (cells/gen) when a boss loses a phase. */
+const BOSS_RECOIL = 3.5;
+
 /** Spread the three body forms over however many phases a boss has. */
 const bossForm = (phase: number, phases: number): HullTier =>
   phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
@@ -498,9 +503,13 @@ const advanceBoss = (
             ? {
                 ...s,
                 emitter: nextEmitter,
+                // The break knocks it back; the new behaviour starts from there.
+                vy: s.vy - BOSS_RECOIL,
                 form: bossForm(nextPhase, spec.phases.length),
                 ...(s.stagePath
-                  ? { stagePath: { ...s.stagePath, kind: nextPathKind } }
+                  ? {
+                      stagePath: { ...s.stagePath, kind: nextPathKind, age: 0 },
+                    }
                   : {}),
               }
             : s,

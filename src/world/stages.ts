@@ -394,15 +394,15 @@ export const STAGE_ONE: StageScript = {
     level: 5,
     skin: "seraph",
     radius: 16,
-    hp: 85,
-    shield: 25,
-    holdY: 56,
+    hp: 60,
+    shield: 20,
+    holdY: 66,
     phases: [
-      { emitter: "spread", hpFraction: 1.0, path: "hover" },
+      { emitter: "spread", hpFraction: 1.0, path: "prowl" },
       {
         emitter: "sweep",
         hpFraction: 0.66,
-        path: "strafe",
+        path: "stalk",
         escort: {
           x: 240,
           shape: "line",
@@ -412,7 +412,7 @@ export const STAGE_ONE: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "curtain", hpFraction: 0.33, path: "hover" },
+      { emitter: "curtain", hpFraction: 0.33, path: "lunge" },
     ],
   },
 };
@@ -498,15 +498,15 @@ export const STAGE_TWO: StageScript = {
     level: 5,
     skin: "dreamer",
     radius: 19,
-    hp: 115,
-    shield: 30,
-    holdY: 54,
+    hp: 75,
+    shield: 25,
+    holdY: 66,
     phases: [
-      { emitter: "cross", hpFraction: 1.0, path: "hover" },
+      { emitter: "cross", hpFraction: 1.0, path: "stalk" },
       {
         emitter: "shotgun",
         hpFraction: 0.72,
-        path: "strafe",
+        path: "lunge",
         escort: {
           x: 240,
           shape: "line",
@@ -516,8 +516,8 @@ export const STAGE_TWO: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "vortex", hpFraction: 0.45, path: "hover" },
-      { emitter: "ring", hpFraction: 0.22, path: "strafe" },
+      { emitter: "vortex", hpFraction: 0.45, path: "orbit" },
+      { emitter: "ring", hpFraction: 0.22, path: "prowl" },
     ],
   },
 };
@@ -625,15 +625,15 @@ export const STAGE_THREE: StageScript = {
     level: 5,
     skin: "maelstrom",
     radius: 22,
-    hp: 140,
-    shield: 40,
-    holdY: 54,
+    hp: 90,
+    shield: 30,
+    holdY: 66,
     phases: [
-      { emitter: "spiral", hpFraction: 1.0, path: "hover" },
+      { emitter: "spiral", hpFraction: 1.0, path: "orbit" },
       {
         emitter: "sweep",
         hpFraction: 0.78,
-        path: "strafe",
+        path: "stalk",
         escort: {
           x: 240,
           shape: "line",
@@ -644,11 +644,11 @@ export const STAGE_THREE: StageScript = {
           emitter: "burst",
         },
       },
-      { emitter: "vortex", hpFraction: 0.56, path: "hover" },
+      { emitter: "vortex", hpFraction: 0.56, path: "prowl" },
       {
         emitter: "curtain",
         hpFraction: 0.36,
-        path: "strafe",
+        path: "lunge",
         escort: {
           x: 240,
           shape: "line",
@@ -658,7 +658,7 @@ export const STAGE_THREE: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "ring", hpFraction: 0.18, path: "hover" },
+      { emitter: "ring", hpFraction: 0.18, path: "orbit" },
     ],
   },
 };

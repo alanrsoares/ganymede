@@ -1,0 +1,112 @@
+// How a boss moves. Formations fly fixed velocities; a boss is steered toward a
+// moving target through a damped spring, so it has weight: it leans into a
+// move, overshoots, settles, and blends from one behaviour into the next.
+
+import { normalize } from "~/engine/physics";
+import { scrollSpeed } from "./scroll";
+import {
+  ARENA,
+  type LightCycle,
+  type StagePathKind,
+  type World,
+} from "./types";
+
+export type BossPathKind = "prowl" | "stalk" | "lunge" | "orbit";
+
+const STIFFNESS = 0.012;
+const DAMPING = 0.17;
+const MAX_SPEED = 4.2;
+/** Gens a new behaviour takes to reach full reach, so a phase never snaps. */
+const EASE_IN_GENS = 70;
+/** Room kept for the body and its limbs at the corridor walls. */
+const WALL = 46;
+/** Furthest the body turns from straight down-stage while it watches. */
+const GAZE_MAX = 0.6;
+
+// The lunge: shadow the pilot, rear back (the warning), plunge, climb home.
+export const LUNGE = {
+  shadow: 90,
+  rear: 122,
+  plunge: 158,
+  cycle: 235,
+} as const;
+const REAR_UP = 16;
+const PLUNGE_DEPTH = 84;
+
+type Target = readonly [x: number, y: number, stiffness: number];
+
+const pilotOf = (world: World): LightCycle | undefined =>
+  world.ships.items.find((s) => s.id === world.controlledShipId);
+
+const lunge = (
+  s: LightCycle,
+  age: number,
+  hold: number,
+  px: number,
+): Target => {
+  const t = age % LUNGE.cycle;
+  if (t < LUNGE.shadow) return [px, hold, STIFFNESS];
+  // From here the column is committed, so a pilot who read the warning is safe.
+  if (t < LUNGE.rear) return [s.x, hold - REAR_UP, STIFFNESS * 1.5];
+  if (t < LUNGE.plunge) return [s.x, hold + PLUNGE_DEPTH, STIFFNESS * 2.6];
+  return [s.x, hold, STIFFNESS * 0.45];
+};
+
+const targetFor = (
+  kind: BossPathKind,
+  s: LightCycle,
+  age: number,
+  hold: number,
+  px: number,
+): Target => {
+  const mid = ARENA.w / 2;
+  const reach = mid - WALL;
+  const ease = Math.min(1, age / EASE_IN_GENS);
+  switch (kind) {
+    case "prowl": // a wide figure of eight
+      return [
+        mid + Math.sin(age * 0.021) * reach * 0.8 * ease,
+        hold + Math.sin(age * 0.042) * 20 * ease,
+        STIFFNESS,
+      ];
+    case "orbit": // a slow circle that comes low through the middle
+      return [
+        mid + Math.sin(age * 0.028) * reach * 0.62 * ease,
+        hold + 24 * ease - Math.cos(age * 0.028) * 30 * ease,
+        STIFFNESS,
+      ];
+    case "stalk": // hangs over the pilot, always a beat late
+      return [px, hold + Math.sin(age * 0.05) * 9, STIFFNESS * 0.45];
+    case "lunge":
+      return lunge(s, age, hold, px);
+  }
+};
+
+export const isBossPath = (kind: StagePathKind): kind is BossPathKind =>
+  kind === "prowl" || kind === "stalk" || kind === "lunge" || kind === "orbit";
+
+/** Velocity for one gen, plus a heading that keeps the face on the pilot. */
+export const bossVelocity = (
+  s: LightCycle,
+  world: World,
+  kind: BossPathKind,
+): { vx: number; vy: number; hx: number; hy: number } => {
+  const pilot = pilotOf(world);
+  const px = Math.max(WALL, Math.min(ARENA.w - WALL, pilot?.x ?? ARENA.w / 2));
+  const age = s.stagePath?.age ?? 0;
+  const hold = s.stagePath?.holdY ?? 56;
+  const [tx, ty, k] = targetFor(kind, s, age, hold, px);
+
+  const drift = -scrollSpeed(world);
+  const vx = s.vx + (tx - s.x) * k - s.vx * DAMPING;
+  const own = s.vy - drift;
+  const vy = own + (world.scrollY + ty - s.y) * k - own * DAMPING;
+  const over = Math.max(1, Math.hypot(vx, vy) / MAX_SPEED);
+
+  const gaze = pilot
+    ? Math.atan2(pilot.x - s.x, Math.max(40, pilot.y - s.y))
+    : 0;
+  const turn = Math.max(-GAZE_MAX, Math.min(GAZE_MAX, gaze));
+  const [hx, hy] = normalize([Math.sin(turn), Math.cos(turn)], [0, 1]);
+  return { vx: vx / over, vy: vy / over + drift, hx, hy };
+};
