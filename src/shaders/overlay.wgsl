@@ -317,6 +317,29 @@ fn runeRing(p: vec2f, turn: f32, slots: f32, mid: f32, half: f32) -> vec2f {
     return vec2f(d, id);
 }
 
+// The stone a portal is held in. Its letters light one after another, the way
+// the vortex turns. `r` runs from 1.0 at the hole to 1.5 at the outer edge.
+fn portalStone(p: vec2f, r: f32, t: f32, spin: f32, tint: vec3f, px: f32) -> vec4f {
+    let turn = t * 0.05 * spin;
+    let band = smoothstep(0.96, 0.96 + 2.0 * px, r) * (1.0 - smoothstep(1.5 - 2.0 * px, 1.5, r));
+    let a = atan2(p.y, p.x) - turn;
+    let block = abs(fract(a * 7.0 / 6.2832) - 0.5) * r * 0.8976;
+    let chip = fbm2(p * 7.0 + 2.0);
+    let lit = dot(p / r, vec2f(-0.63, -0.78)); // the same key light as the rocks
+    let bevel = smoothstep(1.39, 1.49, r) - (1.0 - smoothstep(0.98, 1.06, r));
+    var col = vec3f(0.115, 0.120, 0.110) * (0.35 + 1.25 * chip) * (1.0 + 0.75 * lit * bevel);
+    col *= 0.25 + 0.75 * smoothstep(0.004, 0.022, 0.4488 * r - block);
+    col += tint * exp((0.98 - r) * 20.0) * 0.3;
+
+    let ring = runeRing(p, turn, 14.0, 1.235, 0.165);
+    let w = max(px * 0.45, 0.012);
+    let cut = 1.0 - smoothstep(w, w + px, ring.x);
+    let chase = pow(0.5 + 0.5 * cos(ring.y * 0.4488 - t * 1.4 * spin), 5.0);
+    col = mix(col, vec3f(0.008, 0.014, 0.008), cut * 0.85);
+    col += tint * (cut * (0.22 + 1.05 * chase) + exp(-ring.x * 30.0) * 0.12 * chase);
+    return vec4f(col, band);
+}
+
 // The page a boss is drawn on: old paper lit from behind, with a star chart
 // and a ring of letters etched into it. It gives a black body an edge.
 fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
@@ -432,18 +455,20 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     } else if in.shape > 8.5 {
         // Lime portal vortex (portals). Acid-green log-spiral ribbons, noise-warped
         // so arms ooze irregularly into a dark green void. in.layer = spin sign.
-        if d > 1.0 { discard; }
+        let g = in.local * 1.52;
+        let gd = length(g);
+        if gd > 1.5 { discard; }
         let spin = select(-1.0, 1.0, in.layer >= 0.0);
         let theta = atan2(in.local.y, in.local.x);
         let t = u.time * 2.0 * spin;
         // Polar unwrap + scrolling fbm breaks the perfect log-spiral symmetry.
-        let polar = vec2f(theta * 0.9, log(d + 0.04) * 2.2);
+        let polar = vec2f(theta * 0.9, log(gd + 0.04) * 2.2);
         let scroll = vec2f(t * 0.11, -t * 0.07);
         let n1 = fbm2(polar * 2.8 + scroll);
         let n2 = fbm2(polar * 5.5 - scroll * 1.4 + vec2f(3.1, 7.4)) * 0.45;
         let warp = (n1 + n2) * 2.0 - 1.0;
-        let warpedTheta = theta + warp * 0.55 * (0.35 + d * 0.65);
-        let logR = 9.0 * log(d + 0.04) + warp * 0.75;
+        let warpedTheta = theta + warp * 0.55 * (0.35 + gd * 0.65);
+        let logR = 9.0 * log(gd + 0.04) + warp * 0.75;
         let phase1 = 5.0 * warpedTheta + logR - t + warp * 1.1;
         let phase2 = phase1 + 2.1 + warp * 0.6;
         let swirl1 = sin(phase1);
@@ -451,15 +476,16 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         let thick = 0.12 + 0.18 * fbm2(polar * 4.0 + scroll * 0.5);
         let arms = smoothstep(0.05 - thick, 0.85 + thick * 0.5, swirl1) * 0.7
                 + smoothstep(0.1 - thick * 0.5, 0.9 + thick, swirl2) * 0.5;
-        let hole = smoothstep(0.0, 0.48 + warp * 0.06, d);
-        let rim = 1.0 - smoothstep(0.82, 1.0, d);
+        let hole = smoothstep(0.0, 0.48 + warp * 0.06, gd);
+        let rim = 1.0 - smoothstep(0.82, 1.0, gd);
         let base = mix(vec3f(0.02, 0.06, 0.02), in.color.rgb * 0.35, hole);
         let highlight = mix(in.color.rgb, vec3f(0.55, 1.0, 0.25),
-                            1.0 - smoothstep(0.2, 0.65, d));
+                            1.0 - smoothstep(0.2, 0.65, gd));
         let rgb = base + highlight * arms * (0.4 + 0.6 * hole);
-        let a = rim * in.color.a;
+        let stone = portalStone(g, gd, u.time, spin, in.color.rgb, px * 1.52);
+        let a = max(rim, stone.a) * in.color.a;
         if a < 0.02 { discard; }
-        return vec4f(rgb, clamp(a, 0.0, 1.0));
+        return vec4f(mix(rgb, stone.rgb, stone.a), clamp(a, 0.0, 1.0));
     } else if in.shape > 7.5 {
         // Plasma bolt: an elongated energy streak. The quad is scaled thin +
         // long and rotated to the bullet's heading, so local.x is the width and

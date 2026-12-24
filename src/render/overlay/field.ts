@@ -209,39 +209,26 @@ export function drawBases(
   return baseCount;
 }
 
-// Portals (background). Lime-green procedural vortex (portal-gun swirl) framed
-// by a bright ring. Both gates share the same tint; counter-rotation (layer =
-// spin sign) distinguishes the pair.
+// Portals (background). Lime-green procedural vortex (portal-gun swirl) held in
+// a ring of rune-carved stone. Both gates share the same tint; counter-rotation
+// (layer = spin sign) distinguishes the pair.
 const PORTAL_LIME: Rgba = [0.25, 1.0, 0.18, 0.95];
 
 export function drawPortals(
   push: PushFn,
   cellPx: number,
   cellPy: number,
-  now: number,
-) {
+): void {
   PORTALS.forEach((gate, i) => {
-    const px = (gate.x + 0.5) * cellPx;
-    const py = (gate.y + 0.5) * cellPy;
-    const dir = i === 0 ? 1 : -1;
     push(
-      px,
-      py,
-      gate.r * 1.15 * cellPx,
-      gate.r * 1.15 * cellPy,
+      (gate.x + 0.5) * cellPx,
+      (gate.y + 0.5) * cellPy,
+      gate.r * 1.75 * cellPx,
+      gate.r * 1.75 * cellPy,
       0,
       SHAPE.vortex,
       PORTAL_LIME,
-      dir,
-    );
-    push(
-      px,
-      py,
-      gate.r * 1.3 * cellPx,
-      gate.r * 1.3 * cellPy,
-      (now / 900) * dir,
-      SHAPE.ring,
-      PORTAL_LIME,
+      i === 0 ? 1 : -1,
     );
   });
 }

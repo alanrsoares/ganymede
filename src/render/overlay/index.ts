@@ -170,7 +170,7 @@ export const createOverlay = (): Overlay => {
 
       // Portals go FIRST so they occupy the leading instances: the renderer
       // draws that slice before the 3D passes, letting objects fly over them.
-      if (arena) drawPortals(push, cellPx, cellPy, now);
+      if (arena) drawPortals(push, cellPx, cellPy);
       const portalCount = getCount();
 
       const { baseCount, centerPadCount } = arena
