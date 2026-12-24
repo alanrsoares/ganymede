@@ -380,7 +380,7 @@ const MobileControls = ({
             />
             <CycleButton onCycle={onCycle} />
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5 [@media(max-height:380px)]:grid-cols-6">
             {ABILITIES.map((a) => (
               <AbilityButton key={a.id} ability={a} onAction={onAction} />
             ))}

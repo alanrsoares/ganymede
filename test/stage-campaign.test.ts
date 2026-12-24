@@ -83,6 +83,22 @@ test("a clear flies on with the run intact and the field fresh", () => {
   expect(runOf(flown).lives).toBe(2);
 });
 
+test("a level gained under the clear banner carries to the next stage", () => {
+  const w = cleared(STAGE_ONE);
+  const promoted: World = {
+    ...w,
+    ships: {
+      ...w.ships,
+      items: w.ships.items.map((s) =>
+        s.id === w.controlledShipId ? { ...s, level: 5 } : s,
+      ),
+    },
+  };
+  const next = update({ kind: "nextStage" }, promoted);
+  expect(next.ships.items[0].level).toBe(5);
+  expect(runOf(next).playerLevel).toBe(5);
+});
+
 test("a clear survives the ticks that run under its banner", () => {
   let w = cleared(STAGE_ONE);
   for (let i = 0; i < 200; i++) w = tick(w, 1, i * 16);

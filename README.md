@@ -27,8 +27,8 @@ Or pilot one ship through escalating enemy waves.
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
 - **Arcade stages**: a vertical shmup run through three authored stages, each
-  with an all-range brawl halfway and a boss at the end. Score, lives, rank and
-  augments carry from stage to stage. Pick any stage to start from. Stage runs
+  with an all-range brawl halfway and a boss at the end. Score, lives, pilot
+  level and augments carry from stage to stage. Pick any stage to start from. Stage runs
   keep their own best-run board.
 
 ## Controls

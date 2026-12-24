@@ -153,7 +153,7 @@ function respawnPlayer(world: World, cfg: RunConfig, lvl: number): World {
 
 /**
  * Fly a cleared run on into the next stage: a fresh field, with the pilot's
- * score, lives, kills, rank, augments and Break charge carried over. Identity
+ * score, lives, kills, level, augments and Break charge carried over. Identity
  * when there is no next stage.
  */
 export function startNextStage(world: World): World {
@@ -168,6 +168,10 @@ export function startNextStage(world: World): World {
     stage,
     defeat: { kind: "lives", count: run.lives },
   };
+  // A pickup under the clear banner still promotes the pilot, but the run has
+  // stopped tracking the level by then (see arcadeStep), so read the ship too.
+  const me = world.ships.items.find((s) => s.id === world.controlledShipId);
+  const playerLevel = Math.max(run.playerLevel, me?.level ?? 0);
   const fresh = initArcadeWorld(world.seed, { ...world.config, run: nextCfg });
   if (!fresh.run) return world;
   const carried: World = {
@@ -182,10 +186,10 @@ export function startNextStage(world: World): World {
       kills: run.kills,
       augments: run.augments,
       breakCharge: run.breakCharge,
-      playerLevel: run.playerLevel,
+      playerLevel,
     },
   };
-  return respawnPlayer(carried, nextCfg, run.playerLevel);
+  return respawnPlayer(carried, nextCfg, playerLevel);
 }
 
 /** True while the controlled ship is still on the field. */
