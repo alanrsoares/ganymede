@@ -6,6 +6,7 @@
 
 import type { HullId } from "~/hull/ids";
 import { instanceLayout } from "~/render/mesh-pass";
+import type { SceneView } from "~/render/scenery";
 
 // --- Sprite/overlay quad instances (space shooter sprites and vector rings) ---
 
@@ -122,4 +123,5 @@ export interface FrameInstances {
   centerPadInstances: Float32Array<ArrayBuffer>;
   centerPadCount: number;
   ships: ShipBuckets;
+  scene: SceneView;
 }

@@ -42,6 +42,7 @@ import {
  */
 export const STAGE_ONE: StageScript = {
   name: "Approach",
+  scenery: "boneyard",
   subtitle: "Outer perimeter · sweepers & spread anchors",
   length: 2290,
   entries: [
@@ -423,6 +424,7 @@ export const STAGE_ONE: StageScript = {
  */
 export const STAGE_TWO: StageScript = {
   name: "Orbital Trench",
+  scenery: "trench",
   subtitle: "Fortified corridor · cross-grids, snipers & pinwheels",
   length: 2360,
   entries: [
@@ -527,6 +529,7 @@ export const STAGE_TWO: StageScript = {
  */
 export const STAGE_THREE: StageScript = {
   name: "Ganymede Core",
+  scenery: "womb",
   subtitle: "Inner sanctum · dual fortresses & 5-phase finale",
   length: 2310,
   entries: [
