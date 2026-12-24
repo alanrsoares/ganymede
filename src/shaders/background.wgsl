@@ -1,6 +1,6 @@
-// Calm deep-space backdrop: a dark vertical gradient, a drifting nebula haze,
-// and a couple of parallax star layers. Self-contained — reads only the frame
-// uniforms (resolution + time + camera), no simulation buffers.
+// The backdrop: dust and stars in open play, or the place an authored stage flies
+// through. Self-contained — reads only the frame uniforms (resolution, time,
+// camera, scene), no simulation buffers.
 //
 // This is a fullscreen triangle in clip space: there is no world position for
 // `viewProj` to move, so the camera arrives as a pixel offset instead and each
@@ -41,143 +41,346 @@ fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
 }
 
 fn hash21(p: vec2f) -> f32 {
-  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453123);
+  var q = fract(vec3f(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
 }
 
-fn valueNoise(p: vec2f) -> f32 {
+// Value noise with its analytic slope: x = value, yz = d/dp. The slope is what
+// lets every surface below be lit without sampling the noise again.
+fn noised(p: vec2f) -> vec3f {
   let i = floor(p);
   let f = fract(p);
+  let w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  let dw = 30.0 * f * f * (f * (f - 2.0) + 1.0);
   let a = hash21(i);
   let b = hash21(i + vec2f(1.0, 0.0));
   let c = hash21(i + vec2f(0.0, 1.0));
   let d = hash21(i + vec2f(1.0, 1.0));
-  let uv = f * f * (3.0 - 2.0 * f);
-  return mix(mix(a, b, uv.x), mix(c, d, uv.x), uv.y);
+  let k = a - b - c + d;
+  return vec3f(a + (b - a) * w.x + (c - a) * w.y + k * w.x * w.y,
+    dw * vec2f(b - a + k * w.y, c - a + k * w.x));
 }
 
-// One twinkling star layer at a given grid density + drift. `uv` already
-// carries this layer's share of the camera, so the cell grid slides with it and
-// new stars hash in off-screen — the field is infinite, never a looping tile.
+// Each octave is turned as well as doubled, which hides the noise grid.
+fn fbmd(p: vec2f, octaves: i32) -> vec3f {
+  let turn = mat2x2f(0.8, -0.6, 0.6, 0.8);
+  let back = mat2x2f(0.8, 0.6, -0.6, 0.8);
+  var x = p;
+  var m = mat2x2f(1.0, 0.0, 0.0, 1.0);
+  var sum = vec3f(0.0);
+  var amp = 0.5;
+  for (var i = 0; i < octaves; i++) {
+    let n = noised(x);
+    sum += amp * vec3f(n.x, m * n.yz);
+    amp *= 0.5;
+    x = 2.0 * (turn * x);
+    m = 2.0 * (back * m);
+  }
+  return sum;
+}
+
+// Surface normal of a height field from its slope.
+fn bumpNormal(slope: vec2f, k: f32) -> vec3f {
+  return normalize(vec3f(-slope * k, 1.0));
+}
+
+// One star layer. Magnitudes follow a steep curve: many faint, few bright.
+// `uv` already carries this layer's share of the camera, so new stars hash in
+// off-screen and the field never loops.
 fn starLayer(uv: vec2f, density: f32, drift: f32, tw: f32) -> f32 {
   let g = uv * density + vec2f(drift, drift * 0.3);
   let cell = floor(g);
-  let f = fract(g);
   let rnd = hash21(cell);
-  // Only the brightest cells hold a star; place it at a per-cell offset.
-  if (rnd > 0.92) {
-    let pos = vec2f(hash21(cell + 3.7), hash21(cell + 8.1));
-    let d = length(f - pos);
-    let star = smoothstep(0.08, 0.0, d);
-    let flicker = 0.6 + 0.4 * sin(tw + rnd * 40.0);
-    return star * flicker;
+  if (rnd < 0.9) { return 0.0; }
+  let pos = 0.25 + 0.5 * vec2f(hash21(cell + 3.7), hash21(cell + 8.1));
+  let d = length(fract(g) - pos);
+  let mag = pow(hash21(cell + 1.3), 5.0);
+  let core = smoothstep(0.05 + 0.05 * mag, 0.0, d) * (0.22 + 0.78 * mag);
+  let halo = mag * 0.12 * exp(-d * 16.0) * smoothstep(0.25, 0.1, d);
+  return (core + halo) * (0.8 + 0.2 * sin(tw + rnd * 400.0));
+}
+
+// --- the sky --------------------------------------------------------------------
+
+struct Air {
+  low: vec3f,   // empty space
+  dust: vec3f,  // cloud in shadow
+  lit: vec3f,   // cloud facing the light
+  sun: vec2f,   // where that light comes from, screen space
+}
+
+fn airOf(place: f32) -> Air {
+  if (place == 1.0) {
+    return Air(vec3f(0.012, 0.014, 0.026), vec3f(0.030, 0.026, 0.036),
+      vec3f(0.150, 0.095, 0.058), vec2f(-0.7, -0.71));
   }
-  return 0.0;
+  return Air(vec3f(0.010, 0.014, 0.030), vec3f(0.018, 0.030, 0.052),
+    vec3f(0.050, 0.100, 0.112), vec2f(-0.6, -0.8));
+}
+
+// Dust lanes with a lit side, and stars that dim behind them.
+fn sky(auv: vec2f, par: vec2f, air: Air) -> vec3f {
+  let t = u.time * 0.006;
+  let warp = fbmd((auv + par * PAR_FLOOR) * 0.9 + vec2f(t, 3.0), 2);
+  let n = fbmd((auv + par * PAR_HAZE) * 1.5 + warp.yz * 0.4 + vec2f(7.0, t), 4);
+  let cloud = smoothstep(0.34, 0.72, n.x);
+  let lit = mix(air.lit, air.lit.zxy * vec3f(1.05, 0.9, 0.8), smoothstep(0.42, 0.62, warp.x));
+  let facing = clamp(0.45 - dot(n.yz, air.sun) * 0.32, 0.0, 1.0);
+  var col = air.low + mix(air.dust, lit * 1.25, facing * facing) * cloud;
+
+  var stars = starLayer(auv + par * PAR_STAR_FAR, 60.0, u.time * 0.006, u.time * 1.1) * 0.7;
+  stars += starLayer(auv + par * PAR_STAR_MID, 30.0, u.time * 0.012, u.time * 1.4);
+  stars += starLayer(auv + par * PAR_STAR_NEAR, 13.0, u.time * 0.02, u.time * 1.7);
+  if (stars <= 0.0) { return col; }
+  let hue = noised((auv + par * PAR_STAR_MID) * 4.0).x;
+  return col + stars * mix(vec3f(0.62, 0.8, 1.0), vec3f(1.0, 0.78, 0.55), hue)
+    * (1.0 - 0.75 * cloud);
 }
 
 // --- stage scenery --------------------------------------------------------------
-// Colossal shapes behind the play plane. All of it stays darker than any bullet
-// and slower than any hazard, so it reads as place and never as a target.
+// One light and one idea per place. Everything stays darker than any bullet and
+// slower than any hazard, so it reads as place and never as a target. Distance
+// is haze: a far layer fades toward the air behind it, never toward black.
 
 const PAR_SCENE_FAR = 0.2;
 const PAR_SCENE_NEAR = 0.42;
 
-fn fbm(p: vec2f) -> f32 {
-  return valueNoise(p) * 0.55 + valueNoise(p * 2.1 + 5.2) * 0.3
-    + valueNoise(p * 4.3 + 1.7) * 0.15;
+// Jupiter, growing as the pilot closes in. Its storm looks back.
+fn planet(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let size = mix(0.5, 0.86, progress);
+  let q = (auv - vec2f(aspect * 0.90, mix(0.10, 0.26, progress))) / size;
+  let r2 = dot(q, q);
+  let sun = normalize(vec3f(-0.74, -0.36, 0.42));
+  if (r2 >= 1.0) {
+    let edge = sqrt(r2) - 1.0;
+    let day = clamp(dot(normalize(q), sun.xy) * 0.7 + 0.45, 0.0, 1.0);
+    return sky(auv, par, airOf(1.0)) + vec3f(0.15, 0.085, 0.045) * exp(-edge * 16.0) * day;
+  }
+  let n = vec3f(q, sqrt(1.0 - r2));
+  let tilt = mat2x2f(0.94, 0.34, -0.34, 0.94);
+  let m = tilt * q;
+  let lon = m.x / sqrt(max(1.0 - m.y * m.y, 0.05)) + u.time * 0.004;
+  // The storm bends the bands round itself.
+  let s = (m - vec2f(-0.36, 0.30)) * vec2f(1.0, 1.9);
+  let near = exp(-dot(s, s) * 26.0);
+  let curl = fbmd(vec2f(lon * 3.0, m.y * 9.0), 4);
+  let lat = m.y * 8.5 + (curl.x - 0.5) * 1.7 + near * 1.6 * s.y / (abs(s.y) + 0.16);
+  let band = 0.5 + 0.5 * sin(lat) * (0.7 + 0.3 * sin(lat * 2.7 + 1.0));
+  var col = mix(vec3f(0.17, 0.075, 0.042), vec3f(0.40, 0.31, 0.22), band);
+  col *= 0.75 + 0.5 * curl.x;
+  let ring = 0.5 + 0.5 * sin(length(s) * 60.0 + atan2(s.y, s.x) * 2.0);
+  col = mix(col, vec3f(0.34, 0.075, 0.035) * (0.65 + 0.35 * ring), smoothstep(0.3, 0.7, near));
+  col *= smoothstep(0.02, 0.05, length(s * vec2f(3.4, 0.55)));
+  let day = smoothstep(-0.12, 0.75, dot(n, sun));
+  let limb = 0.35 + 0.65 * n.z;
+  return mix(vec3f(0.004, 0.004, 0.007), col * limb * 0.66, day);
 }
 
-// One dead leviathan per cell: a spine of vertebrae with ribs curling off it.
-// Returns x = bone coverage, y = roundness for shading.
-fn skeleton(p: vec2f, period: f32, seed: f32) -> vec2f {
+// One dead leviathan per cell. rgb = lit bone, a = coverage.
+fn skeleton(p: vec2f, period: f32, seed: f32, sun: vec2f) -> vec4f {
   let id = floor(p.y / period);
   let rnd = hash21(vec2f(id, seed));
-  var q = vec2f(p.x - mix(0.25, 1.5, rnd), (fract(p.y / period) - 0.5) * period);
-  let a = (hash21(vec2f(id, seed + 3.0)) - 0.5) * 1.5;
-  q = vec2f(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
-  q.x += sin(q.y * 4.0 + rnd * 6.0) * 0.05;
-  let along = clamp(1.0 - pow(abs(q.y) / (period * 0.4), 2.0), 0.0, 1.0);
+  let a = (hash21(vec2f(id, seed + 3.0)) - 0.5) * 1.7;
+  let rot = mat2x2f(cos(a), sin(a), -sin(a), cos(a));
+  var q = rot * vec2f(p.x - mix(0.2, 1.5, rnd), (fract(p.y / period) - 0.5) * period);
+  let light = rot * sun;
+  q.x += sin(q.y * 3.2 + rnd * 6.0) * 0.07;
+  let len = period * 0.36;
+  let along = 1.0 - pow(abs(q.y + 0.03) / len, 2.0);
   let ax = abs(q.x);
-  // Ribs sag aft as they leave the spine, so the cage reads as curved.
-  let r = (q.y + ax * ax * 2.2) / 0.085;
-  let d = abs(fract(r) - 0.5);
-  let thick = 0.32 * (1.0 - ax / 0.42);
-  let rib = smoothstep(thick, thick - 0.07, d) * step(ax, 0.36 * sqrt(along));
-  let vert = 0.034 + 0.014 * cos(r * 6.2832);
-  let spine = smoothstep(vert, vert - 0.008, ax) * step(0.02, along);
-  let round = max(rib * (1.0 - d / max(thick, 0.01)), spine * (1.0 - ax / vert));
-  return vec2f(max(rib, spine), round);
+  let side = sign(q.x);
+
+  // Ribs: every one its own length, spacing and thickness; some snapped off.
+  let run = (q.y + ax * ax * 1.9 - ax * 0.12) / 0.074;
+  let rib = floor(run);
+  let h = hash21(vec2f(rib, side * 5.0 + seed + id * 3.0));
+  let reach = 0.40 * sqrt(max(along, 0.0)) * select(0.72 + 0.4 * h, 0.16 + h, h < 0.2);
+  let across = fract(run) - 0.5 + (h - 0.5) * 0.3;
+  let thick = 0.24 * sqrt(clamp(1.0 - ax / max(reach, 0.001), 0.0, 1.0)) + 0.02;
+  let s = across / thick;
+  var cover = smoothstep(1.0, 0.72, abs(s)) * step(ax, reach);
+  var n = vec3f(side * 0.35, s, 0.0);
+
+  // Spine over the ribs, a knuckle to each vertebra.
+  let knuckle = 0.5 + 0.5 * cos(run * 6.2832);
+  let vert = (0.017 + 0.013 * knuckle) * sqrt(clamp(along, 0.0, 1.0));
+  let onSpine = smoothstep(vert, vert * 0.75, ax);
+  n = mix(n, vec3f(q.x / max(vert, 0.001), sin(run * 6.2832) * 0.5, 0.0), onSpine);
+  cover = max(cover, onSpine * step(0.0, along));
+
+  // Skull: a long wedge, small hollows set far back, a split running up the snout.
+  let k = vec2f(ax, q.y + len + 0.10);
+  let wide = 0.074 * smoothstep(-0.17, 0.05, k.y) * sqrt(clamp((0.11 - k.y) / 0.08, 0.0, 1.0));
+  let onSkull = smoothstep(wide, wide * 0.86, ax) * step(-0.17, k.y);
+  let hollow = smoothstep(0.024, 0.012, length(vec2f(k.x - 0.043 + (k.y - 0.045) * 0.5, (k.y - 0.045) * 0.6)) * 1.75);
+  let split = smoothstep(0.007, 0.002, ax) * smoothstep(-0.03, -0.06, k.y) * 0.8;
+  let socket = max(hollow, split);
+  n = mix(n, vec3f(q.x / max(wide, 0.001), 0.0, 0.0) * 0.9, onSkull);
+  cover = max(cover, onSkull);
+
+  if (cover <= 0.0) { return vec4f(0.0); }
+  let pit = fbmd(q * 26.0 + seed, 3);
+  let nn = normalize(vec3f(n.xy - pit.yz * 0.10, 0.45 + sqrt(max(1.0 - dot(n.xy, n.xy), 0.0))));
+  let key = pow(max(dot(nn, normalize(vec3f(light, 0.62))), 0.0), 1.4);
+  let joint = 1.0 - 0.6 * smoothstep(0.07, 0.02, ax) * (1.0 - onSpine) * (1.0 - onSkull);
+  let bone = vec3f(0.030, 0.032, 0.045) + vec3f(0.33, 0.235, 0.155) * key * (0.55 + 0.75 * pit.x);
+  return vec4f(bone * joint * (1.0 - 0.9 * socket * onSkull), cover);
 }
 
-fn boneyard(auv: vec2f, par: vec2f) -> vec3f {
-  let far = skeleton(auv * 1.7 + par * PAR_SCENE_FAR * 1.7, 1.5, 2.0);
-  let near = skeleton(auv + par * PAR_SCENE_NEAR, 1.35, 9.0);
-  let grain = 0.6 + 0.6 * fbm((auv + par * PAR_SCENE_NEAR) * 14.0);
-  let farCol = vec3f(0.055, 0.075, 0.095) * far.x * (0.4 + 0.6 * far.y);
-  let nearCol = vec3f(0.21, 0.18, 0.14) * (0.2 + 0.75 * near.y) * grain;
-  return mix(farCol, nearCol, near.x);
+fn boneyard(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let sun = vec2f(-0.74, -0.67);
+  // Front to back, so nothing hidden is ever computed.
+  let near = skeleton(auv + par * PAR_SCENE_NEAR, 1.55, 9.0, sun);
+  if (near.a >= 1.0) { return near.rgb; }
+  var col = planet(auv, par, aspect, progress);
+  let far = skeleton(auv * 2.1 + par * PAR_SCENE_FAR * 2.1, 1.35, 2.0, sun);
+  col = mix(col, mix(vec3f(0.045, 0.036, 0.040), far.rgb, 0.42), far.a * 0.8);
+  return mix(col, near.rgb, near.a);
 }
 
-// Ice cliffs closing in from both sides, with something frozen inside them.
-fn cliff(auv: vec2f, aspect: f32, shift: f32, depth: f32) -> vec3f {
-  let p = vec2f(auv.x, auv.y + shift);
+// One ice wall per side. rgb = lit ice, a = coverage. `haze` is distance.
+fn cliff(auv: vec2f, aspect: f32, shift: f32, depth: f32, haze: f32) -> vec4f {
+  let right = auv.x > aspect * 0.5;
   let side = min(auv.x, aspect - auv.x);
-  let flip = select(0.0, 31.0, auv.x > aspect * 0.5);
-  let q = vec2f(side, p.y) + vec2f(0.0, flip);
-  let edge = depth * (0.55 + 0.9 * fbm(vec2f(q.y * 2.6, flip)));
-  let wall = smoothstep(edge, edge - 0.012, side);
-  let facet = fbm(q * vec2f(9.0, 4.0) + fbm(q * 5.0) * 1.6);
-  let crack = 1.0 - smoothstep(0.0, 0.035, abs(facet - 0.5));
-  let lip = smoothstep(edge - 0.05, edge, side) * wall;
-  // The sleepers: pale coils under the surface, one every couple of screens.
-  let c = vec2f(side - depth * 0.45, (fract(q.y / 1.7) - 0.5) * 1.7);
-  let coil = abs(fract((length(c) + 0.1 * facet) * 11.0 - atan2(c.y, c.x) / 6.2832) - 0.5);
-  let sleeper = smoothstep(0.3, 0.12, coil) * smoothstep(0.22, 0.05, length(c * vec2f(1.5, 0.8)));
-  let ice = vec3f(0.018, 0.055, 0.075) * (0.5 + facet)
-    + vec3f(0.05, 0.13, 0.15) * (crack * 0.45 + lip * 0.9)
-    + vec3f(0.08, 0.05, 0.1) * sleeper;
-  return ice * wall;
+  let y = auv.y + shift + select(0.0, 31.0, right);
+  // Big buttresses first, then broken ledges.
+  let big = noised(vec2f(y * 1.3, haze * 9.0)).x;
+  let ledge = fbmd(vec2f(y * 5.0, 4.0 + haze * 9.0), 3).x;
+  let edge = depth * (0.35 + 0.85 * big + 0.45 * ledge);
+  if (side > edge) { return vec4f(0.0); }
+  let inward = edge - side;
+  let q = vec2f(side, y);
+  let strata = fbmd(q * vec2f(5.0, 2.2) + vec2f(haze * 20.0, 0.0), 5);
+  // Fracture planes: folding the noise turns soft hills into sharp ice.
+  let fold = abs(strata.x * 2.0 - 0.94);
+  let slope = strata.yz * sign(strata.x * 2.0 - 0.94) * vec2f(5.0, 2.2) * 0.30;
+  let bank = exp(-inward * 14.0);
+  let n = normalize(vec3f(-slope.x + bank * 1.5, -slope.y, 0.8));
+  // The light is the abyss itself, so walls are lit from the open middle.
+  let key = max(dot(n, normalize(vec3f(1.0, 0.35, 0.25))), 0.0);
+  let fall = exp(-inward * 5.5);
+  let vein = smoothstep(0.075, 0.0, fold) * exp(-inward * 4.0);
+  let ice = vec3f(0.008, 0.017, 0.026)
+    + vec3f(0.070, 0.190, 0.205) * key * key * (0.16 + 0.84 * fall)
+    + vec3f(0.035, 0.150, 0.140) * vein * 0.55;
+  return vec4f(ice, smoothstep(0.0, 0.004, inward));
 }
 
-fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
-  let far = cliff(auv, aspect, par.y * PAR_SCENE_FAR, 0.44 + 0.1 * progress) * 0.5;
-  let near = cliff(auv, aspect, par.y * PAR_SCENE_NEAR + 7.0, 0.24 + 0.08 * progress);
-  return mix(far, near, step(0.0001, near.g));
+// The swimmer: a long back sliding through the glow, lights along its flank.
+fn swimmer(glow: vec3f, auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
+  let y = auv.y + par.y * 0.12 + u.time * 0.022;
+  let period = 3.4;
+  let k = fract(y / period);
+  let id = floor(y / period);
+  let sway = sin(y * 2.3 + u.time * 0.12) * 0.17 + (hash21(vec2f(id, 5.0)) - 0.5) * 0.4;
+  let x = auv.x - aspect * 0.5 - sway;
+  let body = 0.115 * smoothstep(0.08, 0.26, k) * pow(clamp((0.94 - k) / 0.68, 0.0, 1.0), 0.8);
+  let fin = 0.17 * smoothstep(0.30, 0.38, k) * smoothstep(0.50, 0.38, k);
+  let shape = smoothstep(0.05, -0.03, abs(x) - body - fin)
+    * smoothstep(0.03, 0.16, k) * smoothstep(0.97, 0.88, k);
+  let spots = smoothstep(0.17, 0.0, length(vec2f((abs(x) - body * 0.55) * 26.0, fract(y * 11.0) - 0.5)))
+    * step(0.02, body) * (0.5 + 0.5 * sin(y * 7.0 - u.time * 0.9));
+  return mix(glow, glow * 0.24, shape) + vec3f(0.05, 0.17, 0.14) * spots * shape;
 }
 
-// Inside the moon: living walls, and an eye that opens as the pilot nears it.
-fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
-  let p = auv + par * PAR_SCENE_NEAR;
-  let warp = vec2f(fbm(p * 2.0), fbm(p * 2.0 + 9.0));
-  let n = fbm(p * 3.0 + warp * 2.4);
-  let vein = 1.0 - smoothstep(0.0, 0.045, abs(n - 0.5));
-  let beat = pow(0.5 + 0.5 * sin(u.time * 1.6 - p.y * 2.0), 6.0);
-  let fold = smoothstep(0.3, 0.75, n);
-  var col = vec3f(0.075, 0.018, 0.04) * fold
-    + vec3f(0.16, 0.045, 0.04) * vein * (0.35 + 0.65 * beat);
-
-  let e = vec2f(auv.x - aspect * 0.5, auv.y - 0.4) + par * vec2f(0.03, 0.0);
-  let shown = smoothstep(0.3, 0.45, progress);
-  let open = 0.3 * smoothstep(0.35, 1.0, progress);
-  let lid = open * (1.0 - pow(abs(e.x) / 0.62, 2.0));
-  let gap = smoothstep(-0.01, 0.02, lid - abs(e.y)) * step(abs(e.x), 0.62) * shown;
-  let r = length(e);
-  let ray = 0.6 + 0.4 * valueNoise(vec2f(atan2(e.y, e.x) * 9.0, r * 9.0 - u.time * 0.15));
-  let iris = smoothstep(0.27, 0.24, r) * ray * (0.35 + 0.65 * smoothstep(0.04, 0.22, r));
-  let slit = smoothstep(0.0, 0.02, length(e * vec2f(4.5, 1.0)) - 0.2);
-  let globe = vec3f(0.035, 0.02, 0.03) + vec3f(0.17, 0.06, 0.15) * iris * slit;
-  let rim = smoothstep(0.05, 0.0, abs(lid - abs(e.y))) 
-    * clamp(1.0 - pow(abs(e.x) / 0.62, 2.0), 0.0, 1.0) * shown;
-  col = mix(col, globe, gap) + vec3f(0.09, 0.025, 0.035) * rim;
+// The open middle: fog, the swimmer, and drifting ice.
+fn abyss(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
+  let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
+  let t = u.time * 0.012;
+  let warp = fbmd((auv + par * PAR_FLOOR) * 1.4 + t, 2);
+  let fog = fbmd((auv + par * PAR_HAZE) * vec2f(2.2, 1.5) + warp.yz * 0.35, 4).x;
+  let deep = exp(-mid * mid * 3.2);
+  var col = mix(vec3f(0.006, 0.014, 0.024), vec3f(0.030, 0.105, 0.120), deep * (0.25 + 0.95 * fog * fog * 1.6));
+  col = swimmer(col, auv, par, aspect);
+  let motes = starLayer(auv + par * PAR_STAR_MID, 24.0, u.time * 0.03, u.time)
+    + starLayer(auv + par * PAR_STAR_NEAR, 13.0, u.time * 0.05, u.time * 1.3);
+  col += motes * vec3f(0.30, 0.52, 0.55);
   return col;
 }
 
-// rgb = scenery light, a = how much open space it hides.
-fn scenery(auv: vec2f, par: vec2f, aspect: f32) -> vec4f {
-  var col = vec3f(0.0);
-  if (u.scene.x == 1.0) { col = boneyard(auv, par); }
-  else if (u.scene.x == 2.0) { col = trench(auv, par, aspect, u.scene.y); }
-  else if (u.scene.x == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
-  return vec4f(col, smoothstep(0.004, 0.03, max(col.r, max(col.g, col.b))));
+fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  // Three walls, hazier with distance; the canyon narrows as the stage runs.
+  // Front to back, so nothing hidden is ever computed.
+  let squeeze = 1.0 + 0.3 * progress;
+  let a = cliff(auv, aspect, par.y * PAR_SCENE_NEAR + 11.0, 0.20 * squeeze, 0.0);
+  if (a.a >= 1.0) { return a.rgb; }
+  let b = cliff(auv, aspect, par.y * 0.27 + 5.0, 0.35 * squeeze, 0.3);
+  let mid = mix(vec3f(0.012, 0.040, 0.050), b.rgb, 0.75);
+  if (b.a >= 1.0) { return mix(mid, a.rgb, a.a); }
+  let c = cliff(auv, aspect, par.y * 0.16, 0.50 * squeeze, 0.6);
+  var col = mix(vec3f(0.018, 0.062, 0.074), c.rgb, 0.45);
+  if (c.a < 1.0) { col = mix(abyss(auv, par, aspect), col, c.a); }
+  return mix(mix(col, mid, b.a), a.rgb, a.a);
+}
+
+// The eye in the wall. Returns rgb and how much of the flesh it replaces.
+fn eyeIn(e: vec2f, open: f32) -> vec4f {
+  // An uneven almond: the inner corner droops and the lids differ.
+  let x = e.x / 0.52;
+  let arch = max(1.0 - x * x, 0.0);
+  let bow = e.y + 0.05 * x + 0.03 * x * x;
+  let upper = open * 0.23 * pow(arch, 0.8) * (1.0 + 0.25 * x);
+  let lower = open * 0.13 * arch;
+  let gap = min(upper + bow, lower - bow);
+  if (gap <= -0.004 || arch <= 0.0) { return vec4f(0.0); }
+  // It searches, slowly, and never settles on the centre.
+  let look = vec2f(sin(u.time * 0.23) + 0.6 * sin(u.time * 0.61), 0.5 * sin(u.time * 0.37)) * vec2f(0.075, 0.018);
+  let g = e - look;
+  let r = length(g);
+  let ang = atan2(g.y, g.x);
+  let fibre = noised(vec2f(cos(ang), sin(ang)) * 9.0 + r * 5.0).x * 0.6
+    + noised(vec2f(cos(ang), sin(ang)) * 23.0 - r * 9.0).x * 0.4;
+  let vein = fbmd(e * 7.0 + 3.0, 3).x;
+  let white = mix(vec3f(0.105, 0.080, 0.066), vec3f(0.13, 0.022, 0.022), smoothstep(0.09, 0.0, abs(vein - 0.44)) * smoothstep(0.1, 0.4, r));
+  let iris = mix(vec3f(0.30, 0.150, 0.026), vec3f(0.060, 0.050, 0.014), smoothstep(0.05, 0.155, r)) * (0.35 + 1.1 * fibre);
+  var col = mix(iris, white, smoothstep(0.150, 0.166, r));
+  let slit = length(g * vec2f(1.0, 0.21)) / (0.017 + 0.004 * sin(u.time * 0.8));
+  col *= smoothstep(0.85, 1.25, slit);
+  // Round it, then drop the upper lid's shadow across the top.
+  col *= clamp(1.12 - dot(e, e) * 4.2, 0.1, 1.0) * smoothstep(-0.02, 0.10, upper + bow);
+  let wet = smoothstep(0.020, 0.006, length((e - vec2f(-0.055, -0.045)) * vec2f(1.0, 1.4)));
+  col += vec3f(0.22, 0.17, 0.15) * wet;
+  return vec4f(col, smoothstep(-0.004, 0.004, gap));
+}
+
+// Inside the moon: a gullet of wet muscle, and an eye buried in its folds.
+fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let p = auv + par * PAR_SCENE_NEAR;
+  let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
+  let e = vec2f(auv.x - aspect * 0.5 - 0.05, auv.y - 0.36);
+  let open = smoothstep(0.35, 0.9, progress) * (1.0 - 0.9 * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
+  let eye = eyeIn(e, open);
+  if (eye.a >= 1.0) { return eye.rgb; }
+  let shown = smoothstep(0.22, 0.5, progress);
+  let bulge = shown * exp(-dot(e * vec2f(1.0, 1.7), e * vec2f(1.0, 1.7)) * 4.5);
+
+  let warp = fbmd(p * 1.3, 3);
+  // Rings of muscle bowing along the tunnel, parting round the eye.
+  let phase = (p.y + mid * mid * 0.30) * 11.0 + (warp.x - 0.5) * 11.0;
+  let crease = (e.y + 0.05 * e.x) * 26.0;
+  let ringSlope = mix(vec2f(cos(phase) * mid * 0.5, cos(phase)) * 1.25,
+    vec2f(e.x * 2.5, 0.75 * cos(crease + e.x * e.x * 20.0 * sign(e.y))), bulge * 0.85);
+  let ring = 0.5 + 0.5 * mix(sin(phase), sin(crease + e.x * e.x * 20.0 * sign(e.y)), bulge * 0.85);
+  let skin = fbmd(p * vec2f(3.0, 6.0) + warp.x * 3.0, 4);
+  let n = bumpNormal(ringSlope + skin.yz * 0.38 + warp.yz * 0.22, 1.0);
+
+  let beat = pow(0.5 + 0.5 * sin(u.time * 1.3 - p.y * 1.6), 5.0);
+  let sun = normalize(vec3f(-0.35, -0.75, 0.42));
+  let key = max(dot(n, sun), 0.0);
+  let wet = pow(max(dot(n, normalize(sun + vec3f(0.0, 0.0, 1.0))), 0.0), 38.0);
+  let pit = mix(0.22, 1.0, ring) * (0.45 + 0.9 * skin.x);
+  // The middle of the tunnel is deepest, which also keeps the play lane dark.
+  let deep = mix(0.52, 1.25, smoothstep(0.05, 0.95, abs(mid)));
+  let vein = smoothstep(0.035, 0.0, abs(warp.x - 0.46)) * (0.35 + 0.65 * beat);
+  var col = vec3f(0.018, 0.005, 0.012)
+    + vec3f(0.200, 0.046, 0.052) * key * pit
+    + vec3f(0.080, 0.016, 0.040) * pit * 0.35
+    + vec3f(0.150, 0.085, 0.080) * wet * 0.5;
+  col = col * max(deep, bulge * 0.8) + vec3f(0.115, 0.030, 0.012) * vein * 0.55;
+
+  let socket = shown * open * exp(-abs(length(e * vec2f(0.52, 1.25)) - 0.20) * 22.0);
+  return mix(col * (1.0 - 0.55 * socket), eye.rgb, eye.a);
 }
 
 @fragment
@@ -188,51 +391,18 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   // converts to this space by that one divide — no aspect correction needed.
   let auv = vec2f(uv.x * aspect, uv.y);
   let par = u.camera / u.resolution.y;
+  let place = u.scene.x;
 
-  // Base gradient: deep blue-black, a touch lighter toward the bottom.
-  var col = mix(vec3f(0.015, 0.02, 0.04), vec3f(0.03, 0.05, 0.09), uv.y);
-
-  // Deep nebula floor — the art-directed base layer: large, slow, teal-dominant
-  // clouds with warm pockets (matching the SpaceRage BG palette). Low frequency
-  // + slow drift so it reads as far-away depth beneath everything else.
-  let ft = u.time * 0.008;
-  let fuv = auv + par * PAR_FLOOR;
-  let fn1 = valueNoise(fuv * 1.3 + vec2f(ft, ft * 0.4));
-  let fn2 = valueNoise(fuv * 2.4 - vec2f(ft * 0.3, ft * 0.6));
-  let floorMask = smoothstep(0.35, 0.95, fn1 * 0.6 + fn2 * 0.4);
-  let floorTint = mix(vec3f(0.02, 0.09, 0.11), vec3f(0.11, 0.05, 0.03), fn2);
-  col += floorMask * floorTint;
-
-  // Nearer drifting haze — two octaves of value noise, faint teal-violet, on top
-  // of the floor for a second depth plane.
-  let t = u.time * 0.02;
-  let huv = auv + par * PAR_HAZE;
-  let n = valueNoise(huv * 3.0 + vec2f(t, t * 0.5)) * 0.6
-        + valueNoise(huv * 7.0 - vec2f(t * 0.7, t)) * 0.4;
-  let nebula = smoothstep(0.6, 1.0, n);
-  col += nebula * vec3f(0.05, 0.05, 0.12) * 0.5;
-
-  // Parallax star layers (far = dim/slow, near = bright/fast).
-  var stars = 0.0;
-  stars += starLayer(auv + par * PAR_STAR_FAR, 60.0, u.time * 0.006, u.time * 2.0) * 0.5;
-  stars += starLayer(auv + par * PAR_STAR_MID, 30.0, u.time * 0.012, u.time * 3.0) * 0.8;
-  stars += starLayer(auv + par * PAR_STAR_NEAR, 16.0, u.time * 0.02, u.time * 4.0);
-  // Colored stars: cluster toward cool-white, warm, or teal by a slow color
-  // field, so the field isn't a uniform white sprinkle (matches the art).
-  // The hue field travels with the star layers it tints (mid depth, so the
-  // clusters stay put relative to the stars rather than sliding through them).
-  let starHue = valueNoise((auv + par * PAR_STAR_MID) * 4.0 + vec2f(11.0, 7.0));
-  let starTint = mix(vec3f(0.72, 0.86, 1.0), vec3f(1.0, 0.82, 0.6), starHue);
-  col += vec3f(stars) * mix(vec3f(1.0), starTint, 0.55);
-
-  if (u.scene.x > 0.0) {
-    let sc = scenery(auv, par, aspect);
-    col = mix(col, sc.rgb, sc.a);
-  }
+  var col = vec3f(0.0);
+  if (place == 2.0) { col = trench(auv, par, aspect, u.scene.y); }
+  else if (place == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
+  else if (place == 1.0) { col = boneyard(auv, par, aspect, u.scene.y); }
+  else { col = sky(auv, par, airOf(0.0)); }
 
   // Vignette to focus the play area.
   let vig = 1.0 - 0.5 * pow(length(uv - 0.5) * 1.3, 2.2);
   col *= clamp(vig, 0.4, 1.0);
-
+  // Half a step of grain: gradients this dark show 8-bit bands without it.
+  col += (hash21(fragCoord.xy) - 0.5) / 255.0;
   return vec4f(col, 1.0);
 }
