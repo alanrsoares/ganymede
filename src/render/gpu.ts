@@ -7,6 +7,7 @@ import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
+import type { SceneView } from "~/render/scenery";
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
 import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
 import orbWGSL from "~/shaders/orb.wgsl" with { type: "text" };
@@ -70,7 +71,7 @@ const FrameUniforms = d.struct({
   // triangle in clip space with no world position to transform — so it gets the
   // offset directly and parallaxes its layers by hand.
   camera: d.vec2f,
-  _pad2: d.vec2f,
+  scene: d.vec2f, // render/scenery.ts: place id, stage progress
 });
 const Instance = d.struct({
   posSize: d.vec4f, // [cx, cy, hx, hy]
@@ -403,6 +404,7 @@ const writeFrameUniforms = (
   instanceCount: number,
   viewProj: ViewProj,
   camera: { x: number; y: number },
+  scene: SceneView,
 ) => {
   const { device, canvas } = deps;
   device.queue.writeBuffer(
@@ -416,8 +418,8 @@ const writeFrameUniforms = (
       ...viewProj,
       camera.x,
       camera.y,
-      0,
-      0,
+      scene.id,
+      scene.progress,
     ]),
   );
   device.queue.writeBuffer(
@@ -555,6 +557,7 @@ const createRenderFn =
       frame.count,
       deps.getView(),
       deps.getCamera(),
+      frame.scene,
     );
     const encoder = device.createCommandEncoder();
     encodeScenePass(encoder, deps.bloomPass, {

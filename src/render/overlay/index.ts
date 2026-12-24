@@ -2,6 +2,7 @@
 // gpu.ts. Pure — it only reads world — animation is derived from `now`.
 
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
+import { sceneOf } from "~/render/scenery";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type World } from "~/world";
 import {
@@ -212,6 +213,7 @@ export const createOverlay = (): Overlay => {
         orbCount,
         baseCount,
         centerPadCount,
+        scene: sceneOf(world),
       };
     },
   };

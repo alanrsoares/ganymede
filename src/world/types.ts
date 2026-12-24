@@ -268,9 +268,13 @@ export interface StageBossState {
   readonly maxHp: number;
 }
 
+/** The place a stage flies through, drawn behind the play plane. */
+export type Scenery = "boneyard" | "trench" | "womb";
+
 /** A whole stage: entries in ascending `at` order. */
 export interface StageScript {
   readonly name: string;
+  readonly scenery?: Scenery;
   /** Short tactical flavor blurb shown in the lobby stage picker. */
   readonly subtitle?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
