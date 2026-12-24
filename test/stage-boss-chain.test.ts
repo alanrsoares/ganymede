@@ -22,6 +22,7 @@ import {
   CHAIN_WINDOW_GENS,
   chainMultiplier,
   DEFAULT_CONFIG,
+  hitRadius,
   SCORE_KILL,
 } from "~/world/tuning";
 
@@ -223,6 +224,43 @@ test("a killed boss dies on stage, harmlessly, then clears it for BOSS_CLEAR_BON
   expect(cleared.winner).toBe("cyan");
   expect((cleared.score.cyan ?? 0) - scoreBefore).toBeGreaterThanOrEqual(
     BOSS_CLEAR_BONUS,
+  );
+});
+
+test("a boss kill leaves no rock and no burst but its own first tear", () => {
+  const w = flyToBoss();
+  const rock = {
+    id: 1,
+    x: 20,
+    y: w.scrollY + 40,
+    vx: 0,
+    vy: 0,
+    spin: 0,
+    spinRate: 0,
+    curl: 0,
+    size: 4,
+    variant: 0,
+    portalCooldown: 0,
+    hp: 5,
+    maxHp: 5,
+  };
+  const dead = killAllEnemies({
+    ...w,
+    asteroids: { items: [rock], nextId: 2 },
+  });
+  expect(dead.boss?.dying).toBe(1);
+  expect(dead.asteroids.items).toHaveLength(0);
+  const gore = dead.bursts.items.flatMap((b) => b.gore ?? []);
+  const radius = w.boss ? hitRadius(w.boss.body) : 0;
+  expect(gore).toEqual([radius * 0.65]);
+});
+
+test("one long batch still throws every death splash before it clears", () => {
+  const w = killAllEnemies(flyToBoss());
+  const stepped = tick(w, BOSS_CLEAR_GENS, 1022);
+  expect(stepped.winner).toBe("cyan");
+  expect(stepped.bursts.nextId - w.bursts.nextId).toBe(
+    Math.floor((BOSS_BURST_GENS - 2) / BOSS_RUPTURE_GENS) + 4,
   );
 });
 
