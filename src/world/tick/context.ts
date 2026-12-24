@@ -9,6 +9,7 @@ import {
   arcadeHandicap,
   armorFor,
   BASE_RAID_XP,
+  diesOnStage,
   goreOf,
   isRammer,
   killXp,
@@ -123,12 +124,13 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
   // the window as often as they blow up, and nothing there counts waves.
   const team = ctx.world.config.run?.playerTeam;
   if (team !== undefined && s.colorName !== team) ctx.kills += 1;
-  ctx.burstAt.push({
-    x: Math.floor(s.x),
-    y: Math.floor(s.y),
-    kind: BURST_EXPLOSION,
-    gore: goreOf(s),
-  });
+  if (!diesOnStage(s))
+    ctx.burstAt.push({
+      x: Math.floor(s.x),
+      y: Math.floor(s.y),
+      kind: BURST_EXPLOSION,
+      gore: goreOf(s),
+    });
   ctx.removed.add(s.id);
   replace(ctx);
 }
