@@ -69,7 +69,7 @@ const OfferView = ({
       // Forced choice: swallow Escape / backdrop dismiss, the pick is the only exit.
       onOpenChange={() => {}}
       width="min(480px, 92vw)"
-      maxHeight="90dvh"
+      maxHeight="var(--menu-h)"
       purpose="info"
       aria-label="Choose an augment"
     >

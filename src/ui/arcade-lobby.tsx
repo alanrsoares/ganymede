@@ -24,8 +24,8 @@ import {
   createDialogStore,
   DialogShell,
   type DialogStore,
+  MenuSection,
   mountReactDialog,
-  SectionHeading,
   useDialogOpen,
 } from "./dialog";
 import { type Board, type HighScore, topScores } from "./highscores";
@@ -188,8 +188,7 @@ const ScoreBoard = ({
   shape: RunFormat;
 }) =>
   runs.length === 0 ? null : (
-    <>
-      <SectionHeading>best runs</SectionHeading>
+    <MenuSection title="best runs">
       <VStack gap={1.5}>
         {runs.map((run, i) => (
           <ScoreRow
@@ -200,7 +199,7 @@ const ScoreBoard = ({
           />
         ))}
       </VStack>
-    </>
+    </MenuSection>
   );
 
 const stageBlurb = (st: StageScript): string => {
@@ -217,8 +216,7 @@ const StagePicker = ({
   selected: StageScript;
   onSelect: (stage: StageScript) => void;
 }) => (
-  <>
-    <SectionHeading>starting stage</SectionHeading>
+  <MenuSection title="starting stage">
     <Grid columns={1} gap={2}>
       {STAGES.map((st, i) => (
         <ChoiceCard
@@ -230,7 +228,7 @@ const StagePicker = ({
         />
       ))}
     </Grid>
-  </>
+  </MenuSection>
 );
 
 const DifficultyPicker = ({
@@ -242,9 +240,8 @@ const DifficultyPicker = ({
   shape: RunFormat;
   onSelect: (d: ArcadeDifficulty) => void;
 }) => (
-  <>
-    <SectionHeading>difficulty</SectionHeading>
-    <Grid columns={2} gap={2}>
+  <MenuSection title="difficulty">
+    <Grid columns={DIFFICULTIES[shape].length % 2 ? 3 : 2} gap={2}>
       {DIFFICULTIES[shape].map((key) => (
         <ChoiceCard
           key={key}
@@ -255,7 +252,7 @@ const DifficultyPicker = ({
         />
       ))}
     </Grid>
-  </>
+  </MenuSection>
 );
 
 const ShapePicker = ({
@@ -265,8 +262,7 @@ const ShapePicker = ({
   shape: RunFormat;
   onSelect: (shape: RunFormat) => void;
 }) => (
-  <>
-    <SectionHeading>flight plan</SectionHeading>
+  <MenuSection title="flight plan">
     <Grid columns={2} gap={2}>
       {SHAPES.map((s) => (
         <ChoiceCard
@@ -278,7 +274,7 @@ const ShapePicker = ({
         />
       ))}
     </Grid>
-  </>
+  </MenuSection>
 );
 
 const LobbyView = ({
@@ -321,32 +317,34 @@ const LobbyView = ({
       title="Arcade"
       subtitle="Pilot one ship. Hold the arena against rising waves, or fly the stages to the last boss."
       onClose={close}
+      footer={<Cta label="Start run" onClick={start} />}
+      wide
     >
       <ShapePicker shape={shape} onSelect={pickShape} />
       {shape === "stage" ? (
         <StagePicker selected={stage} onSelect={setStage} />
       ) : null}
-      <SectionHeading>choose your hull</SectionHeading>
-      <Grid columns={2} gap={2}>
-        {HULLS.map((hull) => (
-          <ChoiceCard
-            key={hull.key}
-            title={hull.title}
-            blurb={hull.blurb}
-            pressed={selected === hull.key}
-            onClick={() => setSelected(hull.key)}
-            tint={CLASS_TINT[hull.key]}
-            icon={<HullGlyph a={hull.key} />}
-          />
-        ))}
-      </Grid>
+      <MenuSection title="choose your hull">
+        <Grid columns={2} gap={2}>
+          {HULLS.map((hull) => (
+            <ChoiceCard
+              key={hull.key}
+              title={hull.title}
+              blurb={hull.blurb}
+              pressed={selected === hull.key}
+              onClick={() => setSelected(hull.key)}
+              tint={CLASS_TINT[hull.key]}
+              icon={<HullGlyph a={hull.key} />}
+            />
+          ))}
+        </Grid>
+      </MenuSection>
       <DifficultyPicker
         difficulty={difficulty}
         shape={shape}
         onSelect={setDifficulty}
       />
       <ScoreBoard runs={runs} shape={shape} />
-      <Cta label="Start run" onClick={start} />
     </DialogShell>
   );
 };

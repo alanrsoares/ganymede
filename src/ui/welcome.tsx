@@ -128,11 +128,11 @@ const CornerTag = ({ pos, text }: { pos: CSSProperties; text: string }) => (
 // "LIVE SIMULATION" badge — tells the player the backdrop is the actual game.
 const LiveBadge = () => (
   <div
+    className="splash-extra flex"
     style={{
       position: "absolute",
       top: "24px",
       left: "24px",
-      display: "flex",
       alignItems: "center",
       gap: "8px",
       fontSize: "10px",
@@ -240,15 +240,23 @@ const CtaRow = ({
   </div>
 );
 
-const Label = ({ text, style }: { text: string; style: CSSProperties }) => (
-  <p style={{ margin: 0, fontFamily: MONO, ...style }}>{text}</p>
+const Label = ({
+  text,
+  style,
+  extra = false,
+}: {
+  text: string;
+  style: CSSProperties;
+  /** Dropped on a short screen, where the title and the buttons need the room. */
+  extra?: boolean;
+}) => (
+  <p
+    className={extra ? "splash-extra" : undefined}
+    style={{ margin: 0, fontFamily: MONO, ...style }}
+  >
+    {text}
+  </p>
 );
-
-// Half the clear zone kept around the screen centre, where the live scene's
-// glowing centre pad (the Jovian core) shows through: the title sits just
-// above it, the tagline/CTA just below, framing the star instead of covering
-// it.
-const CORE_GAP = "clamp(96px,16vh,168px)";
 
 // Nearest git tag / commit, inlined by the prod bundler; "dev" under the dev
 // server (see scripts/build.ts + globals.d.ts).
@@ -335,12 +343,8 @@ const TopGroup = ({
   lettersRef: React.MutableRefObject<(HTMLSpanElement | null)[]>;
 }) => (
   <div
+    className="splash-top"
     style={{
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: "50%",
-      marginBottom: CORE_GAP,
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
@@ -351,6 +355,7 @@ const TopGroup = ({
     }}
   >
     <Label
+      extra
       text="▸ Jovian orbit · four-way war"
       style={{
         fontSize: "11px",
@@ -374,12 +379,8 @@ const BottomGroup = ({
   arcadeBtnRef: React.Ref<HTMLButtonElement>;
 }) => (
   <div
+    className="splash-bottom"
     style={{
-      position: "absolute",
-      left: 0,
-      right: 0,
-      top: "50%",
-      marginTop: CORE_GAP,
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
@@ -400,6 +401,7 @@ const BottomGroup = ({
     />
     <CtaRow onBegin={onBegin} ctaRef={ctaRef} arcadeBtnRef={arcadeBtnRef} />
     <Label
+      extra
       text="pick a mode"
       style={{
         marginTop: "2px",

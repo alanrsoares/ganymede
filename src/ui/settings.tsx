@@ -55,7 +55,12 @@ const SettingsPanel = ({
   return (
     <div className="hud-settings fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2">
       {open && (
-        <Section variant="section" padding={3} width={330}>
+        <Section
+          variant="section"
+          padding={3}
+          width="min(330px, calc(100vw - 1.5rem))"
+          className="max-h-[calc(100dvh-5rem)] overflow-y-auto"
+        >
           <VStack gap={2}>
             <AudioSettings audio={audio} />
             <Divider label="Graphics" />

@@ -5,7 +5,6 @@
 // touch pause button (`makePauseButton`, src/ui/mobileControls.ts).
 
 import { Button } from "@astryxdesign/core/Button";
-import { Divider } from "@astryxdesign/core/Divider";
 import { VStack } from "@astryxdesign/core/Stack";
 import type { QualityStore } from "~/render/quality";
 import {
@@ -13,6 +12,7 @@ import {
   createDialogStore,
   DialogShell,
   type DialogStore,
+  MenuSection,
   mountReactDialog,
 } from "./dialog";
 import { GraphicsSettings } from "./graphics";
@@ -83,11 +83,13 @@ const PauseView = ({
           onClick={quit}
           className="w-full"
         />
-        <Divider label="Graphics" />
-        <GraphicsSettings quality={quality} frameMs={frameMs} />
-        <Divider label="HUD" />
-        <HudStatusToggle statusOn={statusOn} />
       </VStack>
+      <MenuSection title="Graphics">
+        <GraphicsSettings quality={quality} frameMs={frameMs} />
+      </MenuSection>
+      <MenuSection title="HUD">
+        <HudStatusToggle statusOn={statusOn} />
+      </MenuSection>
     </DialogShell>
   );
 };

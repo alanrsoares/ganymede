@@ -527,8 +527,8 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
         if (!next) store.close();
       }}
       width="min(760px, 92vw)"
-      maxHeight="90dvh"
-      padding={8}
+      maxHeight="var(--menu-h)"
+      padding={5}
       purpose="info"
       aria-label="Ship codex"
     >
@@ -560,7 +560,7 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
           </HStack>
         </HStack>
         <ClassTabs active={active} onChange={setActive} />
-        <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div className="flex-1">
             <ClassCard a={active} lvl={lvl} />
           </div>

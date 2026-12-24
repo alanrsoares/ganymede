@@ -15,8 +15,8 @@ import {
   createDialogStore,
   DialogShell,
   type DialogStore,
+  MenuSection,
   mountReactDialog,
-  SectionHeading,
 } from "./dialog";
 
 const SIM_NOMINAL_FPS = 45; // gens/s used to show the match length in seconds.
@@ -261,15 +261,17 @@ const SetupView = ({
       title="Autobattle"
       subtitle="Choose a preset, or set the match yourself."
       onClose={close}
+      footer={<Cta label="Launch match" onClick={start} />}
     >
-      <SectionHeading>presets</SectionHeading>
-      <PresetGrid
-        fields={fields}
-        onPick={(c) => setFields(fieldsFromConfig(c))}
-      />
-      <SectionHeading>match</SectionHeading>
-      <MatchControls fields={fields} patch={patch} />
-      <Cta label="Launch match" onClick={start} />
+      <MenuSection title="presets">
+        <PresetGrid
+          fields={fields}
+          onPick={(c) => setFields(fieldsFromConfig(c))}
+        />
+      </MenuSection>
+      <MenuSection title="match">
+        <MatchControls fields={fields} patch={patch} />
+      </MenuSection>
     </DialogShell>
   );
 };
