@@ -228,7 +228,12 @@ const clsArg = args.find((a) => !a.startsWith("--")) as
 const pickHulls = (arg: typeof clsArg): readonly HullId[] => {
   if (arg === "horrors") return HORROR_IDS;
   if (arg === "bosses") return GREAT_HORRORS;
-  return arg && HULL_IDS.includes(arg) ? [arg] : SHIP_CLASSES;
+  if (!arg) return SHIP_CLASSES;
+  if (HULL_IDS.includes(arg)) return [arg];
+  console.error(
+    `No hull "${arg}". Use horrors, bosses, or: ${HULL_IDS.join(", ")}`,
+  );
+  process.exit(1);
 };
 const classes = pickHulls(clsArg);
 const outPath = process.env.OUT ?? "/tmp/hull-sheet.png";

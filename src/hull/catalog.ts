@@ -39,6 +39,20 @@ export type PrimDef =
       skin: boolean;
     };
 
+/** A whole count in range; anything that is not a number gives the least. */
+const count = (n: number, lo: number, hi: number): number =>
+  Math.min(hi, Math.max(lo, Math.round(n) || lo));
+
+/** The counts size the mesh, and the designer's agent bridge can send any
+ * number. The baker and the export both read a shape through this, so one bad
+ * draft cannot stop the designer from opening. */
+export const boundPrim = (p: PrimDef): PrimDef => {
+  if (p.kind === "wing") return { ...p, fingers: count(p.fingers, 2, 6) };
+  if (p.kind === "tube" && p.barbs)
+    return { ...p, barbs: count(p.barbs, 0, 24) };
+  return p;
+};
+
 // --- palette ------------------------------------------------------------------
 // Bone carapace over void-purple sinew, acid-green emissives (values > 1 mark
 // emissive surfaces), iridescent magenta eye. Team tint multiplies on top in

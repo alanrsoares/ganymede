@@ -106,7 +106,8 @@ const knob = <K extends string>(
   step,
   value: prim[id],
   onChange: (v: number) => {
-    prim[id] = v as Record<K, number>[K];
+    // The field accepts 4.5 even when its step is 1.
+    prim[id] = (step === 1 ? Math.round(v) : v) as Record<K, number>[K];
   },
 });
 

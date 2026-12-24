@@ -6,6 +6,7 @@
 
 import type { Mesh } from "~/render/mesh";
 import {
+  boundPrim,
   PALETTE,
   type PartDef,
   type PrimDef,
@@ -427,7 +428,8 @@ const wing = (d: WingDef): Prim => {
   return { ...mesh, reach };
 };
 
-export const buildPrim = (def: PrimDef): Prim => {
+export const buildPrim = (raw: PrimDef): Prim => {
+  const def = boundPrim(raw);
   switch (def.kind) {
     case "slab":
       return def.bevel && def.bevel > 0
