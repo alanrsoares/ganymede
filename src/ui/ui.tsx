@@ -964,7 +964,7 @@ const BossBar = memo(function BossBar({
   return (
     <HudPanel
       accent="amber"
-      className="pointer-events-none fixed left-1/2 top-3 z-20 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 px-3 py-2"
+      className="hud-boss pointer-events-none fixed left-1/2 top-3 z-20 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 px-3 py-2"
     >
       <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
         <span>{b.name}</span>
@@ -993,7 +993,7 @@ const ScrollGauge = memo(function ScrollGauge({
   return (
     <HudPanel
       accent={ready ? "amber" : "cyan"}
-      className="pointer-events-none fixed left-3 top-3 z-10 flex items-center gap-3 px-3 py-1.5 text-[10px] uppercase tracking-[0.12em]"
+      className="hud-break pointer-events-none fixed bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap px-3 py-1.5 text-[10px] uppercase tracking-[0.12em]"
     >
       <div className="flex items-center gap-2">
         <span className={ready ? "font-semibold text-gold" : "text-frost"}>

@@ -12,6 +12,7 @@ import {
 import { initArcadeWorld, initWorld, spawnShip } from "./init";
 import { cycleLock } from "./lock";
 import { tick } from "./tick";
+import { startNextStage } from "./tick/arcade";
 import {
   BREAK_DAMAGE,
   BREAK_INVULN_GENS,
@@ -702,6 +703,8 @@ export function update(msg: Msg, world: World): World {
       return handleUserAction(world, msg.actionId);
     case "arcadeSkipIntermission":
       return skipIntermission(world);
+    case "nextStage":
+      return startNextStage(world);
     case "pickAugment":
       return pickAugment(world, msg.id);
     default:

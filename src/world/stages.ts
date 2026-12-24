@@ -28,6 +28,7 @@ import {
   OVERCHARGE_KIND,
   SHIELD_KIND,
   type StageScript,
+  type World,
 } from "./types";
 
 /**
@@ -655,3 +656,16 @@ export const STAGES: readonly StageScript[] = [
   STAGE_TWO,
   STAGE_THREE,
 ];
+
+/**
+ * The stage a cleared run flies next. Null while the run is live, after a
+ * game over, on the last stage, and for a script that is not in the roster.
+ */
+export const nextStage = (world: World): StageScript | null => {
+  const cfg = world.config.run;
+  if (!cfg?.stage || !world.run?.over || world.winner !== cfg.playerTeam) {
+    return null;
+  }
+  const i = STAGES.indexOf(cfg.stage);
+  return i < 0 ? null : (STAGES[i + 1] ?? null);
+};

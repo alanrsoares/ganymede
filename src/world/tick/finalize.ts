@@ -94,7 +94,9 @@ const decideWinner = (
   ships: readonly LightCycle[],
   config: MatchConfig,
 ): string | null => {
-  if (config.format !== "standard") return null; // endless/arcade never decide
+  // Only a standard match is decided here. A stage latches its own winner on
+  // the clear (see world/stage.ts), so pass that through rather than wipe it.
+  if (config.format !== "standard") return current;
   if (current !== null || nextAge < config.reinforceGens) return current;
   const teams = new Set(ships.map((s) => s.colorName));
   return teams.size <= 1 ? ([...teams][0] ?? "draw") : null;

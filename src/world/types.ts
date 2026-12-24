@@ -331,8 +331,8 @@ export interface WaveState {
 
 // Live piloted-run state on the World (null in autobattle) — non-null means a
 // human is flying, which is the question the sim actually asks at its branch
-// sites. `winner` stays null in a run; it ends when `over` latches (lives
-// exhausted, ship gone).
+// sites. A run ends when `over` latches: lives exhausted, or a stage cleared,
+// which also sets `winner` to the player team. Otherwise `winner` stays null.
 export interface RunState {
   readonly lives: number;
   readonly kills: number; // enemies destroyed this run (run stat)
@@ -821,6 +821,7 @@ export type Msg =
   | { readonly kind: "action"; readonly actionId: number }
   | { readonly kind: "cycleTarget"; readonly dir: 1 | -1 }
   | { readonly kind: "arcadeSkipIntermission" }
+  | { readonly kind: "nextStage" }
   | { readonly kind: "pickAugment"; readonly id: AugmentId };
 
 export type { Mutable } from "~/engine/entities";

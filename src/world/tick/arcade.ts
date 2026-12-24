@@ -3,10 +3,12 @@
 // spawning, wave-clear detection, and player death → lives/respawn/game-over.
 // No-op unless `world.config.format === "arcade"`. See docs/arcade-mode-plan.md.
 
+import { empty } from "~/engine/entities";
 import { nextRange } from "~/engine/rng";
 import { bakeCaps, pilotMods, rollOffer } from "~/world/augments";
 import { rollShip } from "~/world/factory";
-import { pilotStart } from "~/world/init";
+import { initArcadeWorld, pilotStart } from "~/world/init";
+import { nextStage } from "~/world/stages";
 import {
   activeTeams,
   BASE_MAX_HP,
@@ -147,6 +149,47 @@ function respawnPlayer(world: World, cfg: RunConfig, lvl: number): World {
       ),
     },
   };
+}
+
+/**
+ * Fly a cleared run on into the next stage: a fresh field, with the pilot's
+ * score, lives, kills, level, augments and Break charge carried over. Identity
+ * when there is no next stage.
+ */
+export function startNextStage(world: World): World {
+  const stage = nextStage(world);
+  const cfg = world.config.run;
+  const run = world.run;
+  if (!stage || !cfg || !run) return world;
+  // The lives brought in become this stage's starting stock, so its rank grades
+  // the deaths on this stage and not the ones before it (see stageRank).
+  const nextCfg: RunConfig = {
+    ...cfg,
+    stage,
+    defeat: { kind: "lives", count: run.lives },
+  };
+  // A pickup under the clear banner still promotes the pilot, but the run has
+  // stopped tracking the level by then (see arcadeStep), so read the ship too.
+  const me = world.ships.items.find((s) => s.id === world.controlledShipId);
+  const playerLevel = Math.max(run.playerLevel, me?.level ?? 0);
+  const fresh = initArcadeWorld(world.seed, { ...world.config, run: nextCfg });
+  if (!fresh.run) return world;
+  const carried: World = {
+    ...fresh,
+    ships: empty(),
+    score: world.score,
+    // Keys held through the clear are still held: no new key event is coming.
+    controlKeys: world.controlKeys,
+    controlModel: world.controlModel,
+    run: {
+      ...fresh.run,
+      kills: run.kills,
+      augments: run.augments,
+      breakCharge: run.breakCharge,
+      playerLevel,
+    },
+  };
+  return respawnPlayer(carried, nextCfg, playerLevel);
 }
 
 /** True while the controlled ship is still on the field. */

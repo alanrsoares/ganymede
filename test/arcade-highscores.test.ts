@@ -109,7 +109,7 @@ test("runScore reads the finished run off the world", () => {
     wave: 9,
   });
   expect(runScore(over, 42)).toEqual({
-    difficulty: "hard",
+    board: "hard",
     entry: { score: 700, wave: 9, kills: 21, archetype: "heavy", at: 42 },
   });
 });

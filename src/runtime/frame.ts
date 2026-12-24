@@ -16,6 +16,7 @@ import {
   initWorld,
   type MatchConfig,
   type Msg,
+  nextStage,
   type RunState,
   setOrbitPhase,
   stageRank,
@@ -146,6 +147,20 @@ export const handleMatchEnd = (
   }
 };
 
+const newBest = (rank: number | null): string =>
+  rank === 0 ? " · NEW BEST" : "";
+
+const stageClearBanner = (world: World, a: RunState): string => {
+  const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
+  const chain = a.maxChain ?? 0;
+  const next = nextStage(world);
+  return (
+    `${next ? "STAGE CLEAR" : "ALL STAGES CLEAR"} · RANK ${stageRank(world)} · ${pts} pts` +
+    (chain > 0 ? ` · max chain ${chain}` : "") +
+    (next ? ` · NEXT: ${next.name}` : "")
+  );
+};
+
 const arcadeEndBanner = (
   world: World,
   a: RunState,
@@ -155,28 +170,23 @@ const arcadeEndBanner = (
   const cleared =
     world.config.format === "scroll" &&
     world.winner === world.config.run?.playerTeam;
-  if (cleared) {
-    const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
-    const chain = a.maxChain ?? 0;
-    return (
-      `STAGE CLEAR · RANK ${stageRank(world)} · ${pts} pts` +
-      (chain > 0 ? ` · max chain ${chain}` : "")
-    );
-  }
+  if (cleared) return stageClearBanner(world, a) + newBest(rank);
   return (
     `GAME OVER${a.waves ? ` · wave ${a.waves.wave}` : ""} · ${a.kills} kills` +
     (result ? ` · ${result.entry.score} pts` : "") +
-    (rank === 0 ? " · NEW BEST" : "")
+    newBest(rank)
   );
 };
 
 // Arcade run end: the pilot burned their last life or cleared the stage. Show
-// the end banner once, then reopen the lobby. Mirrors handleMatchEnd's latch.
+// the end banner once, then fly the next stage if there is one, else reopen the
+// lobby. Mirrors handleMatchEnd's latch.
 export const handleArcadeEnd = (
   world: World,
   ui: Ui,
   state: LoopState,
   lobby: Lobby,
+  dispatch: (msg: Msg) => void,
 ) => {
   const a = world.run;
   if (a?.over && !state.resetScheduled) {
@@ -184,11 +194,18 @@ export const handleArcadeEnd = (
     // Bank the run before the banner so a new personal best can be called out;
     // the lobby that reopens below reads the same table.
     const result = runScore(world);
-    const rank = result ? recordScore(result.difficulty, result.entry) : null;
+    const rank = result ? recordScore(result.board, result.entry) : null;
     ui.banner.val = arcadeEndBanner(world, a, result, rank);
     setTimeout(() => {
+      // A restart under the banner already launched a new run: leave it alone.
+      if (!state.resetScheduled) return;
       ui.banner.val = "";
-      lobby.show();
+      if (nextStage(world)) {
+        dispatch({ kind: "nextStage" });
+        state.resetScheduled = false;
+      } else {
+        lobby.show();
+      }
     }, 3600);
   }
 };
@@ -464,6 +481,9 @@ export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
     sim.simRate = cfg.tempo;
     ui.activeTeamCount.val = cfg.teams;
     ui.banner.val = "";
+    // The HUD toggle overwrites the world's model every frame, so it has to
+    // open on the one this format starts with (see syncControlModel).
+    ui.directOn.val = sim.world.controlModel === "direct";
     loopState.resetScheduled = false;
   };
   const startMatch = (cfg: MatchConfig) => {

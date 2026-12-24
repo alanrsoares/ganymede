@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { AstryxRoot } from "~/astryx";
 import { type Signal, signal, useSignal } from "~/ui/signal";
+import type { ScrollHudState } from "~/ui/ui";
 import type { LightCycle } from "~/world";
 
 // Live boolean set the stick + fire button write into; mirrors World.controlKeys.
@@ -18,6 +19,7 @@ export interface Keys {
   left: boolean;
   right: boolean;
   space: boolean;
+  focus: boolean;
 }
 
 // Structural `.val` read cell: satisfied by both a legacy vanjs `State<T>`
@@ -31,6 +33,7 @@ export interface ValCell<T> {
 
 export interface MobileControlsOpts {
   controlledShip: ValCell<LightCycle | null>;
+  scrollHud: Signal<ScrollHudState | null>; // non-null only on a live stage
   onKeys: (k: Keys) => void;
   onAction: (id: number) => void;
   onCycle: (dir: 1 | -1) => void;
@@ -125,7 +128,7 @@ const Stick = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
     <div
       ref={baseRef}
       aria-label="Movement stick"
-      className="pointer-events-auto relative rounded-full border border-signal/25 bg-deep/55 backdrop-blur-[3px] [touch-action:none]"
+      className="pointer-events-auto relative shrink-0 rounded-full border border-signal/25 bg-deep/55 backdrop-blur-[3px] [touch-action:none]"
       style={{ width: STICK, height: STICK }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -197,6 +200,67 @@ const AbilityButton = ({
   </button>
 );
 
+// Hold for Focus. Releases on unmount too: a stage that ends under the thumb
+// takes the button away before any pointerup can arrive.
+const FocusButton = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
+  const press = (down: boolean) => {
+    keys.focus = down;
+    emit();
+  };
+  useEffect(
+    () => () => {
+      keys.focus = false;
+      emit();
+    },
+    [keys, emit],
+  );
+  return (
+    <button
+      type="button"
+      aria-label="Focus"
+      className="pointer-events-auto h-11 rounded-lg border border-signal/35 bg-deep/70 px-3 text-[11px] uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        press(true);
+      }}
+      onPointerUp={() => press(false)}
+      onPointerCancel={() => press(false)}
+    >
+      Focus
+    </button>
+  );
+};
+
+// The stage-only half of the pilot kit: Focus (Shift / LB) and Break (R / Y).
+const StageButtons = ({
+  scrollHud,
+  keys,
+  emit,
+  onAction,
+}: {
+  scrollHud: Signal<ScrollHudState | null>;
+  keys: Keys;
+  emit: () => void;
+  onAction: (id: number) => void;
+}) => {
+  const g = useSignal(scrollHud);
+  if (!g) return null;
+  return (
+    <>
+      <FocusButton keys={keys} emit={emit} />
+      <button
+        type="button"
+        aria-label="Break"
+        disabled={g.breakCharge < 100}
+        className="pointer-events-auto h-11 rounded-lg border border-[#ffd866]/70 bg-gold/20 px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:opacity-40"
+        onClick={() => onAction(9)}
+      >
+        Break
+      </button>
+    </>
+  );
+};
+
 // Cycle the fire lock to the next in-range enemy.
 const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
   <button
@@ -258,9 +322,15 @@ const useVisibility = (
       visible.val = on;
       document.body.dataset.piloting = on ? "1" : "0";
       const anyKeyDown =
-        keys.up || keys.down || keys.left || keys.right || keys.space;
+        keys.up ||
+        keys.down ||
+        keys.left ||
+        keys.right ||
+        keys.space ||
+        keys.focus;
       if (!on && anyKeyDown) {
         keys.up = keys.down = keys.left = keys.right = keys.space = false;
+        keys.focus = false;
         emit();
       }
       raf = requestAnimationFrame(tick);
@@ -274,6 +344,7 @@ const useVisibility = (
 
 const MobileControls = ({
   controlledShip,
+  scrollHud,
   onKeys,
   onAction,
   onCycle,
@@ -285,6 +356,7 @@ const MobileControls = ({
     left: false,
     right: false,
     space: false,
+    focus: false,
   });
   const keys = keysRef.current;
   const emit = () => onKeys({ ...keys });
@@ -299,8 +371,16 @@ const MobileControls = ({
       >
         <Stick keys={keys} emit={emit} />
         <div className="flex flex-col items-end gap-2">
-          <CycleButton onCycle={onCycle} />
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <StageButtons
+              scrollHud={scrollHud}
+              keys={keys}
+              emit={emit}
+              onAction={onAction}
+            />
+            <CycleButton onCycle={onCycle} />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 [@media(max-height:380px)]:grid-cols-6">
             {ABILITIES.map((a) => (
               <AbilityButton key={a.id} ability={a} onAction={onAction} />
             ))}
