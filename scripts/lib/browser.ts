@@ -4,9 +4,12 @@ import type { Browser, LaunchOptions } from "playwright";
 
 /** The dev server on a port of its own, so no script sees a stale bundle.
  * It is up when it has built the page at `path`. */
-export const serve = async (path = "/") => {
-  const port = 3900 + Math.floor(Math.random() * 90);
+export const serve = async (
+  path = "/",
+  { cwd = process.cwd(), port = 3900 + Math.floor(Math.random() * 90) } = {},
+) => {
   const proc = Bun.spawn(["bun", "run", "src/server.ts"], {
+    cwd,
     env: { ...process.env, PORT: String(port), NODE_ENV: "development" },
     stdout: "ignore",
     stderr: "ignore",

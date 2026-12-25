@@ -194,6 +194,7 @@ bun run shots      # draw every asset and boss fight, compare with test/shots/ (
 bun run look 1:boss elder    # photograph a stage moment or an exhibit on the real GPU → dist/look/
 bun run replay f   # fly a run again, from the file that Pause → "Save this run" gives a player
 bun run pad D D A  # walk the menus with a pretend controller, and print what has focus
+bun run cost main~3  # ms for one frame now against an older commit, on this machine's GPU
 bun run sweep      # bots fly every stage, hull and difficulty: count the clears
 bun run hero       # recapture docs/hero.png from a live Autobattle (needs the dev server)
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)

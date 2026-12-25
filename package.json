@@ -36,6 +36,7 @@
     "hero": "bun run scripts/capture-hero.ts",
     "hulls": "bun run scripts/capture-hulls.ts",
     "icons": "bun run scripts/capture-icons.ts",
+    "cost": "bun run scripts/cost.ts",
     "shots": "bun run scripts/shots.ts",
     "look": "bun run scripts/look.ts",
     "replay": "bun run scripts/replay.ts",
