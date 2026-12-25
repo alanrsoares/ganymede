@@ -1,0 +1,408 @@
+// Every asset of the game as a small posed world. The gallery hands these to the
+// game's own overlay and renderer, so an exhibit cannot differ from play.
+
+import type { HullTier } from "~/hull/catalog";
+import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
+import {
+  ARCHETYPES,
+  BURST_ARC,
+  BURST_COUNTER,
+  BURST_DETONATION,
+  BURST_EMP,
+  BURST_EXPLOSION,
+  BURST_IMPACT,
+  BURST_MUZZLE,
+  BURST_SHIELD,
+  BURST_SIGN,
+  type Burst,
+  CENTER_PAD,
+  HEAL_PADS,
+  initArcadeWorld,
+  initWorld,
+  type LightCycle,
+  type PickupKind,
+  PORTALS,
+  STAGES,
+  setOrbitPhase,
+  TEAM_BASES,
+  type World,
+} from "~/world";
+import { spawnShip } from "~/world/init";
+import {
+  BASE_MAX_HP,
+  BREAK_RADIUS,
+  burstLife,
+  CENTER_PAD_PHASE_GENS,
+  CENTER_PAD_PHASES,
+  DEFAULT_CONFIG,
+  SHIELD_FLASH,
+} from "~/world/tuning";
+
+export interface Pose {
+  /** The exhibit's own slider, 0..1. */
+  readonly dial: number;
+  readonly now: number;
+  /** The last hit still burns. */
+  readonly hit: boolean;
+}
+
+export interface Exhibit {
+  readonly id: string;
+  readonly group: string;
+  readonly name: string;
+  /** Cells across the shorter side of the view. 0 fills it with the backdrop. */
+  readonly span: number;
+  /** What the slider does; absent, there is nothing to vary. */
+  readonly dial?: { readonly label: string; readonly steps: number };
+  /** A ship or creature, whose shield can flare. */
+  readonly hittable?: true;
+  /** The world to draw, and the cell in the middle of the view. */
+  pose(p: Pose): { world: World; x: number; y: number };
+}
+
+const TEAM = TEAM_BASES[0];
+const ARCADE_RUN = {
+  playerRole: "pilot",
+  difficulty: "normal",
+  playerTeam: TEAM.name,
+  playerArchetype: "fighter",
+  victory: { kind: "none" },
+  defeat: { kind: "lives", count: 3 },
+  enemyTeams: [TEAM_BASES[1].name],
+} as const;
+
+const none = { items: [], nextId: 1 };
+const clear = (w: World): World => ({
+  ...w,
+  ships: none,
+  asteroids: none,
+  pickups: none,
+});
+
+// A scroll run without a stage: open space and no arena furniture.
+const VOID = clear(
+  initArcadeWorld(1, { ...DEFAULT_CONFIG, format: "scroll", run: ARCADE_RUN }),
+);
+const RING = clear(initWorld(1));
+
+const at0 = (world: World) => ({ world, x: 0, y: 0 });
+const only = <T>(item: T) => ({ items: [item], nextId: 2 });
+const title = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Which of `steps` stops a dial is on. */
+const stop = (dial: number, steps: number) => Math.round(dial * (steps - 1));
+
+const oneShip = (team: string, p: Pose, extra: Partial<LightCycle>): World => {
+  const w = spawnShip(VOID, 0, 0, team, { angle: Math.PI, ...extra });
+  const [ship] = w.ships.items;
+  return {
+    ...w,
+    ships: only({
+      ...ship,
+      hp: ship.maxHp,
+      shield: ship.maxShield,
+      hitFlash: p.hit ? SHIELD_FLASH : 0,
+    }),
+  };
+};
+
+const SHIPS: readonly Exhibit[] = ARCHETYPES.map((archetype) => ({
+  id: archetype,
+  group: "Ships",
+  name: title(archetype),
+  span: 26,
+  hittable: true,
+  dial: { label: "Rank", steps: 5 },
+  pose: (p) =>
+    at0(oneShip(TEAM.name, p, { archetype, level: 1 + stop(p.dial, 5) })),
+}));
+
+const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
+  const great = GREAT_HORRORS.includes(skin);
+  return {
+    id: skin,
+    group: great ? "Great horrors" : "Creatures",
+    name: title(skin),
+    span: great ? 130 : 30,
+    hittable: true,
+    ...(great ? { dial: { label: "Form", steps: 3 } } : {}),
+    pose: (p) =>
+      at0(
+        oneShip(TEAM_BASES[1].name, p, {
+          skin,
+          angle: 0,
+          ...(great
+            ? { bodyRadius: 24, form: stop(p.dial, 3) as HullTier }
+            : {}),
+        }),
+      ),
+  };
+});
+
+/** Arena furniture stands on the ring, so the view goes to it. */
+const structure = (
+  name: string,
+  span: number,
+  spot: () => { readonly x: number; readonly y: number },
+  world: (p: Pose) => World = () => RING,
+  dial?: Exhibit["dial"],
+): Exhibit => ({
+  id: name.toLowerCase().replaceAll(" ", "-"),
+  group: "Structures",
+  name,
+  span,
+  ...(dial ? { dial } : {}),
+  pose: (p) => {
+    // The ring turns with age, so read a spot only after it is set.
+    const w = world(p);
+    setOrbitPhase(w.age);
+    const { x, y } = spot();
+    return { world: w, x, y };
+  },
+});
+
+const STRUCTURES: readonly Exhibit[] = [
+  structure(
+    "Team base",
+    62,
+    () => TEAM_BASES[0],
+    (p) => ({
+      ...RING,
+      baseHp: { ...RING.baseHp, [TEAM.name]: BASE_MAX_HP * (1 - p.dial) },
+    }),
+    { label: "Damage", steps: 21 },
+  ),
+  structure(
+    "Center pad",
+    56,
+    () => CENTER_PAD,
+    (p) => ({
+      ...RING,
+      age: Math.floor(
+        p.dial * (CENTER_PAD_PHASES.length * CENTER_PAD_PHASE_GENS - 1),
+      ),
+    }),
+    { label: "Clock", steps: 61 },
+  ),
+  structure("Heal pad", 48, () => HEAL_PADS[0]),
+  structure("Portal", 56, () => PORTALS[0]),
+];
+
+const PICKUP_NAMES = [
+  "Heal",
+  "Shield",
+  "Speed",
+  "Overcharge",
+  "EMP",
+  "Rank up",
+  "Cloak",
+  "Force field",
+  "Fuel",
+  "Muster",
+  "Drones",
+  "XP orb",
+];
+const PICKUPS: readonly Exhibit[] = PICKUP_NAMES.map((name, kind) => ({
+  id: `pickup-${kind}`,
+  group: "Pickups",
+  name,
+  span: 22,
+  pose: () =>
+    at0({
+      ...VOID,
+      pickups: only({
+        id: 1,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        kind: kind as PickupKind,
+        bob: 0,
+      }),
+    }),
+}));
+
+const BOLT_NAMES = [
+  "Vulcan",
+  "Plasma",
+  "Proton",
+  "Spit",
+  "Barb",
+  "Scale",
+  "Larva",
+  "Spore",
+  "Hook",
+  "Splinter",
+  "Tooth",
+  "Eye",
+];
+const SHOTS: readonly Exhibit[] = BOLT_NAMES.map((name, kind) => ({
+  id: `bolt-${kind}`,
+  group: "Shots",
+  name,
+  span: 24,
+  pose: () =>
+    at0({
+      ...VOID,
+      bullets: only({
+        id: 1,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: -1,
+        team: TEAM.name,
+        rgb: TEAM.rgb,
+        angle: Math.PI,
+        damage: 1,
+        life: 100,
+        owner: 0,
+        bounces: 0,
+        kind,
+      }),
+    }),
+}));
+
+const HAZARDS: readonly Exhibit[] = [
+  {
+    id: "mine",
+    group: "Hazards",
+    name: "Mine",
+    span: 24,
+    dial: { label: "Armed", steps: 2 },
+    pose: (p) =>
+      at0({
+        ...VOID,
+        mines: only({
+          id: 1,
+          x: 0,
+          y: 0,
+          team: TEAM.name,
+          rgb: TEAM.rgb,
+          arm: p.dial > 0.5 ? 0 : 60,
+          life: 600,
+          spin: 0,
+          spinRate: 0,
+        }),
+      }),
+  },
+  {
+    id: "missile",
+    group: "Hazards",
+    name: "Missile",
+    span: 26,
+    pose: () =>
+      at0({
+        ...VOID,
+        missiles: only({
+          id: 1,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: -1,
+          team: TEAM.name,
+          rgb: TEAM.rgb,
+          angle: Math.PI,
+          targetId: 0,
+          damage: 1,
+          life: 90,
+          owner: 0,
+        }),
+      }),
+  },
+  {
+    id: "asteroid",
+    group: "Hazards",
+    name: "Asteroid",
+    span: 40,
+    dial: { label: "Variant", steps: 4 },
+    pose: (p) =>
+      at0({
+        ...VOID,
+        asteroids: only({
+          id: 1 + stop(p.dial, 4),
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          spin: p.now * 0.0004,
+          spinRate: 0,
+          curl: 0,
+          size: 9,
+          variant: stop(p.dial, 4),
+          portalCooldown: 0,
+          hp: 1,
+          maxHp: 1,
+        }),
+      }),
+  },
+];
+
+const REST = 350; // ms of empty space between two plays of a blast
+const blast = (
+  name: string,
+  kind: number,
+  span: number,
+  extra: Partial<Burst> = {},
+): Exhibit => ({
+  id: `blast-${name.toLowerCase().replaceAll(" ", "-")}`,
+  group: "Blasts",
+  name,
+  span,
+  pose: ({ now }) => {
+    const life = burstLife({ kind, ...extra }) + REST;
+    const play = Math.floor(now / life);
+    return at0({
+      ...VOID,
+      bursts: only({
+        id: 1 + play,
+        x: 0,
+        y: 0,
+        start: play * life,
+        variant: play % 3,
+        kind,
+        rgb: TEAM.rgb,
+        ...extra,
+      }),
+    });
+  },
+});
+
+const BLASTS: readonly Exhibit[] = [
+  blast("Explosion", BURST_EXPLOSION, 40),
+  blast("Ichor", BURST_EXPLOSION, 50, { gore: 6 }),
+  blast("Detonation", BURST_DETONATION, 50),
+  blast("Muzzle", BURST_MUZZLE, 20),
+  blast("Impact", BURST_IMPACT, 20),
+  blast("Counter", BURST_COUNTER, 26),
+  blast("EMP", BURST_EMP, 120),
+  blast("Shield", BURST_SHIELD, 60),
+  blast("Arc", BURST_ARC, 50, { x: -16, x2: 16, y2: 0 }),
+  blast("Elder sign", BURST_SIGN, BREAK_RADIUS * 2.1, { rgb: [1, 0.8, 0.3] }),
+];
+
+const PLACES: readonly Exhibit[] = STAGES.map((stage) => ({
+  id: `place-${stage.scenery}`,
+  group: "Places",
+  name: title(stage.scenery ?? "space"),
+  span: 0,
+  dial: { label: "Depth", steps: 101 },
+  pose: (p) => {
+    const world: World = {
+      ...VOID,
+      config: { ...VOID.config, run: { ...ARCADE_RUN, stage } },
+      scrollY: -p.dial * (stage.length ?? 0),
+    };
+    return { world, x: 0, y: world.scrollY };
+  },
+}));
+
+export const EXHIBITS: readonly Exhibit[] = [
+  ...SHIPS,
+  ...CREATURES.filter((e) => e.group === "Creatures"),
+  ...CREATURES.filter((e) => e.group === "Great horrors"),
+  ...STRUCTURES,
+  ...PICKUPS,
+  ...SHOTS,
+  ...HAZARDS,
+  ...BLASTS,
+  ...PLACES,
+];

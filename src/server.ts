@@ -1,5 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import drydock from "./drydock.html";
+import gallery from "./gallery.html";
 import index from "./index.html";
 
 // --- drydock agent bridge -----------------------------------------------------
@@ -54,6 +55,7 @@ const server = Bun.serve({
   routes: {
     "/": index,
     "/drydock": drydock,
+    "/gallery": gallery,
     "/agent-ws": (req, srv) =>
       srv.upgrade(req)
         ? undefined
@@ -105,6 +107,6 @@ const server = Bun.serve({
   },
 });
 
-const serverUpMsg = `Game: ${server.url}\nDesigner: ${server.url}drydock`;
+const serverUpMsg = `Game: ${server.url}\nDesigner: ${server.url}drydock\nGallery: ${server.url}gallery`;
 
 console.log(serverUpMsg);
