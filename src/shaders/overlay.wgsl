@@ -692,6 +692,24 @@ fn vs(in: VSIn) -> VSOut {
     return out;
 }
 
+// The reticle: four claws that close on what it marks, along one thin line.
+// The code calls it a ring, and its colour says what it means.
+fn talons(p: vec2f, px: f32) -> f32 {
+    let r = length(p);
+    let s = clamp((fract(atan2(p.y, p.x) * 0.6366) - 0.06) / 0.80, 0.0, 1.0);
+    // Thick near the root, drawn out to a point that hooks inward.
+    let body = smoothstep(0.0, 0.16, s) * pow(1.0 - s, 0.75);
+    let thorn = max(0.0, 1.0 - abs(s - 0.30) * 11.0) * 0.09;
+    let mid = 0.90 - 0.13 * s * s * s;
+    let off = r - mid;
+    let edge = select(off, -off - thorn, off < 0.0) - 0.062 * body;
+    let ends = step(0.001, s) * step(s, 0.999);
+    let claw = (1.0 - smoothstep(-px * 0.5, px * 0.5, edge)) * ends;
+    let glow = 0.22 * exp(-max(edge, 0.0) * 26.0) * body;
+    let line = 0.20 * (1.0 - smoothstep(0.0, px, abs(r - 0.90)));
+    return max(claw * (0.75 + 0.6 * body), max(glow, line)) * (1.0 - smoothstep(0.96, 1.0, r));
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
     var alpha = in.color.a;
@@ -855,19 +873,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         // Boost brightness slightly to make them glow with neon grid environment
         return vec4f(texColor.rgb * 1.35, texColor.a * in.color.a);
     } else if in.shape > 1.5 {
-        // Hollow vector ring base: radius 0.8 to 1.0 (note sensor pad)
-        if d > 1.0 || d < 0.8 { discard; }
-
-        // Subdivide ring into 4 distinct brackets/ticks along the circumference
-        let angle_local = atan2(in.local.y, in.local.x);
-        let check = cos(angle_local * 4.0);
-        if check < -0.3 {
-            discard;
-        }
-        alpha *= smoothstep(0.8, 0.86, d) * (1.0 - smoothstep(0.94, 1.0, d));
-        if check > 0.8 {
-            alpha *= 1.35;
-        }
+        let mark = talons(in.local, px);
+        if mark < 0.004 { discard; }
+        alpha *= mark;
     } else if in.shape > 0.5 {
         // Solid circle
         if d > 1.0 { discard; }

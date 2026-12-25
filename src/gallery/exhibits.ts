@@ -141,8 +141,8 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
     hittable: true,
     ...(great ? { dial: { label: "Form", steps: 3 } } : {}),
     pose: (p) =>
-      at0(
-        oneShip(skin === "nightgaunt" ? TEAM.name : TEAM_BASES[1].name, p, {
+      at0({
+        ...oneShip(skin === "nightgaunt" ? TEAM.name : TEAM_BASES[1].name, p, {
           skin,
           angle: 0,
           // It flies the other way, on the side of the pilot.
@@ -156,7 +156,9 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
             ? { bodyRadius: 24, form: stop(p.dial, 3) as HullTier }
             : {}),
         }),
-      ),
+        // Nobody flies it, so it does not wear the pilot's marker.
+        controlledShipId: null,
+      }),
   };
 });
 
