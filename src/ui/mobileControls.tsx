@@ -174,7 +174,8 @@ const ABILITY_LOOK = {
   locked: "border-dashed border-white/15 bg-deep/45 text-frost/25",
 } satisfies Record<AbilityState, string>;
 
-// One tap = one ability trigger (the sim gates cooldown/fuel itself).
+// One tap = one ability trigger (the sim gates cooldown/fuel itself). The height
+// stops short of the largest text: a small phone has none to spare.
 const AbilityButton = ({
   ability,
   state,
@@ -187,11 +188,13 @@ const AbilityButton = ({
   <button
     type="button"
     aria-disabled={state !== "ready"}
-    className={`pointer-events-auto flex size-12 flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
+    className={`pointer-events-auto flex h-[min(3rem,52px)] w-full flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
     onClick={() => onAction(ACTION_ID[ability.name])}
   >
     <ability.Icon className="size-5" />
-    <span className="text-3xs leading-none">{ability.label}</span>
+    <span className="text-3xs leading-none tracking-tight">
+      {ability.label}
+    </span>
   </button>
 );
 
@@ -204,7 +207,7 @@ const AbilityPad = ({
 }) => {
   const c = useSignal(cockpit);
   return (
-    <div className="grid grid-cols-3 gap-1.5 [@media(max-height:500px)_and_(min-width:474px)]:grid-cols-6">
+    <div className="grid grid-cols-[repeat(3,minmax(0,3rem))] gap-1.5 [@media(max-height:500px)_and_(min-width:474px)]:grid-cols-[repeat(6,minmax(0,3rem))]">
       {ABILITIES.map((a, i) => (
         <AbilityButton
           key={a.name}
@@ -235,7 +238,7 @@ const FocusButton = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
     <button
       type="button"
       aria-label="Focus"
-      className="pointer-events-auto h-11 rounded-lg border border-signal/35 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
+      className="pointer-events-auto h-[min(2.75rem,48px)] rounded-lg border border-signal/35 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         press(true);
@@ -269,7 +272,7 @@ const SpecialButtons = ({
       <button
         type="button"
         disabled={charge < 100}
-        className="pointer-events-auto relative h-11 overflow-hidden rounded-lg border border-gold/70 px-3 text-xs font-bold text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55"
+        className="pointer-events-auto relative h-[min(2.75rem,48px)] overflow-hidden rounded-lg border border-gold/70 px-3 text-xs font-bold text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55"
         onClick={() => onAction(9)}
       >
         <span
@@ -287,7 +290,7 @@ const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
   <button
     type="button"
     aria-label="Cycle target"
-    className="pointer-events-auto flex h-11 items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
+    className="pointer-events-auto flex h-[min(2.75rem,48px)] items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
     onClick={() => onCycle(1)}
   >
     <TargetIcon className="size-4" />
@@ -357,7 +360,7 @@ const MobileControls = ({
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 z-40 flex items-end justify-between gap-4 px-4 ${on ? "flex" : "hidden"}`}
+      className={`pointer-events-none fixed inset-x-0 z-40 flex items-end justify-between gap-2 px-4 ${on ? "flex" : "hidden"}`}
       style={{ bottom: 0 }}
       data-mobile-controls="1"
     >

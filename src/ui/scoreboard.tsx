@@ -115,7 +115,9 @@ export const Objective = memo(function Objective({
           </span>
         )}
         {o.note && (
-          <span className="text-xs text-frost tabular-nums">{o.note}</span>
+          <span className="text-xs text-balance whitespace-normal text-frost tabular-nums">
+            {o.note}
+          </span>
         )}
       </p>
       {o.progress !== null && <Progress value={o.progress} />}
