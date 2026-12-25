@@ -9,7 +9,7 @@ import { MAX_ROCKS, ROCK_LAYOUT } from "./frame";
 import type { PushFn } from "./push";
 
 export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
-  [0.3, 1.0, 0.5],
+  [0.38, 0.92, 0.62], // 0 health, and the light of all that heals
   [0.4, 0.78, 1.0],
   [1.0, 0.8, 0.35],
   [1.0, 0.5, 0.15],
@@ -128,10 +128,10 @@ export function drawShrapnel(
   return rockCount;
 }
 
-const RELIC_SIZE = 10; // cells, halo included; the sac itself is about 7
-const XP_SIZE = 4.5;
+const RELIC_SIZE = 10; // cells, halo included; the bones close at about 8
+const XP_SIZE = 5.5;
 
-// Pickups: a glowing organ in a dark sac, one organ per kind (`relic` in
+// Pickups: a glowing organ clasped by bone, one organ per kind (`relic` in
 // overlay.wgsl), so a pilot can tell them apart without the colour.
 export function drawPickups(
   push: PushFn,

@@ -22,6 +22,7 @@ import {
   WARD_REACH,
 } from "~/world/tuning";
 import { MAX_BASES, ROCK_LAYOUT } from "./frame";
+import { PICKUP_RGB } from "./hazards";
 import type { PushFn, Rgba } from "./push";
 
 type Rgb = readonly [number, number, number];
@@ -143,10 +144,9 @@ export function drawBases(
   return count;
 }
 
-// Portals (background). Lime-green procedural vortex (portal-gun swirl) held in
-// a ring of rune-carved stone. Both gates share the same tint; counter-rotation
-// (layer = spin sign) distinguishes the pair.
-const PORTAL_LIME: Rgba = [0.25, 1.0, 0.18, 0.95];
+// The light of the dream below, seen from far off: cold and thin, so that no
+// portal shines like a shot. The pair turns opposite ways (layer = spin sign).
+const PORTAL_LIGHT: Rgba = [0.36, 0.78, 0.62, 1];
 
 export function drawPortals(
   push: PushFn,
@@ -161,18 +161,18 @@ export function drawPortals(
       gate.r * 1.75 * cellPy,
       0,
       SHAPE.vortex,
-      PORTAL_LIME,
+      PORTAL_LIGHT,
       i === 0 ? 1 : -1,
     );
   });
 }
 
-const HEAL_RGB: Rgb = [0.25, 1.0, 0.5];
+const HEAL_RGB: Rgb = PICKUP_RGB[0];
 
 // The resource the center pad gives now colours its light, the same as the
 // pickups, so a glance tells you what holding it is worth.
 const PHASE_COLOR: Record<CenterPadPhase, Rgb> = {
-  hp: [0.3, 1.0, 0.5],
+  hp: HEAL_RGB,
   fuel: [1.0, 0.65, 0.1],
   shield: [0.4, 0.78, 1.0],
 };

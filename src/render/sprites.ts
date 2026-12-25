@@ -208,11 +208,11 @@ export const SHAPE = {
   beam: 6.0,
   pad: 7.0,
   bolt: 8.0, // plasma weapon bolt: hot core + team glow, tapered streak
-  vortex: 9.0, // procedural spiraling accretion vortex (portals); layer = spin dir
+  vortex: 9.0, // portal; layer = the way it turns, 1 or -1
   silhouette: 10.0, // textured silhouette filled with solid tint color
   spawn: 11.0, // living enemy shot; layer = shot index + phase (0..1)
   ichor: 12.0, // splash of a burst body; layer = seed index + age (0..1)
-  relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
+  relic: 13.0, // pickup; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
   blast: 22.0, // fire, ring or sparks; layer = BLAST kind * BLAST_SEEDS + seed + age (0..1)

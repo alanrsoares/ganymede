@@ -409,8 +409,9 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
     }
 }
 
-// A pickup: an organ glowing in a wet, dark sac. The round, soft-edged sac says
-// "take me"; every hostile thing is ink-edged and hot.
+// A pickup: an organ that glows in a drop of dark water, clasped by three talons
+// of bone. The talons curl round it: a thing that gives points at nobody, and
+// every hostile spine points out.
 fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
@@ -420,18 +421,32 @@ fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let d = organ(kind, vec2f(p.x, -p.y) / scale, t) * scale;
     let glow = exp(-max(d, 0.0) * 13.0);
     let mark = 1.0 - smoothstep(-px, px, d);
-    let hot = mix(tint, vec3f(1.0), 0.72);
-    if kind == 11 { return vec4f(mix(tint, hot, mark), max(mark, glow * halo)); }
-    let wall = 0.68 + 0.022 * sin(a * 3.0 + t * 2.1) + 0.016 * sin(a * 5.0 - t * 1.4);
+    let hot = mix(tint, vec3f(1.0), select(0.72, 0.25, kind == 11));
+
+    let wall = 0.60 + 0.016 * sin(a * 3.0 + t * 2.1) + 0.012 * sin(a * 5.0 - t * 1.4);
     let inside = 1.0 - smoothstep(-px, px, r - wall);
     let depth = clamp(r / wall, 0.0, 1.0);
-    // Veins run in from the wall and stop short of the organ.
+    // Veins run in from the skin and stop short of the organ.
     let vein = pow(1.0 - abs(2.0 * valueNoise2(vec2f(a * 2.6, r * 3.0 - t * 0.15)) - 1.0), 9.0) * smoothstep(0.55, 0.95, depth);
-    var sac = tint * (0.07 + 0.95 * pow(depth, 7.0) + 0.30 * vein + 0.38 * glow);
-    let n = normalize(vec3f(p / wall, sqrt(max(0.02, 1.0 - depth * depth))));
-    sac += vec3f(0.9) * pow(max(0.0, dot(n, normalize(vec3f(-0.5, -0.62, 0.72)))), 48.0);
-    let rgb = mix(tint, mix(sac, hot, mark), inside);
-    return vec4f(rgb, mix(halo * 0.55, mix(0.86, 1.0, depth), inside));
+    // The film of a shield, which slides round the drop.
+    let film = pow(depth, 8.0) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(a * 2.0 - t * 0.9 + 4.0 * depth), 2.0));
+    let drop = tint * (0.035 + 0.22 * vein + 0.30 * glow + 0.75 * film);
+
+    let s = fract((a + t * 0.22) * 0.47746);
+    let half = 0.125 * pow(1.0 - s, 0.9) * smoothstep(0.0, 0.06, s) * (1.0 + 0.16 * sin(s * 13.0)) + 0.004;
+    let off = (r - 0.765 + 0.20 * s * s) / half;
+    let claw = (1.0 - smoothstep(1.0 - px / half, 1.0 + px / half, abs(off))) * step(s, 0.94);
+    let lit = max(0.0, dot(vec3f(p / max(r, 0.001) * off, sqrt(max(0.0, 1.0 - off * off))), vec3f(-0.50, -0.62, 0.60)));
+    // Raw at the root and dry at the point.
+    let age = mix(vec3f(0.36, 0.17, 0.16), vec3f(0.78, 0.71, 0.57), smoothstep(0.02, 0.26, s));
+    let bone = age * (0.20 + 0.95 * lit) * (0.88 + 0.12 * sin(s * 55.0)) + tint * max(0.0, -off) * 0.38;
+    let ink = 1.0 - smoothstep(1.0, 1.0 + 0.055 / half, abs(off));
+
+    var rgb = mix(tint, vec3f(0.012, 0.010, 0.016), max(ink * step(s, 0.94), 0.0) * 0.8);
+    var alpha = max(halo * 0.45, ink * 0.55 * step(s, 0.94));
+    rgb = mix(rgb, mix(drop, hot, mark), inside);
+    alpha = mix(alpha, mix(0.88, 1.0, max(depth, mark)), inside);
+    return vec4f(mix(rgb, bone, claw), max(alpha, claw));
 }
 
 // A mine: a black urchin that sleeps until armed, then opens its eye and stares.
@@ -519,6 +534,80 @@ fn portalStone(p: vec2f, r: f32, t: f32, spin: f32, tint: vec3f, px: f32) -> vec
     return vec4f(col, band);
 }
 
+// A portal: a throat in a ring of old stone. Folds of wet skin wind down it, bone
+// teeth stand round its lip, and a cold light shows between the folds. `p` is 1.0
+// at the lip and 1.5 at the edge of the stone; `spin` tells the pair apart.
+fn portal(p: vec2f, t: f32, spin: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    if r > 1.5 { return vec4f(0.0); }
+    let dir = p / max(r, 0.001);
+    let a = atan2(p.y, p.x);
+    let deep = log(r + 0.06);
+    let slack = fbm2(dir * 1.7 + vec2f(deep * 1.4 + t * 0.12, t * 0.05));
+    let wind = 5.0 * a + spin * (6.5 * deep + t * 1.3) + slack * 7.0;
+    let fold = 0.5 + 0.5 * cos(wind);
+    let n = normalize(vec3f(vec2f(-dir.y, dir.x) * sin(wind) * 1.2 - dir * 0.8, 0.8));
+    let lit = max(0.0, dot(n, vec3f(-0.50, -0.62, 0.60)));
+    let near = smoothstep(0.08, 0.95, r);
+    var col = mix(vec3f(0.018, 0.016, 0.022), vec3f(0.260, 0.175, 0.185), fold) * near * (0.25 + 1.2 * lit);
+    col += vec3f(0.55, 0.68, 0.64) * pow(lit, 14.0) * fold * near * 0.55;
+    let far = exp(-r * 2.4);
+    col += tint * pow(1.0 - fold, 2.6) * (0.10 + 1.35 * far);
+    col += mix(tint, vec3f(1.0), 0.35) * exp(-r * r * 16.0) * (0.70 + 0.25 * sin(t * 1.1));
+
+    let slot = fract(a * 1.7507 + 0.5) - 0.5;
+    let up = clamp((1.03 - r) / 0.30, 0.0, 1.0);
+    let wide = 0.30 * (1.0 - up);
+    let side = (slot + 0.20 * spin * up * up) / max(wide, 0.001);
+    let tooth = (1.0 - smoothstep(1.0 - px * 1.8 / max(wide, 0.02), 1.0, abs(side))) * step(0.001, up) * step(up, 0.999);
+    let round_ = max(0.0, dot(normalize(vec3f(vec2f(-dir.y, dir.x) * side, 0.7)), vec3f(-0.50, -0.62, 0.60)));
+    col *= 1.0 - 0.6 * smoothstep(0.62, 1.0, r);
+    col = mix(col, vec3f(0.66, 0.60, 0.48) * (0.22 + 0.95 * round_) * mix(0.45, 1.0, up), tooth);
+
+    let stone = portalStone(p, r, t, spin, tint, px);
+    let hole = 1.0 - smoothstep(1.0, 1.0 + px, r);
+    return vec4f(mix(col, stone.rgb, stone.a), max(hole, stone.a));
+}
+
+// A heal pad: a heart laid open in a ring of knuckle bones. It beats, and with
+// each beat light runs in along its veins to the cross.
+fn healPad(p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let dir = p / max(r, 0.001);
+    let a = atan2(p.y, p.x);
+    let beat = pow(0.5 + 0.5 * sin(t * 2.6), 3.0);
+    let q = p * (1.0 - 0.035 * beat * (1.0 - r));
+    let slack = fbm2(q * 3.2 + 7.0);
+    let strand = 0.5 + 0.5 * cos(a * 19.0 + slack * 9.0 + r * 4.0);
+    let lit = 0.45 + 0.55 * dot(vec2f(-dir.y, dir.x) * sin(a * 19.0 + slack * 9.0 + r * 4.0), vec2f(-0.63, -0.78));
+    var col = mix(vec3f(0.050, 0.018, 0.026), vec3f(0.235, 0.085, 0.092), strand) * (0.45 + 0.9 * lit) * smoothstep(0.0, 0.5, r + 0.25);
+    let vein = pow(1.0 - abs(2.0 * valueNoise2(q * 5.0 + 3.0) - 1.0), 10.0);
+    col += tint * vein * (0.10 + 0.65 * pow(0.5 + 0.5 * cos(r * 9.0 + t * 2.6), 4.0));
+    let mark = organ(0, vec2f(p.x, -p.y) / 0.36, t) * 0.36;
+    col *= 1.0 - 0.75 * exp(-max(mark, 0.0) * 9.0);
+    col += tint * exp(-max(mark, 0.0) * 14.0) * (0.30 + 0.25 * beat);
+    // The cross glows from its edge in, so it is lit flesh and not a painted sign.
+    let core = mix(tint * 0.55, mix(tint, vec3f(1.0), 0.45), exp(-max(-mark, 0.0) * 20.0));
+    col = mix(col, core * (0.75 + 0.40 * beat), 1.0 - smoothstep(-px, px, mark));
+
+    // A ring of knuckles closes it in.
+    let slot = fract(a * 18.0 / 6.2832) - 0.5;
+    let bead = vec2f(slot * 0.3491 * r / 0.160, (r - 0.865) / (0.088 + 0.014 * sin(floor(a * 18.0 / 6.2832) * 2.4)));
+    let edge = pow(pow(abs(bead.x), 2.6) + pow(abs(bead.y), 2.6), 1.0 / 2.6);
+    let up = sqrt(max(0.0, 1.0 - min(edge * edge, 1.0)));
+    let turned = vec2f(-dir.y, dir.x) * bead.x + dir * bead.y;
+    let shine = max(0.0, dot(vec3f(turned, up), vec3f(-0.50, -0.62, 0.60)));
+    let grain = 0.80 + 0.40 * valueNoise2(p * 13.0);
+    let run = pow(0.5 + 0.5 * cos(a * 2.0 - t * 1.3), 6.0);
+    let bone = vec3f(0.50, 0.45, 0.36) * grain * (0.16 + 0.95 * shine) + tint * run * 0.20;
+    let knuckle = 1.0 - smoothstep(1.0 - px * 8.0, 1.0, edge);
+    // Raw flesh shows between them, and light runs under it.
+    let gum = (vec3f(0.10, 0.035, 0.042) + tint * (0.10 + 0.55 * run)) * (1.0 - smoothstep(0.93, 0.965, r));
+    let rim = smoothstep(0.76, 0.79, r);
+    let body = 1.0 - smoothstep(0.945, 0.970, r);
+    return vec4f(mix(mix(col, gum, rim), bone, knuckle), max(body * mix(0.88, 0.95, rim), knuckle));
+}
+
 // The page a boss is drawn on: old paper lit from behind, with a star chart
 // and a ring of letters etched into it. It gives a black body an edge.
 fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
@@ -570,10 +659,10 @@ fn castSign(p: vec2f, k: f32, tint: vec3f, px: f32) -> vec4f {
 }
 
 // The circle a structure stands in: a ring of letters, and light that flows
-// along the floor to the middle of a base and out of a pad. A pad also shows
-// what it gives, and an outer arc that runs down until that changes. `kind`:
-// 0 base, 1 heal pad, 2 center pad on health, 3 on fuel, 4 on shield. `left`:
-// how much of the clock is left on a center pad, and of its health on a base.
+// along the floor to the middle of a base and out of the center pad. The pad also
+// shows an outer arc that runs down until its gift changes. `kind`: 0 base, 2
+// center pad on health, 3 on fuel, 4 on shield. `left`: how much of the clock is
+// left on a center pad, and of its health on a base.
 fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
@@ -619,13 +708,6 @@ fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
         let arc = (1.0 - smoothstep(0.016, 0.016 + px, abs(r - 0.955))) * step(clock, left);
         a_out = max(a_out, arc * 0.95);
         white = max(white, arc * 0.35);
-    }
-    if kind == 1 {
-        // The cross on a heal pad beats like a heart.
-        let mark = organ(0, vec2f(p.x, -p.y) / 0.34, t) * 0.34;
-        let beat = 0.6 + 0.4 * pow(0.5 + 0.5 * sin(t * 2.6), 3.0);
-        a_out = max(a_out, (1.0 - smoothstep(-px, px, abs(mark) - 0.012)) * beat);
-        a_out += exp(-max(mark, 0.0) * 14.0) * 0.28 * beat;
     }
     a_out *= 1.0 - smoothstep(0.97, 1.0, r);
     // The heart of the center pad lights the floor round it.
@@ -926,6 +1008,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         let kind = i32(floor(in.layer));
         var lit: vec4f;
         if kind == 5 { lit = castSign(in.local, fract(in.layer), in.color.rgb, px); }
+        else if kind == 1 { lit = healPad(in.local, u.time, in.color.rgb, px); }
         else { lit = ward(kind, fract(in.layer), in.local, u.time, in.color.rgb, px); }
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);
@@ -944,9 +1027,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if mine.a < 0.02 { discard; }
         return vec4f(mine.rgb, mine.a * in.color.a);
     } else if in.shape > 12.5 {
-        let sac = relic(i32(floor(in.layer)), in.local, u.time + fract(in.layer) * 6.28, in.color.rgb, px);
-        if sac.a < 0.02 { discard; }
-        return vec4f(sac.rgb, sac.a * in.color.a);
+        let gift = relic(i32(floor(in.layer)), in.local, u.time + fract(in.layer) * 6.28, in.color.rgb, px);
+        if gift.a < 0.02 { discard; }
+        return vec4f(gift.rgb, gift.a * in.color.a);
     } else if in.shape > 11.5 {
         let splash = ichor(in.local, floor(in.layer), fract(in.layer), in.color.rgb, px);
         if splash.a < 0.02 { discard; }
@@ -960,39 +1043,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if texColor.a < 0.15 { discard; }
         return vec4f(in.color.rgb * 1.25, texColor.a * in.color.a);
     } else if in.shape > 8.5 {
-        // Lime portal vortex (portals). Acid-green log-spiral ribbons, noise-warped
-        // so arms ooze irregularly into a dark green void. in.layer = spin sign.
-        let g = in.local * 1.52;
-        let gd = length(g);
-        if gd > 1.5 { discard; }
-        let spin = select(-1.0, 1.0, in.layer >= 0.0);
-        let theta = atan2(in.local.y, in.local.x);
-        let t = u.time * 2.0 * spin;
-        // Polar unwrap + scrolling fbm breaks the perfect log-spiral symmetry.
-        let polar = vec2f(theta * 0.9, log(gd + 0.04) * 2.2);
-        let scroll = vec2f(t * 0.11, -t * 0.07);
-        let n1 = fbm2(polar * 2.8 + scroll);
-        let n2 = fbm2(polar * 5.5 - scroll * 1.4 + vec2f(3.1, 7.4)) * 0.45;
-        let warp = (n1 + n2) * 2.0 - 1.0;
-        let warpedTheta = theta + warp * 0.55 * (0.35 + gd * 0.65);
-        let logR = 9.0 * log(gd + 0.04) + warp * 0.75;
-        let phase1 = 5.0 * warpedTheta + logR - t + warp * 1.1;
-        let phase2 = phase1 + 2.1 + warp * 0.6;
-        let swirl1 = sin(phase1);
-        let swirl2 = sin(phase2);
-        let thick = 0.12 + 0.18 * fbm2(polar * 4.0 + scroll * 0.5);
-        let arms = smoothstep(0.05 - thick, 0.85 + thick * 0.5, swirl1) * 0.7
-                + smoothstep(0.1 - thick * 0.5, 0.9 + thick, swirl2) * 0.5;
-        let hole = smoothstep(0.0, 0.48 + warp * 0.06, gd);
-        let rim = 1.0 - smoothstep(0.82, 1.0, gd);
-        let base = mix(vec3f(0.02, 0.06, 0.02), in.color.rgb * 0.35, hole);
-        let highlight = mix(in.color.rgb, vec3f(0.55, 1.0, 0.25),
-                            1.0 - smoothstep(0.2, 0.65, gd));
-        let rgb = base + highlight * arms * (0.4 + 0.6 * hole);
-        let stone = portalStone(g, gd, u.time, spin, in.color.rgb, px * 1.52);
-        let a = max(rim, stone.a) * in.color.a;
-        if a < 0.02 { discard; }
-        return vec4f(mix(rgb, stone.rgb, stone.a), clamp(a, 0.0, 1.0));
+        let gate = portal(in.local * 1.52, u.time, select(-1.0, 1.0, in.layer >= 0.0), in.color.rgb, px * 1.52);
+        if gate.a < 0.02 { discard; }
+        return vec4f(gate.rgb, gate.a * in.color.a);
     } else if in.shape > 7.5 {
         // Plasma bolt: an elongated energy streak. The quad is scaled thin +
         // long and rotated to the bullet's heading, so local.x is the width and
