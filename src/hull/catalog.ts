@@ -68,6 +68,8 @@ export const PALETTE = {
   maw: [0.1, 0.06, 0.12],
   // Horror tissue (hull/horrors.ts). ship.wgsl reads flesh by its red bias.
   flesh: [0.56, 0.2, 0.34],
+  brine: [0.26, 0.6, 0.48], // the Dreamer: drowned green
+  kelp: [0.16, 0.36, 0.34],
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
   gleam: [0.6, 1.9, 2.4], // emissive cold light: eyes in the dark
 } as const satisfies Record<string, V3>;

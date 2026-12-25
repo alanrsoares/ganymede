@@ -819,167 +819,6 @@ const SERAPH: PartDef[] = [
   ),
 ];
 
-/** Dreamer: the sleeper under the ice, face first, beard of arms. It lies shut
- * in a cowl, wakes and opens its wings, then takes its crown. */
-const DREAMER: PartDef[] = [
-  // Asleep: plates of bone closed over the brow, wings shut like an umbrella.
-  ...[0, 1, 2, 3].flatMap((i) =>
-    limb({
-      at: [0.06 + i * 0.13, -0.86 + i * 0.09, 0.42 - i * 0.12],
-      heading: 12 + i * 17,
-      curl: -5 - i * 7,
-      joints: 4,
-      length: 1.12 - i * 0.03,
-      width: 0.46 - i * 0.03,
-      flat: 0.5,
-      barbs: 5,
-      color: i % 2 ? "carapace" : "bone",
-      tip: i % 2 ? "bone" : "fang",
-      mirror: true,
-      paired: true,
-      swing: 0.06,
-      phase: 0 - i * 0.6,
-      maxLevel: 2,
-    }),
-  ),
-  ...batWings({
-    at: [0.2, -0.5, -0.24],
-    heading: 158,
-    span: 0.95,
-    fingers: 3,
-    spread: 22,
-    torn: 0.4,
-    swing: 0.06,
-    maxLevel: 2,
-  }),
-  ...batWings({
-    // Rooted across the spine: the arm rises behind the head and the fingers
-    // fan out and down from it, like an idol's.
-    at: [-0.14, -0.4, -0.3],
-    heading: 200,
-    span: 1.78,
-    fingers: 5,
-    spread: 98,
-    torn: 0.55,
-    swing: 0.12,
-    minLevel: 3,
-  }),
-  orb([0, -0.3, 0], [1.04, 1.2, 0.86], "flesh"),
-  // A heavy brow, and a beard of arms where a mouth should be.
-  {
-    ...orb([0.24, 0.06, 0.3], [0.5, 0.22, 0.36], "flesh"),
-    rot: [0, 0, 24 * RAD],
-    mirror: true,
-  },
-  ...[0, 1, 2, 3].flatMap((i) =>
-    limb({
-      at: [0.05 + i * 0.11, -0.4 + i * 0.03, 0.36 - i * 0.05],
-      heading: 184 - i * 13,
-      curl: i % 2 ? -9 : 11,
-      joints: 6,
-      length: 1.02 - i * 0.12,
-      width: 0.21 - i * 0.015,
-      color: i % 2 ? "carapace" : "flesh",
-      mirror: true,
-    }),
-  ),
-  ...[0, 1, 2].flatMap((i) =>
-    limb({
-      at: [0.08 + i * 0.17, 0.16 - i * 0.07, 0.08],
-      heading: 6 + i * 20,
-      curl: i % 2 ? 13 : -9,
-      joints: 7,
-      length: [0.86, 1.16, 0.74][i],
-      width: [0.22, 0.2, 0.15][i],
-      color: "flesh",
-      tip: "fang",
-      mirror: true,
-    }),
-  ),
-  ...[0, 1, 2].flatMap((i) =>
-    eye(0.21 + i * 0.16, -0.1 - i * 0.14, 0.42 - i * 0.07, 0.27 - i * 0.05, {
-      mirror: true,
-      pupil: "bar",
-      iris: "acid",
-      // One pair watches from under the cowl.
-      ...(i ? { minLevel: 3 } : {}),
-    }),
-  ),
-  ...[0, 1, 2].flatMap((i) =>
-    limb({
-      at: [0.46, -0.34 - i * 0.2, 0],
-      heading: 78 + i * 24,
-      curl: -17,
-      joints: 5,
-      length: [1.0, 1.24, 1.08][i],
-      width: [0.2, 0.22, 0.17][i],
-      color: "carapace",
-      tip: "fang",
-      mirror: true,
-      minLevel: 3,
-    }),
-  ),
-  // Second form: the skull splits and light leaks out.
-  ...[-9, 38].map(
-    (h, i): PartDef => ({
-      prim: SLAB(0.1, 0.4),
-      scale: [0.08 - i * 0.035, 0.52 - i * 0.26, 0.1],
-      rot: [0, 0, 0 - h * RAD],
-      pos: [i * 0.09, 0.2 - i * 0.02, 0.46],
-      color: "ichor",
-      minLevel: 3,
-    }),
-  ),
-  ...limb({
-    at: [0.3, -0.7, 0.1],
-    heading: 140,
-    curl: 24,
-    joints: 6,
-    length: 0.95,
-    width: 0.26,
-    color: "flesh",
-    tip: "ichor",
-    mirror: true,
-    minLevel: 3,
-  }),
-  // Last form: a crown of horns, tallest in the middle, each lit at its root.
-  ...[112, 134, 156, 176].flatMap((h, i) => [
-    ...limb({
-      at: [Math.sin(h * RAD) * 0.44, -0.34 + Math.cos(h * RAD) * 0.46, 0.2],
-      heading: h,
-      curl: 9 - i * 6,
-      joints: 4,
-      length: 0.8 + i * 0.17,
-      width: 0.3 - i * 0.015,
-      lift: 0.05,
-      color: "bone",
-      tip: "fang",
-      mirror: true,
-      paired: true,
-      swing: 0.06,
-      minLevel: 5,
-    }),
-    orb(
-      [Math.sin(h * RAD) * 0.5, -0.34 + Math.cos(h * RAD) * 0.52, 0.27],
-      [0.13, 0.13, 0.1],
-      "ichor",
-      { mirror: true, minLevel: 5 },
-    ),
-  ]),
-  // And a second pair of wings under the first.
-  ...batWings({
-    at: [0.1, -0.24, -0.36],
-    heading: 84,
-    span: 1.7,
-    fingers: 4,
-    spread: -58,
-    torn: 0.7,
-    swing: 0.14,
-    phase: 1.2,
-    minLevel: 5,
-  }),
-];
-
 /** Point at `s` (0 root .. 1 tip) of a limb at rest: hull/bake.ts `tube`. */
 const alongLimb = (l: Limb, s: number): readonly [number, number, number] => {
   const steps = 24;
@@ -992,6 +831,96 @@ const alongLimb = (l: Limb, s: number): readonly [number, number, number] => {
   }
   return [x, y, l.at[2] + (l.lift ?? 0) * l.joints * s];
 };
+
+/** Dreamer: the sleeper under the ice, face first. A smooth dome, two slanted
+ * eyes, a beard of long arms and vast wings: nothing else, so it reads at any
+ * size. It sleeps in its wings, wakes and opens them, then takes its crown. */
+const DREAMER: PartDef[] = [
+  // The web hangs from the leading edge toward -X, so a wing's root sits left of
+  // the spine. Asleep: folded close.
+  ...batWings({
+    at: [-0.2, 0, -0.4],
+    heading: 212,
+    span: 1.35,
+    fingers: 4,
+    spread: 78,
+    torn: 0.3,
+    swing: 0.06,
+    maxLevel: 2,
+  }),
+  // Awake: as wide as the thing is terrible.
+  ...batWings({
+    at: [-0.24, 0.06, -0.4],
+    heading: 238,
+    span: 2.02,
+    fingers: 5,
+    spread: 84,
+    torn: 0.3,
+    swing: 0.1,
+    minLevel: 3,
+  }),
+  // The dome swells behind the face and nothing breaks its outline.
+  orb([0, -0.46, 0], [0.9, 1.1, 0.9], "brine"),
+  orb([0, 0, 0.06], [0.74, 0.7, 0.74], "brine"),
+  // A brow that slopes to the middle: the glare.
+  {
+    ...orb([0.21, -0.12, 0.36], [0.42, 0.13, 0.24], "carapace"),
+    rot: [0, 0, -28 * RAD],
+    mirror: true,
+  },
+  ...eye(0.22, 0.02, 0.36, 0.26, { mirror: true, iris: "ichor" }),
+  // The beard hides the mouth: the middle arms hang, the outer ones reach wide,
+  // and every tip curls.
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) =>
+    limb({
+      at: [0.06 + i * 0.065, 0.3 - i * 0.055, 0.24 - i * 0.07],
+      heading: [2, 14, 30, 46, 62, 78][i],
+      curl: [16, -15, 19, -17, 20, -19][i],
+      joints: 8,
+      length: [1.5, 1.35, 1.6, 1.3, 1.5, 1.2][i],
+      width: 0.25 - i * 0.014,
+      color: i % 2 ? "kelp" : "brine",
+      tip: "bone",
+      mirror: true,
+      swing: 0.3,
+    }),
+  ),
+  // The skull splits and light leaks out.
+  ...[-9, 38].map(
+    (h, i): PartDef => ({
+      prim: SLAB(0.1, 0.4),
+      scale: [0.06 - i * 0.025, 0.48 - i * 0.24, 0.1],
+      rot: [0, 0, 0 - h * RAD],
+      pos: [i * 0.08, -0.5 - i * 0.02, 0.43],
+      color: "ichor",
+      minLevel: 3,
+    }),
+  ),
+  // Last form: a crown of horns on the dome, each lit at its root.
+  ...[128, 152, 175].flatMap((h, i) => [
+    ...limb({
+      at: [Math.sin(h * RAD) * 0.4, -0.46 + Math.cos(h * RAD) * 0.5, 0.1],
+      heading: h,
+      curl: 9 - i * 6,
+      joints: 4,
+      length: 0.5 + i * 0.16,
+      width: 0.24,
+      lift: 0.05,
+      color: "bone",
+      tip: "fang",
+      mirror: true,
+      paired: true,
+      swing: 0.06,
+      minLevel: 5,
+    }),
+    orb(
+      [Math.sin(h * RAD) * 0.4, -0.46 + Math.cos(h * RAD) * 0.5, 0.2],
+      [0.13, 0.13, 0.1],
+      "ichor",
+      { mirror: true, minLevel: 5 },
+    ),
+  ]),
+];
 
 /** An orb carried by a limb at `s`, moving as that stretch of it does. */
 const carried = (

@@ -106,6 +106,7 @@ const packInstance = (
   cy: number,
   radius: number,
   spec: AngleSpec,
+  heading: number,
 ): Float32Array => {
   const d = new Float32Array(SHIP_LAYOUT.floats);
   const S = SHIP_LAYOUT.idx;
@@ -113,7 +114,7 @@ const packInstance = (
   d[S.cy] = cy;
   d[S.radius] = radius;
   d[S.roll] = spec.roll;
-  d[S.heading] = Math.PI;
+  d[S.heading] = heading;
   d[S.tilt] = spec.tilt;
   d[S.headStiff] = 1;
   d[S.r] = spec.rgb[0];
@@ -194,7 +195,7 @@ const fillRect = (
   }
 };
 
-const tinyStripInstances = (): Float32Array => {
+const tinyStripInstances = (heading: number): Float32Array => {
   const stride = SHIP_LAYOUT.floats;
   const out = new Float32Array(stride * TINY_RADII.length);
   const spec = ANGLES[0];
@@ -206,6 +207,7 @@ const tinyStripInstances = (): Float32Array => {
         ys[i] ?? RENDER_SIZE / 2,
         TINY_RADII[i] * SS,
         spec,
+        heading,
       ),
       i * stride,
     );
@@ -275,6 +277,8 @@ const colorTex = device.createTexture({
 
 for (let r = 0; r < rows.length; r++) {
   const { cls, level } = rows[r];
+  // Ships stand nose up; horrors come at the pilot nose down.
+  const heading = (HORROR_IDS as readonly HullId[]).includes(cls) ? 0 : Math.PI;
   const mesh = makeHullMesh(cls, level);
   const pass = createMeshPass(device, {
     format: "rgba8unorm",
@@ -299,7 +303,7 @@ for (let r = 0; r < rows.length; r++) {
       pass,
       colorTex,
       depthTex,
-      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, views[c]),
+      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, views[c], heading),
       1,
     );
     blitRgba(sheet, sheetW, sheetH, tile, CELL, CELL, cx, cy);
@@ -312,7 +316,7 @@ for (let r = 0; r < rows.length; r++) {
     pass,
     colorTex,
     depthTex,
-    tinyStripInstances(),
+    tinyStripInstances(heading),
     TINY_RADII.length,
   );
   blitRgba(sheet, sheetW, sheetH, strip, CELL, CELL, sx, cy);
