@@ -180,12 +180,23 @@ test("the runtime flies the next stage, and opens the results after the last", (
 
 test("the results tell a win from a loss, and a best from a repeat", () => {
   const won = closeRun(cleared(STAGE_FOUR));
-  expect(won).toMatchObject({ score: 4200, best: 0, newBest: true });
+  expect(won).toMatchObject({ score: 4200, best: 0, newBest: false });
   expect(won.story).toContain("The three were locks.");
   expect(won.grade).not.toBeNull();
   // The same score again only ties, and a loss has no grade.
   const lost = closeRun({ ...cleared(STAGE_FOUR), winner: null });
   expect(lost).toMatchObject({ best: 4200, newBest: false, grade: null });
+  const more = { ...cleared(STAGE_FOUR), score: { cyan: 5000 } };
+  expect(closeRun(patchRun(more, { kills: 0 })).newBest).toBe(false);
+  const best = closeRun({ ...more, score: { cyan: 6000 } });
+  expect(best).toMatchObject({ best: 5000, newBest: true });
+});
+
+test("the results of a lost stage say how far it came", () => {
+  const { rows } = closeRun({ ...cleared(STAGE_ONE), winner: null });
+  const flown = Math.ceil((2000 / (STAGE_ONE.length ?? 0)) * 100);
+  expect(rows).toContainEqual(["Got to", `${flown}% of the stage`]);
+  expect(closeRun(cleared(STAGE_FOUR)).rows.flat()).not.toContain("Got to");
 });
 
 test("a restart under the clear banner is not overwritten by the next stage", () => {

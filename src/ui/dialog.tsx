@@ -171,8 +171,8 @@ export interface DialogShellProps {
   focusAction?: boolean;
 }
 
-const primaryAction = () =>
-  document.querySelector<HTMLElement>("[role=dialog] [data-pad-primary]");
+const firstFocus = () =>
+  document.querySelector<HTMLElement>("[role=dialog] [data-pad-first]");
 
 /** The panel of a menu. `store` drives its visibility; ✕, Escape and a press on
  * the backdrop go through `onClose`. */
@@ -200,7 +200,7 @@ export const DialogShell = ({
     <DialogContent
       $size={wide ? "wide" : "default"}
       data-pad-arm={padArm}
-      initialFocus={focusAction ? primaryAction : undefined}
+      initialFocus={focusAction ? firstFocus : undefined}
     >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
@@ -219,7 +219,12 @@ export const DialogShell = ({
       </DialogBody>
       <DialogFooter>
         {action && (
-          <Button $size="lg" data-pad-primary onClick={action.run}>
+          <Button
+            $size="lg"
+            data-pad-primary
+            data-pad-first={focusAction || undefined}
+            onClick={action.run}
+          >
             {action.label}
           </Button>
         )}

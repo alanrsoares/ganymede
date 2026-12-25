@@ -5,6 +5,7 @@
 //   data-pad-root     a surface that is not a dialog (the title screen)
 //   data-pad-scroll   the scrolling body of a menu
 //   data-pad-primary  the main action, which Start presses
+//   data-pad-first    where the focus starts, if not on the first control
 //   data-pad-arm      ms to ignore the pad after this menu opens
 
 import type { MenuInput } from "~/runtime/gamepad";
@@ -198,6 +199,7 @@ const recoverFocus = (roots: readonly HTMLElement[]): boolean => {
   const body = scrollBody(roots);
   const start =
     all.find((el) => el === lastFocus.get(roots[0])) ??
+    all.find((el) => el.matches("[data-pad-first]")) ??
     all.find((el) => body?.contains(el)) ??
     all[0];
   if (start) focusOn(start, null);

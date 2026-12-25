@@ -39,7 +39,8 @@ const STEPS: readonly Step[] = [
       "Steer with the left stick",
       () => "Steer with the left stick",
     ),
-    doing: ({ controlKeys: k }) => k.up || k.down || k.left || k.right,
+    doing: ({ controlKeys: k }) =>
+      k.up || k.down || k.left || k.right || !!k.sx || !!k.sy,
     frames: 40,
   },
   {

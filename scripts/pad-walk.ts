@@ -76,8 +76,10 @@ const focus = (page: Page) =>
     ].at(-1);
     const title = inside?.getAttribute("aria-labelledby");
     const where = title && document.getElementById(title)?.textContent;
-    if (!at || at === document.body) return `${where || "page"} > nothing`;
-    return `${where || "page"} > ${text?.slice(0, 40)}`;
+    const on = !at || at === document.body ? "nothing" : text?.slice(0, 40);
+    // The mouse of whoever sits at the machine can take the prompts back.
+    const lost = document.body.dataset.input === "pad" ? "" : " (keys)";
+    return `${where || "page"} > ${on}${lost}`;
   });
 
 using server = await serve();

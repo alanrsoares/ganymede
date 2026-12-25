@@ -43,7 +43,7 @@ const Score = ({ report }: { report: RunReport }) => {
             ? "New best"
             : report.best > 0
               ? `Best ${report.best.toLocaleString()}`
-              : "Nothing to beat yet"}
+              : "The first score to beat"}
         </p>
       </div>
       {report.grade && (
@@ -65,8 +65,8 @@ const Rows = ({ rows }: { rows: RunReport["rows"] }) => (
         key={label}
         className="flex justify-between gap-4 border-b border-border/50 pb-1.5"
       >
-        <dt className="text-muted-foreground">{label}</dt>
-        <dd className="font-bold tabular-nums">{value}</dd>
+        <dt className="whitespace-nowrap text-muted-foreground">{label}</dt>
+        <dd className="text-right font-bold tabular-nums">{value}</dd>
       </div>
     ))}
   </dl>

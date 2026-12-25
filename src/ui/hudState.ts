@@ -91,7 +91,7 @@ export interface BossHudState {
 }
 
 // A sliver of hull must not read as none, so round up.
-const percent = (value: number, max: number): number =>
+export const percent = (value: number, max: number): number =>
   max > 0 ? Math.min(100, Math.max(0, Math.ceil((value / max) * 100))) : 0;
 
 const readSpecial = (world: World, fuel: number): SpecialHud | null => {

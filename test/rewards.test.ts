@@ -305,6 +305,14 @@ test("the coach waits for the pilot, then never comes back", () => {
   expect(createCoach(storage)(w, "keys")).toBe("");
 });
 
+test("the coach sees a stick steer", () => {
+  const coach = createCoach(memory());
+  const pad = { ...w, controlKeys: { ...w.controlKeys, sx: 0, sy: -0.4 } };
+  expect(coach(pad, "xbox")).toContain("Steer");
+  for (let i = 0; i < 40; i++) coach(pad, "xbox");
+  expect(coach(pad, "xbox")).toContain("fire");
+});
+
 test("the cockpit reads the pilot, and the special only once it exists", () => {
   const pilot = (fuel: number, nova: number) => {
     const ships = w.ships.items.map((s) =>
