@@ -1050,6 +1050,30 @@ const lantern = (): PartDef[] => {
   ];
 };
 
+const HALO = { y: 0.6, z: 0.16, r: 1.02, bars: 44 } as const;
+
+/** A thin burning ring behind the star. Later, five rays break out of it, one
+ * in each gap between the arms. */
+const halo = (): PartDef[] => [
+  ...radial(HALO.bars, 0, (h) => [
+    spoke(
+      SLAB(1, 1),
+      [(HALO.r * Math.PI * 2.1) / HALO.bars, 0.05, 0.05],
+      h,
+      HALO.r,
+      "ichor",
+      { cy: HALO.y, z: HALO.z },
+    ),
+  ]),
+  ...radial(5, 36, (h) => [
+    spoke(HEX(0.05), [0.1, 0.42, 0.06], h, HALO.r + 0.08, "ichor", {
+      cy: HALO.y,
+      z: HALO.z,
+      minLevel: 3,
+    }),
+  ]),
+];
+
 /** Elder: a star-headed thing older than the moon, carrying its own light.
  * Everything on it comes in fives, like the fight. */
 const ELDER: PartDef[] = [
@@ -1159,6 +1183,7 @@ const ELDER: PartDef[] = [
     mirror: true,
   }),
   ...lantern(),
+  ...halo(),
   ...shift(ELDER_HEAD, 0.6, 0.3),
   // Last form: more arms than it had, each with a coal in its grip,
   ...[52, 78, 136].flatMap((h, i) => {
@@ -1335,34 +1360,7 @@ const strip = (
  * with no face, then a burning eye between wings, then a thing with a red tongue
  * where its head should be. */
 const CHAOS: PartDef[] = [
-  // The Pharaoh. A great ankh frames it: the loop is its halo, the bar lies on
-  // its shoulders and the stem hangs down its front.
-  ...Array.from({ length: 26 }, (_, i): PartDef => {
-    const a = (i / 26) * Math.PI * 2;
-    return {
-      prim: SLAB(1, 1),
-      scale: [0.19, 0.11, 0.12],
-      rot: [0, 0, Math.atan2(0 - 0.62 * Math.sin(a), 0.44 * Math.cos(a))],
-      pos: [Math.sin(a) * 0.44, -0.84 + Math.cos(a) * 0.62, -0.16],
-      color: "gold",
-      ...MASK,
-    };
-  }),
-  {
-    prim: SLAB(1, 1, 0.2),
-    scale: [1.5, 0.14, 0.14],
-    pos: [0, -0.2, 0.26],
-    color: "gold",
-    ...MASK,
-  },
-  {
-    prim: SLAB(1.35, 1, 0.2),
-    scale: [0.14, 1.06, 0.14],
-    pos: [0, 0.38, 0.26],
-    color: "gold",
-    ...MASK,
-  },
-  // A tall hood with nothing in it but two embers.
+  // The Pharaoh. A tall hood with nothing in it but two embers.
   orb([0, -0.74, 0], [0.56, 0.98, 0.5], "robe", MASK),
   orb([0, -0.66, 0.16], [0.36, 0.7, 0.36], "maw", MASK),
   ...eye(0.085, -0.68, 0.36, 0.07, { ...MASK, mirror: true, iris: "ichor" }),
