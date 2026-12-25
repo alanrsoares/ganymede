@@ -17,6 +17,15 @@ import {
   type World,
 } from "~/world";
 import { shipRadius } from "~/world/tuning";
+import {
+  type AbilityName,
+  ACTION_ID,
+  codeOf,
+  type KeyAction,
+  keyAction,
+  keyBinds,
+} from "./bindings";
+import { toggleFullscreen } from "./fullscreen";
 
 type PressedKeys = {
   up: boolean;
@@ -117,93 +126,18 @@ const handlePointerDown = (
   }
 };
 
-const getDirectionKey = (
-  key: string,
-): "up" | "down" | "left" | "right" | null => {
-  switch (key) {
-    case "w":
-    case "arrowup":
-      return "up";
-    case "s":
-    case "arrowdown":
-      return "down";
-    case "a":
-    case "arrowleft":
-      return "left";
-    case "d":
-    case "arrowright":
-      return "right";
-  }
-  return null;
+// The keys that act for as long as they are down.
+const DRIVE: Partial<Record<KeyAction, keyof PressedKeys>> = {
+  up: "up",
+  down: "down",
+  left: "left",
+  right: "right",
+  fire: "space",
+  focus: "focus",
 };
 
-const triggerManualAction = (
-  key: string,
-  getWorld: () => World,
-  dispatch: (msg: Msg) => void,
-): boolean => {
-  // 1-7 = fire/mine/missile/buffs; r = the arcade Nova cone blast (action 9,
-  // a no-op without the Nova augment).
-  const actionId = /^[1-7]$/.test(key)
-    ? Number.parseInt(key, 10)
-    : key === "r"
-      ? 9
-      : 0;
-  if (actionId === 0) return false;
-  const world = getWorld();
-  if (world.controlledShipId !== null) {
-    dispatch({ kind: "action", actionId });
-    return true;
-  }
-  return false;
-};
-
-// e / Tab cycle the fire lock while piloting (Shift reverses). Gated on control
-// so Tab still tabs through the menu chrome otherwise.
-const tryCycleTarget = (
-  key: string,
-  shift: boolean,
-  getWorld: () => World,
-  dispatch: (msg: Msg) => void,
-): boolean => {
-  if (key !== "e" && key !== "tab") return false;
-  if (getWorld().controlledShipId === null) return false;
-  dispatch({ kind: "cycleTarget", dir: shift ? -1 : 1 });
-  return true;
-};
-
-// Codex toggle: closing is always allowed; opening is gated so the codex
-// can't cover the welcome splash or a pre-game dialog.
-const toggleCodex = (codex: Codex, isSetupOpen: () => boolean): void => {
-  if (codex.isOpen() || !isSetupOpen()) codex.toggle();
-};
-
-const handleDriveKeyDown = (
-  key: string,
-  e: KeyboardEvent,
-  pressedKeys: PressedKeys,
-  updateControls: () => void,
-): boolean => {
-  const dir = getDirectionKey(key);
-  if (dir) {
-    pressedKeys[dir] = true;
-    e.preventDefault();
-    updateControls();
-    return true;
-  }
-  if (key === " ") {
-    pressedKeys.space = true;
-    e.preventDefault();
-    updateControls();
-    return true;
-  }
-  if (key === "shift") {
-    pressedKeys.focus = true;
-    updateControls();
-    return true;
-  }
-  return false;
-};
+const isAbility = (action: KeyAction): action is AbilityName =>
+  action in ACTION_ID;
 
 // All game input stops while the pause menu is up (ESC is owned by the
 // capture-phase handleEscape listener, which runs first) or while the arcade
@@ -211,54 +145,71 @@ const handleDriveKeyDown = (
 const isFrozen = (pause: PauseMenu, world: World): boolean =>
   pause.isOpen() || world.run?.offer != null;
 
-const handleKeyDown = (
-  e: KeyboardEvent,
-  codex: Codex,
-  isSetupOpen: () => boolean,
-  pressedKeys: PressedKeys,
-  updateControls: () => void,
-  gameKeys: Record<string, () => void>,
-  dispatch: (msg: Msg) => void,
-  getWorld: () => World,
-  pause: PauseMenu,
-) => {
-  if (typingInField(e)) return;
-  const key = e.key.toLowerCase();
-  const frozen = isFrozen(pause, getWorld());
-  // The codex can sit above the pause menu, so C still closes it there.
-  if (key === "c" && (codex.isOpen() || !frozen))
-    return toggleCodex(codex, isSetupOpen);
-  if (frozen) return;
-  if (codex.isOpen() || isSetupOpen()) return;
+interface KeyCtx {
+  codex: Codex;
+  isSetupOpen: () => boolean;
+  pressedKeys: PressedKeys;
+  updateControls: () => void;
+  /** One press, one job. */
+  taps: Partial<Record<KeyAction, () => void>>;
+  dispatch: (msg: Msg) => void;
+  getWorld: () => World;
+  pause: PauseMenu;
+}
 
-  if (handleDriveKeyDown(key, e, pressedKeys, updateControls)) return;
-
-  if (triggerManualAction(key, getWorld, dispatch)) {
-    e.preventDefault();
-    return;
+// True when the key flew the ship. Abilities and targets need a ship, so Tab
+// still walks the menu chrome without one.
+const fly = (action: KeyAction, shift: boolean, c: KeyCtx): boolean => {
+  const held = DRIVE[action];
+  if (held) {
+    c.pressedKeys[held] = true;
+    c.updateControls();
+    return true;
   }
-
-  if (tryCycleTarget(key, e.shiftKey, getWorld, dispatch)) {
-    e.preventDefault();
-    return;
+  if (c.getWorld().controlledShipId === null) return false;
+  if (isAbility(action)) {
+    c.dispatch({ kind: "action", actionId: ACTION_ID[action] });
+    return true;
   }
+  if (action !== "target") return false;
+  c.dispatch({ kind: "cycleTarget", dir: shift ? -1 : 1 });
+  return true;
+};
 
-  gameKeys[key]?.();
+// Ctrl+F is the browser's, not ours.
+const pressedAction = (e: KeyboardEvent): KeyAction | undefined =>
+  typingInField(e) || e.ctrlKey || e.metaKey || e.altKey
+    ? undefined
+    : keyAction(codeOf(e));
+
+const isCovered = (c: KeyCtx): boolean =>
+  isFrozen(c.pause, c.getWorld()) || c.codex.isOpen() || c.isSetupOpen();
+
+const handleKeyDown = (e: KeyboardEvent, c: KeyCtx) => {
+  const action = pressedAction(e);
+  if (!action) return;
+  if (action === "fullscreen") return void (e.repeat || toggleFullscreen());
+  // The codex can sit above the pause menu, so its key still closes it there.
+  if (action === "codex" && (c.codex.isOpen() || !isCovered(c)))
+    return c.codex.toggle();
+  if (isCovered(c)) return;
+  if (fly(action, e.shiftKey, c)) e.preventDefault();
+  else c.taps[action]?.();
 };
 
 // ESC owns the pause menu, in a dedicated capture-phase listener so it fires
-// the dialogs see the key: otherwise one press would close the pause menu
-// and open it again. When another
-// surface is up (pre-game dialogs, welcome splash, or the codex, which can sit
-// above the pause menu) we leave the event alone so that surface can close
-// itself. A focused slider is an <input>, and ESC must work there too.
+// before the dialogs see the key: otherwise one press would close the pause menu
+// and open it again. When another surface is up (pre-game dialogs, welcome
+// splash, or the codex or controls, which can sit above the pause menu) we leave
+// the event alone so that surface can close itself. A focused slider is an
+// <input>, and ESC must work there too.
 const handleEscape = (
   e: KeyboardEvent,
   pause: PauseMenu,
-  codex: Codex,
+  isCovered: () => boolean,
   isMenuOpen: () => boolean,
 ) => {
-  if (e.key !== "Escape" || codex.isOpen()) return;
+  if (e.key !== "Escape" || isCovered()) return;
   if (pause.isOpen()) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -276,23 +227,11 @@ const handleKeyUp = (
   pressedKeys: PressedKeys,
   updateControls: () => void,
 ) => {
-  if (typingInField(e)) return;
-  const key = e.key.toLowerCase();
-  const dir = getDirectionKey(key);
-  if (dir) {
-    pressedKeys[dir] = false;
-    updateControls();
-    return;
-  }
-  if (key === " ") {
-    pressedKeys.space = false;
-    updateControls();
-    return;
-  }
-  if (key === "shift") {
-    pressedKeys.focus = false;
-    updateControls();
-  }
+  const action = keyAction(codeOf(e));
+  const held = action && DRIVE[action];
+  if (!held) return;
+  pressedKeys[held] = false;
+  updateControls();
 };
 
 const createControlState = (
@@ -356,6 +295,8 @@ export const wireInput = (
   isMenuOpen: () => boolean,
   audio: { toggleMute(): void; skip(): void },
   pause: PauseMenu,
+  /** The controls menu, which can sit above the pause menu like the codex. */
+  controls: { isOpen(): boolean },
 ): Codex => {
   const card = mountShipCard();
   const codex = mountCodex();
@@ -384,41 +325,42 @@ export const wireInput = (
     getWorld,
   );
 
-  const gameKeys: Record<string, () => void> = {
-    z: () => dispatch({ kind: "launch", dir: "a" }),
-    x: () => dispatch({ kind: "launch", dir: "b" }),
-    h: () => {
-      ui.hpOn.val = !ui.hpOn.val;
+  // A key that changes jobs while it is down would never be let go.
+  keyBinds.subscribe(clearControls);
+
+  const ctx: KeyCtx = {
+    codex,
+    isSetupOpen: isMenuOpen,
+    pressedKeys,
+    updateControls,
+    dispatch,
+    getWorld,
+    pause,
+    taps: {
+      launchA: () => dispatch({ kind: "launch", dir: "a" }),
+      launchB: () => dispatch({ kind: "launch", dir: "b" }),
+      hp: () => {
+        ui.hpOn.val = !ui.hpOn.val;
+      },
+      // The control-model A/B (#29). The key flips the same signal the HUD
+      // toggle writes, so the checkbox and the hotkey can't disagree; the loop
+      // is what carries it into the sim.
+      direct: () => {
+        ui.directOn.val = !ui.directOn.val;
+      },
+      mute: () => audio.toggleMute(),
+      skip: () => audio.skip(),
     },
-    // The control-model A/B (#29). The key flips the same signal the HUD
-    // toggle writes, so the checkbox and the hotkey can't disagree; the loop
-    // is what carries it into the sim.
-    i: () => {
-      ui.directOn.val = !ui.directOn.val;
-    },
-    m: () => audio.toggleMute(),
-    ".": () => audio.skip(),
   };
+  const pauseIsCovered = () => codex.isOpen() || controls.isOpen();
 
   // Capture phase: run before a dialog's own Escape handler (see handleEscape).
   window.addEventListener(
     "keydown",
-    (e) => handleEscape(e, pause, codex, isMenuOpen),
+    (e) => handleEscape(e, pause, pauseIsCovered, isMenuOpen),
     true,
   );
-  window.addEventListener("keydown", (e) =>
-    handleKeyDown(
-      e,
-      codex,
-      isMenuOpen,
-      pressedKeys,
-      updateControls,
-      gameKeys,
-      dispatch,
-      getWorld,
-      pause,
-    ),
-  );
+  window.addEventListener("keydown", (e) => handleKeyDown(e, ctx));
   window.addEventListener("keyup", (e) =>
     handleKeyUp(e, pressedKeys, updateControls),
   );

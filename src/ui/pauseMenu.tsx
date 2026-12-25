@@ -7,7 +7,9 @@ import { Button } from "@ganymede/ui/components/button";
 import { HudButton } from "@ganymede/ui/components/hud";
 import type { QualityStore } from "~/render/quality";
 import type { Audio } from "~/runtime/audio";
+import { padBinds } from "~/runtime/bindings";
 import { BTN } from "~/runtime/gamepad";
+import { ControlsButton } from "./controls";
 import {
   createDialogStore,
   DialogShell,
@@ -23,8 +25,9 @@ import { isTouchPrimary } from "./mobileControls";
 import {
   HelpRow,
   inputMode,
-  KEY_GUIDE,
+  keyGuide,
   padGuide,
+  useKeyBinds,
   usePrompt,
 } from "./padPrompts";
 import { HudSettings, type HudSwitches } from "./settings";
@@ -44,6 +47,8 @@ export interface PauseMenuOpts {
   onQuit: () => void;
   /** Raise the codex above this menu. */
   onCodex: () => void;
+  /** Raise the controls menu above this menu. */
+  onControls: () => void;
   audio: Audio;
   /** Graphics tier control, so a stuttering run can be fixed without quitting. */
   quality: QualityStore;
@@ -54,17 +59,20 @@ export interface PauseMenuOpts {
   chromeHidden: Signal<boolean>;
 }
 
-const Guide = () => {
+const Guide = ({ onControls }: { onControls: () => void }) => {
   const mode = useSignal(inputMode);
+  const keys = useKeyBinds();
+  const pad = useSignal(padBinds);
   // A phone has its controls on the screen.
   if (mode === "keys" && isTouchPrimary()) return null;
   return (
     <MenuSection title={mode === "keys" ? "Controls" : "Controller"}>
       <div className="flex flex-col gap-1.5">
-        {(mode === "keys" ? KEY_GUIDE : padGuide(mode)).map((row) => (
+        {(mode === "keys" ? keyGuide(keys) : padGuide(mode, pad)).map((row) => (
           <HelpRow key={row.action} {...row} />
         ))}
       </div>
+      <ControlsButton onOpen={onControls} />
     </MenuSection>
   );
 };
@@ -99,6 +107,7 @@ const PauseView = ({
   quality,
   frameMs,
   hud,
+  onControls,
 }: {
   store: DialogStore;
 } & PauseMenuOpts) => {
@@ -144,7 +153,7 @@ const PauseView = ({
       <MenuSection title="Display">
         <HudSettings hud={hud} />
       </MenuSection>
-      <Guide />
+      <Guide onControls={onControls} />
     </DialogShell>
   );
 };

@@ -1,6 +1,6 @@
 // What a pilot can do besides steer and fire: the one list behind the cockpit
 // slots, the touch buttons and the prompts.
-import { BTN } from "~/runtime/gamepad";
+import type { AbilityName } from "~/runtime/bindings";
 import type { LightCycle } from "~/world";
 import { ABILITY_FUEL, carriesMissiles } from "~/world/tuning";
 import {
@@ -16,11 +16,8 @@ import {
 export type AbilityState = "ready" | "dry" | "locked";
 
 export interface Ability {
-  /** The sim's action id, which is also its number key. */
-  readonly id: number;
+  readonly name: AbilityName;
   readonly label: string;
-  /** The same action on a pad (runtime/gamepad.ts). */
-  readonly pad: readonly number[];
   readonly Icon: typeof MineIcon;
   readonly state: (s: LightCycle) => AbilityState;
 }
@@ -30,16 +27,14 @@ const fuelled = (s: LightCycle, need: number): AbilityState =>
 
 export const ABILITIES: readonly Ability[] = [
   {
-    id: 2,
+    name: "mine",
     label: "Mine",
-    pad: [BTN.LT, BTN.A],
     Icon: MineIcon,
     state: (s) => (s.mines > 0 ? fuelled(s, 0) : "dry"),
   },
   {
-    id: 3,
+    name: "missile",
     label: "Missile",
-    pad: [BTN.X],
     Icon: MissileIcon,
     state: (s) =>
       s.level >= 3 || carriesMissiles(s.archetype)
@@ -47,31 +42,27 @@ export const ABILITIES: readonly Ability[] = [
         : "locked",
   },
   {
-    id: 4,
+    name: "boost",
     label: "Boost",
-    pad: [BTN.B],
     Icon: BoostIcon,
     state: (s) => fuelled(s, ABILITY_FUEL.boost),
   },
   {
-    id: 5,
+    name: "shield",
     label: "Shield",
-    pad: [BTN.LT, BTN.B],
     Icon: ShieldIcon,
     state: (s) =>
       s.maxShield > 0 ? fuelled(s, ABILITY_FUEL.shield) : "locked",
   },
   {
-    id: 6,
+    name: "cloak",
     label: "Cloak",
-    pad: [BTN.LT, BTN.X],
     Icon: CloakIcon,
     state: (s) => fuelled(s, ABILITY_FUEL.cloak),
   },
   {
-    id: 7,
+    name: "field",
     label: "Field",
-    pad: [BTN.LT, BTN.Y],
     Icon: FieldIcon,
     state: (s) => fuelled(s, ABILITY_FUEL.field),
   },

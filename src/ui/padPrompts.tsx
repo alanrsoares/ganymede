@@ -5,6 +5,17 @@
 import { Kbd } from "@ganymede/ui/components/kbd";
 import tw from "@styled-cva/react";
 import {
+  type AbilityName,
+  ALT,
+  type KeyAction,
+  type KeyBinds,
+  keyAction,
+  keyBinds,
+  type PadAction,
+  type PadBinds,
+  padBinds,
+} from "~/runtime/bindings";
+import {
   BTN,
   backButton,
   confirmButton,
@@ -29,6 +40,7 @@ const XBOX: Record<number, string> = {
   [BTN.RT]: "RT",
   [BTN.SELECT]: "View",
   [BTN.START]: "Menu",
+  [BTN.L3]: "LS",
   [BTN.R3]: "RS",
 };
 
@@ -46,6 +58,7 @@ const NAMES: Record<PadFamily, Record<number, string>> = {
     [BTN.RT]: "R2",
     [BTN.SELECT]: "Create",
     [BTN.START]: "Options",
+    [BTN.L3]: "L3",
     [BTN.R3]: "R3",
   },
   // The browser numbers buttons by place, and Nintendo swaps A/B and X/Y.
@@ -69,6 +82,85 @@ export const buttonNames = (
   ...buttons: readonly number[]
 ): string => buttons.map((b) => NAMES[family][b]).join(" + ");
 
+/** The button, or the two buttons, behind an action. */
+export const bindName = (
+  family: PadFamily,
+  binds: PadBinds,
+  action: PadAction,
+): string => {
+  const bind = binds[action];
+  return bind >= ALT
+    ? buttonNames(family, binds.alt, bind - ALT)
+    : buttonNames(family, bind);
+};
+
+// --- Key names --------------------------------------------------------------
+
+const KEY_NAMES: Readonly<Record<string, string>> = {
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+};
+
+/** What the player's own layout prints on each key, where the browser tells. */
+const layout = signal<ReadonlyMap<string, string>>(new Map());
+
+/** The print on a key, from its place. */
+export const keyName = (code: string): string => {
+  // A French top row prints "é" before "2", but players call it 2.
+  if (code.startsWith("Digit")) return code.slice(5);
+  return (
+    layout.val.get(code)?.toUpperCase() ??
+    KEY_NAMES[code] ??
+    code.replace(/^Key/, "").replace(/([a-z])([A-Z\d])/g, "$1 $2")
+  );
+};
+
+export const keyNames = (
+  binds: KeyBinds,
+  ...actions: readonly KeyAction[]
+): string => actions.map((a) => keyName(binds[a])).join(" ");
+
+export const steerKeys = (binds: KeyBinds): string => {
+  const names = (["up", "left", "down", "right"] as const).map((a) =>
+    keyName(binds[a]),
+  );
+  const keys = names.join(names.every((n) => n.length === 1) ? "" : " ");
+  return keyAction("ArrowUp") === "up" ? `${keys} / arrows` : keys;
+};
+
+export const FUEL_ABILITIES = [
+  "mine",
+  "missile",
+  "boost",
+  "shield",
+  "cloak",
+  "field",
+] as const satisfies readonly AbilityName[];
+
+interface LayoutSource {
+  keyboard?: { getLayoutMap?(): Promise<ReadonlyMap<string, string>> };
+}
+
+const readLayout = async () => {
+  const map = await (navigator as LayoutSource).keyboard
+    ?.getLayoutMap?.()
+    .catch(() => null);
+  if (map) layout.val = map;
+};
+
 /** A pad was used. */
 export const notePad = (padId: string): void => {
   inputMode.val = padFamily(padId);
@@ -84,6 +176,7 @@ export const watchInputMode = (): void => {
     document.body.dataset.input = padInUse() ? "pad" : "keys";
   };
   publish();
+  void readLayout();
   inputMode.subscribe(publish);
   // padNav presses keys of its own; only the player's count.
   window.addEventListener("keydown", (e) => e.isTrusted && toKeys(), true);
@@ -98,6 +191,20 @@ export const watchInputMode = (): void => {
 export const usePrompt = (key: string, ...buttons: number[]): string => {
   const mode = useSignal(inputMode);
   return mode === "keys" ? key : buttonNames(mode, ...buttons);
+};
+
+/** The key names, up to date in a component. */
+export const useKeyBinds = (): KeyBinds => {
+  useSignal(layout);
+  return useSignal(keyBinds);
+};
+
+/** Where an ability is, on the device in use. */
+export const useBindName = (action: AbilityName): string => {
+  const mode = useSignal(inputMode);
+  const keys = useKeyBinds();
+  const pad = useSignal(padBinds);
+  return mode === "keys" ? keyName(keys[action]) : bindName(mode, pad, action);
 };
 
 const Hint = ({ button, text }: { button: string; text: string }) => (
@@ -139,41 +246,51 @@ export interface GuideRow {
   action: string;
 }
 
-/** The keyboard and mouse layout. Matches runtime/input.ts. */
-export const KEY_GUIDE: readonly GuideRow[] = [
-  { keys: "WASD / arrows", action: "Steer" },
-  { keys: "Space", action: "Fire" },
-  { keys: "Shift", action: "Focus (slow + laser)" },
-  { keys: "2 - 7", action: "Abilities" },
-  { keys: "R", action: "Break / Nova special" },
-  { keys: "I", action: "Inertial / direct stick" },
-  { keys: "H", action: "Health bars" },
-  { keys: "M", action: "Mute" },
-  { keys: "C", action: "Codex" },
-  { keys: "Click a ship", action: "Take control (autobattle)" },
-  { keys: "Click empty space", action: "Release, or drop a ship (autobattle)" },
-  { keys: "Shift + click", action: "Set a rally point (autobattle)" },
-  { keys: "Z / X", action: "Launch reinforcements (autobattle)" },
-];
+/** The keyboard and mouse layout. */
+export const keyGuide = (binds: KeyBinds): GuideRow[] => {
+  const n = (...a: KeyAction[]) => keyNames(binds, ...a);
+  return [
+    { keys: steerKeys(binds), action: "Steer" },
+    { keys: n("fire"), action: "Fire" },
+    { keys: n("focus"), action: "Focus (slow + laser)" },
+    { keys: n("target"), action: "Change target" },
+    { keys: n(...FUEL_ABILITIES), action: "Abilities" },
+    { keys: n("special"), action: "Break / Nova special" },
+    { keys: n("direct"), action: "Inertial / direct stick" },
+    { keys: n("hp"), action: "Health bars" },
+    { keys: n("mute"), action: "Mute" },
+    { keys: n("codex"), action: "Codex" },
+    { keys: "Click a ship", action: "Take control (autobattle)" },
+    {
+      keys: "Click empty space",
+      action: "Release, or drop a ship (autobattle)",
+    },
+    { keys: "Shift + click", action: "Set a rally point (autobattle)" },
+    {
+      keys: n("launchA", "launchB"),
+      action: "Launch reinforcements (autobattle)",
+    },
+  ];
+};
 
-/** The pad layout in flight. Matches runtime/gamepad.ts. */
-export const padGuide = (family: PadFamily): GuideRow[] => {
-  const n = (...b: number[]) => buttonNames(family, ...b);
+/** The pad layout in flight. */
+export const padGuide = (family: PadFamily, binds: PadBinds): GuideRow[] => {
+  const n = (a: PadAction) => bindName(family, binds, a);
   return [
     { keys: "Left stick / D-pad", action: "Steer" },
-    { keys: `${n(BTN.RT)} / ${n(BTN.A)}`, action: "Fire" },
-    { keys: `${n(BTN.LB)} (hold)`, action: "Focus (slow + laser)" },
-    { keys: `${n(BTN.LB)} / ${n(BTN.RB)}`, action: "Change target" },
-    { keys: n(BTN.B), action: "Boost" },
-    { keys: n(BTN.X), action: "Missile" },
-    { keys: n(BTN.Y), action: "Break / Nova special" },
-    { keys: n(BTN.LT, BTN.A), action: "Mine" },
-    { keys: n(BTN.LT, BTN.B), action: "Shield" },
-    { keys: n(BTN.LT, BTN.X), action: "Cloak" },
-    { keys: n(BTN.LT, BTN.Y), action: "Force field" },
-    { keys: n(BTN.SELECT), action: "Inertial / direct stick" },
+    { keys: `${n("fire")} / ${n("fire2")}`, action: "Fire" },
+    { keys: `${n("focus")} (hold)`, action: "Focus (slow + laser)" },
+    { keys: `${n("focus")} / ${n("target")}`, action: "Change target" },
+    { keys: n("boost"), action: "Boost" },
+    { keys: n("missile"), action: "Missile" },
+    { keys: n("special"), action: "Break / Nova special" },
+    { keys: n("mine"), action: "Mine" },
+    { keys: n("shield"), action: "Shield" },
+    { keys: n("cloak"), action: "Cloak" },
+    { keys: n("field"), action: "Force field" },
+    { keys: n("direct"), action: "Inertial / direct stick" },
     {
-      keys: `${n(BTN.RB)} / ${n(BTN.R3)}`,
+      keys: `${n("target")} / ${n("release")}`,
       action: "Take / release a ship (autobattle)",
     },
   ];

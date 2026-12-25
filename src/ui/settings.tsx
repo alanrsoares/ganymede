@@ -9,6 +9,12 @@ import { SlidersIcon } from "@ganymede/ui/components/icons";
 import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
 import { useRef, useState } from "react";
 import type { Audio } from "~/runtime/audio";
+import {
+  canFullscreen,
+  isFullscreen,
+  toggleFullscreen,
+} from "~/runtime/fullscreen";
+import { ControlsButton } from "./controls";
 import { MenuSection, mountReactDialog } from "./dialog";
 import type { GraphicsPanelProps } from "./graphics";
 import { GraphicsSettings } from "./graphics";
@@ -19,6 +25,7 @@ export interface HudSwitches {
   statusOn: Signal<boolean>;
   hpOn: Signal<boolean>;
   shakeOn: Signal<boolean>;
+  vibrateOn: Signal<boolean>;
   /** Only in a match: each format opens on its own stick. */
   directOn?: Signal<boolean>;
 }
@@ -26,6 +33,7 @@ export interface HudSwitches {
 export interface SettingsPanelProps extends GraphicsPanelProps {
   audio: Audio;
   hud: HudSwitches;
+  onControls: () => void;
   /** The corner shows with the title screen; the pause menu has it in a match. */
   shown: Signal<boolean>;
 }
@@ -42,11 +50,23 @@ const Toggle = ({ label, on }: { label: string; on: Signal<boolean> }) => (
   </SwitchLabel>
 );
 
+const FullscreenToggle = () => (
+  <SwitchLabel>
+    Full screen
+    <Switch
+      checked={useSignal(isFullscreen)}
+      onCheckedChange={toggleFullscreen}
+    />
+  </SwitchLabel>
+);
+
 export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
   <>
+    {canFullscreen && <FullscreenToggle />}
     <Toggle label="Score and objective" on={hud.statusOn} />
     <Toggle label="Health bars on ships" on={hud.hpOn} />
     <Toggle label="Screen shake" on={hud.shakeOn} />
+    <Toggle label="Vibration" on={hud.vibrateOn} />
     {hud.directOn && <Toggle label="Direct stick" on={hud.directOn} />}
   </>
 );
@@ -56,6 +76,7 @@ const SettingsPanel = ({
   quality,
   frameMs,
   hud,
+  onControls,
   shown,
 }: SettingsPanelProps) => {
   const [open, setOpen] = useState(false);
@@ -82,6 +103,7 @@ const SettingsPanel = ({
           </MenuSection>
           <MenuSection title="Display">
             <HudSettings hud={hud} />
+            <ControlsButton onOpen={onControls} />
           </MenuSection>
         </Card>
       )}

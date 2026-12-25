@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import { ACTION_ID } from "~/runtime/bindings";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
@@ -187,7 +188,7 @@ const AbilityButton = ({
     type="button"
     aria-disabled={state !== "ready"}
     className={`pointer-events-auto flex size-12 flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
-    onClick={() => onAction(ability.id)}
+    onClick={() => onAction(ACTION_ID[ability.name])}
   >
     <ability.Icon className="size-5" />
     <span className="text-[10px] leading-none">{ability.label}</span>
@@ -206,7 +207,7 @@ const AbilityPad = ({
     <div className="grid grid-cols-3 gap-1.5 [@media(max-height:500px)_and_(min-width:474px)]:grid-cols-6">
       {ABILITIES.map((a, i) => (
         <AbilityButton
-          key={a.id}
+          key={a.name}
           ability={a}
           state={c?.abilities[i] ?? "dry"}
           onAction={onAction}

@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
 import {
+  ALT,
+  DEFAULT_PAD,
+  padBinds,
+  padCapture,
+  swapPadBind,
+} from "~/runtime/bindings";
+import {
   applyDeadzone,
   BTN,
   createGamepadPoller,
@@ -473,4 +480,49 @@ test("in autobattle RB and LB step through the ships, and R3 lets go", () => {
   run.state.run = {};
   press(run, BTN.R3);
   expect(run.msgs).toHaveLength(0);
+});
+
+test("a remapped button does its new job, and only that one", () => {
+  const h = makeHarness();
+  padBinds.val = swapPadBind(DEFAULT_PAD, "shield", BTN.L3);
+  h.state.pad = makePad({ buttons: { [BTN.L3]: true } });
+  h.poller.poll();
+  // With no pair on B now, holding LT leaves B its plain job.
+  h.state.pad = makePad({ buttons: { [BTN.LT]: true, [BTN.B]: true } });
+  h.poller.poll();
+  padBinds.val = DEFAULT_PAD;
+  expect(h.msgs).toEqual([
+    { kind: "action", actionId: 5 },
+    { kind: "action", actionId: 4 },
+  ]);
+});
+
+test("the controls menu takes the next button, and the game does not see it", () => {
+  const h = makeHarness();
+  const got: (number | null)[] = [];
+  const hold = (...down: number[]) => {
+    h.state.pad = makePad({
+      buttons: Object.fromEntries(down.map((b) => [b, true])),
+    });
+    h.poller.poll();
+  };
+  hold(BTN.A); // the press that opened the row
+  h.msgs.length = 0;
+  padCapture.take = (bind) => got.push(bind);
+  hold(BTN.A);
+  hold();
+  hold(BTN.X);
+  hold();
+  hold(BTN.LT);
+  hold(BTN.LT, BTN.Y); // a pair
+  padCapture.take = null;
+  hold();
+  padCapture.take = (bind) => got.push(bind);
+  hold(BTN.LT);
+  hold(); // alone, it counts when it is let go
+  hold(BTN.START);
+  padCapture.take = null;
+  expect(got).toEqual([BTN.X, BTN.Y + ALT, BTN.LT, null]);
+  expect(h.msgs.filter((m) => m.kind === "action")).toEqual([]);
+  expect(h.state.paused).toBe(false);
 });

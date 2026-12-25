@@ -42,7 +42,8 @@ Or pilot one ship through escalating enemy waves.
 | Click a ship              | Take manual control                   |
 | `W` `A` `S` `D` / arrows  | Steer the controlled ship             |
 | `Space`                   | Fire                                  |
-| `1`–`7`                   | Weapon / ability actions              |
+| `2`–`7`                   | Abilities                             |
+| `E` / `Tab`               | Change target (`Shift` goes back)     |
 | Right-click / Shift-click | Set a team rally point (autobattle)   |
 | Click empty space         | Release control, or drop a ship       |
 | `Z` / `X`                 | Launch reinforcements                 |
@@ -54,9 +55,16 @@ Or pilot one ship through escalating enemy waves.
 | `Shift` (hold)            | Focus: slow, tight fire (stages)      |
 | `R`                       | Break: cancel enemy bullets (stages)  |
 | `I`                       | Toggle direct / inertial stick        |
+| `F`                       | Full screen                           |
 
-A standard gamepad works everywhere, menus included. The prompts on screen change
-to match the last device you used.
+Change any key or pad button under **Change controls**, in the pause menu or the
+settings corner of the title screen. Keys go by their place on the keyboard, so
+`WASD` is the same hand shape on every layout. `Esc`, Start and the D-pad stay as
+they are. The bindings are in `src/runtime/bindings.ts`.
+
+A standard gamepad works everywhere, menus included, and vibrates in menus and on
+hits; the settings can turn that off. The prompts on screen change to match the
+last device you used.
 
 | Gamepad (Xbox / PlayStation)   | Action                                  |
 | ------------------------------ | --------------------------------------- |
@@ -119,6 +127,19 @@ The live site installs as an app from the title screen, or on an iPhone or iPad
 from the share menu. The whole game then runs offline, music included. A new
 version waits on the title screen until you accept it, so it never ends a run.
 The service worker is in `src/pwa/`, and only a production build has it.
+
+## Desktop app
+
+`desktop/` wraps the production build in Electron, which has WebGPU on Windows,
+macOS and Linux. It opens in full screen, and remembers if you turn that off.
+
+```bash
+bun run desktop          # build the game and open it in the app
+bun run desktop:pack     # stand-alone app for this computer → dist/desktop/
+bun run desktop:pack --platform=win32 --arch=x64    # … or for another one
+```
+
+The packed app is not signed, so macOS and Windows warn before the first start.
 
 ## Develop
 
