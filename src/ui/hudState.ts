@@ -155,6 +155,7 @@ const fortNote = (world: World): string => {
 const STRUCTURE_NOTES = {
   star: "Dead star: it bends every shot",
   gate: "Elder gate: fly through it",
+  pulsar: "Pulsar: keep out of its beams",
 } as const;
 
 const structureNote = (world: World): string => {

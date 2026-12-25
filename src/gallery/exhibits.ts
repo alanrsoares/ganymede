@@ -34,8 +34,9 @@ import {
 } from "~/world";
 import { syncField } from "~/world/field";
 import { spawnShip } from "~/world/init";
+import { SCROLL_RATE } from "~/world/scroll";
 import { formMarks, stageStep } from "~/world/stage";
-import { STRUCTURE_REACH } from "~/world/structures";
+import { PULSAR_SPIN, STRUCTURE_REACH } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
   BASE_MAX_HP,
@@ -223,6 +224,9 @@ const FORTS: readonly Exhibit[] = STAGES.flatMap((s) => s.entries)
     },
   }));
 
+const HALF_TURN = Math.PI / PULSAR_SPIN;
+const CELLS_PER_MS = (SCROLL_RATE * 60) / 1000;
+
 const cosmic = (
   id: string,
   name: string,
@@ -235,17 +239,21 @@ const cosmic = (
   span: STRUCTURE_REACH[kind] * 2,
   ...(dial ? { dial } : {}),
   pose: (p) => {
-    const at = -STRUCTURE_REACH[kind]; // its middle on row 0
+    // Its middle is on row 0. The scroll turns a pulsar, so that one moves on
+    // through half a turn and the view goes with it.
+    const y = kind === "pulsar" ? (p.now * CELLS_PER_MS) % HALF_TURN : 0;
+    const at = -STRUCTURE_REACH[kind] - y;
     const stage = { name: "", entries: [], structures: [{ at, x: 0, kind }] };
     const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
     const { run } = initArcadeWorld(1, config);
     const spent = p.dial > 0.5 && run ? { ...run, gate: at } : run;
-    return at0({ ...VOID, config, run: spent });
+    return { world: { ...VOID, config, run: spent }, x: 0, y };
   },
 });
 
 const COSMIC: readonly Exhibit[] = [
   cosmic("dead-star", "Dead star", "star"),
+  cosmic("pulsar", "Pulsar", "pulsar"),
   cosmic("elder-gate", "Elder gate", "gate", { label: "Used", steps: 2 }),
 ];
 

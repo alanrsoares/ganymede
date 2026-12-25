@@ -1,11 +1,13 @@
-// What the dead star does (stage.ts lights the elder gate). It draws in every
-// ship and bends every shot, the pilot's too. What crosses its rim is gone, so
-// a pilot can shelter behind it.
+// What the dead star and the pulsar do (stage.ts lights the elder gate). The
+// star draws in every ship and bends every shot, the pilot's too. What crosses
+// its rim is gone, so a pilot can shelter behind it. The beams of the pulsar
+// burn every ship they sweep, whichever side it is on.
 
 import { angleTo } from "~/engine/physics";
 import { isMoored } from "~/world/forts";
 import { clampFieldX, clampFieldY } from "~/world/math";
 import {
+  inBeam,
   STAR_CORE,
   STRUCTURE_REACH,
   type Standing,
@@ -31,6 +33,16 @@ const drawTo = (at: { x: number; y: number }, star: Standing) => {
   return { ux: dx / (d || 1), uy: dy / (d || 1), d, k };
 };
 
+// Longer than a beam takes to cross a ship at rest, so one pass is one hit.
+const BEAM_COOLDOWN = 45;
+
+const burn = (ctx: TickCtx, s: Mutable<LightCycle>, cooldown: number): void => {
+  if (s.hitCooldown > 0) return;
+  hit(ctx, s, 1, "melee");
+  s.hitCooldown = cooldown;
+  if (s.hp <= 0) killShip(ctx, s);
+};
+
 const fall = (ctx: TickCtx, s: Mutable<LightCycle>, star: Standing): void => {
   const { ux, uy, d, k } = drawTo(s, star);
   if (k === 0) return;
@@ -41,10 +53,7 @@ const fall = (ctx: TickCtx, s: Mutable<LightCycle>, star: Standing): void => {
     s.x = clampFieldX(s.x, shipRadius(s.level));
     s.y = clampFieldY(s.y, shipRadius(s.level));
   }
-  if (d > STAR_CORE || s.hitCooldown > 0) return;
-  hit(ctx, s, 1, "melee");
-  s.hitCooldown = HIT_COOLDOWN;
-  if (s.hp <= 0) killShip(ctx, s);
+  if (d <= STAR_CORE) burn(ctx, s, HIT_COOLDOWN);
 };
 
 /** Turn the shot but keep its speed, so it stays readable. */
@@ -61,13 +70,21 @@ const bend = (b: Mutable<Bullet>, star: Standing, steps: number): void => {
   b.angle = angleTo([b.vx, b.vy]);
 };
 
+const touch = (ctx: TickCtx, s: Mutable<LightCycle>, at: Standing): void => {
+  if (at.kind === "star") fall(ctx, s, at);
+  if (at.kind === "pulsar" && inBeam(ctx.world, at, s))
+    burn(ctx, s, BEAM_COOLDOWN);
+};
+
+const loose = ({ moved, removed, world }: TickCtx) =>
+  moved.filter(
+    (s) => !isMoored(s) && s.id !== world.boss?.shipId && !removed.has(s.id),
+  );
+
 export const resolveStructures = (ctx: TickCtx, motion: MotionState): void => {
-  const stars = standing(ctx.world).filter((s) => s.kind === "star");
-  for (const star of stars) {
-    for (const s of ctx.moved) {
-      const fixed = isMoored(s) || s.id === ctx.world.boss?.shipId;
-      if (!fixed && !ctx.removed.has(s.id)) fall(ctx, s, star);
-    }
-    for (const b of motion.bullets) bend(b, star, ctx.steps);
+  for (const at of standing(ctx.world)) {
+    for (const s of loose(ctx)) touch(ctx, s, at);
+    if (at.kind === "star")
+      for (const b of motion.bullets) bend(b, at, ctx.steps);
   }
 };

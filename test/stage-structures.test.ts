@@ -1,4 +1,4 @@
-// Cosmic structures: what the dead star and the elder gate do, and where the
+// Cosmic structures: what the dead star, the gate and the pulsar do, and where the
 // stages put them.
 
 import { afterEach, expect, test } from "bun:test";
@@ -14,7 +14,14 @@ import {
   setGridBounds,
   type World,
 } from "~/world";
-import { STAR_CORE, STRUCTURE_REACH, standing } from "~/world/structures";
+import { SCROLL_RATE } from "~/world/scroll";
+import {
+  beamAngle,
+  PULSAR_SPIN,
+  STAR_CORE,
+  STRUCTURE_REACH,
+  standing,
+} from "~/world/structures";
 import { tick } from "~/world/tick";
 import { STAR_PULL } from "~/world/tick/structures";
 import { cruiseFor } from "~/world/tuning";
@@ -118,6 +125,38 @@ test("the elder gate mends the pilot and turns enemy shots, once", () => {
   // Beside the horns there is nothing.
   const beside = tick(shoot(near(60, 0, script), 60, 40, 0, 0.1), 1, 0);
   expect(beside.run?.gate).toBeUndefined();
+});
+
+test("a pulsar's beam burns whoever it sweeps, once a pass", () => {
+  const script: StageScript = {
+    name: "test",
+    entries: [],
+    structures: [{ at: -100 - STRUCTURE_REACH.pulsar, x: 240, kind: "pulsar" }],
+  };
+  const start = near(0, 0, script);
+  const [pulsar] = standing(start);
+  const a = beamAngle(start, pulsar);
+  const on = (turn: number) =>
+    near(60 * Math.cos(a + turn), 60 * Math.sin(a + turn), script);
+  const hp = pilotOf(start).hp;
+  expect(pilotOf(tick(on(0), 1, 0)).hp).toBeLessThan(hp);
+  expect(pilotOf(tick(on(Math.PI), 1, 0)).hp).toBeLessThan(hp);
+  expect(pilotOf(tick(on(0.5), 1, 0)).hp).toBe(hp);
+  let w = on(0);
+  for (let i = 0; i < 40; i++) w = tick(w, 1, i * 16);
+  // The hull mends a little meanwhile.
+  expect(pilotOf(w).hp).toBeGreaterThanOrEqual(pilotOf(tick(on(0), 1, 0)).hp);
+  const foe = { ...pilotOf(on(0)), id: 99, colorName: "red" };
+  const both = { ...w, ships: { ...w.ships, items: [foe] } };
+  expect(tick({ ...both, scrollY: 0 }, 1, 0).ships.items[0].hp).toBeLessThan(
+    foe.hp,
+  );
+});
+
+test("every hull can stay ahead of a beam, close in", () => {
+  const sweep = (STRUCTURE_REACH.pulsar / 2) * PULSAR_SPIN * SCROLL_RATE;
+  for (const hull of ["scout", "fighter", "heavy", "interceptor"] as const)
+    expect(cruiseFor(hull, 1), hull).toBeGreaterThan(sweep);
 });
 
 test("no authored structure is on screen when the scroll stops", () => {

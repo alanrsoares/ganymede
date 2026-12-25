@@ -559,6 +559,50 @@ fn elderGate(p: vec2f, t: f32, spent: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(rgb, col, stone), max(a, stone));
 }
 
+// The pulsar: a small fierce star that throws two beams along x (the quad turns,
+// not the drawing). `core` is the star's share of the reach, and half the width
+// of a beam at its end: what is inside that edge burns.
+fn pulsar(p: vec2f, t: f32, core: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let x = abs(p.x);
+    let wide = max(x * core, 0.0005);
+    let edge = abs(p.y) / wide;
+    let soft = px / wide;
+    let far = 1.0 - smoothstep(0.80, 1.0, x);
+    // Rays run out along the beam, so the noise is stretched from the star.
+    let ray = fbm2(vec2f(p.y / wide * 3.2 + sign(p.x) * 9.0, x * 2.6 - t * 1.5));
+    let flow = smoothstep(0.25, 0.75, ray);
+    let body = (1.0 - smoothstep(1.0 - soft, 1.0 + soft, edge)) * far;
+    let heart = exp(-edge * edge * 16.0) * far * (1.0 - 0.55 * x) * (0.55 + 0.6 * flow);
+    let spill = exp(-max(edge - 1.0, 0.0) * 1.6) * 0.22 * far;
+
+    // A colour out of space: it is never the same one twice.
+    let shift = 0.5 + 0.5 * sin(x * 9.0 - t * 1.7 + flow * 3.0);
+    let hue = mix(tint, vec3f(0.30, 1.0, 0.62), shift * 0.75);
+    var rgb = mix(hue, vec3f(0.97, 1.0, 0.98), clamp(heart, 0.0, 1.0) * 0.85);
+    var a = max(body * (0.30 + 0.55 * flow), spill) + heart * 0.6;
+
+    // Lines of force loop from pole to pole, across the beams.
+    let y2 = max(p.y * p.y, 0.00001);
+    let shell = r * r * r / y2;
+    let slope = shell / max(r, 0.001) * sqrt(1.0 + 4.0 * p.x * p.x / y2);
+    let gap = abs(fract(shell * 4.5 - t * 0.12) - 0.5) / 4.5 / max(slope, 0.001);
+    let loop_ = (1.0 - smoothstep(px * 0.3, px * 0.3 + px, gap)) * (1.0 - smoothstep(0.55, 0.92, shell));
+    let field = loop_ * 0.34 * (1.0 - smoothstep(0.35, 0.92, r));
+    rgb = mix(rgb, tint, clamp(field - a, 0.0, 1.0));
+    a = max(a, field);
+
+    // The star itself, and the glare round it.
+    let glare = exp(-max(r - core, 0.0) * 15.0) * (0.70 + 0.12 * sin(t * 5.0));
+    let boil = fbm2(p / core * 1.6 + vec2f(t * 0.5, -t * 0.4));
+    let disc = 1.0 - smoothstep(core - px, core + px, r);
+    let limb = smoothstep(0.10, 1.0, r / core);
+    let skin = mix(vec3f(1.0), mix(tint * 0.75, vec3f(0.80, 1.0, 0.92), smoothstep(0.30, 0.70, boil)), limb);
+    rgb = mix(rgb, mix(tint, vec3f(1.0), glare * 0.6), glare);
+    a = max(a, glare);
+    return vec4f(mix(rgb, skin, disc), clamp(max(a, disc), 0.0, 1.0));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -602,7 +646,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 17.5 {
+    if in.shape > 18.5 {
+        let beam = pulsar(in.local, u.time, in.layer, in.color.rgb, px);
+        if beam.a < 0.004 { discard; }
+        return vec4f(beam.rgb, beam.a * in.color.a);
+    } else if in.shape > 17.5 {
         let gate = elderGate(in.local, u.time, in.layer, in.color.rgb, px);
         if gate.a < 0.004 { discard; }
         return vec4f(gate.rgb, gate.a * in.color.a);

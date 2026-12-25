@@ -626,6 +626,11 @@ export const STAGE_THREE: StageScript = {
     wave(2090, 390, ENEMY_SEER),
     wave(2220, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
   ],
+  // Each stands in the middle, so the beams sweep the wings of the next wave.
+  structures: [
+    { at: 60, x: 240, kind: "pulsar" },
+    { at: 1800, x: 240, kind: "pulsar" },
+  ],
   flips: [
     {
       at: 1180,

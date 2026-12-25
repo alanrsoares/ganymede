@@ -315,7 +315,7 @@ export interface StageStructure {
   /** Cells of stage travelled when its edge comes on screen. */
   readonly at: number;
   readonly x: number;
-  readonly kind: "star" | "gate";
+  readonly kind: "star" | "gate" | "pulsar";
 }
 
 /** A whole stage: entries in ascending `at` order. */

@@ -45,6 +45,8 @@ Or pilot one ship through escalating enemy waves.
 - **Elder gates**: two stand in Approach, and one before the last boss. Fly between the
   horns while the sign burns: it mends your shield and turns every enemy shot into an XP
   orb. Each gate works once, so choose the moment.
+- **Pulsars**: two turn in Ganymede Core. The two beams burn every ship they sweep, so
+  lead enemies into them. Close to the star a beam is slow enough to stay ahead of.
 
 ## Controls
 

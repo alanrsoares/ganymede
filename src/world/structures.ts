@@ -8,9 +8,15 @@ import { ARENA, type StageStructure, type World } from "./types";
 export const STRUCTURE_REACH: Record<StageStructure["kind"], number> = {
   star: 104,
   gate: 46,
+  pulsar: 110,
 };
 /** The black disc of the dead star, in cells. */
 export const STAR_CORE = 15;
+/** The burning heart of the pulsar, in cells. Its two beams start from nothing
+ * and are this far to each side at their ends. */
+export const PULSAR_CORE = 9;
+/** Radians its beams turn for each cell of scroll: about 12 s for a full turn. */
+export const PULSAR_SPIN = (2 * Math.PI) / 288;
 /** The opening of the elder gate: half its width and half its depth, in cells. */
 const GATE_OPEN = [30, 12] as const;
 
@@ -47,3 +53,23 @@ export const gateAt = (
       Math.abs(x - s.x) < GATE_OPEN[0] &&
       Math.abs(y - s.y) < GATE_OPEN[1],
   );
+
+/** Which way the beams lie, clockwise from +x. The scroll alone turns them, so
+ * every run meets them at the same angle. */
+export const beamAngle = (world: World, { at }: Standing): number =>
+  (-world.scrollY - at) * PULSAR_SPIN;
+
+/** Does the pulsar's heart, or one of its beams, lie on `(x, y)`? */
+export const inBeam = (
+  world: World,
+  pulsar: Standing,
+  { x, y }: { readonly x: number; readonly y: number },
+): boolean => {
+  const [dx, dy] = [x - pulsar.x, y - pulsar.y];
+  if (Math.hypot(dx, dy) < PULSAR_CORE) return true;
+  const a = beamAngle(world, pulsar);
+  const share =
+    Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) / STRUCTURE_REACH.pulsar;
+  const across = Math.abs(dy * Math.cos(a) - dx * Math.sin(a));
+  return share < 1 && across < share * PULSAR_CORE;
+};
