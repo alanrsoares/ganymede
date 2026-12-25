@@ -17,7 +17,7 @@ import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { either } from "~/render/palette";
 import { BLAST, BLAST_SEEDS, SHAPE, silhouetteLayer } from "~/render/sprites";
-import type { LightCycle, World } from "~/world";
+import { ARENA, type LightCycle, SCROLL_FIELD_W, type World } from "~/world";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
@@ -82,6 +82,14 @@ const drawnSize = (cycle: LightCycle): number =>
   (cycle.droneShip ? MUSTER_DRONE_SIZE_MULT : 1) *
   (cycle.skin ? (cycle.bodyRadius ? GREAT_SIZE_MULT : HORROR_SIZE_MULT) : 1);
 
+/** A phone held upright has small cells, so the pilot's hull is drawn larger
+ * there. Only drawn: the hit radius stays. */
+const TALL_PILOT_ZOOM = 1.6;
+export const pilotZoom = (world: Pick<World, "config">): number =>
+  world.config.format === "scroll" && ARENA.seen < SCROLL_FIELD_W
+    ? TALL_PILOT_ZOOM
+    : 1;
+
 export interface ShipVisual {
   scx: number;
   scy: number;
@@ -117,6 +125,7 @@ export function computeShipVisual(
   cellPx: number,
   cellPy: number,
   now: number,
+  zoom = 1,
 ): ShipVisual {
   const scx = (cycle.x + 0.5) * cellPx;
   // Out of fuel: the hull bobs gently like a drifting power-up orb.
@@ -132,7 +141,7 @@ export function computeShipVisual(
   const breath = boss
     ? 1 + 0.035 * Math.sin(now * (0.0012 + 0.0007 * (cycle.form ?? 0)))
     : 1;
-  const size = drawnSize(cycle) * breath * moultScale(cycle);
+  const size = drawnSize(cycle) * breath * moultScale(cycle) * zoom;
 
   // Positive roll drops the hull's +x wing away from the viewer, and positive
   // lean is a move toward that wing: the leading wing dips.
@@ -352,6 +361,7 @@ interface Around {
   /** The boss in its death throes, and how far it has come apart. */
   readonly corpse: LightCycle | null;
   readonly rend: number;
+  readonly pilotZoom: number;
 }
 
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
@@ -791,7 +801,8 @@ function drawShip(
   isFocused: boolean,
   around: Around,
 ): number {
-  const v = computeShipVisual(cycle, cellPx, cellPy, now);
+  const zoom = isControlled ? around.pilotZoom : 1;
+  const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom);
   if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(push, cycle, v, cellPx, cellPy);
   // A dying boss is the light, so it throws no shadow on it.
@@ -947,6 +958,7 @@ export function drawShips(
     pulls: pullsOf(world, pilot),
     corpse,
     rend: rendOf(world.boss?.dying ?? 0),
+    pilotZoom: pilotZoom(world),
   };
   const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;
   for (const cycle of bodies) {

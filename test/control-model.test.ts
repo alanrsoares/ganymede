@@ -4,7 +4,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
-import { computeShipVisual } from "~/render/overlay/ships";
+import { computeShipVisual, pilotZoom } from "~/render/overlay/ships";
 import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
@@ -233,6 +233,16 @@ test("on a stage a released stick brings the nose back up-stage, level", () => {
   // The stage moves under a hull that still points aside: that is no lean.
   expect(Math.abs(pilot(fly(press(w, {}), 2)).lean ?? 1)).toBeLessThan(0.02);
   expect(Math.cos(pilot(fly(press(w, {}), 40)).angle)).toBeCloseTo(-1, 2);
+});
+
+test("a tall window draws the pilot larger and leaves its hit radius", () => {
+  const w = pilotWorld("scroll");
+  const wide = pilotZoom(w);
+  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, { w: 210, h: 400 });
+  syncField(w);
+  expect(wide).toBe(1);
+  expect(pilotZoom(w)).toBeGreaterThan(1.3);
+  expect(pilotZoom(pilotWorld("arcade"))).toBe(1);
 });
 
 test("a turning ship banks into the turn", () => {
