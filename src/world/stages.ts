@@ -582,18 +582,10 @@ export const STAGE_THREE: StageScript = {
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
     // They close along the walls, so the first fans can be seen coming.
-    wave(30, 40, ENEMY_WASP, {
-      path: "pincer",
-      level: 2,
-      emitter: "aimed-fan",
-    }),
-    wave(60, 440, ENEMY_WASP, {
-      path: "pincer",
-      level: 2,
-      emitter: "aimed-fan",
-    }),
-    wave(150, 150, ENEMY_LANCER),
-    wave(190, 330, ENEMY_LANCER),
+    wave(30, 40, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(60, 440, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(150, 150, ENEMY_LANCER, { level: 1 }),
+    wave(190, 330, ENEMY_LANCER, { level: 1 }),
     wave(290, 130, ENEMY_BASTION),
     wave(290, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
     wave(410, 240, ENEMY_WASP, {
