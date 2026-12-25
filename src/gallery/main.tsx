@@ -14,6 +14,7 @@ import { createOverlay } from "~/render/overlay";
 import { createQualityStore } from "~/render/quality";
 import { setOrbitPhase } from "~/world";
 import { EXHIBITS, type Exhibit } from "./exhibits";
+import { type Turn, turnFrame } from "./turn";
 
 const HIT_MS = 260;
 const ZOOM = { min: 0.25, max: 6 } as const;
@@ -22,12 +23,48 @@ interface View {
   exhibit: Exhibit;
   dial: number;
   zoom: number;
+  /** How far the view has been dragged, in cells, so a zoom keeps its place. */
+  pan: readonly [number, number];
+  turn: Turn;
   paused: boolean;
   hitAt: number;
 }
 
+const UNMOVED = {
+  zoom: 1,
+  pan: [0, 0],
+  turn: { yaw: 0, pitch: 0 },
+} as const;
+const TURN_RATE = 0.008; // radians per pixel, as in the drydock
+
 const fromHash = (): Exhibit =>
   EXHIBITS.find((e) => e.id === location.hash.slice(1)) ?? EXHIBITS[0];
+
+/** Canvas pixels per world cell. */
+const cellSize = (canvas: HTMLCanvasElement, { exhibit, zoom }: View): number =>
+  (Math.min(canvas.width, canvas.height) / (exhibit.span || 200)) * zoom;
+
+/** The view after a drag of (dx, dy) CSS pixels: it turns the asset, or with
+ * Shift moves it, as in the drydock. */
+const dragged = (
+  canvas: HTMLCanvasElement,
+  view: View,
+  dx: number,
+  dy: number,
+  pan: boolean,
+): View => {
+  if (!pan) {
+    const { yaw, pitch } = view.turn;
+    return {
+      ...view,
+      turn: { yaw: yaw - dx * TURN_RATE, pitch: pitch - dy * TURN_RATE },
+    };
+  }
+  const cells =
+    canvas.width / canvas.clientWidth / Math.max(1e-6, cellSize(canvas, view));
+  const [x, y] = view.pan;
+  return { ...view, pan: [x - dx * cells, y - dy * cells] };
+};
 
 /** Draw whatever `view` holds, every frame, until the returned stop is called. */
 const startLoop = async (
@@ -46,7 +83,7 @@ const startLoop = async (
   let last = performance.now();
   let raf = 0;
   const draw = (t: number) => {
-    const { exhibit, dial, zoom, paused, hitAt } = view.current;
+    const { exhibit, dial, pan, turn, paused, hitAt } = view.current;
     if (!paused) clock += t - last;
     last = t;
     const { world, x, y } = exhibit.pose({
@@ -55,13 +92,13 @@ const startLoop = async (
       hit: t - hitAt < HIT_MS,
     });
     setOrbitPhase(world.age);
-    const side = Math.min(canvas.width, canvas.height);
-    const cellPx = (side / (exhibit.span || 200)) * zoom;
+    const cellPx = cellSize(canvas, view.current);
     renderer.setCamera(
-      (x + 0.5) * cellPx - canvas.width / 2,
-      (y + 0.5) * cellPx - canvas.height / 2,
+      (x + pan[0] + 0.5) * cellPx - canvas.width / 2,
+      (y + pan[1] + 0.5) * cellPx - canvas.height / 2,
     );
     const frame = overlay.build({ cellPx, now: clock, world, showHp: false });
+    turnFrame(frame, turn);
     renderer.render(frame, clock / 1000, CAMERA_IDENTITY);
     raf = requestAnimationFrame(draw);
   };
@@ -153,7 +190,7 @@ const App = () => {
   const [state, setState] = useState<View>(() => ({
     exhibit: fromHash(),
     dial: 0,
-    zoom: 1,
+    ...UNMOVED,
     paused: false,
     hitAt: Number.NEGATIVE_INFINITY,
   }));
@@ -170,7 +207,7 @@ const App = () => {
 
   useEffect(() => {
     const onHash = () =>
-      setState((s) => ({ ...s, exhibit: fromHash(), dial: 0, zoom: 1 }));
+      setState((s) => ({ ...s, exhibit: fromHash(), dial: 0, ...UNMOVED }));
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
@@ -187,7 +224,15 @@ const App = () => {
       <main className="relative min-h-0 min-w-0 flex-1">
         <canvas
           ref={canvas}
-          className="absolute inset-0 h-full w-full"
+          className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            const el = e.currentTarget;
+            const { movementX: dx, movementY: dy, shiftKey } = e;
+            if (el.hasPointerCapture(e.pointerId))
+              setState((s) => dragged(el, s, dx, dy, shiftKey));
+          }}
+          onDoubleClick={() => set(UNMOVED)}
           onWheel={(e) =>
             set({
               zoom: Math.min(

@@ -35,7 +35,7 @@ export const transpose = (m: Mat3): number[] => [
   m[8],
 ];
 
-const rotX = (a: number): Mat3 => {
+export const rotX = (a: number): Mat3 => {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   return [1, 0, 0, 0, c, -s, 0, s, c];
 };
@@ -98,3 +98,16 @@ export const about = ([x, y, z]: V3, angle: number): Mat3 => {
     c + z * z * k,
   ];
 };
+
+/** Rz·Ry·Rx, matching rotMat in rock.wgsl and base.wgsl. */
+export const rockMat = (rx: number, ry: number, rz: number): Mat3 =>
+  matMul(rotZ(rz), matMul(rotY(ry), rotX(rx)));
+
+/** The angles that make `rockMat` build `m`. */
+export const rockAngles = (
+  m: Mat3,
+): { rx: number; ry: number; rz: number } => ({
+  rx: Math.atan2(m[7], m[8]),
+  ry: Math.asin(clampUnit(-m[6])),
+  rz: Math.atan2(m[3], m[0]),
+});
