@@ -176,7 +176,11 @@ export const STAGE_ONE: StageScript = {
       emitter: "aimed-fan",
     },
 
-    // --- Act 1 Anchor: Hovering spread gunships + scout pincers --------------
+    // --- Act 1 Anchor: Hovering spread gunships between aimed bursts ---------
+    // A Lancer spits at the place where the pilot stands. A small step is
+    // enough, but a pilot who never steers pays a life.
+    wave(380, 170, ENEMY_LANCER, { count: 1, level: 1 }),
+    wave(380, 310, ENEMY_LANCER, { count: 1, level: 1 }),
     {
       at: 420,
       x: 240,
@@ -190,24 +194,8 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
       drop: OVERCHARGE_KIND,
     },
-    {
-      at: 490,
-      x: 65,
-      shape: "column",
-      count: 3,
-      hull: "scout",
-      level: 1,
-      path: "pincer",
-    },
-    {
-      at: 540,
-      x: 415,
-      shape: "column",
-      count: 3,
-      hull: "scout",
-      level: 1,
-      path: "pincer",
-    },
+    wave(560, 170, ENEMY_LANCER, { count: 1, level: 1 }),
+    wave(560, 310, ENEMY_LANCER, { count: 1, level: 1 }),
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
     base(640, 240, BONE_PICKET, "burst", SIGIL_KIND),
@@ -397,7 +385,8 @@ export const STAGE_ONE: StageScript = {
       maxGens: 2640,
       offer: true,
       spawns: [
-        { x: 240, y: 45, shape: "vee", count: 3, hull: "fighter", level: 2 },
+        { x: 110, y: 45, shape: "line", count: 2, hull: "fighter", level: 2 },
+        { x: 370, y: 45, shape: "line", count: 2, hull: "fighter", level: 2 },
         {
           x: 85,
           y: 115,
@@ -525,10 +514,10 @@ export const STAGE_TWO: StageScript = {
           shape: "vee",
           count: 3,
           hull: "interceptor",
-          level: 2,
+          level: 1,
         },
-        { x: 90, y: 115, shape: "line", count: 2, hull: "fighter", level: 2 },
-        { x: 390, y: 115, shape: "line", count: 2, hull: "fighter", level: 2 },
+        { x: 90, y: 115, shape: "line", count: 2, hull: "fighter", level: 1 },
+        { x: 390, y: 115, shape: "line", count: 2, hull: "fighter", level: 1 },
       ],
     },
   ],
@@ -606,8 +595,9 @@ export const STAGE_THREE: StageScript = {
     wave(910, 150, ENEMY_LOTUS),
     wave(910, 330, ENEMY_LOTUS, { drop: MUSTER_KIND }),
     wave(1020, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
-    wave(1090, 100, ENEMY_WASP, { path: "swoop-right", level: 2 }),
-    wave(1120, 380, ENEMY_WASP, { path: "swoop-left", level: 2 }),
+    // These are still here when the halfway fight opens, so they are light.
+    wave(1090, 100, ENEMY_WASP, { path: "swoop-right" }),
+    wave(1120, 380, ENEMY_WASP, { path: "swoop-left" }),
 
     // --- Act 3 (post-flip): Layered fortress gauntlet ------------------------
     wave(1200, 100, ENEMY_WASP, {
@@ -646,14 +636,14 @@ export const STAGE_THREE: StageScript = {
       maxGens: 2640,
       offer: true,
       spawns: [
-        { x: 240, y: 45, shape: "line", count: 2, hull: "heavy", level: 2 },
+        { x: 240, y: 45, shape: "line", count: 2, hull: "heavy", level: 1 },
         {
           x: 85,
           y: 115,
           shape: "line",
           count: 2,
           hull: "interceptor",
-          level: 2,
+          level: 1,
         },
         {
           x: 395,
@@ -661,7 +651,7 @@ export const STAGE_THREE: StageScript = {
           shape: "line",
           count: 2,
           hull: "interceptor",
-          level: 2,
+          level: 1,
         },
       ],
     },
@@ -747,16 +737,19 @@ export const STAGE_FOUR: StageScript = {
     wave(380, 100, ENEMY_SEER),
     wave(380, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
     wave(500, 240, ENEMY_CYCLONE),
+    // Their servants cross the aisle in front, so the middle is not a rest.
+    wave(560, 140, ENEMY_SEER, { count: 3, path: "swoop-right" }),
     wave(610, 75, ENEMY_LEECH),
     wave(620, 240, ENEMY_CALLER, { calls: BYAKHEE, drop: SHIELD_KIND }),
     wave(650, 405, ENEMY_LEECH),
+    wave(700, 340, ENEMY_SEER, { count: 3, path: "swoop-left" }),
 
     // --- The gate: one last wall, and it pays for what comes next ------------
     wave(770, 140, ENEMY_BASTION),
     wave(770, 340, ENEMY_BASTION, { drop: DRONE_KIND }),
-    wave(900, 240, ENEMY_REAPER),
+    wave(900, 240, ENEMY_REAPER, { count: 4 }),
     wave(980, 240, ENEMY_LOTUS, { drop: SHIELD_KIND }),
-    wave(1080, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+    wave(1080, 240, ENEMY_LANCER, { count: 5, shape: "vee", level: 3 }),
   ],
   // The last light before the boss.
   structures: [{ at: 800, x: 240, kind: "gate" }],

@@ -1,5 +1,5 @@
 // A stranger needs some seconds to find the keys. A stage shows its threat in
-// that time, but does not take a life with it.
+// that time, but does not take a life with it. After that a stage needs a pilot.
 
 import { afterEach, expect, test } from "bun:test";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -15,6 +15,7 @@ import {
   type World,
 } from "~/world";
 import { tick } from "~/world/tick";
+import { update } from "~/world/update";
 import { runOf } from "./arcade-helpers";
 
 const GENS_PER_SEC = 52;
@@ -49,3 +50,29 @@ test.each([
   for (const hull of ["fighter", "scout", "interceptor", "heavy"] as const)
     expect(firstLife(3, hull, window, 6)).toBe(6);
 });
+
+test.each([
+  ["desktop", DESKTOP],
+  ["phone", PHONE],
+] as const)(
+  "holding fire is not enough to pass stage 1 on a %s",
+  (_, window) => {
+    setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
+    let w: World = initArcadeWorld(
+      5,
+      buildRunConfig("fighter", "normal", "stage"),
+    );
+    const keys = { up: false, down: false, left: false, right: false };
+    for (let i = 0; i < 90 * GENS_PER_SEC && !runOf(w).over; i++) {
+      const offer = runOf(w).offer;
+      if (offer) w = update({ kind: "pickAugment", id: offer[0] }, w);
+      w = update(
+        { kind: "controlKeys", ...keys, space: true, sx: 0, sy: 0 },
+        w,
+      );
+      w = tick(w, 1, i * 16);
+    }
+    expect(runOf(w).over).toBe(true);
+    expect(w.boss).toBeNull();
+  },
+);
