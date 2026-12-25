@@ -16,7 +16,7 @@ const deepestRun = (storage: Kv): number =>
     0,
     ...Object.entries(loadScores(storage))
       .filter(([board]) => board.startsWith("stage-"))
-      .flatMap(([, runs]) => runs.map((run) => run.wave)),
+      .flatMap(([, runs = []]) => runs.map((run) => run.wave)),
   );
 
 /** The number of the furthest stage the pilot has been in. Stage 1 is open. */

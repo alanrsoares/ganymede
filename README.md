@@ -29,6 +29,8 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
+  **Daily** is an arena run whose waves and growth offers change each day. Its
+  board is empty again at midnight.
   Kill fast, one after another, to build a chain: it multiplies your
   score up to ×5. Let an enemy shot pass close to your hull and the graze gives
   you fuel. Feats are goals that last between runs; the codex lists them.

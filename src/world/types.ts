@@ -105,6 +105,7 @@ export interface RunConfig {
   readonly defeat: DefeatRule;
   readonly enemyTeams: readonly string[]; // ["orange", "emerald"]
   readonly waves?: WaveConfig; // arcade only
+  readonly daily?: number; // arcade only: the day whose waves these are
   readonly stage?: StageScript; // scroll only: the authored formation script
 }
 

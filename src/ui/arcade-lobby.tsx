@@ -10,6 +10,7 @@ import {
   type ArcadeDifficulty,
   type Archetype,
   type MatchConfig,
+  type RunConfig,
   STAGE_FOUR,
   STAGE_ONE,
   STAGE_THREE,
@@ -27,7 +28,7 @@ import {
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
-import { type Board, type HighScore, topScores } from "./highscores";
+import { type Board, boardOf, type HighScore, topScores } from "./highscores";
 import { stageReached } from "./progress";
 import { CLASS_TINT } from "./shipStats";
 
@@ -52,20 +53,24 @@ const HullGlyph = ({ a }: { a: Archetype }) => (
 const ARCADE_TEMPO = 52;
 
 /** Which shape of run the lobby launches. */
-export type RunFormat = "arena" | "stage";
+export type RunFormat = "arena" | "stage" | "daily";
+
+/** The day on the pilot's own calendar, as a number: every zone's 1 May is one. */
+export const dayOf = (now: Date): number =>
+  Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000;
 
 /**
  * The MatchConfig for a pilot run with the chosen hull + difficulty tier.
  * The arena run is the wave survival mode; the stage run is the scroller, which
  * has no wave director — its enemies come from the stage, so its difficulty is
- * authored rather than adaptive.
+ * authored rather than adaptive. The daily run is an arena run that today deals.
  */
 export const buildRunConfig = (
   archetype: Archetype,
   difficulty: ArcadeDifficulty,
   shape: RunFormat = "arena",
   stage: StageScript = STAGE_ONE,
-): MatchConfig => {
+): MatchConfig & { readonly run: RunConfig } => {
   const tier = ARCADE_TIERS[difficulty];
   // A stage is one pilot against one hostile force: a second enemy team would
   // spend the stage fighting the first one, which reads as somebody else's war
@@ -85,14 +90,15 @@ export const buildRunConfig = (
       playerArchetype: archetype,
       victory: { kind: "none" },
       defeat: { kind: "lives", count: tier.lives },
-      ...(shape === "arena"
-        ? {
+      ...(shape === "stage"
+        ? { stage }
+        : {
             waves: {
               intermissionMinGens: tier.intermissionGens,
               spawn: tier.spawn,
             },
-          }
-        : { stage }),
+          }),
+      ...(shape === "daily" ? { daily: dayOf(new Date()) } : {}),
       enemyTeams,
     },
   };
@@ -112,7 +118,8 @@ export interface LobbyOpts {
 
 const SHAPES: readonly Choice<RunFormat>[] = [
   { value: "arena", title: "Arena", blurb: "Open field · rising waves" },
-  { value: "stage", title: "Stage", blurb: "One way · down into the moon" },
+  { value: "stage", title: "Stage", blurb: "Down into the moon" },
+  { value: "daily", title: "Daily", blurb: "New waves every day" },
 ];
 
 const HULL_BLURB: Record<Archetype, string> = {
@@ -134,12 +141,14 @@ const HULLS: readonly Choice<Archetype>[] = ARCHETYPES.map((a) => ({
 const DIFFICULTIES: Record<RunFormat, readonly ArcadeDifficulty[]> = {
   arena: ["easy", "normal", "hard", "endless"],
   stage: ["easy", "normal", "hard"],
+  // One board a day, so one difficulty.
+  daily: ["normal"],
 };
 
 // Stages are authored, so a tier there sets lives and aim assist, not waves.
 const tierBlurb = (key: ArcadeDifficulty, shape: RunFormat): string => {
   const tier = ARCADE_TIERS[key];
-  if (shape === "arena") return tier.blurb;
+  if (shape !== "stage") return tier.blurb;
   return `${tier.lives} lives · ${key === "hard" ? "no aim assist" : "aim assist"}`;
 };
 
@@ -176,7 +185,7 @@ const ScoreBoard = ({
   shape: RunFormat;
 }) =>
   runs.length === 0 ? null : (
-    <MenuSection title="Best runs">
+    <MenuSection title={shape === "daily" ? "Best runs today" : "Best runs"}>
       <ol className="flex flex-col gap-1.5">
         {runs.map((run, i) => (
           <ScoreRow
@@ -263,17 +272,15 @@ const LobbyView = ({
   const [difficulty, setDifficulty] = useState<ArcadeDifficulty>("normal");
   const [shape, setShape] = useState<RunFormat>("arena");
   const [stage, setStage] = useState<StageScript>(STAGE_ONE);
-  const runs = useTopRuns(
-    store,
-    shape === "stage" ? `stage-${difficulty}` : difficulty,
-  );
+  const config = () => buildRunConfig(selected, difficulty, shape, stage);
+  const runs = useTopRuns(store, boardOf(config().run));
   const pickShape = (next: RunFormat) => {
     setShape(next);
     if (!DIFFICULTIES[next].includes(difficulty)) setDifficulty("normal");
   };
   const start = () => {
     store.close();
-    onStart(buildRunConfig(selected, difficulty, shape, stage));
+    onStart(config());
   };
   const close = () => {
     store.close();
@@ -294,6 +301,7 @@ const LobbyView = ({
           value={shape}
           choices={SHAPES}
           onSelect={pickShape}
+          className="grid-cols-3"
         />
       </MenuSection>
       {shape === "stage" && <StagePicker stage={stage} onSelect={setStage} />}
@@ -305,15 +313,17 @@ const LobbyView = ({
           onSelect={setSelected}
         />
       </MenuSection>
-      <MenuSection title="Difficulty">
-        <ChoiceGroup
-          label="Difficulty"
-          value={difficulty}
-          choices={difficultyChoices(shape)}
-          onSelect={setDifficulty}
-          className={shape === "stage" ? "grid-cols-3" : "grid-cols-2"}
-        />
-      </MenuSection>
+      {shape !== "daily" && (
+        <MenuSection title="Difficulty">
+          <ChoiceGroup
+            label="Difficulty"
+            value={difficulty}
+            choices={difficultyChoices(shape)}
+            onSelect={setDifficulty}
+            className={shape === "stage" ? "grid-cols-3" : "grid-cols-2"}
+          />
+        </MenuSection>
+      )}
       <ScoreBoard runs={runs} shape={shape} />
     </DialogShell>
   );

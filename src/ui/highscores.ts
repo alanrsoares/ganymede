@@ -5,7 +5,7 @@
 // `localStorage`, and a corrupt / foreign value must never break the lobby, so
 // every read re-validates and falls back to an empty table.
 
-import type { ArcadeDifficulty, Archetype, World } from "~/world";
+import type { ArcadeDifficulty, Archetype, RunConfig, World } from "~/world";
 import { ARCHETYPES, nextStage, STAGES } from "~/world";
 
 export interface HighScore {
@@ -43,7 +43,10 @@ const KEY = "ganymede.arcade.scores.v1";
 export const TABLE_SIZE = 5;
 
 /** Arena runs key on the bare difficulty, which is what v1 already stored. */
-export type Board = ArcadeDifficulty | `stage-${ArcadeDifficulty}`;
+export type Board =
+  | ArcadeDifficulty
+  | `stage-${ArcadeDifficulty}`
+  | `daily-${number}`;
 
 export type ScoreTable = Partial<Record<Board, HighScore[]>>;
 
@@ -98,6 +101,8 @@ const parseTable = (raw: string | null): ScoreTable => {
 export const loadScores = (kv: Kv = defaultKv): ScoreTable =>
   parseTable(kv.getItem(KEY));
 
+const isDaily = (board: Board): boolean => board.startsWith("daily-");
+
 /** The stored runs for one board, best first. */
 export const topScores = (
   board: Board,
@@ -117,6 +122,10 @@ export const recordScore = (
   const next = [...(table[board] ?? []), entry].sort(better);
   const rank = next.indexOf(entry);
   if (rank >= TABLE_SIZE) return null;
+  // Nobody can fly a past day again, so its board goes when a new one opens.
+  if (isDaily(board))
+    for (const old of Object.keys(table) as Board[])
+      if (isDaily(old)) delete table[old];
   table[board] = next.slice(0, TABLE_SIZE);
   try {
     kv.setItem(KEY, JSON.stringify(table));
@@ -126,17 +135,16 @@ export const recordScore = (
   return rank;
 };
 
-// Arena runs and stage runs pay on different scales, so each has its own board.
-const boardOf = (world: World): Board | null => {
-  const difficulty = world.config.run?.difficulty;
-  if (!world.run || !difficulty) return null;
-  return world.run.waves ? difficulty : `stage-${difficulty}`;
+/** Arena runs and stage runs pay on different scales, so each has its own board. */
+export const boardOf = ({ daily, waves, difficulty }: RunConfig): Board => {
+  if (daily !== undefined) return `daily-${daily}`;
+  return waves ? difficulty : `stage-${difficulty}`;
 };
 
 /** The score to beat on this world's board; 0 when nobody has flown it. */
 export const bestScore = (world: World, kv: Kv = defaultKv): number => {
-  const board = boardOf(world);
-  return board ? (topScores(board, kv)[0]?.score ?? 0) : 0;
+  const run = world.config.run;
+  return run ? (topScores(boardOf(run), kv)[0]?.score ?? 0) : 0;
 };
 
 /**
@@ -154,10 +162,9 @@ export const runScore = (
   if (!run?.over || !config || nextStage(world)) return null;
   const wave =
     run.waves?.wave ?? (config.stage ? STAGES.indexOf(config.stage) + 1 : 0);
-  const board = boardOf(world);
-  if (wave === 0 || !board) return null;
+  if (wave === 0) return null;
   return {
-    board,
+    board: boardOf(config),
     entry: {
       score: world.score[config.playerTeam] ?? 0,
       wave,

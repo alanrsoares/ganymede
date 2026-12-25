@@ -467,8 +467,10 @@ export const createStarters = (
     loopState.deployRemaining = 0;
     loopState.deployTimer = 0;
   };
-  const startArcadeMatch = (cfg: MatchConfig) =>
-    fly({ world: initArcadeWorld(Date.now(), cfg), launched: cfg });
+  const startArcadeMatch = (cfg: MatchConfig) => {
+    const seed = cfg.run?.daily ?? Date.now();
+    fly({ world: initArcadeWorld(seed, cfg), launched: cfg });
+  };
   /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
   const resumeRun = (run: SavedRun) => {
     fly(run);

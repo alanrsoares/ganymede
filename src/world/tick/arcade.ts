@@ -217,6 +217,23 @@ function loseLife(world: World, a: RunState, cfg: RunConfig): World {
 }
 
 /**
+ * The world with the seed that a wave, or the offer after it, is rolled from.
+ * Rocks and pickups draw on the seed too, so it soon differs from pilot to
+ * pilot. In a daily run the day deals it anew each time.
+ * shortcut: the reserve of a wave past MAX_ENEMY_SHIPS (14 on Normal) still
+ * follows play, deal it by ship if pilots ever compare daily scores.
+ */
+const dealt = (
+  world: World,
+  { daily }: RunConfig,
+  wave: number,
+  what: "ships" | "offer",
+): World =>
+  daily === undefined
+    ? world
+    : { ...world, seed: daily * 1000 + wave * 2 + Number(what === "offer") };
+
+/**
  * Fight-phase wave machine: muster the current wave when the field is clear,
  * otherwise trickle the reserve in and advance the wave once the last enemy
  * falls. Kills are banked where ships die (see `killShip`), not counted here.
@@ -241,8 +258,8 @@ function advanceWave(
   ) {
     const { count, maxLevel } = waves.spawn(w.wave);
     const now = Math.min(count, MAX_ENEMY_SHIPS);
-    const spawned = spawnWave(world, cfg, now, maxLevel);
-    return withWaves(spawned, a, w, {
+    const from = dealt(world, cfg, w.wave, "ships");
+    return withWaves(spawnWave(from, cfg, now, maxLevel), a, w, {
       waveRemaining: now,
       pending: count - now,
       waveMaxLevel: maxLevel,
@@ -268,7 +285,8 @@ function advanceWave(
     const adapt = w.woundedWave
       ? w.adapt
       : Math.max(0, w.adapt - HANDICAP_CLEAN_STEP);
-    const { offer, seed } = rollOffer(next.seed, a.augments);
+    const from = dealt(next, cfg, w.wave, "offer").seed;
+    const { offer, seed } = rollOffer(from, a.augments);
     return {
       ...next,
       seed,
