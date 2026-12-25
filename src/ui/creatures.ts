@@ -14,7 +14,7 @@ export interface Creature {
   readonly note: string;
 }
 
-/** Why there are stars and doors inside a moon. */
+/** Why there are stars and doors inside a moon, and what stands in a fight. */
 export const PLACES: readonly Creature[] = [
   { name: "Dead star", note: "It went out in the dream and still pulls." },
   { name: "Pulsar", note: "It turns in its sleep. Keep out of its look." },
@@ -22,6 +22,19 @@ export const PLACES: readonly Creature[] = [
     name: "Elder gate",
     note: "Someone built these to keep the way shut. One still opens for you.",
   },
+  {
+    name: "Base",
+    note: "One for each fleet. Yours mends the shield, and gives fuel and mines. You can break the others.",
+  },
+  {
+    name: "Healing wheel",
+    note: "It wears a cross. It mends the hull of any ship over it.",
+  },
+  {
+    name: "Middle light",
+    note: "Green mends the hull, gold gives fuel, blue mends the shield. Shoot it, and take what falls out: it raises your rank.",
+  },
+  { name: "Whirl", note: "There are two. Go into one and out of the other." },
 ];
 
 export const CREATURES: Record<HorrorId, Creature> = {

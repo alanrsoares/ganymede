@@ -9,6 +9,9 @@ export interface Pops {
 }
 
 const NODES = 24;
+/** Pickups come in handfuls to one spot, so a new name takes the place of the
+ * last one. */
+const ONE_AT_A_TIME = "pop-word";
 
 export const mountPops = (toScreen: ToScreen): Pops => {
   const layer = document.createElement("div");
@@ -23,6 +26,8 @@ export const mountPops = (toScreen: ToScreen): Pops => {
   let next = 0;
   return {
     show(x, y, text, className) {
+      if (className === ONE_AT_A_TIME)
+        layer.querySelector(`.${className}.pop`)?.classList.remove("pop");
       const node = nodes[next++ % NODES];
       const at = toScreen(x, y);
       node.textContent = text;

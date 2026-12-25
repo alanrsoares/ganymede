@@ -43,7 +43,7 @@ const PICKUP_WORDS: readonly string[] = [
   "Cloak: untouchable",
   "Force field",
   "Fuel",
-  "Two answer",
+  "Two escorts",
   "Satellites",
 ];
 

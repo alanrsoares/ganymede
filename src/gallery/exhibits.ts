@@ -322,7 +322,7 @@ const PICKUP_NAMES = [
   "Cloak",
   "Force field",
   "Fuel",
-  "Two answer",
+  "Two escorts",
   "Satellites",
   "XP orb",
   "Sigil",
