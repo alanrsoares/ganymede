@@ -70,6 +70,7 @@ export const PALETTE = {
   // base.wgsl finds a base's eye by its blue.
   eye: [0.6, 1.9, 2.4],
   maw: [0.1, 0.06, 0.12],
+  hollow: [0.02, 0.01, 0.02], // a hole in a horror: ship.wgsl keeps it black
   // Horror tissue (hull/horrors.ts). Each body has its own, see `dye` there.
   flesh: [0.56, 0.2, 0.34],
   liver: [0.58, 0.25, 0.2],

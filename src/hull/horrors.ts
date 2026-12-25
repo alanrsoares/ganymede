@@ -1814,7 +1814,8 @@ const CHAOS: PartDef[] = [
   orb([0, 0.77, 0.04], [0.36, 0.09, 0.28], "gold", HOWL),
   ...cloth([0, 1.04, 0.18], [0.15, 0.5, 0.08], 0.7, HOWL),
   orb([0, -0.3, 0.06], [0.32, 0.6, 0.32], "blood", HOWL),
-  { ...throat(0, -0.25, 0.24, 0.085), ...HOWL },
+  orb([0, -0.24, 0.22], [0.13, 0.4, 0.05], "hollow", HOWL),
+  orb([0, -0.24, 0.19], [0.22, 0.5, 0.08], "blood", HOWL),
   ...limb({
     at: [0, -0.42, 0.12],
     heading: 132,
@@ -1824,7 +1825,6 @@ const CHAOS: PartDef[] = [
     width: 0.34,
     supple: true,
     color: "blood",
-    tip: "flesh",
     lift: 0.03,
     swing: 0.12,
     ...HOWL,

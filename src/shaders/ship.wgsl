@@ -553,6 +553,11 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   // Old gold: green has got into it where no light falls.
   col = mix(col, vec3f(0.030, 0.050, 0.040), gold * 0.5 * smoothstep(0.75, 0.45, blotch));
 
+  // Fresh blood keeps its colour where everything else is drowned.
+  let red = smoothstep(0.45, 0.85, in.baseCol.r - max(in.baseCol.g, in.baseCol.b));
+  let wet = vec3f(0.60, 0.026, 0.030) * (0.06 + 0.80 * key * key) * blotch * mix(1.0, 0.35 + 0.75 * ink, 0.7 * smoothstep(34.0, 80.0, in.tissue.x));
+  col += red * mix(wet + vec3f(0.42, 0.13, 0.11) * pow(nh, 22.0), vec3f(0.60, 0.17, 0.14) * (0.25 + 0.75 * key), cup.x) * (1.0 - 0.9 * cup.y);
+
   // A few pixels across there is no room for shadow: lift the skin and its edge.
   let near = smoothstep(18.0, 70.0, in.tissue.x);
   col *= mix(2.6, 1.0, near);
@@ -564,7 +569,9 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   // Cold light runs in the veins, strongest where the skin is thin.
   let vein = 1.0 - smoothstep(0.0, 0.07, abs(noise3D(p * 5.2 + vec3f(3.0))));
   let surge = 0.5 + 0.5 * sin(u.time * 1.6 - p.y * 5.0 + p.x * 2.0);
-  return col + vec3f(0.02, 0.23, 0.25) * vein * vein * (0.15 + 0.85 * surge * surge) * (1.0 - limb * 0.75) * (1.0 - worn);
+  col += vec3f(0.02, 0.23, 0.25) * vein * vein * (0.15 + 0.85 * surge * surge) * (1.0 - limb * 0.75) * (1.0 - worn) * (1.0 - red);
+  // Nothing comes back out of a hole.
+  return col * smoothstep(0.03, 0.09, max(in.baseCol.r, in.baseCol.b));
 }
 
 // A body changing form: light leaks through the splits in its skin, what grows
