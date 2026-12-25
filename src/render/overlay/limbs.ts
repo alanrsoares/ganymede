@@ -1,10 +1,11 @@
-// How every limb of a horror is bent this frame. Two things bend one:
+// How every limb of a horror is bent this frame. Three things bend one:
 //
 //   muscle  what the creature does with it: it idles, coils, reaches (`poseOf`)
 //   water   what its own motion does to it. Each limb is a chain of joints on
 //           springs. The body drags the chain through the water, so it streams
 //           behind, swings past when the body stops, and cracks like a whip
 //           when a coil lets go (`swim`).
+//   pulls   what stands near: a well draws it in, a hull shoves it (pulls.ts).
 //
 // ship.wgsl `vsRigged` bends the mesh to the angles written here. This only
 // reads the world: the state it keeps is for the picture, by ship id.
@@ -15,6 +16,7 @@ import type { HullId } from "~/hull/ids";
 import { hullLimbs, type LimbRest } from "~/hull/limbs";
 import type { LightCycle } from "~/world";
 import type { HorrorPose } from "./horror-pose";
+import type { Pull } from "./pulls";
 
 /** Joints of a limb, evenly spaced from just past its root to its tip. */
 export const JOINTS = 15; // mirror: ship.wgsl
@@ -152,6 +154,7 @@ interface Water {
   /** The clench as each joint feels it. */
   readonly coil: Float32Array;
   readonly flinch: number;
+  readonly pulls: readonly Pull[];
 }
 
 /** A chain of joints: how far each is off its pose, and how fast it turns. */
@@ -202,6 +205,29 @@ const giveOf = (l: LimbRest): number =>
     ? Math.min(1, Math.abs(l.swing) / 0.3) ** 1.5 * (l.boneless ? 1 : BONES)
     : 0;
 
+/** Where each joint is, and the way it points: x, y, dx, dy. */
+const lie = new Float32Array(JOINTS * 4);
+
+/** Turn each joint toward the mean pull on the part of the limb beyond it, so a
+ * hull that meets the tip bends the arm above it too. */
+const pullAt = (pulls: readonly Pull[], give: number): void => {
+  let fx = 0;
+  let fy = 0;
+  for (let j = JOINTS - 1; j >= 0; j--) {
+    const o = j * 4;
+    for (const p of pulls) {
+      const x = p.x - lie[o];
+      const y = p.y - lie[o + 1];
+      const d = Math.sqrt(x * x + y * y) + 1e-6;
+      const k = (p.force * Math.max(0, 1 - d / p.reach)) / d;
+      fx += x * k;
+      fy += y * k;
+    }
+    const turn = (fx * lie[o + 3] - fy * lie[o + 2]) / (JOINTS - j);
+    force[j] += give * DRAG * (0.35 + 0.65 * along[j]) * turn;
+  }
+};
+
 /** Load each joint for the way the limb lies now. A stretch that points down
  * the stream feels nothing, so a limb never overshoots it for long. */
 const load = (l: LimbRest, c: Chain, pose: Float32Array, w: Water): void => {
@@ -220,7 +246,9 @@ const load = (l: LimbRest, c: Chain, pose: Float32Array, w: Water): void => {
     const jerk = KICK * (w.surge[0] * dy - w.surge[1] * dx) + hit;
     force[j] = give * push - l.grip * hold(w.coil, j);
     c.rate[j] += give * s * jerk;
+    lie.set([x, y, dx, dy], j * 4);
   }
+  if (w.pulls.length > 0) pullAt(w.pulls, give);
 };
 
 /** One step of speed for every joint, off the pull of its neighbours. */
@@ -271,6 +299,8 @@ export interface LimbInput {
   /** Drawn game angle, own spin included. */
   readonly heading: number;
   readonly pose: HorrorPose;
+  /** What it feels from outside, ship-local (`pullsOn`). */
+  readonly pulls: readonly Pull[];
   /** The clock its idle motion runs on (ShipVisual.wavePhase). */
   readonly clock: number;
   /** Speed of its kind: a great one moves as if through tar. */
@@ -280,10 +310,11 @@ export interface LimbInput {
 
 const waterOf = (b: Body | undefined, i: LimbInput, dt: number): Water => {
   const flow = [i.pose.dragX, i.pose.dragY] as const;
+  const { pulls } = i;
   const { clench } = i.pose;
   if (!b) {
     const coil = new Float32Array(JOINTS).fill(clench);
-    return { flow, surge: [0, 0], spin: 0, coil, flinch: 0 };
+    return { flow, surge: [0, 0], spin: 0, coil, flinch: 0, pulls };
   }
   const turn = i.heading - b.heading;
   const spin = dt > 0 ? Math.atan2(Math.sin(turn), Math.cos(turn)) / dt : 0;
@@ -294,6 +325,7 @@ const waterOf = (b: Body | undefined, i: LimbInput, dt: number): Water => {
     spin: 0.16 * Math.max(-4, Math.min(4, spin)),
     coil: nerve(b.water.coil, clench, dt),
     flinch: Math.min(1, lost * 4),
+    pulls,
   };
 };
 
@@ -314,13 +346,17 @@ export interface Limbs {
   bend(input: LimbInput): number;
 }
 
+const samePulls = (a: readonly Pull[], b: readonly Pull[]): boolean =>
+  a.length === b.length && a.every((p, n) => p.x === b[n].x && p.y === b[n].y);
+
 const sameSight = (a: LimbInput, b: LimbInput): boolean =>
   a.tier === b.tier &&
   a.heading === b.heading &&
   a.clock === b.clock &&
   a.pose.dragX === b.pose.dragX &&
   a.pose.dragY === b.pose.dragY &&
-  a.pose.clench === b.pose.clench;
+  a.pose.clench === b.pose.clench &&
+  samePulls(a.pulls, b.pulls);
 
 /** The body as the last frame left it, unless it is another one by now. One
  * that changed while no time went by is another picture, not another moment:

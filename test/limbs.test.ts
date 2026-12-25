@@ -13,6 +13,7 @@ import {
   LIMB_FLOATS,
   MAX_LIMBS,
 } from "~/render/overlay/limbs";
+import type { Pull } from "~/render/overlay/pulls";
 import type { LightCycle } from "~/world";
 
 const FRAME = 1000 / 60;
@@ -30,7 +31,11 @@ const ship = (over: Partial<LightCycle> = {}): LightCycle =>
   }) as LightCycle;
 
 /** Swims one body; its idle clock stands still, so only the water moves it. */
-const pool = (hull: HorrorId, tier: 0 | 1 | 2 = 0) => {
+const pool = (
+  hull: HorrorId,
+  tier: 0 | 1 | 2 = 0,
+  pulls: readonly Pull[] = [],
+) => {
   const limbs = createLimbs();
   let now = 0;
   const swim = (s: LightCycle, frames = 1, ms = FRAME) => {
@@ -43,6 +48,7 @@ const pool = (hull: HorrorId, tier: 0 | 1 | 2 = 0) => {
         ship: s,
         heading: 0,
         pose: horrorPose(s, 0, undefined, now),
+        pulls,
         clock: 0,
         speed: 1,
         now,
@@ -139,6 +145,7 @@ test("a view held still does not depend on the view before it", () => {
         ship: it,
         heading: 0,
         pose: horrorPose(it, 0, undefined, now),
+        pulls: [],
         clock: 1,
         speed: 1,
         now,
@@ -150,12 +157,30 @@ test("a view held still does not depend on the view before it", () => {
   expect(bent([2, 2, 2], 700)).toEqual(bent([2], 700)); // paused: no drift
 });
 
-test("no speed, turn or gap in time tears a limb", () => {
-  const p = pool("dreamer", 2);
+test("a tail leans to a well, and a hull shoves it aside", () => {
+  const still = pool("mite");
+  still.swim(ship(), 120);
+  const { x: rest, y } = still.tip(TAIL);
+  const beside = (x: number, force: number): number => {
+    const p = pool("mite", 0, [{ x, y, reach: 1.5, force }]);
+    p.swim(ship(), 120);
+    return p.tip(TAIL).x;
+  };
+  expect(beside(rest + 1, 1)).toBeGreaterThan(rest + 0.1);
+  expect(beside(rest - 1, 1)).toBeLessThan(rest - 0.1);
+  expect(beside(rest + 0.4, -5)).toBeLessThan(rest - 0.1);
+  expect(beside(rest - 0.4, -5)).toBeGreaterThan(rest + 0.1);
+});
+
+test("no speed, turn, hull or gap in time tears a limb", () => {
+  const near: Pull[] = [];
+  const p = pool("dreamer", 2, near);
   let worst = 0;
   for (let i = 0; i < 600; i++) {
     const dash = Math.floor(i / 12); // it darts about five times a second
     const at = { vx: Math.sin(dash * 1.7) * 9, vy: Math.cos(dash * 2.3) * 9 };
+    const [x, y] = [Math.sin(i / 9) * 2, Math.cos(i / 7) * 2]; // through them
+    near[0] = { x, y, reach: 0.6, force: -5 };
     p.swim(ship({ ...at, hp: 9 - (dash % 9) }), 1, i % 50 ? FRAME : 3000);
     const rows = p.limbs.rows.subarray(0, p.limbs.count * LIMB_FLOATS);
     rows.forEach((a, k) => {

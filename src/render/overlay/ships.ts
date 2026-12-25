@@ -39,6 +39,7 @@ import {
   type ShipBuckets,
 } from "./frame";
 import { horrorPose, moultPose, moultScale } from "./horror-pose";
+import { type Pull, pullsOf, pullsOn } from "./pulls";
 import type { PushFn, Rgba } from "./push";
 
 const SHIP_LEVEL_SIZES = [4.5, 5.9, 7.0, 8.1, 9.2];
@@ -343,6 +344,12 @@ function drawShipShield(
   return shieldCount + 1;
 }
 
+/** What a horror looks at, and what moves its limbs. */
+interface Around {
+  readonly pilot: LightCycle | undefined;
+  readonly pulls: readonly Pull[];
+}
+
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
 // the near-white team multiply itself, so we pass the raw team color, scaled
 // by rank brightness and the distress reddening dip. Cloak fades the alpha.
@@ -352,7 +359,7 @@ function packShipHull(
   v: ShipVisual,
   cellPx: number,
   now: number,
-  pilot: LightCycle | undefined,
+  { pilot, pulls }: Around,
 ) {
   const cls = hullOf(cycle);
   const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
@@ -364,7 +371,8 @@ function packShipHull(
   packBody(data, o, cycle, v, cellPx, now, spin);
   if (cycle.skin) {
     const S = SHIP_LAYOUT.idx;
-    const pose = horrorPose(cycle, cycle.angle + spin, pilot, now);
+    const heading = cycle.angle + spin;
+    const pose = horrorPose(cycle, heading, pilot, now);
     data[o + S.dragX] = pose.dragX;
     data[o + S.dragY] = pose.dragY;
     data[o + S.clench] = pose.clench;
@@ -375,8 +383,9 @@ function packShipHull(
       hull: cls,
       tier,
       ship: cycle,
-      heading: cycle.angle + spin,
+      heading,
       pose,
+      pulls: pullsOn(pulls, cycle, heading, v.size),
       clock: v.wavePhase,
       speed: v.art.speed,
       now,
@@ -775,7 +784,7 @@ function drawShip(
   showHp: boolean,
   isControlled: boolean,
   isFocused: boolean,
-  pilot: LightCycle | undefined,
+  around: Around,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
   if (cycle.skin && !isBoss(cycle))
@@ -794,7 +803,7 @@ function drawShip(
   drawShipPrimed(push, cycle, v, baseHp, cellPx, cellPy, now);
   if (isControlled && cycle.gear)
     packPilotHull(ships, cycle, cycle.gear, v, cellPx, now);
-  else packShipHull(ships, cycle, v, cellPx, now, pilot);
+  else packShipHull(ships, cycle, v, cellPx, now, around);
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
   drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
@@ -869,6 +878,7 @@ export function drawShips(
 ): number {
   let shieldCount = 0;
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  const around = { pilot, pulls: pullsOf(world, pilot) };
   for (const cls of HULL_IDS) {
     for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
@@ -904,7 +914,7 @@ export function drawShips(
       showHp,
       isControlled,
       isControlled && focusHeld,
-      pilot,
+      around,
     );
   }
   return shieldCount;

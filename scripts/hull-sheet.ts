@@ -218,6 +218,7 @@ const bendLimbs = (hull: HullId, level: number, pose: AngleSpec["pose"]) => {
       heat: 0,
       ...pose,
     },
+    pulls: [],
     clock: pose?.clock ?? 0,
     speed: 1,
     now: 0,
