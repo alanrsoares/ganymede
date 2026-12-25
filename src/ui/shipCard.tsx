@@ -7,7 +7,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Fragment } from "react";
 import { createRoot } from "react-dom/client";
-import { AstryxRoot } from "~/astryx";
 import { clamp01 } from "~/engine/physics";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { type Signal, signal, useSignal } from "~/ui/signal";
@@ -346,11 +345,7 @@ export const mountShipCard = (): ShipCard => {
 
   const container = document.createElement("div");
   document.body.appendChild(container);
-  createRoot(container).render(
-    <AstryxRoot>
-      <ShipCardView target={target} pos={pos} />
-    </AstryxRoot>,
-  );
+  createRoot(container).render(<ShipCardView target={target} pos={pos} />);
 
   return {
     render: (ship, px, py) => {

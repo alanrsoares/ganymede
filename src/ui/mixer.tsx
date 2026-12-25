@@ -1,25 +1,22 @@
-// Audio mixer: per-bus faders (master / music / sfx), a mute toggle and a
+// Audio mixer: per-bus faders (master / music / sfx), a sound switch and a
 // track-skip. Pure view over the imperative `Audio` port — every change calls
-// straight through to it (which persists + smooths the gain). Built on the
-// Astryx design system, matching the dialogs.
+// straight through to it (which persists + smooths the gain).
 //
-// The corner shell lives in settings.tsx, which stacks this next to
-// `GraphicsSettings` under one button.
+// Shown in the settings corner (settings.tsx) and in the pause menu.
 
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Slider } from "@astryxdesign/core/Slider";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Button } from "@ganymede/ui/components/button";
+import { SkipIcon } from "@ganymede/ui/components/icons";
+import { Slider } from "@ganymede/ui/components/slider";
+import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
 import { useState } from "react";
 import type { Audio, Bus } from "~/runtime/audio";
 
-const pct = (v: number) => `${Math.round(v * 100)}`;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 const BUSES: readonly { bus: Bus; label: string }[] = [
   { bus: "master", label: "Master" },
   { bus: "music", label: "Music" },
-  { bus: "sfx", label: "SFX" },
+  { bus: "sfx", label: "Effects" },
 ];
 
 export const AudioSettings = ({ audio }: { audio: Audio }) => {
@@ -41,29 +38,11 @@ export const AudioSettings = ({ audio }: { audio: Audio }) => {
   };
 
   return (
-    <VStack gap={2}>
-      <HStack justify="between" vAlign="center">
-        <Text size="xsm" weight="semibold">
-          Audio
-        </Text>
-        <HStack gap={1} vAlign="center">
-          <IconButton
-            icon="⏭"
-            label="Next track"
-            tooltip="Next track (.)"
-            size="sm"
-            variant="ghost"
-            onClick={() => audio.skip()}
-          />
-          <ToggleButton
-            label={muted ? "Muted" : "Sound"}
-            icon={muted ? "🔇" : "🔊"}
-            isPressed={muted}
-            onPressedChange={onMute}
-            size="sm"
-          />
-        </HStack>
-      </HStack>
+    <div className="flex flex-col gap-1">
+      <SwitchLabel className="pb-1">
+        Sound
+        <Switch checked={!muted} onCheckedChange={onMute} />
+      </SwitchLabel>
       {BUSES.map(({ bus, label }) => (
         <Slider
           key={bus}
@@ -72,10 +51,20 @@ export const AudioSettings = ({ audio }: { audio: Audio }) => {
           max={1}
           step={0.01}
           value={levels[bus]}
-          onChange={setBus(bus)}
-          formatValue={pct}
+          onValueChange={setBus(bus)}
+          format={pct}
         />
       ))}
-    </VStack>
+      <Button
+        $variant="outline"
+        $size="sm"
+        className="self-start"
+        title="Next track (.)"
+        onClick={() => audio.skip()}
+      >
+        <SkipIcon />
+        Next track
+      </Button>
+    </div>
   );
 };

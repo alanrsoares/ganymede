@@ -5,10 +5,13 @@ import { isInstalled } from "~/pwa/app";
 import { isTouchPrimary } from "~/ui/mobileControls";
 
 export interface Session {
-  /** Call from each launch: takes the full screen on a touch browser. */
+  /** Call from each launch: starts the sound, and takes the full screen on a
+   * touch browser. */
   begin(): void;
   /** Call each frame. `playing` holds the screen on. */
   sync(playing: boolean): void;
+  /** Start the sound if the match has begun and the browser held it back. */
+  wake(): void;
 }
 
 const createScreenLock = () => {
@@ -62,9 +65,11 @@ export const createSession = (opts: {
   return {
     begin() {
       begun = true;
+      wakeSound();
       if (!isTouchPrimary() || isInstalled()) return;
       document.documentElement.requestFullscreen?.().catch(() => {});
     },
     sync: (playing) => lock.set(playing),
+    wake: wakeSound,
   };
 };

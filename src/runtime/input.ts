@@ -205,6 +205,12 @@ const handleDriveKeyDown = (
   return false;
 };
 
+// All game input stops while the pause menu is up (ESC is owned by the
+// capture-phase handleEscape listener, which runs first) or while the arcade
+// wave-clear augment offer is pending its pick.
+const isFrozen = (pause: PauseMenu, world: World): boolean =>
+  pause.isOpen() || world.run?.offer != null;
+
 const handleKeyDown = (
   e: KeyboardEvent,
   codex: Codex,
@@ -217,12 +223,12 @@ const handleKeyDown = (
   pause: PauseMenu,
 ) => {
   if (typingInField(e)) return;
-  // Freeze all game input while the pause menu is up (ESC is owned by the
-  // capture-phase handleEscape listener, which runs before this) or while the
-  // arcade wave-clear augment offer is pending its pick.
-  if (pause.isOpen() || getWorld().run?.offer != null) return;
   const key = e.key.toLowerCase();
-  if (key === "c") return toggleCodex(codex, isSetupOpen);
+  const frozen = isFrozen(pause, getWorld());
+  // The codex can sit above the pause menu, so C still closes it there.
+  if (key === "c" && (codex.isOpen() || !frozen))
+    return toggleCodex(codex, isSetupOpen);
+  if (frozen) return;
   if (codex.isOpen() || isSetupOpen()) return;
 
   if (handleDriveKeyDown(key, e, pressedKeys, updateControls)) return;
@@ -241,24 +247,25 @@ const handleKeyDown = (
 };
 
 // ESC owns the pause menu, in a dedicated capture-phase listener so it fires
-// before Astryx's own Escape-to-close on the pause Dialog — otherwise both
-// would fire on one press and the toggle would race itself. When another
-// surface is up (pre-game dialogs, welcome splash, codex) we leave the event
-// alone so Astryx can close those normally.
+// the dialogs see the key: otherwise one press would close the pause menu
+// and open it again. When another
+// surface is up (pre-game dialogs, welcome splash, or the codex, which can sit
+// above the pause menu) we leave the event alone so that surface can close
+// itself. A focused slider is an <input>, and ESC must work there too.
 const handleEscape = (
   e: KeyboardEvent,
   pause: PauseMenu,
   codex: Codex,
   isMenuOpen: () => boolean,
 ) => {
-  if (e.key !== "Escape" || typingInField(e)) return;
+  if (e.key !== "Escape" || codex.isOpen()) return;
   if (pause.isOpen()) {
     e.preventDefault();
     e.stopImmediatePropagation();
     pause.close();
     return;
   }
-  if (isMenuOpen() || codex.isOpen()) return;
+  if (isMenuOpen()) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   pause.open();
@@ -393,7 +400,7 @@ export const wireInput = (
     ".": () => audio.skip(),
   };
 
-  // Capture phase: run before Astryx's Dialog Escape handler (see handleEscape).
+  // Capture phase: run before a dialog's own Escape handler (see handleEscape).
   window.addEventListener(
     "keydown",
     (e) => handleEscape(e, pause, codex, isMenuOpen),

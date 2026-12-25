@@ -9,14 +9,15 @@
 // never touches React or the DOM. The overlay is a React `<Splash>` mounted
 // into its own body container (non-dialog idiom — this isn't a modal).
 
+import tw from "@styled-cva/react";
 import type { CSSProperties } from "react";
 import { forwardRef, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { AstryxRoot } from "~/astryx";
 import { clamp01, lerp } from "~/engine/physics";
 import { type AppOffer, acceptOffer, appOffer } from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
 import { trapTab } from "./a11y";
+import { PadHints } from "./padPrompts";
 import { useSignal } from "./signal";
 
 const CYAN = "#3fd8ff";
@@ -51,7 +52,7 @@ const ENTER_ZOOM = 1.34; // where the load push-in starts
 const IDLE_ZOOM = 1.16; // the resting frame, gently breathing
 const LAUNCH_ZOOM = 1.72; // the whoosh as we dive into the match
 const ENTER_MS = 2200;
-const LAUNCH_MS = 720;
+const LAUNCH_MS = 320;
 
 // --- Splash DOM -----------------------------------------------------------
 
@@ -161,53 +162,23 @@ const LiveBadge = () => (
 
 // One mode CTA. The primary (arcade) one is filled brighter; the secondary
 // (autobattle) reads as a quieter alternative beside it.
-const CtaButton = ({
-  text,
-  primary,
-  onClick,
-  btnRef,
-}: {
-  text: string;
-  primary: boolean;
-  onClick: () => void;
-  btnRef?: React.Ref<HTMLButtonElement>;
-}) => {
-  const rest = primary ? `${CYAN}22` : `${CYAN}10`;
-  const hover = primary ? `${CYAN}3a` : `${CYAN}22`;
-  return (
-    <button
-      ref={btnRef}
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = hover;
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = rest;
-      }}
-      style={{
-        cursor: "pointer",
-        border: `1px solid ${CYAN}${primary ? "aa" : "55"}`,
-        background: rest,
-        color: MINT,
-        padding: "13px 30px",
-        borderRadius: "12px",
-        fontSize: "13px",
-        fontWeight: 700,
-        letterSpacing: ".2em",
-        textTransform: "uppercase",
-        fontFamily: MONO,
-        transition: "background .18s",
-        ...(primary ? {} : { opacity: 0.85 }),
-      }}
-    >
-      {text}
-    </button>
-  );
-};
+const CtaButton = tw
+  .button(
+    [
+      "cursor-pointer rounded-xl border px-7.5 py-3 font-mono text-[13px] font-bold tracking-[0.2em] text-[#e6fbf1] uppercase",
+      "transition-colors outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-deep",
+    ],
+    {
+      variants: {
+        $primary: {
+          true: "border-signal/65 bg-signal/15 hover:bg-signal/25",
+          false: "border-signal/35 bg-signal/6 opacity-90 hover:bg-signal/15",
+        },
+      },
+      defaultVariants: { $primary: false },
+    },
+  )
+  .withProps({ type: "button" });
 
 const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
   install: "Install · play offline",
@@ -257,17 +228,10 @@ const CtaRow = ({
       flexWrap: "wrap",
     }}
   >
-    <CtaButton
-      text="Arcade"
-      primary
-      onClick={() => onBegin("arcade")}
-      btnRef={arcadeBtnRef}
-    />
-    <CtaButton
-      text="Autobattle"
-      primary={false}
-      onClick={() => onBegin("autobattle")}
-    />
+    <CtaButton ref={arcadeBtnRef} $primary onClick={() => onBegin("arcade")}>
+      Arcade
+    </CtaButton>
+    <CtaButton onClick={() => onBegin("autobattle")}>Autobattle</CtaButton>
   </div>
 );
 
@@ -443,6 +407,7 @@ const BottomGroup = ({
       }}
     />
     <AppOfferLine />
+    <PadHints className="rounded-full bg-deep/75 px-4 py-2" />
   </div>
 );
 
@@ -484,6 +449,9 @@ const Splash = forwardRef<HTMLDivElement, SplashProps>(({ onBegin }, ref) => {
       role="dialog"
       aria-modal="true"
       aria-label="Ganymede welcome"
+      data-pad-root="title"
+      // The browser shows a pad on its first press, and that press may launch.
+      data-pad-arm={0}
       tabIndex={-1}
       style={{
         position: "absolute",
@@ -674,11 +642,7 @@ export const mountWelcome = (): Welcome => {
     anim.oncancel = () => finish(mode);
   };
 
-  reactRoot.render(
-    <AstryxRoot>
-      <Splash ref={splashRef} onBegin={begin} />
-    </AstryxRoot>,
-  );
+  reactRoot.render(<Splash ref={splashRef} onBegin={begin} />);
 
   return { camera: director.camera, begun, begin };
 };

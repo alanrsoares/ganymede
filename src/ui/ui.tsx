@@ -6,6 +6,7 @@
 // only that leaf (matching the granularity of the original VanJS bound
 // nodes, ported 1:1 from ui.ts).
 
+import { HudButton, HudPanel, HudWell } from "@ganymede/ui/components/hud";
 import {
   type CSSProperties,
   memo,
@@ -16,15 +17,16 @@ import {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { AstryxRoot } from "~/astryx";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { BTN } from "~/runtime/gamepad";
+import { createStatusVisibility } from "~/ui/hud";
 import {
-  createStatusVisibility,
-  HUD,
-  HudButton,
-  HudPanel,
-  HudWell,
-} from "~/ui/hud";
+  type GuideRow,
+  HelpRow,
+  inputMode,
+  padGuide,
+  usePrompt,
+} from "~/ui/padPrompts";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { carriesMissiles } from "~/world/tuning";
@@ -143,7 +145,7 @@ export interface Ui {
 }
 
 const HUD_LIVE = "text-[11px] tabular-nums text-[#a9e8d6]";
-const CYAN = HUD.cyan;
+const CYAN = "#3fd8ff"; // --color-signal, for the alpha suffixes below
 
 interface KnobRange {
   min: number;
@@ -785,52 +787,91 @@ const ManualStats = ({ s }: { s: LightCycle }) => {
   );
 };
 
-const ActionRow = ({
-  keyLabel,
-  label,
-  status,
-}: {
-  keyLabel: string;
+const fuelStatus = (s: LightCycle, need: number): string =>
+  s.fuel > need ? `Ready (${need} fuel)` : "Need fuel";
+
+interface ActionSpec {
   label: string;
-  status: string;
-}) => (
+  /** Keyboard key, and the same action on a pad (runtime/gamepad.ts). */
+  keyLabel: string;
+  pad: readonly number[];
+  status: (s: LightCycle) => string;
+}
+
+const ACTIONS: readonly ActionSpec[] = [
+  {
+    label: "Fire",
+    keyLabel: "Space",
+    pad: [BTN.RT],
+    status: (s) =>
+      s.fireCooldown <= 0
+        ? "Ready"
+        : `Reloading (${Math.ceil(s.fireCooldown)}g)`,
+  },
+  {
+    label: "Mine",
+    keyLabel: "2",
+    pad: [BTN.LT, BTN.A],
+    status: (s) => (s.mines > 0 ? `Ready (${s.mines})` : "Empty"),
+  },
+  {
+    label: "Missile",
+    keyLabel: "3",
+    pad: [BTN.X],
+    status: (s) =>
+      s.level >= 3 || carriesMissiles(s.archetype)
+        ? fuelStatus(s, 150)
+        : "Unlocks at L3",
+  },
+  {
+    label: "Boost",
+    keyLabel: "4",
+    pad: [BTN.B],
+    status: (s) => fuelStatus(s, 200),
+  },
+  {
+    label: "Shield",
+    keyLabel: "5",
+    pad: [BTN.LT, BTN.B],
+    status: (s) => fuelStatus(s, 300),
+  },
+  {
+    label: "Cloak",
+    keyLabel: "6",
+    pad: [BTN.LT, BTN.X],
+    status: (s) => fuelStatus(s, 400),
+  },
+  {
+    label: "Field",
+    keyLabel: "7",
+    pad: [BTN.LT, BTN.Y],
+    status: (s) => fuelStatus(s, 300),
+  },
+];
+
+const ActionRow = ({ spec, s }: { spec: ActionSpec; s: LightCycle }) => (
   <div className="flex justify-between items-center">
     <span className="text-[#ffd866]">
-      [{keyLabel}] {label}
+      [{usePrompt(spec.keyLabel, ...spec.pad)}] {spec.label}
     </span>
-    <span className="opacity-75">{status}</span>
+    <span className="opacity-75">{spec.status(s)}</span>
   </div>
 );
 
 const ManualActions = ({ s }: { s: LightCycle }) => {
-  const bulletStatus =
-    s.fireCooldown <= 0 ? "Ready" : `Reloading (${Math.ceil(s.fireCooldown)}g)`;
-  const mineStatus = s.mines > 0 ? `Ready (${s.mines})` : "Empty";
-  const missileStatus =
-    s.level >= 3 || carriesMissiles(s.archetype)
-      ? s.fuel > 150
-        ? "Ready (150 fuel)"
-        : "Need fuel"
-      : "Unlocks at L3";
-  const boostStatus = s.fuel > 200 ? "Ready (200 fuel)" : "Need fuel";
-  const shieldStatus = s.fuel > 300 ? "Ready (300 fuel)" : "Need fuel";
-  const cloakStatus = s.fuel > 400 ? "Ready (400 fuel)" : "Need fuel";
-  const fieldStatus = s.fuel > 300 ? "Ready (300 fuel)" : "Need fuel";
-
+  const release = usePrompt("", BTN.R3);
   return (
     <div className="mt-1 flex flex-col gap-1 border-t border-gold/10 pt-1.5">
       <div className="text-[9px] uppercase tracking-wider text-gold/60 font-semibold">
         actions
       </div>
-      <ActionRow keyLabel="Space" label="Fire" status={bulletStatus} />
-      <ActionRow keyLabel="2" label="Mine" status={mineStatus} />
-      <ActionRow keyLabel="3" label="Missile" status={missileStatus} />
-      <ActionRow keyLabel="4" label="Boost" status={boostStatus} />
-      <ActionRow keyLabel="5" label="Shield" status={shieldStatus} />
-      <ActionRow keyLabel="6" label="Cloak" status={cloakStatus} />
-      <ActionRow keyLabel="7" label="Field" status={fieldStatus} />
+      {ACTIONS.map((spec) => (
+        <ActionRow key={spec.label} spec={spec} s={s} />
+      ))}
       <div className="text-[9px] italic opacity-60 text-center mt-1.5">
-        WASD / arrows to steer. Click empty space to release control.
+        {release
+          ? `Left stick to steer. ${release} releases control in autobattle.`
+          : "WASD / arrows to steer. Click empty space to release control."}
       </div>
     </div>
   );
@@ -853,7 +894,7 @@ const ManualPanel = memo(function ManualPanel({
   const [open, setOpen] = useState(roomy);
   return (
     <HudPanel
-      accent="amber"
+      $accent="amber"
       className={`hud-manual absolute bottom-[4.5rem] right-4 bg-deep/85 px-4 py-3 text-[11px] text-gold-ink transition-opacity duration-200 ${s ? "opacity-100 block" : "opacity-0 hidden"}`}
       style={{
         width: open ? 270 : undefined,
@@ -878,32 +919,52 @@ const ManualPanel = memo(function ManualPanel({
   );
 });
 
-const HelpRow = ({ keys, action }: { keys: string; action: string }) => (
-  <div className="flex justify-between items-start gap-4 text-[10px]">
-    <span className="text-frost/80 font-bold whitespace-nowrap">{keys}</span>
-    <span className="text-mint/70 text-right">{action}</span>
-  </div>
-);
-
-const HelpSection = ({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: { keys: string; action: string }[];
-}) => (
+const HelpSection = ({ title, rows }: { title: string; rows: GuideRow[] }) => (
   <div className="flex flex-col gap-1">
     <div className="text-[9px] uppercase tracking-wider text-signal/60 font-semibold border-b border-signal/10 pb-0.5 mb-0.5">
       {title}
     </div>
     {rows.map((r) => (
-      <HelpRow key={r.keys} keys={r.keys} action={r.action} />
+      <HelpRow key={r.action} {...r} />
     ))}
   </div>
 );
 
+const KeyGuide = () => (
+  <>
+    <HelpSection
+      title="Flight"
+      rows={[
+        { keys: "WASD / arrows", action: "Steer" },
+        { keys: "Space", action: "Fire" },
+        { keys: "Shift", action: "Focus (slow + laser)" },
+        { keys: "R", action: "Break / Nova special" },
+        { keys: "1 - 7", action: "Weapons & abilities" },
+        { keys: "I", action: "Inertial / direct stick" },
+      ]}
+    />
+    <HelpSection
+      title="General"
+      rows={[
+        { keys: "C", action: "Open codex" },
+        { keys: "H", action: "HP bars" },
+        { keys: "Z / X", action: "Launch reinforcements" },
+      ]}
+    />
+    <HelpSection
+      title="Mouse"
+      rows={[
+        { keys: "Click ship", action: "Take control" },
+        { keys: "Click empty space", action: "Drop ship / release control" },
+        { keys: "Shift + click", action: "Set rally point" },
+      ]}
+    />
+  </>
+);
+
 const ControlsInfoPanel = () => {
   const [open, setOpen] = useState(false);
+  const mode = useSignal(inputMode);
 
   return (
     <HudPanel
@@ -912,7 +973,7 @@ const ControlsInfoPanel = () => {
     >
       <div className="flex items-center justify-between gap-4">
         <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-mint">
-          ⌨️ CONTROLS
+          {mode === "keys" ? "⌨️" : "🎮"} CONTROLS
         </span>
         <HudButton
           className="px-1.5 py-0.5 text-[10px]"
@@ -925,36 +986,11 @@ const ControlsInfoPanel = () => {
         className={`${open ? "flex" : "hidden"} flex-col gap-3 mt-2 border-t border-signal/20 pt-2`}
         style={{ width: 230 }}
       >
-        <HelpSection
-          title="Flight"
-          rows={[
-            { keys: "WASD / arrows", action: "Steer" },
-            { keys: "Space", action: "Fire" },
-            { keys: "Shift / LB", action: "Focus (slow + laser)" },
-            { keys: "R / Y", action: "Break / Nova special" },
-            { keys: "1 - 7", action: "Weapons & abilities" },
-            { keys: "I", action: "Inertial / direct stick" },
-          ]}
-        />
-        <HelpSection
-          title="General"
-          rows={[
-            { keys: "C", action: "Open codex" },
-            { keys: "H", action: "HP bars" },
-            { keys: "Z / X", action: "Launch reinforcements" },
-          ]}
-        />
-        <HelpSection
-          title="Mouse"
-          rows={[
-            { keys: "Click ship", action: "Take control" },
-            {
-              keys: "Click empty space",
-              action: "Drop ship / release control",
-            },
-            { keys: "Shift + click", action: "Set rally point" },
-          ]}
-        />
+        {mode === "keys" ? (
+          <KeyGuide />
+        ) : (
+          <HelpSection title="Controller" rows={padGuide(mode)} />
+        )}
       </div>
     </HudPanel>
   );
@@ -986,7 +1022,7 @@ const BossBar = memo(function BossBar({
   const pct = Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100));
   return (
     <HudPanel
-      accent="amber"
+      $accent="amber"
       className="hud-boss pointer-events-none fixed left-1/2 top-3 z-20 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 px-3 py-2"
     >
       <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
@@ -1034,16 +1070,17 @@ const ScrollGauge = memo(function ScrollGauge({
   scrollHud: Signal<ScrollHudState | null>;
 }) {
   const g = useSignal(scrollHud);
+  const breakKey = usePrompt("R", BTN.Y);
   if (!g) return null;
   const ready = g.breakCharge >= 100;
   return (
     <HudPanel
-      accent={ready ? "amber" : "cyan"}
+      $accent={ready ? "amber" : "cyan"}
       className="hud-break pointer-events-none fixed bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap px-3 py-1.5 text-[10px] uppercase tracking-[0.12em]"
     >
       <div className="flex items-center gap-2">
         <span className={ready ? "font-semibold text-gold" : "text-frost"}>
-          {ready ? "BREAK READY [R]" : "BREAK"}
+          {ready ? `BREAK READY [${breakKey}]` : "BREAK"}
         </span>
         <div className="h-1.5 w-16 overflow-hidden rounded-sm bg-black/70 ring-1 ring-signal/25">
           <div
@@ -1172,11 +1209,7 @@ export const mountUi = (cfg: UiConfig): Ui => {
 
   const container = document.createElement("div");
   document.body.appendChild(container);
-  createRoot(container).render(
-    <AstryxRoot>
-      <View cfg={cfg} {...signals} />
-    </AstryxRoot>,
-  );
+  createRoot(container).render(<View cfg={cfg} {...signals} />);
 
   // The four the loop drives through setters instead of raw signals.
   const { error, chromeHidden, simKnobsHidden, scoreHidden, ...ports } =

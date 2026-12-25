@@ -1,23 +1,29 @@
-// Shared React chrome for the pre-game dialogs (arcade lobby + autobattle
-// setup). Built entirely on the Astryx design system — `Dialog` shell, labeled
-// `Divider` section rules, `SelectableCard` option grid, `Button` action — so
-// both panels re-skin with the theme and match the drydock chrome. The only
-// game-specific glue is the open-state store bridging the imperative game loop
-// to React.
-//
-// Astryx components render into the game's index.html, which only pulls the
-// Astryx *token* layer, so this module pulls the full component stylesheet.
+// What the menus share: the open-state store that bridges the imperative game
+// loop to React, the panel shell, and the option grid. The look comes from
+// @ganymede/ui; this module only adds what the game needs on top.
 
-import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { Divider } from "@astryxdesign/core/Divider";
-import { SelectableCard } from "@astryxdesign/core/SelectableCard";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import type { CSSProperties, ReactNode } from "react";
+import { Button } from "@ganymede/ui/components/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@ganymede/ui/components/dialog";
+import {
+  ChoiceCardDescription,
+  ChoiceCardTitle,
+  RadioCard,
+  RadioGroup,
+} from "@ganymede/ui/components/radio-group";
+import { Section, SectionTitle } from "@ganymede/ui/components/section";
+import { tint } from "@ganymede/ui/lib/utils";
+import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { AstryxRoot } from "~/astryx";
+import { PadHints } from "./padPrompts";
 
 // A dialog's open-state lives in a framework-agnostic store: the game loop
 // reads it synchronously (`isOpen()` gates sim freeze) and drives it
@@ -63,15 +69,11 @@ export const createDialogStore = (initial: boolean): DialogStore => {
 export const useDialogOpen = (store: DialogStore): boolean =>
   useSyncExternalStore(store.subscribe, store.isOpen);
 
-/**
- * Append a container to <body> and render the dialog tree into its own root,
- * wrapped in the shared Astryx theme so its components resolve the design
- * tokens (accent fill, surfaces) — same wrapper drydock uses.
- */
+/** Append a container to <body> and render the tree into its own root. */
 export const mountReactDialog = (node: ReactNode): void => {
   const container = document.createElement("div");
   document.body.appendChild(container);
-  createRoot(container).render(<AstryxRoot>{node}</AstryxRoot>);
+  createRoot(container).render(node);
 };
 
 /** A labeled block of a menu. It stays whole when the menu flows in columns. */
@@ -82,168 +84,121 @@ export const MenuSection = ({
   title: string;
   children: ReactNode;
 }) => (
-  <div className="flex flex-col gap-3">
-    <Divider label={title} />
+  <Section>
+    <SectionTitle>{title}</SectionTitle>
     {children}
-  </div>
+  </Section>
 );
 
-export interface ChoiceCardProps {
+export const ChoiceText = ({
+  title,
+  blurb,
+}: {
   title: string;
   blurb: string;
-  pressed: boolean;
-  onClick: () => void;
+}) => (
+  <span className="min-w-0 flex-1">
+    <ChoiceCardTitle>{title}</ChoiceCardTitle>
+    <ChoiceCardDescription>{blurb}</ChoiceCardDescription>
+  </span>
+);
+
+export interface Choice<T extends string> {
+  value: T;
+  title: string;
+  blurb: string;
   /** Per-option accent (e.g. a class tint); defaults to the theme accent. */
   tint?: string;
   /** Optional leading glyph (e.g. a hull silhouette). */
   icon?: ReactNode;
 }
 
-// Accent-tinted translucency (game cyan / drydock green, or a per-card `tint`),
-// mixed in OKLab. Inline (not a stylesheet rule) on purpose: Bun's CSS bundler
-// downlevels color-mix() in a property to a solid fallback, but leaves inline
-// styles alone.
-const tintMix = (base: string, pct: number) =>
-  `color-mix(in oklab, ${base} ${pct}%, transparent)`;
-
-/**
- * One selectable option, styled as the welcome-screen mode CTA: a translucent
- * accent fill over a thin accent hairline, brighter (with an accent glow) when
- * chosen. The fills live in the inline `style`; the utility classes suppress
- * astryx's built-in ::after hover wash (`after:!bg-transparent` — the `!` beats
- * astryx's stylex specificity) and add a plain accent glow on hover. Keeps
- * `SelectableCard` for its radio a11y. Single-select grids, so we ignore
- * deselect and let the parent set the value.
- */
-export const ChoiceCard = ({
-  title,
-  blurb,
-  pressed,
-  onClick,
-  tint,
-  icon,
-}: ChoiceCardProps) => {
-  const base = tint ?? "var(--color-accent)";
-  const text = (
-    <VStack gap={0.5} className="min-w-0 flex-1">
-      <Text
-        size="sm"
-        weight="bold"
-        display="block"
-        className="truncate uppercase tracking-[0.06em] text-[11px] sm:text-xs"
-      >
-        {title}
-      </Text>
-      <Text
-        color="secondary"
-        display="block"
-        className="choice-blurb line-clamp-2 leading-snug text-[9px]! sm:text-[10px]!"
-      >
-        {blurb}
-      </Text>
-    </VStack>
-  );
-  return (
-    <SelectableCard
-      label={title}
-      isSelected={pressed}
-      onChange={() => onClick()}
-      padding={2}
-      className="transition-shadow after:!bg-transparent hover:shadow-[0_0_14px_-4px_var(--card-glow)] !p-2 sm:!p-2.5"
-      style={
-        {
-          "--card-glow": base,
-          border: `1px solid ${tintMix(base, pressed ? 66 : 32)}`,
-          background: tintMix(base, pressed ? 20 : 8),
-          boxShadow: pressed ? `0 0 18px -3px ${base}` : undefined,
-        } as CSSProperties
-      }
-    >
-      {icon ? (
-        <HStack gap={1.5} vAlign="center" className="min-w-0">
-          {icon}
-          {text}
-        </HStack>
-      ) : (
-        text
-      )}
-    </SelectableCard>
-  );
-};
-
-/** The one filled element in the dialog — the launch action. */
-export const Cta = ({
+/** Pick one of a few cards. */
+export const ChoiceGroup = <T extends string>({
   label,
-  onClick,
+  value,
+  choices,
+  onSelect,
+  className = "grid-cols-2",
 }: {
   label: string;
-  onClick: () => void;
+  /** Null when no card matches. */
+  value: T | null;
+  choices: readonly Choice<T>[];
+  onSelect: (value: T) => void;
+  className?: string;
 }) => (
-  <Button
-    variant="primary"
-    size="lg"
-    label={label}
-    onClick={onClick}
-    className="mt-3 w-full"
-  />
+  <RadioGroup
+    aria-label={label}
+    value={value}
+    onValueChange={(next) => onSelect(next as T)}
+    className={className}
+  >
+    {choices.map((c) => (
+      <RadioCard key={c.value} value={c.value} style={tint(c.tint)}>
+        {c.icon}
+        <ChoiceText title={c.title} blurb={c.blurb} />
+      </RadioCard>
+    ))}
+  </RadioGroup>
 );
 
 export interface DialogShellProps {
   store: DialogStore;
-  /** aria-label for the dialog. */
-  label: string;
   title: string;
   subtitle: string;
   onClose: () => void;
+  /** Something else closes this dialog on Escape. */
+  ignoreEscape?: boolean;
   children: ReactNode;
-  /** The main action. It sits below the scroll area, so it is always in view. */
-  footer?: ReactNode;
+  /** The main action. It sits below the scroll area, so it is always in view,
+   * and Start presses it on a pad. */
+  action?: { label: string; run: () => void };
+  /** What Start does on a pad in a menu with no `action`. */
+  padStart?: string;
   /** Flow the sections in columns on any screen with the width for it, not
    * only on a short one. */
   wide?: boolean;
 }
 
-/**
- * Panel shell on Astryx `Dialog`: veil + blur over the live sim, focus trap,
- * Escape and backdrop-click close (purpose="info"). `store` drives visibility;
- * closing via ✕ / Escape / backdrop routes through `onClose`.
- */
+/** The panel of a menu. `store` drives its visibility; ✕, Escape and a press on
+ * the backdrop go through `onClose`. */
 export const DialogShell = ({
   store,
-  label,
   title,
   subtitle,
   onClose,
+  ignoreEscape = false,
   children,
-  footer,
+  action,
+  padStart,
   wide = false,
-}: DialogShellProps) => {
-  const open = useDialogOpen(store);
-  const requestClose = (next: boolean) => {
-    if (!next) onClose();
-  };
-  return (
-    <Dialog
-      isOpen={open}
-      onOpenChange={requestClose}
-      width={wide ? "var(--menu-w-wide)" : "var(--menu-w)"}
-      maxHeight="var(--menu-h)"
-      purpose="info"
-      aria-label={label}
-    >
-      <DialogHeader
-        title={title}
-        subtitle={<span className="menu-subtitle">{subtitle}</span>}
-        onOpenChange={requestClose}
-      />
-      <div className="-mx-1 flex-1 min-h-0 overflow-y-auto px-1 py-1 outline-none focus:outline-none focus-visible:outline-none">
-        {/* Columns need their own auto-height box: inside a bounded one they
-            overflow sideways instead of balancing. */}
-        <div className="menu-flow" data-wide={wide || undefined}>
-          {children}
-        </div>
-      </div>
-      {footer && <div className="shrink-0">{footer}</div>}
-    </Dialog>
-  );
-};
+}: DialogShellProps) => (
+  <Dialog
+    open={useDialogOpen(store)}
+    onOpenChange={(next, { reason }) => {
+      if (next || (ignoreEscape && reason === "escape-key")) return;
+      onClose();
+    }}
+  >
+    <DialogContent $size={wide ? "wide" : "default"}>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="max-[474px]:hidden [@media(max-height:700px)]:hidden">
+          {subtitle}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody $columns={wide} data-pad-scroll>
+        {children}
+      </DialogBody>
+      <DialogFooter>
+        {action && (
+          <Button $size="lg" data-pad-primary onClick={action.run}>
+            {action.label}
+          </Button>
+        )}
+        <PadHints back="Back" start={action?.label ?? padStart} />
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+);

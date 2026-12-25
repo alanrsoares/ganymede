@@ -1,14 +1,27 @@
-// Wave-clear augment offer: a forced-choice Astryx dialog that surfaces the 3
+// Wave-clear augment offer: a forced-choice dialog that surfaces the 3
 // augments the sim rolled, raised whenever `world.run.offer` is non-null. The
 // render loop freezes the frozen field behind it (see main.ts: the offer feeds
 // the sim-freeze predicate) and pushes the live offer into this module's store
 // each frame; picking one dispatches `pickAugment`, which clears the offer and
 // un-freezes. No dismiss affordance — you must choose.
 
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+} from "@ganymede/ui/components/alert-dialog";
+import {
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@ganymede/ui/components/dialog";
+import { ChoiceCard } from "@ganymede/ui/components/radio-group";
+import { tint } from "@ganymede/ui/lib/utils";
 import { useSyncExternalStore } from "react";
 import { AUGMENTS, type AugmentId, type AugmentStat } from "~/world/augments";
-import { ChoiceCard, mountReactDialog } from "./dialog";
+import { ChoiceText, mountReactDialog } from "./dialog";
+import { PadHints } from "./padPrompts";
 
 export interface AugmentOffer {
   /** Push the sim's current offer (or null) into the dialog each frame. */
@@ -46,8 +59,8 @@ const createOfferStore = (): OfferStore => {
 // lime — so the three choices read apart at a glance. `satisfies` keeps this
 // exhaustive: a new AugmentStat in the sim fails the build here until tinted.
 const STAT_TINT = {
-  hp: "var(--color-accent)",
-  shield: "var(--color-accent)",
+  hp: "var(--primary)",
+  shield: "var(--primary)",
   regen: "#34d399",
   damage: "#f59e0b",
   cooldown: "#f59e0b",
@@ -62,39 +75,38 @@ const OfferView = ({
   onPick: (id: AugmentId) => void;
 }) => {
   const offer = useSyncExternalStore(store.subscribe, store.get);
-  const open = offer !== null && offer.length > 0;
   return (
-    <Dialog
-      isOpen={open}
-      // Forced choice: swallow Escape / backdrop dismiss, the pick is the only exit.
-      onOpenChange={() => {}}
-      width="min(480px, 92vw)"
-      maxHeight="var(--menu-h)"
-      purpose="info"
-      aria-label="Choose an augment"
-    >
-      <DialogHeader
-        title="Your hull is growing"
-        subtitle="Choose one. It lasts until the run ends."
-      />
-      <div className="-mx-1 flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto px-1 py-1">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {(offer ?? []).map((id) => {
-            const spec = AUGMENTS[id];
-            return (
-              <ChoiceCard
-                key={id}
-                title={spec.label}
-                blurb={spec.blurb}
-                pressed={false}
-                tint={spec.stat ? STAT_TINT[spec.stat] : undefined}
-                onClick={() => onPick(id)}
-              />
-            );
-          })}
-        </div>
-      </div>
-    </Dialog>
+    // Controlled with no change handler: the pick is the only way out.
+    <AlertDialog open={offer !== null && offer.length > 0}>
+      {/* It opens mid-fight, under a thumb that is still on the fire button. */}
+      <AlertDialogContent className="max-w-140" data-pad-arm={700}>
+        <DialogHeader>
+          <DialogTitle>Your hull is growing</DialogTitle>
+          <DialogDescription>
+            Choose one. It lasts until the run ends.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody data-pad-scroll>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(offer ?? []).map((id) => {
+              const { label, blurb, stat } = AUGMENTS[id];
+              return (
+                <ChoiceCard
+                  key={id}
+                  style={tint(stat && STAT_TINT[stat])}
+                  onClick={() => onPick(id)}
+                >
+                  <ChoiceText title={label} blurb={blurb} />
+                </ChoiceCard>
+              );
+            })}
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <PadHints />
+        </DialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 

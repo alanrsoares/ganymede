@@ -2,35 +2,41 @@
 // archetypes. Unlike the hover inspector (shipCard.ts, which needs a live ship
 // under the cursor), this browses all classes at once — comparative stat bars,
 // a selectable rank, the rock-paper-scissors counter web, and the shared
-// L1→L5 progression tree. Built on the Astryx design system (Dialog shell,
-// SegmentedControl rank picker, ProgressBar stat meters, Badge chips, Card
-// class tiles) so it re-skins with the theme and matches the other menus. The
-// only bespoke art kept as raw SVG: the schematic hull glyphs and the counter
-// web diagram. Reads its flavor, stats and traits from the shipStats.ts read
+// L1→L5 progression tree. The only bespoke art is raw SVG: the schematic hull
+// glyphs and the counter web diagram. Reads its flavor, stats and traits from the shipStats.ts read
 // model, so this view and the hover card can never drift.
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Card } from "@astryxdesign/core/Card";
-import { Dialog } from "@astryxdesign/core/Dialog";
-import { Heading } from "@astryxdesign/core/Heading";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Badge } from "@ganymede/ui/components/badge";
+import { Card } from "@ganymede/ui/components/card";
 import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@astryxdesign/core/SegmentedControl";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { Text } from "@astryxdesign/core/Text";
-import { Tooltip } from "@astryxdesign/core/Tooltip";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogScroll,
+  DialogTitle,
+} from "@ganymede/ui/components/dialog";
+import { HudButton } from "@ganymede/ui/components/hud";
+import { Meter } from "@ganymede/ui/components/meter";
+import { RadioGroup, RadioSegment } from "@ganymede/ui/components/radio-group";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@ganymede/ui/components/tabs";
+import { tint } from "@ganymede/ui/lib/utils";
+import tw from "@styled-cva/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL } from "~/world";
 import { CREATURES, PREMISE } from "./creatures";
 import { mountReactDialog } from "./dialog";
-import { HudButton } from "./hud";
+import { PadHints, usePrompt } from "./padPrompts";
 import {
   ARCHETYPE_INFO,
   CLASS_TINT,
@@ -40,18 +46,10 @@ import {
   TIERS,
 } from "./shipStats";
 
-// `CLASS_TINT` (shared, from shipStats) drives the raw SVG art; `CLASS_VARIANT`
-// maps the same identity onto Astryx's semantic Card / Badge color variants
-// (they ship green/cyan/orange/pink out of the box).
 const cap = (a: string) => a[0].toUpperCase() + a.slice(1);
 
-type ClassVariant = "green" | "cyan" | "orange" | "pink";
-const CLASS_VARIANT: Record<Archetype, ClassVariant> = {
-  scout: "green",
-  fighter: "cyan",
-  heavy: "orange",
-  interceptor: "pink",
-};
+const Note = tw.p`text-xs leading-normal text-muted-foreground`;
+const Eyebrow = tw.h3`text-[11px] tracking-[0.08em] text-muted-foreground uppercase`;
 
 // --- Store bridge -----------------------------------------------------------
 // The imperative game loop reads `isOpen()` synchronously (to freeze the sim)
@@ -158,21 +156,20 @@ const GlyphBadge = ({
 };
 
 // --- Class card -------------------------------------------------------------
-// Segmented telemetry gauge, now an Astryx ProgressBar per axis: `norm` (0..1,
-// relative to the strongest class) drives the fill, `text` is the sim-accurate
-// readout shown to the right.
+// One meter per axis: `norm` (0..1, relative to the strongest class) drives the
+// fill, `text` is the sim-accurate readout.
 const StatBars = ({ a, lvl }: { a: Archetype; lvl: number }) => (
-  <VStack gap={1}>
+  <div className="flex flex-col gap-2">
     {statsFor(a, lvl).rows.map((r) => (
-      <ProgressBar
+      <Meter
         key={r.key}
         label={r.key}
         value={Math.round(r.norm * 100)}
-        hasValueLabel
-        formatValueLabel={() => r.text}
+        reading={r.text}
+        style={tint(CLASS_TINT[a])}
       />
     ))}
-  </VStack>
+  </div>
 );
 
 const Traits = ({ a, lvl }: { a: Archetype; lvl: number }) => {
@@ -181,62 +178,44 @@ const Traits = ({ a, lvl }: { a: Archetype; lvl: number }) => {
   return (
     <div className="flex flex-wrap gap-1">
       {list.map((t) => (
-        <Badge key={t} variant="neutral" label={t} />
+        <Badge key={t}>{t}</Badge>
       ))}
     </div>
   );
 };
 
+const ClassBadge = ({ a, note }: { a: Archetype; note?: string }) => (
+  <Badge style={tint(CLASS_TINT[a])}>{note ? `${a}: ${note}` : a}</Badge>
+);
+
 // Which class this one counters, and which class counters it.
 const Matchup = ({ a }: { a: Archetype }) => (
-  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-    <Text size="3xs" color="secondary">
-      beats
-    </Text>
-    <Badge variant={CLASS_VARIANT[COUNTERS[a]]} label={COUNTERS[a]} />
-    <Text size="3xs" color="secondary">
-      loses to
-    </Text>
-    <Badge variant={CLASS_VARIANT[COUNTERED_BY[a]]} label={COUNTERED_BY[a]} />
+  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    beats <ClassBadge a={COUNTERS[a]} />
+    loses to <ClassBadge a={COUNTERED_BY[a]} />
   </div>
 );
 
+const TintedCard = tw(Card)`
+  flex flex-col gap-3 border-(--tint)/35 bg-(--tint)/8 sm:p-4
+`;
+
 const ClassCard = ({ a, lvl }: { a: Archetype; lvl: number }) => {
   const info = ARCHETYPE_INFO[a];
-  const tint = CLASS_TINT[a];
-  // Dark tile with a faint class-tinted wash + hairline (echoes the welcome
-  // mode buttons: translucent fill, tinted outline). Identity carries on the
-  // heading + glyph, so the card sits quiet against the HUD.
   return (
-    <Card
-      variant="default"
-      padding={3}
-      style={{ border: `1px solid ${tint}59`, background: `${tint}14` }}
-    >
-      <VStack gap={2}>
-        <HStack gap={2} vAlign="center">
-          <GlyphBadge a={a} tint={tint} />
-          <VStack gap={0}>
-            <Text size="sm" weight="bold" style={{ color: tint }}>
-              {info.label}
-            </Text>
-            <Text
-              size="3xs"
-              color="secondary"
-              className="uppercase tracking-[0.1em]"
-            >
-              {info.tagline}
-            </Text>
-          </VStack>
-        </HStack>
-        <Matchup a={a} />
-        <Text size="2xs" color="secondary">
-          {info.blurb}
-        </Text>
-        <StatBars a={a} lvl={lvl} />
-        <Traits a={a} lvl={lvl} />
-      </VStack>
-    </Card>
+    <TintedCard style={tint(CLASS_TINT[a])}>
+      <div className="flex items-center gap-3">
+        <GlyphBadge a={a} tint={CLASS_TINT[a]} />
+        <div>
+          <h3 className="text-sm font-bold text-(--tint)">{info.label}</h3>
+          <Note>{info.tagline}</Note>
+        </div>
+      </div>
+      <Matchup a={a} />
+      <Note>{info.blurb}</Note>
+      <StatBars a={a} lvl={lvl} />
+      <Traits a={a} lvl={lvl} />
+    </TintedCard>
   );
 };
 
@@ -281,9 +260,21 @@ const CounterArrow = ({ a }: { a: Archetype }) => {
   );
 };
 
-// HTML node (positioned over the SVG arrow layer) so it can carry an Astryx
-// tooltip and click-to-select. Shows the class hull silhouette in its tint; the
-// node for the active tab is ringed. Clicking a node selects that class.
+// HTML node (positioned over the SVG arrow layer), so a press on it selects that
+// class. The node for the active tab is ringed.
+const NodeButton = tw.button(
+  [
+    "absolute grid size-10 -translate-1/2 cursor-pointer place-items-center rounded-full border",
+    "border-(--tint)/50 bg-(--tint)/12 transition-transform hover:scale-110",
+    "outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  ],
+  {
+    variants: {
+      $active: "border-(--tint) shadow-[0_0_10px_-1px_var(--tint)]",
+    },
+  },
+);
+
 const CounterNode = ({
   a,
   active,
@@ -293,37 +284,24 @@ const CounterNode = ({
   active: Archetype;
   onSelect: (a: Archetype) => void;
 }) => {
-  const [cx, cy] = NODE_POS[a];
-  const tint = CLASS_TINT[a];
-  const on = active === a;
+  const [left, top] = NODE_POS[a];
   return (
-    <Tooltip
-      placement="above"
-      content={`${cap(a)} · beats ${COUNTERS[a]}, loses to ${COUNTERED_BY[a]}`}
+    <NodeButton
+      type="button"
+      $active={active === a}
+      aria-label={`${cap(a)}: beats ${COUNTERS[a]}, loses to ${COUNTERED_BY[a]}`}
+      onClick={() => onSelect(a)}
+      style={{ ...tint(CLASS_TINT[a]), left, top }}
     >
-      <button
-        type="button"
-        aria-label={`${cap(a)}: beats ${COUNTERS[a]}, loses to ${COUNTERED_BY[a]}`}
-        onClick={() => onSelect(a)}
-        className="absolute grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full transition-transform hover:scale-110"
-        style={{
-          left: cx,
-          top: cy,
-          background: `${tint}1f`,
-          border: `1px solid ${on ? tint : `${tint}88`}`,
-          boxShadow: on ? `0 0 10px -1px ${tint}` : undefined,
-        }}
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-          <path
-            d={hullSilhouettePath(a)}
-            fill={`${tint}3a`}
-            stroke={tint}
-            strokeWidth="1.4"
-          />
-        </svg>
-      </button>
-    </Tooltip>
+      <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
+        <path
+          d={hullSilhouettePath(a)}
+          fill={`${CLASS_TINT[a]}3a`}
+          stroke={CLASS_TINT[a]}
+          strokeWidth="1.4"
+        />
+      </svg>
+    </NodeButton>
   );
 };
 
@@ -334,11 +312,9 @@ const CounterWeb = ({
   active: Archetype;
   onSelect: (a: Archetype) => void;
 }) => (
-  <div className="flex flex-col items-center gap-1">
-    <Text size="4xs" color="secondary" className="uppercase tracking-[0.28em]">
-      class counters
-    </Text>
-    <div className="relative h-[188px] w-[240px]">
+  <div className="flex flex-col items-center gap-2">
+    <Eyebrow>Class counters</Eyebrow>
+    <div className="relative h-47 w-60">
       <svg
         viewBox="0 0 240 188"
         className="absolute inset-0 h-full w-full"
@@ -370,91 +346,72 @@ const CounterWeb = ({
         />
       ))}
     </div>
-    <Text size="3xs" color="secondary">
-      arrow points to the class it counters
-    </Text>
+    <Note>An arrow points to the class it beats.</Note>
   </div>
 );
 
 // --- Progression ladder -----------------------------------------------------
 // A vertical timeline: nodes fill with the accent up to the selected rank, the
 // current rank glows, and the connecting spine tracks how far you've climbed.
-const DIM = "rgba(230, 251, 241, 0.22)"; // unreached rail + hollow node border
 const LAST_LEVEL = TIERS[TIERS.length - 1].level;
 
-const TierNode = ({ reached, here }: { reached: boolean; here: boolean }) => (
-  <span
-    className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-    style={
-      reached
-        ? {
-            background: "var(--color-accent)",
-            boxShadow: here ? "0 0 8px var(--color-accent)" : undefined,
-          }
-        : { border: `1px solid ${DIM}` }
-    }
-  />
-);
+const TierNode = tw.span("mt-1 size-2.5 shrink-0 rounded-full", {
+  variants: {
+    $state: {
+      ahead: "border border-foreground/25",
+      reached: "bg-primary",
+      here: "bg-primary shadow-[0_0_8px_var(--primary)]",
+    },
+  },
+});
+
+const TierSpine = tw.span("w-px flex-1", {
+  variants: { $climbed: { true: "bg-primary", false: "bg-foreground/25" } },
+});
+
+const TierName = tw.span("text-xs font-semibold", {
+  variants: {
+    $state: {
+      ahead: "opacity-60",
+      reached: "",
+      here: "font-bold text-primary",
+    },
+  },
+});
 
 const TierRow = ({ t, lvl }: { t: (typeof TIERS)[number]; lvl: number }) => {
-  const here = t.level === lvl;
-  const reached = t.level <= lvl;
-  const isLast = t.level === LAST_LEVEL;
+  const state = t.level === lvl ? "here" : t.level < lvl ? "reached" : "ahead";
   return (
-    <div className="flex gap-3">
+    <li className="flex gap-3">
       <div className="flex w-3 shrink-0 flex-col items-center">
-        <TierNode reached={reached} here={here} />
-        {!isLast && (
-          <span
-            className="w-px flex-1"
-            style={{ background: t.level < lvl ? "var(--color-accent)" : DIM }}
-          />
-        )}
+        <TierNode $state={state} />
+        {t.level !== LAST_LEVEL && <TierSpine $climbed={t.level < lvl} />}
       </div>
-      <div
-        className={`flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 ${isLast ? "" : "pb-3"}`}
-      >
-        <Text
-          size="2xs"
-          weight={here ? "bold" : "semibold"}
-          style={{
-            color: here ? "var(--color-accent)" : undefined,
-            opacity: reached ? 1 : 0.5,
-          }}
-        >
+      <div className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 pb-3">
+        <TierName $state={state}>
           L{t.level} · {t.title}
-        </Text>
-        <Text size="3xs" color="secondary">
-          {t.note}
-        </Text>
+        </TierName>
+        <Note>{t.note}</Note>
         {(t.gated ?? []).map((g) => (
-          <Badge
-            key={g.archetype}
-            variant={CLASS_VARIANT[g.archetype]}
-            label={`${g.archetype}: ${g.note}`}
-          />
+          <ClassBadge key={g.archetype} a={g.archetype} note={g.note} />
         ))}
       </div>
-    </div>
+    </li>
   );
 };
 
 const Progression = ({ lvl }: { lvl: number }) => (
-  <div className="flex flex-col gap-1">
-    <Text size="4xs" color="secondary" className="uppercase tracking-[0.28em]">
-      progression · every class shares this ladder
-    </Text>
-    {TIERS.map((t) => (
-      <TierRow key={t.level} t={t} lvl={lvl} />
-    ))}
-  </div>
+  <section className="flex flex-col gap-3">
+    <Eyebrow>Ranks · the same for every class</Eyebrow>
+    <ol>
+      {TIERS.map((t) => (
+        <TierRow key={t.level} t={t} lvl={lvl} />
+      ))}
+    </ol>
+  </section>
 );
 
 // --- Rank picker ------------------------------------------------------------
-// Click-select only: ←/→ stepping is owned by the panel effect (below), which
-// captures arrows before the control's own segment navigation can fire — the
-// two would otherwise fight, since the control's roving focus starts on L1
-// while selection sits on the current rank.
 const RankControl = ({
   lvl,
   setLvl,
@@ -462,48 +419,18 @@ const RankControl = ({
   lvl: number;
   setLvl: (n: number) => void;
 }) => (
-  <SegmentedControl
-    value={String(lvl)}
-    onChange={(v) => setLvl(Number(v))}
-    label="Rank"
-    size="sm"
+  <RadioGroup
+    $layout="segments"
+    aria-label="Rank"
+    value={lvl}
+    onValueChange={(next) => setLvl(next as number)}
   >
-    {Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((n) => (
-      <SegmentedControlItem key={n} value={String(n)} label={`L${n}`} />
+    {TIERS.map(({ level }) => (
+      <RadioSegment key={level} value={level}>
+        L{level}
+      </RadioSegment>
     ))}
-  </SegmentedControl>
-);
-
-// --- Class tabs -------------------------------------------------------------
-// One tab per archetype (dot in the class tint), selecting the card shown
-// below. Arrows are owned by the rank picker, so tabs are click/tap-select.
-const ClassTabs = ({
-  active,
-  onChange,
-}: {
-  active: Archetype;
-  onChange: (a: Archetype) => void;
-}) => (
-  <TabList
-    value={active}
-    onChange={(v) => onChange(v as Archetype)}
-    layout="fill"
-    aria-label="Ship class"
-  >
-    {ARCHETYPES.map((a) => (
-      <Tab
-        key={a}
-        value={a}
-        label={cap(a)}
-        icon={
-          <span
-            className="inline-block h-2 w-2 rounded-full"
-            style={{ background: CLASS_TINT[a] }}
-          />
-        }
-      />
-    ))}
-  </TabList>
+  </RadioGroup>
 );
 
 // --- Creatures --------------------------------------------------------------
@@ -511,31 +438,29 @@ const CREATURE_TINT = "#b79cff";
 const BOSS_TINT = "#ffb545";
 
 const CreatureRow = ({ id }: { id: HorrorId }) => {
-  const tint = GREAT_HORRORS.includes(id) ? BOSS_TINT : CREATURE_TINT;
+  const color = GREAT_HORRORS.includes(id) ? BOSS_TINT : CREATURE_TINT;
   return (
-    <div className="flex items-center gap-3">
+    <li className="flex items-center gap-3">
       {/* Creatures come at the pilot nose down. */}
-      <GlyphBadge a={id} tint={tint} facing="down" />
-      <VStack gap={0}>
-        <Text size="sm" weight="bold" style={{ color: tint }}>
+      <GlyphBadge a={id} tint={color} facing="down" />
+      <div>
+        <h3 className="text-sm font-bold" style={{ color }}>
           {CREATURES[id].name}
-        </Text>
-        <Text size="2xs" color="secondary">
-          {CREATURES[id].note}
-        </Text>
-      </VStack>
-    </div>
+        </h3>
+        <Note>{CREATURES[id].note}</Note>
+      </div>
+    </li>
   );
 };
 
 const CreaturePage = () => (
   <>
-    <Text size="sm">{PREMISE}</Text>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <p className="text-sm leading-relaxed">{PREMISE}</p>
+    <ul className="grid gap-4 sm:grid-cols-2">
       {HORROR_IDS.map((id) => (
         <CreatureRow key={id} id={id} />
       ))}
-    </div>
+    </ul>
   </>
 );
 
@@ -548,52 +473,56 @@ const PageControl = ({
   page: Page;
   setPage: (p: Page) => void;
 }) => (
-  <SegmentedControl
+  <RadioGroup
+    $layout="segments"
+    aria-label="Codex page"
     value={page}
-    onChange={(v) => setPage(v as Page)}
-    label="Codex page"
-    size="sm"
+    onValueChange={(next) => setPage(next as Page)}
   >
-    <SegmentedControlItem value="ships" label="Ships" />
-    <SegmentedControlItem value="creatures" label="Creatures" />
-  </SegmentedControl>
+    <RadioSegment value="ships">Ships</RadioSegment>
+    <RadioSegment value="creatures">Creatures</RadioSegment>
+  </RadioGroup>
 );
 
 const ShipPage = ({ lvl }: { lvl: number }) => {
   const [active, setActive] = useState<Archetype>("fighter");
   return (
     <>
-      <ClassTabs active={active} onChange={setActive} />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex-1">
-          <ClassCard a={active} lvl={lvl} />
+      <Tabs value={active} onValueChange={(a) => setActive(a as Archetype)}>
+        <TabsList activateOnFocus aria-label="Ship class">
+          {ARCHETYPES.map((a) => (
+            <TabsTrigger key={a} value={a} style={tint(CLASS_TINT[a])}>
+              <span className="size-2 rounded-full bg-(--tint)" />
+              {cap(a)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          {ARCHETYPES.map((a) => (
+            <TabsContent tabIndex={-1} key={a} value={a} className="flex-1">
+              <ClassCard a={a} lvl={lvl} />
+            </TabsContent>
+          ))}
+          <CounterWeb active={active} onSelect={setActive} />
         </div>
-        <CounterWeb active={active} onSelect={setActive} />
-      </div>
+      </Tabs>
       <Progression lvl={lvl} />
     </>
   );
 };
 
 // --- Panel ------------------------------------------------------------------
-const CodexPanel = ({ store }: { store: CodexStore }) => {
-  const open = useSyncExternalStore(store.subscribe, store.getOpen);
-  const [lvl, setLvl] = useState(3);
-  const [page, setPage] = useState<Page>("ships");
-
-  // ←/→ cycles rank from anywhere while the codex is up. Captured on `document`
-  // (capture phase) so it fires — and is swallowed — before the rank
-  // SegmentedControl's own segment navigation, which otherwise double-steps
-  // (its roving focus opens on L1, not the selected rank).
+// ←/→ cycles rank from anywhere while the ship page is up. A focused rank or tab
+// keeps its own arrow keys, so its focus ring and its choice move together.
+const useRankKeys = (
+  active: boolean,
+  setLvl: (step: (n: number) => number) => void,
+) => {
   useEffect(() => {
-    if (!open || page !== "ships") return;
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      // When a rank pill holds focus, defer to the SegmentedControl's own
-      // navigation so its focus ring and selection move together (handling it
-      // here too would leave the ring behind on the old pill).
-      const el = document.activeElement;
-      if (el instanceof HTMLElement && el.getAttribute("role") === "radio")
+      if (document.activeElement?.matches('[role="radio"], [role="tab"]'))
         return;
       setLvl((n) =>
         Math.min(MAX_LEVEL, Math.max(1, n + (e.key === "ArrowRight" ? 1 : -1))),
@@ -603,52 +532,40 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open, page]);
+  }, [active, setLvl]);
+};
+
+const CodexPanel = ({ store }: { store: CodexStore }) => {
+  const open = useSyncExternalStore(store.subscribe, store.getOpen);
+  const [lvl, setLvl] = useState(3);
+  const [page, setPage] = useState<Page>("ships");
+  const lb = usePrompt("", BTN.LB);
+  const rb = usePrompt("", BTN.RB);
+  const tip = lb ? `${lb} / ${rb} change class` : "←/→ change rank";
+  useRankKeys(open && page === "ships", setLvl);
 
   return (
-    <Dialog
-      isOpen={open}
-      onOpenChange={(next) => {
-        if (!next) store.close();
-      }}
-      width="min(760px, 92vw)"
-      maxHeight="var(--menu-h)"
-      padding={5}
-      purpose="info"
-      aria-label="Codex"
-    >
-      {/* astryx wraps Dialog children in an overflow-hidden flex column, so the
-          codex owns its own scroll: fill the bounded wrapper (flex-1 + min-h-0)
-          and scroll the tall content within it. `overflow-y-auto` forces
-          overflow-x to clip, so px-1 keeps edge focus rings from being cut. */}
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 outline-none focus:outline-none focus-visible:outline-none">
-        <HStack justify="between" vAlign="center" className="flex-wrap gap-3">
-          <VStack gap={0}>
-            <Heading level={3}>Codex</Heading>
-            <Text
-              size="3xs"
-              color="secondary"
-              className="uppercase tracking-[0.2em]"
-            >
-              {page === "ships"
-                ? "4 classes · counter cycle · ←/→ change rank"
-                : "what lives in the moon"}
-            </Text>
-          </VStack>
-          <HStack gap={2} vAlign="center" className="flex-wrap">
-            {page === "ships" && <RankControl lvl={lvl} setLvl={setLvl} />}
-            <PageControl page={page} setPage={setPage} />
-            <IconButton
-              icon="✕"
-              label="Close codex"
-              variant="ghost"
-              size="sm"
-              onClick={() => store.close()}
-            />
-          </HStack>
-        </HStack>
-        {page === "ships" ? <ShipPage lvl={lvl} /> : <CreaturePage />}
-      </div>
+    <Dialog open={open} onOpenChange={(next) => !next && store.close()}>
+      <DialogContent $size="wide">
+        <DialogHeader>
+          <DialogTitle>Codex</DialogTitle>
+          <DialogDescription>
+            {page === "ships"
+              ? `Four classes, each beats one other. ${tip}.`
+              : "What lives in the moon."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex shrink-0 flex-wrap justify-between gap-2 pb-3">
+          <PageControl page={page} setPage={setPage} />
+          {page === "ships" && <RankControl lvl={lvl} setLvl={setLvl} />}
+        </div>
+        <DialogScroll data-pad-scroll className="flex flex-col gap-5">
+          {page === "ships" ? <ShipPage lvl={lvl} /> : <CreaturePage />}
+        </DialogScroll>
+        <DialogFooter>
+          <PadHints back="Close" />
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 };
@@ -664,7 +581,7 @@ const CodexOpener = ({ store }: { store: CodexStore }) => {
   return open || hidden ? null : (
     <HudButton
       onClick={() => store.open()}
-      className="hud-codex-open fixed left-4 top-4 z-30 bg-deep/75 px-3 py-1.5 text-[11px] backdrop-blur-[4px]"
+      className="hud-codex-open fixed left-4 top-4 z-30 bg-deep/75 px-3 py-1.5 text-[11px] backdrop-blur-xs"
     >
       ◈ Codex (C)
     </HudButton>
