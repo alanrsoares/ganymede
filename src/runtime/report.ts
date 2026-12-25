@@ -26,7 +26,7 @@ const rowsFor = (world: World): RunReport["rows"] => {
   const chain = run?.maxChain ?? 0;
   return [
     reached(world),
-    ["Ships destroyed", String(run?.kills ?? 0)],
+    ["Kills", String(run?.kills ?? 0)],
     ["Longest chain", `${chain} (×${chainMultiplier(chain)})`],
     ["Grazes", String(run?.grazes ?? 0)],
   ];
@@ -41,9 +41,9 @@ export const closeRun = (world: World): RunReport => {
   if (result) recordScore(result.board, result.entry);
   const score = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
   return {
-    title: won ? "The last lock is broken" : "The dark has you",
+    title: won ? "It is awake" : "The dark has you",
     story: won
-      ? "They kept the light asleep, and you were told to break them. The voice has what it wanted. Ganymede wakes."
+      ? "The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not."
       : "It keeps what falls. It will let you try again.",
     score,
     best,

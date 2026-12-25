@@ -160,7 +160,8 @@ test("the runtime flies the next stage, and opens the results after the last", (
   const mid = runtime(STAGE_ONE);
   mid.end();
   expect(mid.ui.banner.val).toContain(`Next: ${STAGE_TWO.name}`);
-  jest.advanceTimersByTime(4000);
+  expect(mid.ui.banner.val).toContain("One is quiet.");
+  jest.advanceTimersByTime(5000);
   expect(mid.sim.world.config.run?.stage).toBe(STAGE_TWO);
   expect(mid.state.resetScheduled).toBe(false);
   expect(mid.resultsShown()).toBe(0);
@@ -176,7 +177,7 @@ test("the runtime flies the next stage, and opens the results after the last", (
 test("the results tell a win from a loss, and a best from a repeat", () => {
   const won = closeRun(cleared(STAGE_FOUR));
   expect(won).toMatchObject({ score: 4200, best: 0, newBest: true });
-  expect(won.story).toContain("Ganymede wakes.");
+  expect(won.story).toContain("The three were locks.");
   expect(won.grade).not.toBeNull();
   // The same score again only ties, and a loss has no grade.
   const lost = closeRun({ ...cleared(STAGE_FOUR), winner: null });

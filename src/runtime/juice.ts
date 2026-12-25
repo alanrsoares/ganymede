@@ -27,13 +27,13 @@ const PICKUP_WORDS: readonly string[] = [
   "Shield",
   "Boost",
   "Overcharge",
-  "EMP missile",
+  "Seeker",
   "Rank up",
-  "Cloak",
+  "Cloak: untouchable",
   "Force field",
   "Fuel",
-  "Muster",
-  "Drones",
+  "Two answer",
+  "Satellites",
 ];
 
 type CalloutSpec = Omit<Callout, "id">;
@@ -67,7 +67,7 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
     case "ally":
       return {
         text: cue.name,
-        note: "It hunts for you",
+        note: "It hunts beside you",
         tone: "cyan",
         weight: 5,
       };

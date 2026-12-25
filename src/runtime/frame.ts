@@ -24,6 +24,7 @@ import {
   type MatchConfig,
   type Msg,
   nextStage,
+  STAGES,
   setOrbitPhase,
   stageRank,
   syncField,
@@ -158,7 +159,9 @@ export const handleMatchEnd = (
   if (world.winner && !state.resetScheduled) {
     state.resetScheduled = true;
     ui.banner.val =
-      world.winner === "draw" ? "DRAW" : `${world.winner.toUpperCase()} WINS`;
+      world.winner === "draw"
+        ? "Nobody holds the light"
+        : `${world.winner} holds the light`;
     setTimeout(() => {
       ui.banner.val = "";
       setup.show();
@@ -166,16 +169,26 @@ export const handleMatchEnd = (
   }
 };
 
+// The bosses are locks. The pilot learns it here, one kill too late.
+const LOCK_LINES = [
+  "One is quiet.",
+  "Two are quiet.",
+  "That was the last lock. Something opens its eye.",
+];
+
 const stageClearBanner = (world: World, next: string): string => {
-  const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
+  const run = world.config.run;
+  const pts = world.score[run?.playerTeam ?? ""] ?? 0;
+  const line = run?.stage ? LOCK_LINES[STAGES.indexOf(run.stage)] : "";
   return (
-    `Stage clear · Rank ${stageRank(world)}\n` +
+    `Stage clear · Grade ${stageRank(world)}\n` +
+    `${line}\n` +
     `${pts.toLocaleString()} points. Longest chain ${world.run?.maxChain ?? 0}.\n` +
     `Next: ${next}`
   );
 };
 
-const STAGE_BANNER_MS = 3600;
+const STAGE_BANNER_MS = 5000; // four lines to read
 /** The last blast plays out before the results cover it. */
 const RESULTS_DELAY_MS = 1500;
 
