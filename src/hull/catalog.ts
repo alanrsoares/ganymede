@@ -77,6 +77,7 @@ export const PALETTE = {
   lapis: [0.12, 0.3, 0.86],
   blood: [0.98, 0.1, 0.12],
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
+  rune: [1.7, 1.55, 0.95], // emissive pale gold: signs on the crawling chaos
   gleam: [0.6, 1.9, 2.4], // emissive cold light: eyes in the dark
 } as const satisfies Record<string, V3>;
 export type PaletteKey = keyof typeof PALETTE;

@@ -1050,24 +1050,34 @@ const lantern = (): PartDef[] => {
   ];
 };
 
-const HALO = { y: 0.6, z: 0.16, r: 1.02, bars: 44 } as const;
+/** A thin ring of light, `r` out from (0, cy). */
+const lightRing = (
+  r: number,
+  bars: number,
+  width: number,
+  color: PaletteKey,
+  at: { cy: number; z: number },
+): PartDef[] =>
+  radial(bars, 0, (h) => [
+    spoke(
+      SLAB(1, 1),
+      [(r * Math.PI * 2.1) / bars, width, 0.05],
+      h,
+      r,
+      color,
+      at,
+    ),
+  ]);
+
+const HALO = { cy: 0.6, z: 0.16, r: 1.02 } as const;
 
 /** A thin burning ring behind the star. Later, five rays break out of it, one
  * in each gap between the arms. */
 const halo = (): PartDef[] => [
-  ...radial(HALO.bars, 0, (h) => [
-    spoke(
-      SLAB(1, 1),
-      [(HALO.r * Math.PI * 2.1) / HALO.bars, 0.05, 0.05],
-      h,
-      HALO.r,
-      "ichor",
-      { cy: HALO.y, z: HALO.z },
-    ),
-  ]),
+  ...lightRing(HALO.r, 44, 0.05, "ichor", HALO),
   ...radial(5, 36, (h) => [
     spoke(HEX(0.05), [0.1, 0.42, 0.06], h, HALO.r + 0.08, "ichor", {
-      cy: HALO.y,
+      cy: HALO.cy,
       z: HALO.z,
       minLevel: 3,
     }),
@@ -1355,11 +1365,83 @@ const strip = (
   };
 };
 
+/** Signs of no alphabet, as strokes: [across, out, length, degrees]. */
+const SIGNS: readonly (readonly [number, number, number, number])[][] = [
+  [
+    [0, 0, 0.2, 0],
+    [0.04, 0.05, 0.11, 55],
+    [-0.04, -0.05, 0.11, 55],
+  ],
+  [
+    [-0.05, 0, 0.2, 0],
+    [0.05, 0, 0.2, 0],
+    [0, 0, 0.14, 45],
+  ],
+  [
+    [0, -0.02, 0.17, 0],
+    [0, 0.07, 0.15, 90],
+    [0, -0.07, 0.09, 90],
+  ],
+  [
+    [-0.04, 0.03, 0.15, 32],
+    [0.04, 0.03, 0.15, -32],
+    [0, -0.07, 0.09, 0],
+  ],
+  [
+    [0, 0, 0.2, 28],
+    [0, 0, 0.2, -28],
+    [0, 0.09, 0.12, 90],
+  ],
+  [
+    [0.03, 0, 0.2, 0],
+    [-0.04, 0.05, 0.12, -50],
+    [-0.04, -0.04, 0.12, 50],
+  ],
+];
+
+const BAND = { cy: -0.62, z: -0.22 } as const;
+
+/** The halo of the messenger: two rings with a band of signs between them. The
+ * whole of it turns, slowly, one way and then back. */
+const runes = (): PartDef[] => {
+  const turn: RigDef = {
+    kind: "limb",
+    pivot: [0, BAND.cy],
+    length: 0.1, // shorter than the ring is wide, so all of it turns as one
+    phase: 0,
+    swing: 0.55,
+  };
+  const signs = radial(12, 0, (h, i) =>
+    SIGNS[i % SIGNS.length].map(([across, out, length, tilt]): PartDef => {
+      const a = h * RAD;
+      const r = 0.75 + out;
+      return {
+        prim: SLAB(1, 1),
+        scale: [0.028, length, 0.04],
+        rot: [0, 0, 0 - (h + tilt) * RAD],
+        pos: [
+          Math.sin(a) * r + Math.cos(a) * across,
+          BAND.cy + Math.cos(a) * r - Math.sin(a) * across,
+          BAND.z,
+        ],
+        color: "rune",
+      };
+    }),
+  );
+  return [
+    ...lightRing(0.58, 32, 0.025, "rune", BAND),
+    ...lightRing(0.9, 44, 0.035, "rune", BAND),
+    ...signs,
+  ].map((p) => ({ ...p, rig: turn }));
+};
+
 /** Nyarlathotep: a thousand masks, and the fight tears off three. Every mask is
  * tall and starved, with limbs too long for it: a king in a yellow robe
  * with no face, then a burning eye between wings, then a thing with a red tongue
  * where its head should be. */
 const CHAOS: PartDef[] = [
+  ...runes(),
+
   // The Pharaoh. A tall hood with nothing in it but two embers.
   orb([0, -0.74, 0], [0.56, 0.98, 0.5], "robe", MASK),
   orb([0, -0.66, 0.16], [0.36, 0.7, 0.36], "maw", MASK),
