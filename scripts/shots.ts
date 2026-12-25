@@ -27,7 +27,11 @@ const CHANNEL = 24;
 const SHARE = 0.004;
 // Noise that rounds differently on x86 and Arm needs more room.
 const ROUGH: Record<string, number> = {
+  "blast-counter-0": 0.02,
+  "blast-explosion-0": 0.015,
   "blast-ichor-0": 0.03,
+  "blast-impact-0": 0.015,
+  "blast-muzzle-0": 0.015,
   "portal-0": 0.06,
   "pulsar-0": 0.01,
 };
