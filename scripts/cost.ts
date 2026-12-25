@@ -110,16 +110,14 @@ const tree = join(await mkdtemp(join(tmpdir(), "cost-")), "old");
 await $`git worktree add -q --detach ${tree} ${ref}`;
 const modules = join(tree, "node_modules");
 await symlink(join(process.cwd(), "node_modules"), modules);
-const servers = await Promise.all([
-  serve("/gallery", { cwd: tree, port: 3871 }),
-  serve("/gallery", { port: 3872 }),
-]);
-const browser = await chromium.launch(REAL_GPU);
 try {
+  using before = await serve("/gallery", tree);
+  using after = await serve("/gallery");
+  await using browser = await chromium.launch(REAL_GPU);
   for (const screen of SCREENS)
     for (const exhibit of exhibits) {
       const [old, now] = await Promise.all(
-        servers.map((s) =>
+        [before, after].map((s) =>
           open(browser, `${s.url}/gallery#${exhibit}`, screen),
         ),
       );
@@ -131,8 +129,6 @@ try {
       await Promise.all([old, now].map((p) => p.context().close()));
     }
 } finally {
-  await browser.close();
-  for (const s of servers) s.stop();
   await unlink(modules); // the link only, or git finds the tree unclean
   await $`git worktree remove ${tree}`;
 }

@@ -103,23 +103,18 @@ const look = async (
 };
 
 await mkdir(OUT, { recursive: true });
-const server = await serve();
-const browser = await chromium.launch(REAL_GPU);
-try {
-  const jobs = sizes.flatMap((at) => names.map((name) => ({ name, at })));
-  const taken: Picture[][] = jobs.map(() => []);
-  const queue = [...jobs.entries()];
-  await Promise.all(
-    Array.from({ length: TABS }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
-        const [i, { name, at }] = job;
-        taken[i] = await look(browser, server.url, name, at);
-      }
-    }),
-  );
-  await sheet(browser, taken.flat(), `${OUT}/sheet.png`);
-  console.log(`${taken.flat().length} pictures → ${OUT}/sheet.png`);
-} finally {
-  await browser.close();
-  server.stop();
-}
+using server = await serve();
+await using browser = await chromium.launch(REAL_GPU);
+const jobs = sizes.flatMap((at) => names.map((name) => ({ name, at })));
+const taken: Picture[][] = jobs.map(() => []);
+const queue = [...jobs.entries()];
+await Promise.all(
+  Array.from({ length: TABS }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const [i, { name, at }] = job;
+      taken[i] = await look(browser, server.url, name, at);
+    }
+  }),
+);
+await sheet(browser, taken.flat(), `${OUT}/sheet.png`);
+console.log(`${taken.flat().length} pictures → ${OUT}/sheet.png`);

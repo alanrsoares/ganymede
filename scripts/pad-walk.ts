@@ -80,22 +80,17 @@ const focus = (page: Page) =>
     return `${where || "page"} > ${text?.slice(0, 40)}`;
   });
 
-const server = await serve();
-const browser = await chromium.launch(REAL_GPU);
-try {
-  const page = await browser.newPage({ viewport: { width, height } });
-  page.on("pageerror", (e) => console.error("[page]", e.message));
-  await page.addInitScript(plugIn);
-  await page.goto(server.url);
-  await page.waitForTimeout(2600); // the title screen's intro
-  console.log(`${"start".padEnd(12)} ${await focus(page)}`);
-  for (const step of steps) {
-    await take(page, step);
-    await page.waitForTimeout(400); // a dialog opens or closes
-    console.log(`${step.padEnd(12)} ${await focus(page)}`);
-  }
-  await page.screenshot({ path: "dist/pad.png" });
-} finally {
-  await browser.close();
-  server.stop();
+using server = await serve();
+await using browser = await chromium.launch(REAL_GPU);
+const page = await browser.newPage({ viewport: { width, height } });
+page.on("pageerror", (e) => console.error("[page]", e.message));
+await page.addInitScript(plugIn);
+await page.goto(server.url);
+await page.waitForTimeout(2600); // the title screen's intro
+console.log(`${"start".padEnd(12)} ${await focus(page)}`);
+for (const step of steps) {
+  await take(page, step);
+  await page.waitForTimeout(400); // a dialog opens or closes
+  console.log(`${step.padEnd(12)} ${await focus(page)}`);
 }
+await page.screenshot({ path: "dist/pad.png" });

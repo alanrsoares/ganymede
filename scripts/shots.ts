@@ -158,33 +158,26 @@ const judge = async (page: Page, shot: Shot): Promise<string | null> => {
 
 if (shots.length === 0) throw new Error(`no exhibit named ${wanted}`);
 await mkdir(OUT, { recursive: true });
-const server = await serve("/gallery");
-const browser = await chromium.launch({
+using server = await serve("/gallery");
+await using browser = await chromium.launch({
   executablePath: process.env.CHROME,
   channel: process.env.CHROME ? undefined : "chromium",
   args: process.platform === "linux" ? [...SOFTWARE, ...LINUX] : SOFTWARE,
 });
-try {
-  const queue = [...shots];
-  const faults: string[] = [];
-  await Promise.all(
-    Array.from({ length: Math.min(TABS, queue.length) }, async () => {
-      const page = await openTab(browser, server.url);
-      for (let s = queue.shift(); s; s = queue.shift()) {
-        const fault = await judge(page, s);
-        if (fault) faults.push(fault);
-      }
-    }),
-  );
-  for (const f of faults.sort()) console.error(f);
-  console.log(`${shots.length - faults.length} of ${shots.length} shots match`);
-  if (faults.length > 0) {
-    console.error(
-      `See ${OUT}/. If the change is wanted: bun run shots --update`,
-    );
-    process.exitCode = 1;
-  }
-} finally {
-  await browser.close();
-  server.stop();
+const queue = [...shots];
+const faults: string[] = [];
+await Promise.all(
+  Array.from({ length: Math.min(TABS, queue.length) }, async () => {
+    const page = await openTab(browser, server.url);
+    for (let s = queue.shift(); s; s = queue.shift()) {
+      const fault = await judge(page, s);
+      if (fault) faults.push(fault);
+    }
+  }),
+);
+for (const f of faults.sort()) console.error(f);
+console.log(`${shots.length - faults.length} of ${shots.length} shots match`);
+if (faults.length > 0) {
+  console.error(`See ${OUT}/. If the change is wanted: bun run shots --update`);
+  process.exitCode = 1;
 }

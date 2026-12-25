@@ -2,12 +2,19 @@
 
 import type { Browser, LaunchOptions } from "playwright";
 
+/** A port that nothing listens on now. */
+const freePort = async (): Promise<number> => {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const { port } = probe;
+  await probe.stop(true);
+  return port as number;
+};
+
 /** The dev server on a port of its own, so no script sees a stale bundle.
- * It is up when it has built the page at `path`. */
-export const serve = async (
-  path = "/",
-  { cwd = process.cwd(), port = 3900 + Math.floor(Math.random() * 90) } = {},
-) => {
+ * It is up when it has built the page at `path`. Hold it with `using`, and it
+ * stops with the script, also when a browser cannot start. */
+export const serve = async (path = "/", cwd = process.cwd()) => {
+  const port = await freePort();
   const proc = Bun.spawn(["bun", "run", "src/server.ts"], {
     cwd,
     env: { ...process.env, PORT: String(port), NODE_ENV: "development" },
@@ -20,8 +27,13 @@ export const serve = async (
       (r) => r.ok,
       () => false,
     );
-  for (let i = 0; i < 80 && !(await up()); i++) await Bun.sleep(250);
-  return { url, stop: () => proc.kill() };
+  // A server that lost its port ends, and another one would answer for it.
+  for (let i = 0; i < 80 && proc.exitCode === null; i++) {
+    if (await up()) return { url, [Symbol.dispose]: () => proc.kill() };
+    await Bun.sleep(250);
+  }
+  proc.kill();
+  throw new Error(`the dev server did not start on port ${port}`);
 };
 
 /** A window on the real GPU, off the visible desktop. */
