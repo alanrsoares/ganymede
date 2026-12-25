@@ -82,7 +82,7 @@ const limb = (l: Limb): PartDef[] => {
       swing: l.swing ?? 0.42,
       // Coil further the way it already curls.
       grip: (curl > 0 ? -1 : 1) * (0.6 + ((Math.abs(heading) * 0.031) % 0.5)),
-      lag: 2.6,
+      lag: 3.3, // over half a wave from root to tip: an S, not a pendulum
       ...(l.paired ? {} : { stagger: 1.3 }),
     },
     ...extra(l),
@@ -362,17 +362,28 @@ const GAUNT: PartDef[] = [
 
 /** Fanshell: a scalloped shield with five breathing siphons, one per bolt. */
 const FANSHELL: PartDef[] = [
-  // The shell: round ribs from one hinge, so its edge is scalloped, not spiked.
-  ...radial(9, 0, (_, i) => [
-    spoke(
-      ORB,
-      [i % 2 ? 0.4 : 0.46, i % 2 ? 1.0 : 1.12, 0.26],
-      92 + i * 22,
-      0.06,
-      i % 2 ? "carapace" : "bone",
-      { cy: 0.14, z: i % 2 ? -0.08 : 0, beat: 0.07, phase: 0 - i * 0.5 },
-    ),
-  ]),
+  // The shell: ribs that overlap from one hinge, so its edge is scalloped, with
+  // a dark seam between each two and a spine along each.
+  ...radial(9, 0, (_, i) => {
+    const h = 88 + i * 23;
+    const length = 1.16 - Math.abs(i - 4) * 0.05;
+    const lie = { cy: 0.14, beat: 0.06, phase: 0 - i * 0.5 };
+    return [
+      spoke(ORB, [0.54, length, 0.2], h, 0.04, "bone", lie),
+      spoke(HEX(0.3), [0.05, length * 0.8, 0.05], h, 0.14, "fang", {
+        ...lie,
+        z: 0.1,
+      }),
+      ...(i < 8
+        ? [
+            spoke(HEX(0.5), [0.09, length * 0.86, 0.1], h + 11.5, 0.1, "maw", {
+              ...lie,
+              z: 0.07,
+            }),
+          ]
+        : []),
+    ];
+  }),
   orb([0, 0.16, 0.06], [0.9, 0.5, 0.46], "flesh"),
   // Five throats along the open edge, one for each bolt it breathes.
   ...[-70, -35, 0, 35, 70].flatMap((h) => {

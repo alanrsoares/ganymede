@@ -81,11 +81,18 @@ fn spineDeform(y: f32, phase: f32, curve: f32, art: vec4f) -> vec2f {
 // Limb bend at this vertex. Two detuned waves run root to tip so the cycle
 // never visibly repeats; drag trails the limb behind the body's own motion;
 // clench coils it ahead of a shot and throws it open as the shot leaves.
+// A tentacle (a long lag; a wing has a short one) also has a will: it curls in
+// quickly and lets go slowly, its tip coils last, and it rests between stirs.
 fn limbAngle(rig: RigIn, clock: f32, dir: vec2f) -> f32 {
   let r = rig.root.z;
   let a = clock + rig.play.x - rig.play.w * r;
   let b = clock * 0.43 + rig.play.x * 2.1 - rig.play.w * 0.6 * r;
-  let wave = rig.play.y * (sin(a) + 0.4 * sin(b));
+  let will = smoothstep(1.5, 2.5, rig.play.w);
+  let inward = select(-1.0, 1.0, rig.play.z >= 0.0);
+  let stir = mix(1.0, 0.35 + 0.65 * smoothstep(-0.6, 0.7, sin(clock * 0.19 + rig.play.x * 1.7 - r)), will);
+  let stroke = mix(sin(a), inward * sin(a + 0.35 * sin(a)), will);
+  let coil = will * inward * r * r * (0.5 - 0.5 * cos(a - 0.9));
+  let wave = rig.play.y * stir * (stroke + 0.4 * sin(b) + coil);
   let pull = dir.y * rig.state.x - dir.x * rig.state.y;
   return r * (wave * (1.0 - 0.6 * abs(rig.state.z))) + r * r * (pull + rig.play.z * rig.state.z);
 }
