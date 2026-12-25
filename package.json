@@ -6,7 +6,6 @@
     "packages/*"
   ],
   "dependencies": {
-    "@fontsource/press-start-2p": "^5.3.0",
     "@ganymede/ui": "workspace:*",
     "@onrails/pattern": "^0.4.1",
     "@styled-cva/react": "^0.9.1",
@@ -42,6 +41,7 @@
     "replay": "bun run scripts/replay.ts",
     "pad": "bun run scripts/pad-walk.ts",
     "sweep": "bun run scripts/playtest-sweep.ts",
+    "loudness": "bun run scripts/loudness.ts",
     "hull:audit": "bun run scripts/hull-audit.ts",
     "hull:sheet": "bun run scripts/hull-sheet.ts",
     "gen-audio": "bun run scripts/gen-audio.ts",
