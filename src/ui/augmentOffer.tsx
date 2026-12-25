@@ -96,7 +96,12 @@ const OfferView = ({
                   style={tint(stat && STAT_TINT[stat])}
                   onClick={() => onPick(id)}
                 >
-                  <ChoiceText title={label} blurb={blurb} />
+                  {/* You must choose, so every word shows. */}
+                  <ChoiceText
+                    title={label}
+                    blurb={blurb}
+                    className="line-clamp-none"
+                  />
                 </ChoiceCard>
               );
             })}
