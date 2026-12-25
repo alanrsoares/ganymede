@@ -23,6 +23,7 @@ import {
   FOCUS_SPEED_MULT,
   FUEL_BURN,
   FUEL_DRIFT_SPEED,
+  LEAN_EASE,
   PICKUP_MAGNET_RADIUS,
   PICKUP_MAGNET_SPEED,
   PICKUP_VACUUM_LINE,
@@ -274,6 +275,23 @@ const regenHp = (
         s.hp + regenForLevel(s.level) * (piloted ? mods.regenMul : 1) * steps,
       );
 
+// Where the nose points and how far the hull leans. The lean is eased because a
+// direct stick changes velocity in one step, and a hull that snaps over with it
+// reads as a glitch.
+const attitude = (
+  s: LightCycle,
+  { vx, vy, hx, hy }: Velocity,
+  turnEase: number,
+  cruise: number,
+  steps: number,
+) => {
+  const turn = Math.min(1, turnEase * steps);
+  const angle = easeAngle(s.angle, angleTo([hx, hy]), turn);
+  const across = (vx * Math.cos(angle) - vy * Math.sin(angle)) / cruise;
+  const lean = lerp(s.lean ?? 0, across, Math.min(1, LEAN_EASE * steps));
+  return { dx: hx, dy: hy, angle, lean };
+};
+
 const advanceShip = (
   s: LightCycle,
   world: World,
@@ -294,7 +312,7 @@ const advanceShip = (
   const onStagePath = followsStagePath(s, world, manual, empty);
   const turnEase =
     manual || onStagePath ? 0.35 : (TURN_EASE_LVL[s.level - 1] ?? 0.14);
-  const { vx, vy, hx, hy } = resolveVelocity(
+  const velocity = resolveVelocity(
     s,
     world,
     empty,
@@ -306,6 +324,7 @@ const advanceShip = (
     neighbors,
     carriers,
   );
+  const { vx, vy } = velocity;
   const beamTime = s.beamActive ? s.beamTime - steps : s.beamTime;
   return {
     ...s,
@@ -316,9 +335,7 @@ const advanceShip = (
     ...(manual && { gear: growGear(s, world.run?.augments, steps) }),
     vx,
     vy,
-    dx: hx,
-    dy: hy,
-    angle: easeAngle(s.angle, angleTo([hx, hy]), Math.min(1, turnEase * steps)),
+    ...attitude(s, velocity, turnEase, cruise, steps),
     beamTime,
     beamActive: s.beamActive && beamTime > 0,
     hitCooldown: Math.max(0, s.hitCooldown - steps),

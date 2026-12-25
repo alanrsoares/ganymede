@@ -1,21 +1,26 @@
-// Drydock entry: mount the React designer chrome, wire global shortcuts,
+// Drydock entry: mount the React window, wire the keyboard and the pointer,
 // boot the WebGPU scene. GPU failure surfaces through the store so the UI
 // can swap to an error screen.
 
 import { createRoot } from "react-dom/client";
 import { App } from "~/drydock/ui/App";
 import { startAgentBridge } from "./agent-bridge";
+import { createGizmo } from "./gizmo";
 import { wireKeys } from "./keys";
 import { startScene } from "./scene";
 import { installUnloadGuard, setGpuError } from "./store";
+import { wireViewport } from "./viewport";
 
+const stage = document.getElementById("stage") as HTMLElement;
 const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
 const uiRoot = document.getElementById("ui-root") as HTMLElement;
 
-createRoot(uiRoot).render(<App />);
+wireViewport(stage);
 wireKeys();
 installUnloadGuard();
-startScene(canvas).catch((err) => {
+const drawGizmo = createGizmo(stage);
+createRoot(uiRoot).render(<App stage={stage} />);
+startScene(canvas, drawGizmo).catch((err) => {
   setGpuError(err instanceof Error ? err.message : String(err));
 });
 startAgentBridge(canvas);

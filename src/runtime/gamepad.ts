@@ -1,8 +1,9 @@
 // Gamepad edge: polls the browser Gamepad API once per frame and translates
 // standard-layout controllers into the same pure `Msg` stream keyboard and
-// touch use. Pure math helpers (deadzone, stick quantization, button mapping)
-// are exported for unit tests; the poller itself only dispatches on state
-// changes so an idle controller never clobbers WASD.
+// touch use. While a menu covers the field the same pad drives the menu instead
+// (`opts.menu`, played by ui/padNav.ts). Pure math helpers (deadzone, stick
+// quantization, button mapping) are exported for unit tests; the poller itself
+// only dispatches on state changes so an idle controller never clobbers WASD.
 
 import type { Codex } from "~/ui/codex";
 import type { PauseMenu } from "~/ui/pauseMenu";
@@ -20,11 +21,29 @@ export const BTN = {
   RT: 7,
   SELECT: 8,
   START: 9,
+  R3: 11,
   DPAD_UP: 12,
   DPAD_DOWN: 13,
   DPAD_LEFT: 14,
   DPAD_RIGHT: 15,
 } as const;
+
+/** Whose button names to print. An unknown pad reads as Xbox. */
+export type PadFamily = "xbox" | "playstation" | "nintendo";
+
+export const padFamily = (id: string): PadFamily =>
+  /054c|dualsense|dualshock|playstation/i.test(id)
+    ? "playstation"
+    : /057e|nintendo|joy-con|pro controller/i.test(id)
+      ? "nintendo"
+      : "xbox";
+
+/** Nintendo prints A on the right button and confirms with it; others use the
+ * bottom one. The other button of the two goes back. */
+export const confirmButton = (family: PadFamily): number =>
+  family === "nintendo" ? BTN.B : BTN.A;
+export const backButton = (family: PadFamily): number =>
+  family === "nintendo" ? BTN.A : BTN.B;
 
 export const STICK_DEADZONE = 0.18;
 const TRIGGER_THRESHOLD = 0.35;
@@ -50,11 +69,25 @@ export interface GamepadActuatorLike {
 }
 
 export interface GamepadLike {
+  readonly id?: string;
   readonly index: number;
   readonly connected: boolean;
   readonly axes: readonly number[];
   readonly buttons: readonly GamepadButtonLike[];
   readonly vibrationActuator?: GamepadActuatorLike | null;
+}
+
+/** One frame of a pad as a menu reads it. Buttons are true on the press only. */
+export interface MenuInput {
+  /** Left stick, or the D-pad, inside the unit disk. */
+  readonly stick: readonly [number, number];
+  /** Right stick, up and down. */
+  readonly scroll: number;
+  readonly confirm: boolean;
+  readonly back: boolean;
+  readonly start: boolean;
+  /** Shoulder buttons: previous or next tab. */
+  readonly tab: -1 | 0 | 1;
 }
 
 export interface GamepadOpts {
@@ -66,19 +99,21 @@ export interface GamepadOpts {
   pause: PauseMenu;
   codex: Codex;
   onToggleDirect: () => void;
+  /** The pad while a menu covers the field, or null while the field is live. */
+  menu?: (input: MenuInput | null, now: number) => void;
+  /** The player pressed something or moved a stick from rest. */
+  onUse?: (padId: string) => void;
+  /** The pad in use went away. */
+  onLost?: () => void;
   /** Injectable source for tests; defaults to `navigator.getGamepads()`. */
   getGamepads?: () => readonly (GamepadLike | null)[];
-  /** Register window connect/disconnect listeners (default true in browser). */
-  listen?: boolean;
 }
 
 export interface GamepadPoller {
   /** Sample the active gamepad once; call every rAF frame (even while paused). */
-  poll: () => void;
+  poll: (now?: number) => void;
   /** Trigger a short dual-rumble pulse if the active pad supports haptics. */
   rumble: (strong: number, weak: number, durationMs: number) => void;
-  /** Remove window event listeners. */
-  dispose: () => void;
 }
 
 const quantize = (v: number): number => {
@@ -161,7 +196,14 @@ interface PollerState {
   activeIndex: number | null;
   prevDrive: DriveState;
   prevShipId: number | null;
-  prevButtons: boolean[];
+  /** The last ship flown, so a release and a take step on to the next one. */
+  lastShipId: number;
+  /** Buttons down at the last poll, by pad index. */
+  held: ReadonlyMap<number, readonly boolean[]>;
+  /** A stick was off centre at the last poll. */
+  moved: boolean;
+  /** A is still down from a menu, so it must not fire the gun. */
+  latchA: boolean;
 }
 
 const ZERO_DRIVE: DriveState = { sx: 0, sy: 0, space: false, focus: false };
@@ -178,19 +220,27 @@ const isRising = (
   idx: number,
 ): boolean => isPressed(buttons, idx) && !prev[idx];
 
-const findActivePad = (
+const NONE_HELD: readonly boolean[] = [];
+
+const heldBefore = (state: PollerState, pad: GamepadLike) =>
+  state.held.get(pad.index) ?? NONE_HELD;
+
+const hasPress = (state: PollerState, pad: GamepadLike): boolean =>
+  pad.buttons.some((_, i) => isRising(pad.buttons, heldBefore(state, pad), i));
+
+const connectedPads = (opts: GamepadOpts): GamepadLike[] =>
+  (opts.getGamepads ?? defaultGetGamepads)().filter(
+    (p): p is GamepadLike => p?.connected === true,
+  );
+
+/** The pad in use: the last one with a new press, else the one before. */
+const pickPad = (
   state: PollerState,
-  getGamepads: () => readonly (GamepadLike | null)[],
-): GamepadLike | null => {
-  const pads = getGamepads();
-  if (state.activeIndex !== null) {
-    const current = pads[state.activeIndex];
-    if (current?.connected) return current;
-    state.activeIndex = null;
-  }
-  const found = pads.find((p) => p?.connected) ?? null;
-  if (found) state.activeIndex = found.index;
-  return found;
+  pads: readonly GamepadLike[],
+): GamepadLike | undefined => {
+  const current = pads.find((p) => p.index === state.activeIndex);
+  if (current && hasPress(state, current)) return current;
+  return pads.find((p) => hasPress(state, p)) ?? current ?? pads[0];
 };
 
 const emitDrive = (
@@ -218,16 +268,17 @@ const clearDrive = (state: PollerState, dispatch: (msg: Msg) => void) => {
     emitDrive(state, { ...ZERO_DRIVE }, dispatch);
 };
 
-const togglePause = (
-  pause: PauseMenu,
-  codex: Codex,
-  isMenuOpen: () => boolean,
-) => {
+/** Start on the field or in the pause menu. False when neither is on top. */
+const togglePause = (opts: GamepadOpts): boolean => {
+  const { pause, codex, isMenuOpen } = opts;
+  if (codex.isOpen()) return false;
   if (pause.isOpen()) {
     pause.close();
-    return;
+    return true;
   }
-  if (!isMenuOpen() && !codex.isOpen()) pause.open();
+  if (isMenuOpen()) return false;
+  pause.open();
+  return true;
 };
 
 const dispatchPilotButtons = (
@@ -257,6 +308,7 @@ const pollPilot = (
   pad: GamepadLike,
   state: PollerState,
   opts: GamepadOpts,
+  world: World,
   shipId: number,
 ) => {
   // Switching ships resets world.controlKeys in the sim; invalidate the
@@ -264,6 +316,7 @@ const pollPilot = (
   // (while an idle neutral pad still matches ZERO_DRIVE and stays silent).
   if (shipId !== state.prevShipId) {
     state.prevShipId = shipId;
+    state.lastShipId = shipId;
     state.prevDrive = { ...ZERO_DRIVE };
   }
   const [sx, sy] = readStick(pad);
@@ -271,34 +324,90 @@ const pollPilot = (
   const focus = isPressed(pad.buttons, BTN.LB);
   const space =
     isPressed(pad.buttons, BTN.RT) ||
-    (!ltHeld && isPressed(pad.buttons, BTN.A));
+    (!ltHeld && !state.latchA && isPressed(pad.buttons, BTN.A));
   emitDrive(state, { sx, sy, space, focus }, opts.dispatch);
-  dispatchPilotButtons(pad.buttons, state.prevButtons, ltHeld, opts.dispatch);
+  const prev = heldBefore(state, pad);
+  dispatchPilotButtons(pad.buttons, prev, ltHeld, opts.dispatch);
+  // A run has one pilot and one ship; only autobattle lets go of the stick.
+  if (!world.run && isRising(pad.buttons, prev, BTN.R3))
+    opts.dispatch({ kind: "control", shipId: null });
 };
 
-const pollPad = (pad: GamepadLike, state: PollerState, opts: GamepadOpts) => {
+/** Autobattle with nobody at the stick: A or RB takes the next ship, LB the
+ * one before. */
+const pollSpectator = (
+  pad: GamepadLike,
+  state: PollerState,
+  opts: GamepadOpts,
+  world: World,
+) => {
+  state.prevShipId = null;
+  clearDrive(state, opts.dispatch);
+  if (world.run) return;
+  const pressed = (idx: number) =>
+    isRising(pad.buttons, heldBefore(state, pad), idx);
+  const back = pressed(BTN.LB);
+  if (!back && !pressed(BTN.A) && !pressed(BTN.RB)) return;
+  const ids = world.ships.items.map((s) => s.id).sort((a, b) => a - b);
+  const shipId = back
+    ? (ids.findLast((id) => id < state.lastShipId) ?? ids.at(-1))
+    : (ids.find((id) => id > state.lastShipId) ?? ids[0]);
+  if (shipId === undefined) return;
+  state.latchA = true;
+  opts.dispatch({ kind: "control", shipId });
+};
+
+const readMenu = (
+  pad: GamepadLike,
+  prev: readonly boolean[],
+  start: boolean,
+): MenuInput => {
+  const family = padFamily(pad.id ?? "");
+  const pressed = (idx: number) => isRising(pad.buttons, prev, idx);
+  return {
+    stick: readStick(pad),
+    scroll: applyDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0)[1],
+    confirm: pressed(confirmButton(family)),
+    back: pressed(backButton(family)),
+    start,
+    tab: pressed(BTN.LB) ? -1 : pressed(BTN.RB) ? 1 : 0,
+  };
+};
+
+const reportUse = (pad: GamepadLike, state: PollerState, opts: GamepadOpts) => {
+  const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
+  const moved =
+    Math.hypot(lx, ly) > STICK_DEADZONE || Math.hypot(rx, ry) > STICK_DEADZONE;
+  if ((moved && !state.moved) || hasPress(state, pad))
+    opts.onUse?.(pad.id ?? "");
+  state.moved = moved;
+};
+
+const pollPad = (
+  pad: GamepadLike,
+  state: PollerState,
+  opts: GamepadOpts,
+  now: number,
+) => {
   const { buttons } = pad;
-  const prev = state.prevButtons;
-  if (isRising(buttons, prev, BTN.START)) {
-    togglePause(opts.pause, opts.codex, opts.isMenuOpen);
-  }
+  const prev = heldBefore(state, pad);
+  const start = isRising(buttons, prev, BTN.START) && !togglePause(opts);
   const world = opts.getWorld();
   if (isInputBlocked(opts, world)) {
     clearDrive(state, opts.dispatch);
-  } else {
-    if (isRising(buttons, prev, BTN.SELECT)) opts.onToggleDirect();
-    if (world.controlledShipId === null) {
-      state.prevShipId = null;
-      clearDrive(state, opts.dispatch);
-    } else {
-      pollPilot(pad, state, opts, world.controlledShipId);
-    }
+    state.latchA = true;
+    opts.menu?.(readMenu(pad, prev, start), now);
+    return;
   }
-  state.prevButtons = buttons.map((_, i) => isPressed(buttons, i));
+  opts.menu?.(null, now);
+  state.latchA &&= isPressed(buttons, BTN.A);
+  if (isRising(buttons, prev, BTN.SELECT)) opts.onToggleDirect();
+  if (world.controlledShipId === null) pollSpectator(pad, state, opts, world);
+  else pollPilot(pad, state, opts, world, world.controlledShipId);
 };
 
 const playRumble = (
-  pad: GamepadLike | null,
+  pad: GamepadLike | undefined,
   strong: number,
   weak: number,
   durationMs: number,
@@ -321,50 +430,42 @@ const playRumble = (
 };
 
 export const createGamepadPoller = (opts: GamepadOpts): GamepadPoller => {
-  const getGamepads = opts.getGamepads ?? defaultGetGamepads;
-  const listen = opts.listen ?? typeof window !== "undefined";
   const state: PollerState = {
     activeIndex: null,
     prevDrive: { ...ZERO_DRIVE },
     prevShipId: null,
-    prevButtons: [],
+    lastShipId: 0,
+    held: new Map(),
+    moved: false,
+    latchA: false,
   };
-
-  const onConnect = (e: Event) => {
-    const pad = (e as GamepadEvent).gamepad;
-    if (pad && state.activeIndex === null) state.activeIndex = pad.index;
+  const dropLostPad = (pads: readonly GamepadLike[]) => {
+    if (state.activeIndex === null) return;
+    if (pads.some((p) => p.index === state.activeIndex)) return;
+    state.activeIndex = null;
+    state.moved = false;
+    clearDrive(state, opts.dispatch);
+    opts.onLost?.();
   };
-  const onDisconnect = (e: Event) => {
-    const pad = (e as GamepadEvent).gamepad;
-    if (pad && pad.index === state.activeIndex) {
-      state.activeIndex = null;
-      state.prevButtons = [];
-      clearDrive(state, opts.dispatch);
-    }
-  };
-  if (listen && typeof window !== "undefined") {
-    window.addEventListener("gamepadconnected", onConnect);
-    window.addEventListener("gamepaddisconnected", onDisconnect);
-  }
 
   return {
-    poll: () => {
-      const pad = findActivePad(state, getGamepads);
-      if (!pad) {
-        if (state.prevButtons.length > 0) state.prevButtons = [];
-        clearDrive(state, opts.dispatch);
-        return;
+    poll: (now = performance.now()) => {
+      const pads = connectedPads(opts);
+      dropLostPad(pads);
+      const pad = pickPad(state, pads);
+      if (pad) {
+        state.activeIndex = pad.index;
+        reportUse(pad, state, opts);
+        pollPad(pad, state, opts, now);
       }
-      pollPad(pad, state, opts);
+      state.held = new Map(
+        pads.map((p) => [
+          p.index,
+          p.buttons.map((_, i) => isPressed(p.buttons, i)),
+        ]),
+      );
     },
     rumble: (strong, weak, durationMs) =>
-      playRumble(findActivePad(state, getGamepads), strong, weak, durationMs),
-    dispose: () => {
-      if (listen && typeof window !== "undefined") {
-        window.removeEventListener("gamepadconnected", onConnect);
-        window.removeEventListener("gamepaddisconnected", onDisconnect);
-      }
-      clearDrive(state, opts.dispatch);
-    },
+      playRumble(pickPad(state, connectedPads(opts)), strong, weak, durationMs),
   };
 };

@@ -8,10 +8,10 @@ import { hasArenaFurniture, type World } from "~/world";
 import {
   drawBases,
   drawCenterPad,
-  drawHealPads,
   drawLockReticle,
   drawPortals,
   drawRallyBeacon,
+  drawWards,
 } from "./field";
 import {
   FLOATS_PER_INSTANCE,
@@ -61,14 +61,12 @@ const drawFieldFurniture = (
   now: number,
   world: World,
 ) => {
-  const baseCount = drawBases(baseInstances, cellPx, cellPy, now, world, push);
-  drawHealPads(push, cellPx, cellPy, now);
+  const baseCount = drawBases(baseInstances, cellPx, cellPy, now, world);
   const centerPadCount = drawCenterPad(
     centerPadInstances,
     cellPx,
     cellPy,
     now,
-    push,
     world,
   );
   drawRallyBeacon(push, cellPx, cellPy, now, world);
@@ -171,9 +169,12 @@ export const createOverlay = (): Overlay => {
       // sit at world zero, so it draws none of them (its own scenery is #30's).
       const arena = hasArenaFurniture(world);
 
-      // Portals go FIRST so they occupy the leading instances: the renderer
-      // draws that slice before the 3D passes, letting objects fly over them.
-      if (arena) drawPortals(push, cellPx, cellPy);
+      // The floor goes FIRST so it occupies the leading instances: the renderer
+      // draws that slice before the 3D passes, letting objects fly over it.
+      if (arena) {
+        drawWards(push, cellPx, cellPy, world);
+        drawPortals(push, cellPx, cellPy);
+      }
       const portalCount = getCount();
 
       const { baseCount, centerPadCount } = arena

@@ -7,7 +7,6 @@
 
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { AstryxRoot } from "~/astryx";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import type { ScrollHudState } from "~/ui/ui";
 import type { LightCycle } from "~/world";
@@ -397,9 +396,5 @@ export const mountMobileControls = (opts: MobileControlsOpts) => {
   if (!isTouchPrimary()) return;
   const container = document.createElement("div");
   document.body.appendChild(container);
-  createRoot(container).render(
-    <AstryxRoot>
-      <MobileControls {...opts} />
-    </AstryxRoot>,
-  );
+  createRoot(container).render(<MobileControls {...opts} />);
 };

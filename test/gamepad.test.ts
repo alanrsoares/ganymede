@@ -6,6 +6,7 @@ import {
   type GamepadActuatorLike,
   type GamepadButtonLike,
   type GamepadLike,
+  type MenuInput,
   readStick,
   STICK_DEADZONE,
 } from "~/runtime/gamepad";
@@ -24,6 +25,7 @@ const makeButtons = (
 
 const makePad = (
   opts: {
+    id?: string;
     index?: number;
     connected?: boolean;
     axes?: number[];
@@ -31,6 +33,7 @@ const makePad = (
     vibrationActuator?: GamepadActuatorLike | null;
   } = {},
 ): GamepadLike => ({
+  id: opts.id,
   index: opts.index ?? 0,
   connected: opts.connected ?? true,
   axes: opts.axes ?? [0, 0, 0, 0],
@@ -47,7 +50,14 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
     codexOpen: false,
     controlledShipId: 1 as number | null,
     directToggles: 0,
+    /** A second pad on the desk. */
+    other: null as GamepadLike | null,
+    shipIds: [1, 2, 5],
+    run: null as object | null,
   };
+  const menu: (MenuInput | null)[] = [];
+  const used: string[] = [];
+  let lost = 0;
   const msgs: Msg[] = [];
   const pause: PauseMenu = {
     open: () => {
@@ -70,7 +80,11 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
   const poller = createGamepadPoller({
     dispatch: (m) => msgs.push(m),
     getWorld: () =>
-      ({ controlledShipId: s.controlledShipId, run: null }) as unknown as World,
+      ({
+        controlledShipId: s.controlledShipId,
+        run: s.run,
+        ships: { items: s.shipIds.map((id) => ({ id })) },
+      }) as unknown as World,
     isMenuOpen: () => s.menuOpen,
     isPaused: () => s.paused || s.mobilePaused,
     pause,
@@ -78,11 +92,15 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
     onToggleDirect: () => {
       s.directToggles += 1;
     },
-    getGamepads: () => (s.pad ? [s.pad] : []),
-    listen: false,
+    menu: (input) => menu.push(input),
+    onUse: (id) => used.push(id),
+    onLost: () => {
+      lost += 1;
+    },
+    getGamepads: () => [s.pad, s.other],
   });
 
-  return { poller, msgs, state: s };
+  return { poller, msgs, state: s, menu, used, lost: () => lost };
 };
 
 test("applyDeadzone zeroes input inside the radial deadzone", () => {
@@ -332,4 +350,128 @@ test("external pause (e.g. mobile pause) clears drive and blocks pilot actions",
     sy: 0,
     space: false,
   });
+});
+
+test("a menu gets the pad, and the field gets none of it", () => {
+  const h = makeHarness();
+  h.poller.poll();
+  expect(h.menu).toEqual([null]);
+  h.state.menuOpen = true;
+  h.state.pad = makePad({
+    axes: [0, 1, 0, -1],
+    buttons: { [BTN.A]: true, [BTN.RB]: true },
+  });
+  h.poller.poll();
+  expect(h.menu[1]).toEqual({
+    stick: [0, 1],
+    scroll: -1,
+    confirm: true,
+    back: false,
+    start: false,
+    tab: 1,
+  });
+  h.poller.poll(); // still held: a press counts once
+  expect(h.menu[2]).toMatchObject({ confirm: false, tab: 0 });
+  expect(h.msgs).toHaveLength(0);
+});
+
+test("the A press that closed a menu does not fire the gun", () => {
+  const h = makeHarness();
+  h.state.menuOpen = true;
+  h.state.pad = makePad({ buttons: { [BTN.A]: true } });
+  h.poller.poll();
+  h.state.menuOpen = false;
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(0);
+  h.state.pad = makePad();
+  h.poller.poll();
+  h.state.pad = makePad({ buttons: { [BTN.A]: true } });
+  h.poller.poll();
+  expect(h.msgs).toMatchObject([{ kind: "controlKeys", space: true }]);
+});
+
+test("Start resumes from pause, but only reaches a menu that it did not close", () => {
+  const h = makeHarness();
+  const start = makePad({ buttons: { [BTN.START]: true } });
+  h.state.paused = true;
+  h.state.pad = start;
+  h.poller.poll();
+  expect(h.state.paused).toBe(false);
+
+  const lobby = makeHarness();
+  lobby.state.menuOpen = true;
+  lobby.state.pad = start;
+  lobby.poller.poll();
+  expect(lobby.state.paused).toBe(false);
+  expect(lobby.menu.at(-1)).toMatchObject({ start: true });
+});
+
+test("Start leaves the pause menu alone while the codex covers it", () => {
+  const h = makeHarness();
+  h.state.paused = true;
+  h.state.codexOpen = true;
+  h.state.pad = makePad({ buttons: { [BTN.START]: true } });
+  h.poller.poll();
+  expect(h.state.paused).toBe(true);
+});
+
+test("a Nintendo pad confirms with the right-hand button", () => {
+  const h = makeHarness();
+  h.state.menuOpen = true;
+  h.state.pad = makePad({
+    id: "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)",
+    buttons: { [BTN.B]: true },
+  });
+  h.poller.poll();
+  expect(h.menu.at(-1)).toMatchObject({ confirm: true, back: false });
+});
+
+test("the last pad pressed takes over", () => {
+  const h = makeHarness();
+  h.poller.poll();
+  h.state.other = makePad({
+    index: 1,
+    id: "second",
+    buttons: { [BTN.RT]: true },
+  });
+  h.poller.poll();
+  expect(h.used).toEqual(["second"]);
+  expect(h.msgs).toMatchObject([{ kind: "controlKeys", space: true }]);
+  h.poller.poll(); // held is not a new use
+  expect(h.used).toHaveLength(1);
+});
+
+test("losing the pad reports once and lets go of the stick", () => {
+  const h = makeHarness(makePad({ axes: [1, 0] }));
+  h.poller.poll();
+  h.state.pad = null;
+  h.poller.poll();
+  h.poller.poll();
+  expect(h.lost()).toBe(1);
+  expect(h.msgs.at(-1)).toMatchObject({ kind: "controlKeys", sx: 0, sy: 0 });
+});
+
+test("in autobattle RB and LB step through the ships, and R3 lets go", () => {
+  const press = (h: ReturnType<typeof makeHarness>, btn: number) => {
+    h.state.pad = makePad({ buttons: { [btn]: true } });
+    h.poller.poll();
+    h.state.pad = makePad();
+    h.poller.poll();
+  };
+  const h = makeHarness();
+  h.poller.poll(); // flying ship 1
+  press(h, BTN.R3);
+  expect(h.msgs).toEqual([{ kind: "control", shipId: null }]);
+  h.state.controlledShipId = null;
+  press(h, BTN.RB);
+  press(h, BTN.LB);
+  expect(h.msgs.slice(1)).toEqual([
+    { kind: "control", shipId: 2 },
+    { kind: "control", shipId: 5 }, // nothing before ship 1: round to the end
+  ]);
+
+  const run = makeHarness();
+  run.state.run = {};
+  press(run, BTN.R3);
+  expect(run.msgs).toHaveLength(0);
 });

@@ -1,17 +1,15 @@
-// Pre-game setup screen: a React overlay on the Astryx dialog chrome that
+// Pre-game setup screen: a dialog that
 // produces a MatchConfig and hands it to `onStart`. Shown at boot and
 // re-openable as "New Game" when a match ends. The render loop keeps running
 // behind it (a blurred live preview), so this module only owns the menu chrome.
 
-import { Grid } from "@astryxdesign/core/Grid";
-import { Slider } from "@astryxdesign/core/Slider";
-import { Switch } from "@astryxdesign/core/Switch";
+import { Slider } from "@ganymede/ui/components/slider";
+import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
 import { useState } from "react";
 import { MAX_TEAMS, type MatchConfig } from "~/world";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import {
-  ChoiceCard,
-  Cta,
+  ChoiceGroup,
   createDialogStore,
   DialogShell,
   type DialogStore,
@@ -85,7 +83,7 @@ const PRESETS: readonly Preset[] = [
 ];
 
 // Every field of the config as reactive component state, shared by the
-// sliders, the preset buttons, and `readConfig`.
+// sliders, the preset cards, and `readConfig`.
 interface Fields {
   teams: number;
   ships: number;
@@ -137,25 +135,25 @@ interface SliderSpec {
 
 const SLIDERS: readonly SliderSpec[] = [
   {
-    label: "teams",
+    label: "Teams",
     min: 2,
     max: MAX_TEAMS,
     step: 1,
-    fmt: (v) => `${v} teams`,
+    fmt: String,
     get: (f) => f.teams,
     set: (v) => ({ teams: v }),
   },
   {
-    label: "ships",
+    label: "Ships per team",
     min: 2,
     max: 12,
     step: 1,
-    fmt: (v) => `${v}`,
+    fmt: String,
     get: (f) => f.ships,
     set: (v) => ({ ships: v }),
   },
   {
-    label: "tempo",
+    label: "Tempo",
     min: 10,
     max: 90,
     step: 1,
@@ -164,20 +162,20 @@ const SLIDERS: readonly SliderSpec[] = [
     set: (v) => ({ tempo: v }),
   },
   {
-    label: "spawn rate",
+    label: "Spawn rate",
     min: 0,
     max: 10,
     step: 1,
-    fmt: (v) => (v === 0 ? "off" : `${v}/cycle`),
+    fmt: (v) => (v === 0 ? "off" : `${v} per cycle`),
     get: (f) => f.reinforce,
     set: (v) => ({ reinforce: v }),
   },
   {
-    label: "window",
+    label: "Spawn window",
     min: 15,
     max: 180,
     step: 5,
-    fmt: (v) => `${v}s`,
+    fmt: (v) => `${v} s`,
     get: (f) => f.lengthSec,
     set: (v) => ({ lengthSec: v }),
   },
@@ -186,52 +184,42 @@ const SLIDERS: readonly SliderSpec[] = [
 type Patch = (p: Partial<Fields>) => void;
 
 const MatchControls = ({ fields, patch }: { fields: Fields; patch: Patch }) => (
-  <div className="mt-1 flex flex-col gap-2">
-    <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-      {SLIDERS.map((s) => (
-        <Slider
-          key={s.label}
-          label={s.label}
-          min={s.min}
-          max={s.max}
-          step={s.step}
-          value={s.get(fields)}
-          onChange={(v: number) => patch(s.set(v))}
-          formatValue={s.fmt}
-        />
-      ))}
-      <div className="flex items-center pt-1 sm:pt-2">
-        <Switch
-          label={
-            fields.endless ? "endless · no winner" : "standard · last team wins"
-          }
-          value={fields.endless}
-          onChange={(v) => patch({ endless: v })}
-        />
-      </div>
-    </div>
+  <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2">
+    {SLIDERS.map((s) => (
+      <Slider
+        key={s.label}
+        label={s.label}
+        min={s.min}
+        max={s.max}
+        step={s.step}
+        value={s.get(fields)}
+        onValueChange={(v) => patch(s.set(v))}
+        format={s.fmt}
+      />
+    ))}
+    <SwitchLabel>
+      <span>
+        Endless
+        <span className="block text-[11px] text-muted-foreground">
+          No timer, no winner
+        </span>
+      </span>
+      <Switch
+        checked={fields.endless}
+        onCheckedChange={(v) => patch({ endless: v })}
+      />
+    </SwitchLabel>
   </div>
 );
 
-const PresetGrid = ({
-  fields,
-  onPick,
-}: {
-  fields: Fields;
-  onPick: (c: MatchConfig) => void;
-}) => (
-  <Grid columns={2} gap={1.5}>
-    {PRESETS.map((preset) => (
-      <ChoiceCard
-        key={preset.name}
-        title={preset.name}
-        blurb={preset.blurb}
-        pressed={matchesPreset(fields, preset.config)}
-        onClick={() => onPick(preset.config)}
-      />
-    ))}
-  </Grid>
-);
+const PRESET_CHOICES = PRESETS.map(({ name, blurb }) => ({
+  value: name,
+  title: name,
+  blurb,
+}));
+
+const presetNamed = (name: string): Preset =>
+  PRESETS.find((p) => p.name === name) ?? PRESETS[0];
 
 const SetupView = ({
   store,
@@ -245,6 +233,7 @@ const SetupView = ({
   const [fields, setFields] = useState<Fields>(() =>
     fieldsFromConfig(DEFAULT_CONFIG),
   );
+  const preset = PRESETS.find((p) => matchesPreset(fields, p.config));
   const patch: Patch = (p) => setFields((f) => ({ ...f, ...p }));
   const start = () => {
     store.close();
@@ -257,19 +246,22 @@ const SetupView = ({
   return (
     <DialogShell
       store={store}
-      label="Match setup"
       title="Autobattle"
       subtitle="Choose a preset, or set the match yourself."
       onClose={close}
-      footer={<Cta label="Launch match" onClick={start} />}
+      action={{ label: "Launch match", run: start }}
     >
-      <MenuSection title="presets">
-        <PresetGrid
-          fields={fields}
-          onPick={(c) => setFields(fieldsFromConfig(c))}
+      <MenuSection title="Presets">
+        <ChoiceGroup
+          label="Presets"
+          value={preset?.name ?? null}
+          choices={PRESET_CHOICES}
+          onSelect={(name) =>
+            setFields(fieldsFromConfig(presetNamed(name).config))
+          }
         />
       </MenuSection>
-      <MenuSection title="match">
+      <MenuSection title="Match">
         <MatchControls fields={fields} patch={patch} />
       </MenuSection>
     </DialogShell>

@@ -29,7 +29,7 @@ export const ROCK_LAYOUT = instanceLayout([
   "cx",
   "cy",
   "radius",
-  "_a",
+  "form", // center pad only: which form it has, and how far into the next
   "rx",
   "ry",
   "rz",
@@ -90,7 +90,7 @@ export const PILOT_LAYOUT = instanceLayout([
   ...GEAR_CHANNELS,
   "flux", // lights the hull while any of it is changing
 ]);
-// Engine plume cones, one instance per nozzle anchor per ship (plume.wgsl).
+// Engine jets, one instance per nozzle anchor per ship (plume.wgsl).
 // Headroom for Ace hulls that mount up to 5 nozzles.
 export const MAX_PLUMES = MAX_MESH_SHIPS * 6;
 // prettier-ignore
@@ -111,6 +111,10 @@ export const PLUME_LAYOUT = instanceLayout([
   "g",
   "b",
   "alpha",
+  "bend", // sideways drift of the jet, + to the ship's right
+  "reach", // wake length in ship radii, 0 for none
+  "drive", // CLASS_SLOT in hull/catalog.ts
+  "_",
 ]);
 
 /** Per-class, per-tier hull instance buffers + engine plume instances for the mesh passes. */

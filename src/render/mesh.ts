@@ -15,6 +15,8 @@ export interface Mesh {
   readonly rigged?: boolean;
   /** Vertex entry point, when the shape alone does not decide it. */
   readonly entry?: string;
+  /** Fragment constants (`override`) the pipeline is compiled with. */
+  readonly constants?: Record<string, number>;
 }
 
 /** Floats per vertex. */
@@ -174,79 +176,4 @@ export function makeSphereMesh(subdiv = 2): Mesh {
     }
   }
   return { data, vertexCount: faces.length * 3 };
-}
-
-// Iñigo Quílez cosine palette → a smooth iridescent spectrum from a scalar in
-// [0,1]; the three channels are phase-shifted so the sweep runs through the hues.
-const iridescence = (t: number): V3 => [
-  0.5 + 0.5 * Math.cos(2 * Math.PI * (t + 0.0)),
-  0.5 + 0.5 * Math.cos(2 * Math.PI * (t + 0.33)),
-  0.5 + 0.5 * Math.cos(2 * Math.PI * (t + 0.67)),
-];
-
-// The 100 triangle corners of the UV sphere as unit direction vectors: quads in
-// the middle bands, single triangles at the poles.
-function orbTris(stacks: number, slices: number): [V3, V3, V3][] {
-  const dir = (i: number, j: number): V3 => {
-    const theta = (Math.PI * i) / stacks; // 0 = north pole, π = south
-    const phi = (2 * Math.PI * j) / slices;
-    return [
-      Math.sin(theta) * Math.cos(phi),
-      Math.cos(theta),
-      Math.sin(theta) * Math.sin(phi),
-    ];
-  };
-  const tris: [V3, V3, V3][] = [];
-  for (let i = 0; i < stacks; i++) {
-    for (let j = 0; j < slices; j++) {
-      const [a, b, c, d] = [
-        dir(i, j),
-        dir(i, j + 1),
-        dir(i + 1, j),
-        dir(i + 1, j + 1),
-      ];
-      if (i === 0)
-        tris.push([a, c, d]); // north cap: a is the pole
-      else if (i === stacks - 1)
-        tris.push([a, b, c]); // south cap: c is the pole
-      else tris.push([a, c, d], [a, d, b]);
-    }
-  }
-  return tris;
-}
-
-/**
- * A faceted orb with exactly 100 triangular faces — a UV sphere at 6 stacks × 10
- * slices (2·slices·(stacks−1) = 100). Flat-shaded (one outward normal per face)
- * and non-indexed, and every vertex carries an iridescent colour keyed to its
- * height, so faces catch the light as distinct facets. It is the glowing core of
- * both bases and the center pad; the shader tints these vertex colours by the
- * team/phase hue (9 floats/vertex: pos, normal, rgb — see mesh-pass).
- */
-export function makeFacetedOrbMesh(stacks = 6, slices = 10): Mesh {
-  const tris = orbTris(stacks, slices);
-  // On a unit sphere the face centroid already points outward → use it as the
-  // flat normal. Vertex colour is the iridescent palette sampled by height.
-  const data = new Float32Array(tris.length * 3 * 9);
-  let o = 0;
-  for (const [pa, pb, pc] of tris) {
-    const [nx, ny, nz] = norm([
-      (pa[0] + pb[0] + pc[0]) / 3,
-      (pa[1] + pb[1] + pc[1]) / 3,
-      (pa[2] + pb[2] + pc[2]) / 3,
-    ]);
-    for (const p of [pa, pb, pc]) {
-      const [cr, cg, cb] = iridescence(0.5 + 0.5 * p[1]);
-      data[o++] = p[0];
-      data[o++] = p[1];
-      data[o++] = p[2];
-      data[o++] = nx;
-      data[o++] = ny;
-      data[o++] = nz;
-      data[o++] = cr;
-      data[o++] = cg;
-      data[o++] = cb;
-    }
-  }
-  return { data, vertexCount: tris.length * 3, hasColor: true };
 }

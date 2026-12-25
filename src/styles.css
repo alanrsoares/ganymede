@@ -1,90 +1,6 @@
-/* Astryx design system, loaded as shipped: its own reset + precompiled
-   component styles (shared foundation in astryx.css). Tailwind is imported
-   WITHOUT its preflight (theme + utilities layers only) so the game keeps
-   utility classes for the HUD while Astryx components render with the styles
-   they ship — no preflight fighting native <button>/<dialog> defaults.
-
-   This is the deliberate "leaner, no-preflight" variant. The official recipe
-   (astryx.atmeta.com/docs/styling-libraries) keeps preflight and orders it
-   under astryx via an explicit `@layer reset, theme, base, astryx-base,
-   astryx-theme, components, utilities` pre-declaration, plus an
-   `@astryxdesign/core/tailwind-theme.css` bridge — but that bridge file isn't
-   actually shipped in our installed version (only src/), and this canvas app
-   gains little from preflight, so we skip both and hand-roll the token bridge
-   below (@theme inline). */
-@import "./astryx.css";
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
-/* Astryx gothic design tokens (scoped by data-astryx-theme on <html>).
-   Token layer only for now: semantic aliases below expose them to the HUD;
-   utility classes / inline hexes migrate onto these incrementally. */
-@import "./astryx-theme.css";
+@import "@ganymede/ui/styles.css";
 /* Pixel-art display face for the title wordmark (self-hosted, bundled offline). */
 @import "@fontsource/press-start-2p/400.css";
-
-/* Semantic bridge from Astryx tokens to the game HUD. Accent is the game's
-   own signal cyan, mirrored into --color-accent so both vocabularies agree.
-   Fallbacks keep the HUD alive without the theme. */
-:root {
-  --hud-surface: var(--color-background-surface, #101314);
-  --hud-card: var(--color-background-card, #1a1d20);
-  --hud-line: var(--color-border, #e8f1f61a);
-  --hud-ink: var(--color-text-primary, #e8f1f6);
-  --hud-muted: var(--color-text-secondary, #96a0ab);
-  --hud-accent: oklch(0.8201 0.134 219.3); /* signal cyan */
-  --color-accent: oklch(0.8201 0.134 219.3);
-}
-
-/* Astryx reads --color-accent off the theme wrapper, and the gothic theme
-   sets its own near-white default there — so re-assert the game's cyan IN
-   SCOPE (mirrors the drydock's green override in drydock.html). This is what
-   drives every accent surface: selection rings, primary fills, and the
-   accent-tinted hairlines defined in astryx-theme.css. */
-[data-astryx-theme] {
-  --color-accent: oklch(0.8201 0.134 219.3);
-}
-
-/* Astryx tokens as Tailwind v4 utilities (bg-surface, border-line, text-ink,
-   text-muted, bg-signal/15, ring-signal, bg-veil …). `inline` keeps the var
-   indirection so a theme swap re-skins every utility. `signal` is the game's
-   cyan accent — selection + primary actions only. */
-@theme inline {
-  --color-surface: var(--hud-surface);
-  --color-card: var(--hud-card);
-  --color-line: var(--hud-line);
-  --color-line-strong: var(--color-border-emphasized, #495056);
-  --color-ink: var(--hud-ink);
-  --color-muted: var(--hud-muted);
-  --color-veil: var(--color-overlay, #101314cc);
-
-  /* HUD brand palette — the single source for the on-canvas chrome. Pinned to
-     literal hexes so the `signal/frost/mint/deep/gold` utilities are byte-exact
-     replacements for the arbitrary `[#…]` values they retire. (Kept separate
-     from the astryx --color-accent oklch above, which drives component surfaces.) */
-  --color-signal: #3fd8ff; /* cyan accent — borders, glow, selection */
-  --color-frost: #8fe6ff; /* interactive / label text */
-  --color-mint: #d3f5e9; /* heading text */
-  --color-mint-soft: #cfeee2; /* secondary label text */
-  --color-deep: #040a0e; /* HUD surface base (deeper than --surface) */
-  --color-gold: #ffb83f; /* manual-panel accent */
-  --color-gold-ink: #ffe08a; /* manual-panel text */
-}
-
-/* Contain the Astryx reset to the token layer: its @layer reset styles
-   heading/paragraph type directly (Fustat + the gothic display serif),
-   which would restyle the game HUD. Unlayered rules beat any @layer, so
-   this restores Tailwind-preflight behaviour (inherit from body's mono). */
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-p {
-  font: inherit;
-  color: inherit;
-  margin: 0;
-}
 
 /* Splash CTA glow, referenced via animate-[glow_...] utility. */
 @keyframes glow {
@@ -126,17 +42,11 @@ p {
   }
 }
 
-html {
-  /* Dark-only app: tell the UA so form controls, scrollbars + the mobile
-     browser chrome render dark to match (pairs with the theme-color meta). */
-  color-scheme: dark;
-}
 html,
 body {
   height: 100%;
 }
 body {
-  margin: 0;
   /* Height-locked full-screen canvas: never let the page itself scroll or
      rubber-band on touch (overlays opt back in with their own scroll). */
   overflow: hidden;
@@ -145,7 +55,6 @@ body {
   -webkit-tap-highlight-color: transparent;
   background: #04070a;
   color: #9fd8c8;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 #gpu-canvas {
@@ -310,55 +219,6 @@ body {
   }
 }
 
-/* --- Menus ------------------------------------------------------------------
-   One size and one flow for every dialog. A menu is a stack of sections. With
-   the width for it (always for `data-wide`, else on a short screen) the
-   sections flow in columns, so a menu grows sideways before it scrolls. */
-:root {
-  --menu-w: min(440px, 92vw);
-  --menu-w-wide: min(760px, 92vw);
-  --menu-h: 94dvh;
-}
-.menu-flow {
-  columns: 1;
-}
-@media (min-width: 640px) {
-  .menu-flow[data-wide] {
-    columns: 2;
-    column-gap: 1.25rem;
-  }
-}
-@media (max-height: 500px) and (min-width: 560px) {
-  :root {
-    --menu-w: min(760px, 94vw);
-    --menu-w-wide: min(860px, 94vw);
-  }
-  .menu-flow,
-  .menu-flow[data-wide] {
-    columns: 2;
-    column-gap: 1.25rem;
-  }
-}
-.menu-flow > * {
-  break-inside: avoid;
-  padding-bottom: 1rem;
-}
-@media (max-height: 700px), (max-width: 473px) {
-  .menu-subtitle {
-    display: none;
-  }
-}
-/* A phone on its side: the names of the choices matter more than their notes. */
-@media (max-height: 500px) {
-  .menu-flow .choice-blurb {
-    display: none;
-  }
-  .menu-flow > * {
-    gap: 0.375rem;
-    padding-bottom: 0.375rem;
-  }
-}
-
 /* --- Title screen -----------------------------------------------------------
    The title sits above the glowing core and the buttons below it, so they
    frame the star. A short screen has no room for that gap: the title goes to
@@ -387,5 +247,29 @@ body {
   }
   .splash-extra {
     display: none;
+  }
+}
+
+/* --- Pad in use --------------------------------------------------------------
+   `data-input` follows the last device used (ui/padPrompts.tsx). A pad has no
+   pointer, so the focused control must be plain to see from across a room. The
+   chosen option already glows in the accent; focus is white, so the two read
+   apart. `:focus-visible` is no use here: the focus is moved by script. */
+body[data-input="pad"],
+body[data-input="pad"] * {
+  /* biome-ignore lint/complexity/noImportantStyles: some controls set a cursor inline. */
+  cursor: none !important;
+}
+body[data-input="pad"] [data-mobile-controls] {
+  display: none;
+}
+body[data-input="pad"]
+  :is([role="dialog"], [role="alertdialog"], [data-pad-root]) {
+  :is(button, [href]):focus,
+  /* A slider or a switch is small, so its whole row takes the outline. */
+    :is([data-slot="slider"], [data-slot="switch-label"]):has(:focus) {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
+    scroll-margin: 2.5rem;
   }
 }

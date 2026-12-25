@@ -42,6 +42,8 @@ export const instanceLayout = <T extends string>(
 export interface MeshPass {
   /** Upload `count` instances from `data` and draw them into `pass`. */
   draw(pass: GPURenderPassEncoder, data: Float32Array, count: number): void;
+  /** Swap the geometry and keep the pipeline. Same vertex layout and constants only. */
+  setMesh(mesh: Mesh): void;
 }
 
 export interface MeshPassSpec<T extends string> {
@@ -84,22 +86,13 @@ const meshVertexBufferLayout = (mesh: Mesh): GPUVertexBufferLayout => ({
   ],
 });
 
-export const createMeshPass = <T extends string>(
+const createPipeline = <T extends string>(
   device: GPUDevice,
   spec: MeshPassSpec<T>,
-): MeshPass => {
+): GPURenderPipeline => {
   const { mesh, layout } = spec;
-  const meshBuffer = device.createBuffer({
-    size: mesh.data.byteLength,
-    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(meshBuffer, 0, mesh.data);
-  const instanceBuffer = device.createBuffer({
-    size: spec.maxInstances * layout.floats * 4,
-    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
   const module = device.createShaderModule({ code: spec.shader });
-  const pipeline = device.createRenderPipeline({
+  return device.createRenderPipeline({
     layout: "auto",
     vertex: {
       module,
@@ -116,6 +109,7 @@ export const createMeshPass = <T extends string>(
     fragment: {
       module,
       entryPoint: "fs",
+      constants: mesh.constants,
       targets: [{ format: spec.format, blend: spec.blend }],
     },
     // Y is flipped in clip space, which reverses winding on screen; skip culling.
@@ -126,6 +120,29 @@ export const createMeshPass = <T extends string>(
       depthCompare: spec.depthCompare,
     },
   });
+};
+
+const uploadMesh = (device: GPUDevice, { data }: Mesh): GPUBuffer => {
+  const buffer = device.createBuffer({
+    size: data.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(buffer, 0, data);
+  return buffer;
+};
+
+export const createMeshPass = <T extends string>(
+  device: GPUDevice,
+  spec: MeshPassSpec<T>,
+): MeshPass => {
+  const { layout } = spec;
+  let meshBuffer = uploadMesh(device, spec.mesh);
+  let { vertexCount } = spec.mesh;
+  const instanceBuffer = device.createBuffer({
+    size: spec.maxInstances * layout.floats * 4,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const pipeline = createPipeline(device, spec);
   const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: spec.uniformBuffer } }],
@@ -133,7 +150,7 @@ export const createMeshPass = <T extends string>(
 
   return {
     draw(pass, data, count) {
-      if (count === 0) return;
+      if (count === 0 || vertexCount === 0) return;
       device.queue.writeBuffer(
         instanceBuffer,
         0,
@@ -145,7 +162,16 @@ export const createMeshPass = <T extends string>(
       pass.setBindGroup(0, bindGroup);
       pass.setVertexBuffer(0, instanceBuffer);
       pass.setVertexBuffer(1, meshBuffer);
-      pass.draw(mesh.vertexCount, count);
+      pass.draw(vertexCount, count);
+    },
+    setMesh(next) {
+      ({ vertexCount } = next);
+      if (next.data.byteLength <= meshBuffer.size) {
+        device.queue.writeBuffer(meshBuffer, 0, next.data);
+        return;
+      }
+      meshBuffer.destroy();
+      meshBuffer = uploadMesh(device, next);
     },
   };
 };

@@ -7,12 +7,7 @@
 // Both are pure views over the imperative `QualityStore` — every change calls
 // straight through, and the store persists.
 
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@astryxdesign/core/SegmentedControl";
-import { VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
+import { RadioGroup, RadioSegment } from "@ganymede/ui/components/radio-group";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { MODES, type QualityMode, type QualityStore } from "~/render/quality";
 
@@ -27,7 +22,7 @@ const LABELS: Record<QualityMode, string> = {
 /** What each tier actually buys, so the choice isn't a guess. */
 const BLURB: Record<QualityMode, string> = {
   auto: "Follows the frame rate.",
-  low: "Half-res, no bloom, no plumes.",
+  low: "Half-res, no bloom.",
   medium: "Reduced res, cheap bloom.",
   high: "Full res, full bloom.",
   ultra: "Full res, wide bloom, 3x DPR.",
@@ -57,29 +52,30 @@ export const GraphicsSettings = ({ quality, frameMs }: GraphicsPanelProps) => {
   const [mode, setMode] = useState<QualityMode>(quality.mode);
   const ms = useFrameMs(frameMs);
 
-  const pick = (next: string) => {
-    quality.setMode(next as QualityMode);
-    setMode(next as QualityMode);
+  const pick = (next: QualityMode) => {
+    quality.setMode(next);
+    setMode(next);
   };
 
   const fps = Number.isFinite(ms) ? ` · ${Math.round(1000 / ms)} fps` : "";
   return (
-    <VStack gap={2}>
-      <SegmentedControl
+    <div className="flex flex-col gap-2">
+      <RadioGroup
+        $layout="segments"
+        aria-label="Graphics quality"
         value={mode}
-        onChange={pick}
-        label="Graphics quality"
-        size="sm"
-        layout="fill"
+        onValueChange={(next) => pick(next as QualityMode)}
       >
         {MODES.map((m) => (
-          <SegmentedControlItem key={m} value={m} label={LABELS[m]} />
+          <RadioSegment key={m} value={m}>
+            {LABELS[m]}
+          </RadioSegment>
         ))}
-      </SegmentedControl>
-      <Text size="xsm" color="secondary">
+      </RadioGroup>
+      <p className="text-xs text-muted-foreground tabular-nums">
         {mode === "auto" ? `Auto → ${LABELS[tier]}` : BLURB[mode]}
         {fps}
-      </Text>
-    </VStack>
+      </p>
+    </div>
   );
 };

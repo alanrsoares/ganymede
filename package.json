@@ -2,12 +2,14 @@
   "name": "ganymede",
   "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "dependencies": {
-    "@astryxdesign/core": "^0.7.17",
-    "@astryxdesign/theme-gothic": "^0.7.17",
     "@fontsource/press-start-2p": "^5.3.0",
+    "@ganymede/ui": "workspace:*",
     "@onrails/pattern": "^0.4.1",
-    "@stylexjs/stylex": "^0.19.2",
+    "@styled-cva/react": "^0.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typegpu": "^0.12.12"

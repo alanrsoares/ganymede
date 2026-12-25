@@ -1,11 +1,8 @@
 // Arcade lobby: a streamlined pre-run screen that picks a ship archetype and
 // launches a pilot-first wave-survival run. Sibling to setup.tsx (autobattle);
-// shares the same Astryx dialog chrome. Also shows the persisted best runs for
+// shares the same dialog chrome. Also shows the persisted best runs for
 // the selected difficulty (see ui/highscores.ts).
 
-import { Grid } from "@astryxdesign/core/Grid";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
 import { useEffect, useState } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import {
@@ -19,8 +16,8 @@ import {
 } from "~/world";
 import { ARCADE_TIERS } from "~/world/tuning";
 import {
-  ChoiceCard,
-  Cta,
+  type Choice,
+  ChoiceGroup,
   createDialogStore,
   DialogShell,
   type DialogStore,
@@ -110,35 +107,25 @@ export interface LobbyOpts {
   onClose?: () => void;
 }
 
-interface HullBlurb {
-  readonly key: Archetype;
-  readonly title: string;
-  readonly blurb: string;
-}
-
-const SHAPES: readonly {
-  key: RunFormat;
-  title: string;
-  blurb: string;
-}[] = [
-  { key: "arena", title: "Arena", blurb: "All-range · rising waves" },
-  { key: "stage", title: "Stage", blurb: "Scrolling run · fly forward" },
+const SHAPES: readonly Choice<RunFormat>[] = [
+  { value: "arena", title: "Arena", blurb: "All-range · rising waves" },
+  { value: "stage", title: "Stage", blurb: "Scrolling run · fly forward" },
 ];
 
-const HULLS: readonly HullBlurb[] = [
-  { key: "scout", title: "Scout", blurb: "Fastest · light armor" },
-  {
-    key: "fighter",
-    title: "Fighter",
-    blurb: "Balanced · rapid fire",
-  },
-  { key: "heavy", title: "Heavy", blurb: "Armored · mines · fuel support" },
-  {
-    key: "interceptor",
-    title: "Interceptor",
-    blurb: "Nimble · guided missiles",
-  },
-];
+const HULL_BLURB: Record<Archetype, string> = {
+  scout: "Fastest · light armor",
+  fighter: "Balanced · rapid fire",
+  heavy: "Armored · mines · fuel support",
+  interceptor: "Nimble · guided missiles",
+};
+
+const HULLS: readonly Choice<Archetype>[] = ARCHETYPES.map((a) => ({
+  value: a,
+  title: a,
+  blurb: HULL_BLURB[a],
+  tint: CLASS_TINT[a],
+  icon: <HullGlyph a={a} />,
+}));
 
 // A stage run ends at the last boss, so it has no Endless tier.
 const DIFFICULTIES: Record<RunFormat, readonly ArcadeDifficulty[]> = {
@@ -164,18 +151,16 @@ const ScoreRow = ({
   run: HighScore;
   shape: RunFormat;
 }) => (
-  <HStack gap={2} vAlign="center" className="min-w-0">
-    <Text color="secondary" className="w-4 shrink-0 text-[10px]! tabular-nums">
-      {rank + 1}
-    </Text>
+  <li className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+    <span className="w-4 shrink-0">{rank + 1}</span>
     <HullGlyph a={run.archetype} />
-    <Text weight="bold" className="text-[11px]! tabular-nums">
+    <span className="text-xs font-bold text-foreground">
       {run.score.toLocaleString()}
-    </Text>
-    <Text color="secondary" className="ml-auto text-[10px]! tabular-nums">
+    </span>
+    <span className="ml-auto">
       {shape === "stage" ? "stage" : "wave"} {run.wave} · {run.kills} kills
-    </Text>
-  </HStack>
+    </span>
+  </li>
 );
 
 // Best runs for the selected tier. Absent until there is something to show —
@@ -188,8 +173,8 @@ const ScoreBoard = ({
   shape: RunFormat;
 }) =>
   runs.length === 0 ? null : (
-    <MenuSection title="best runs">
-      <VStack gap={1.5}>
+    <MenuSection title="Best runs">
+      <ol className="flex flex-col gap-1.5">
         {runs.map((run, i) => (
           <ScoreRow
             key={`${run.at}-${run.score}`}
@@ -198,7 +183,7 @@ const ScoreBoard = ({
             shape={shape}
           />
         ))}
-      </VStack>
+      </ol>
     </MenuSection>
   );
 
@@ -207,73 +192,50 @@ const stageBlurb = (st: StageScript): string => {
   return st.subtitle ? `${st.subtitle} ${boss}` : boss;
 };
 
+const STAGE_CHOICES: readonly Choice<string>[] = STAGES.map((st, i) => ({
+  value: st.name,
+  title: `${i + 1}. ${st.name}`,
+  blurb: stageBlurb(st),
+}));
+
+const stageNamed = (name: string): StageScript =>
+  STAGES.find((st) => st.name === name) ?? STAGE_ONE;
+
 const StagePicker = ({
-  selected,
+  stage,
   onSelect,
 }: {
-  selected: StageScript;
+  stage: StageScript;
   onSelect: (stage: StageScript) => void;
 }) => (
-  <MenuSection title="starting stage">
-    <Grid columns={1} gap={2}>
-      {STAGES.map((st, i) => (
-        <ChoiceCard
-          key={st.name}
-          title={`${i + 1}. ${st.name}`}
-          blurb={stageBlurb(st)}
-          pressed={selected.name === st.name}
-          onClick={() => onSelect(st)}
-        />
-      ))}
-    </Grid>
+  <MenuSection title="Starting stage">
+    <ChoiceGroup
+      label="Starting stage"
+      value={stage.name}
+      choices={STAGE_CHOICES}
+      onSelect={(name) => onSelect(stageNamed(name))}
+      className="grid-cols-1"
+    />
   </MenuSection>
 );
 
-const DifficultyPicker = ({
-  difficulty,
-  shape,
-  onSelect,
-}: {
-  difficulty: ArcadeDifficulty;
-  shape: RunFormat;
-  onSelect: (d: ArcadeDifficulty) => void;
-}) => (
-  <MenuSection title="difficulty">
-    <Grid columns={DIFFICULTIES[shape].length % 2 ? 3 : 2} gap={2}>
-      {DIFFICULTIES[shape].map((key) => (
-        <ChoiceCard
-          key={key}
-          title={ARCADE_TIERS[key].label}
-          blurb={tierBlurb(key, shape)}
-          pressed={difficulty === key}
-          onClick={() => onSelect(key)}
-        />
-      ))}
-    </Grid>
-  </MenuSection>
-);
+const difficultyChoices = (
+  shape: RunFormat,
+): readonly Choice<ArcadeDifficulty>[] =>
+  DIFFICULTIES[shape].map((key) => ({
+    value: key,
+    title: ARCADE_TIERS[key].label,
+    blurb: tierBlurb(key, shape),
+  }));
 
-const ShapePicker = ({
-  shape,
-  onSelect,
-}: {
-  shape: RunFormat;
-  onSelect: (shape: RunFormat) => void;
-}) => (
-  <MenuSection title="flight plan">
-    <Grid columns={2} gap={2}>
-      {SHAPES.map((s) => (
-        <ChoiceCard
-          key={s.key}
-          title={s.title}
-          blurb={s.blurb}
-          pressed={shape === s.key}
-          onClick={() => onSelect(s.key)}
-        />
-      ))}
-    </Grid>
-  </MenuSection>
-);
+// Re-read every time the lobby opens: the run that just ended was banked by the
+// loop between the two openings.
+const useTopRuns = (store: DialogStore, board: Board): readonly HighScore[] => {
+  const [runs, setRuns] = useState<readonly HighScore[]>([]);
+  const open = useDialogOpen(store);
+  useEffect(() => setRuns(open ? topScores(board) : []), [open, board]);
+  return runs;
+};
 
 const LobbyView = ({
   store,
@@ -288,14 +250,10 @@ const LobbyView = ({
   const [difficulty, setDifficulty] = useState<ArcadeDifficulty>("normal");
   const [shape, setShape] = useState<RunFormat>("arena");
   const [stage, setStage] = useState<StageScript>(STAGE_ONE);
-  const [runs, setRuns] = useState<readonly HighScore[]>([]);
-  // The board is re-read every time the lobby opens: the run that just ended
-  // was banked by the loop between the two openings.
-  const open = useDialogOpen(store);
-  useEffect(() => {
-    const board: Board = shape === "stage" ? `stage-${difficulty}` : difficulty;
-    setRuns(open ? topScores(board) : []);
-  }, [open, difficulty, shape]);
+  const runs = useTopRuns(
+    store,
+    shape === "stage" ? `stage-${difficulty}` : difficulty,
+  );
   const pickShape = (next: RunFormat) => {
     setShape(next);
     if (!DIFFICULTIES[next].includes(difficulty)) setDifficulty("normal");
@@ -311,37 +269,38 @@ const LobbyView = ({
   return (
     <DialogShell
       store={store}
-      label="Arcade setup"
       title="Arcade"
       subtitle="Pilot one ship. Hold the arena against rising waves, or fly down into the moon."
       onClose={close}
-      footer={<Cta label="Start run" onClick={start} />}
+      action={{ label: "Start run", run: start }}
       wide
     >
-      <ShapePicker shape={shape} onSelect={pickShape} />
-      {shape === "stage" ? (
-        <StagePicker selected={stage} onSelect={setStage} />
-      ) : null}
-      <MenuSection title="choose your hull">
-        <Grid columns={2} gap={2}>
-          {HULLS.map((hull) => (
-            <ChoiceCard
-              key={hull.key}
-              title={hull.title}
-              blurb={hull.blurb}
-              pressed={selected === hull.key}
-              onClick={() => setSelected(hull.key)}
-              tint={CLASS_TINT[hull.key]}
-              icon={<HullGlyph a={hull.key} />}
-            />
-          ))}
-        </Grid>
+      <MenuSection title="Flight plan">
+        <ChoiceGroup
+          label="Flight plan"
+          value={shape}
+          choices={SHAPES}
+          onSelect={pickShape}
+        />
       </MenuSection>
-      <DifficultyPicker
-        difficulty={difficulty}
-        shape={shape}
-        onSelect={setDifficulty}
-      />
+      {shape === "stage" && <StagePicker stage={stage} onSelect={setStage} />}
+      <MenuSection title="Hull">
+        <ChoiceGroup
+          label="Hull"
+          value={selected}
+          choices={HULLS}
+          onSelect={setSelected}
+        />
+      </MenuSection>
+      <MenuSection title="Difficulty">
+        <ChoiceGroup
+          label="Difficulty"
+          value={difficulty}
+          choices={difficultyChoices(shape)}
+          onSelect={setDifficulty}
+          className={shape === "stage" ? "grid-cols-3" : "grid-cols-2"}
+        />
+      </MenuSection>
       <ScoreBoard runs={runs} shape={shape} />
     </DialogShell>
   );

@@ -1,72 +1,30 @@
-// Keyboard shortcuts. Skipped while typing in a field; space is left alone
-// when a button has focus so keyboard activation still works. Each action
-// returns false to decline (leaves the event untouched).
+// One keyboard listener. A running transform gets every key first; after that
+// a chord looks up its command.
 
-import { SHIP_CLASSES } from "~/hull/catalog";
-import {
-  setCls,
-  setDesign,
-  toggleBank,
-  toggleControlDeck,
-  toggleMono,
-  togglePause,
-  view,
-} from "./store";
+import { commandFor, isEnabled } from "./commands";
+import { transformKey } from "./modal";
 
-const selectClass = (i: number): boolean => {
-  const cls = SHIP_CLASSES[i];
-  setCls(cls);
-  document
-    .querySelector<HTMLButtonElement>(`button[data-hull-class="${cls}"]`)
-    ?.focus();
-  return true;
+const isTyping = (t: EventTarget | null): boolean =>
+  t instanceof HTMLInputElement ||
+  t instanceof HTMLTextAreaElement ||
+  t instanceof HTMLSelectElement;
+
+/** An open menu or a dialog reads letters itself. The menu bar does not count:
+ * it keeps the focus after its menu closes. */
+const inPopup = (t: EventTarget | null): boolean =>
+  t instanceof Element && t.closest('[role="menu"], [role="dialog"]') !== null;
+
+/** Space presses a focused button, and letters belong to a field or a menu. */
+const isTaken = ({ key, target }: KeyboardEvent, always = false): boolean =>
+  (key === " " && target instanceof HTMLButtonElement) ||
+  (!always && (isTyping(target) || inPopup(target)));
+
+const onKey = (e: KeyboardEvent): void => {
+  const steered = transformKey(e);
+  const command = steered ? undefined : commandFor(e);
+  if (!steered && (!command || isTaken(e, command.always))) return;
+  e.preventDefault();
+  if (command && isEnabled(command) && !e.repeat) command.run();
 };
 
-const KEY_ACTIONS: Record<string, (e: KeyboardEvent) => boolean> = {
-  1: () => selectClass(0),
-  2: () => selectClass(1),
-  3: () => selectClass(2),
-  4: () => selectClass(3),
-  d: () => {
-    setDesign(!view.design);
-    return true;
-  },
-  m: () => {
-    toggleMono();
-    return true;
-  },
-  b: () => {
-    toggleBank();
-    return true;
-  },
-  c: () => {
-    toggleControlDeck();
-    return true;
-  },
-  " ": (e) => {
-    if (e.target instanceof HTMLButtonElement) return false; // keep space = click
-    e.preventDefault();
-    togglePause();
-    return true;
-  },
-  Escape: () => {
-    if (!view.design) return false;
-    setDesign(false);
-    return true;
-  },
-};
-
-export const wireKeys = (): void => {
-  addEventListener("keydown", (e: KeyboardEvent) => {
-    const t = e.target as HTMLElement;
-    if (
-      t instanceof HTMLInputElement ||
-      t instanceof HTMLSelectElement ||
-      t instanceof HTMLTextAreaElement ||
-      t.isContentEditable
-    ) {
-      return;
-    }
-    KEY_ACTIONS[e.key]?.(e);
-  });
-};
+export const wireKeys = (): void => addEventListener("keydown", onKey);

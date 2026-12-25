@@ -232,8 +232,6 @@ export const createDraft = ({
       kv.setItem(STORE_KEY, JSON.stringify(toStore));
       saved = structuredClone(hulls);
       dirty.clear();
-      undoStack.length = 0;
-      redoStack.length = 0;
     },
 
     revert: (cls) => {

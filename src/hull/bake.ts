@@ -1,12 +1,13 @@
 // Hull baking: turns catalog recipes (plain `PartDef` data) into mesh-pass
 // geometry — a small kit of faceted convex prims, an assembler that bakes
 // flat-shaded vertex-coloured triangles (values > 1 mark emissive surfaces
-// the shader lets bloom), the engine plume cone, and ray picking for the
+// the shader lets bloom), the engine plume strip, and ray picking for the
 // drydock editor. Built once on CPU (like mesh.ts) and instanced per ship.
 
 import type { Mesh } from "~/render/mesh";
 import {
   boundPrim,
+  CLASS_SLOT,
   PALETTE,
   type PartDef,
   type PrimDef,
@@ -16,7 +17,7 @@ import {
   type V3,
 } from "./catalog";
 import { GEAR_CHANNELS, type GearPart, pilotParts } from "./gear";
-import { type FormPart, formParts, type HullId } from "./ids";
+import { type FormPart, formParts, type HullId, isHorror } from "./ids";
 
 type Tri = [V3, V3, V3];
 
@@ -714,37 +715,28 @@ const assemble = (baked: Baked[], rigged: boolean): Mesh => {
   };
 };
 
+const PLUME_SEGMENTS = 14; // enough for the wake to curve
+
 /**
- * Plume cone for the additive engine pass: hex cross-section, nozzle ring at
- * y=0 (radius 1) tapering to a tip at y=-1. Unit-sized; the shader scales by
- * anchor width / plume length. Normals point outward (unused for lighting,
- * mesh-pass just requires the interleave).
+ * The strip an engine jet is drawn on (plume.wgsl): x from -1 to 1 across, y
+ * from 0 to 1 along. The shader places it; the normals only fill the layout.
  */
 export const makePlumeMesh = (): Mesh => {
-  const prim = hexPrism(0.15);
-  // Reposition: hexPrism spans y in [-0.5, 0.5] with the taper at +y; the
-  // plume wants its wide ring at y=0 and the tip trailing to y=-1.
-  const verts = prim.verts.map((v): V3 => [v[0] * 2, -(v[1] + 0.5), v[2] * 2]);
-  const tris: Tri[] = prim.faces.map(([a, b, c]) => [
-    verts[a],
-    verts[b],
-    verts[c],
-  ]);
-  const data = new Float32Array(tris.length * 3 * 6);
-  let o = 0;
-  for (const tri of tris) {
-    const n = outwardNormal(tri, [0, -0.5, 0]);
-    if (!n) continue;
-    for (const p of tri) {
-      data[o++] = p[0];
-      data[o++] = p[1];
-      data[o++] = p[2];
-      data[o++] = n[0];
-      data[o++] = n[1];
-      data[o++] = n[2];
-    }
-  }
-  return { data: data.subarray(0, o) as Float32Array, vertexCount: o / 6 };
+  const rows = Array.from({ length: PLUME_SEGMENTS }, (_, i) => {
+    const [a, b] = [i / PLUME_SEGMENTS, (i + 1) / PLUME_SEGMENTS];
+    return [-1, a, 1, a, 1, b, -1, a, 1, b, -1, b];
+  }).flat();
+  const data = new Float32Array(
+    Array.from({ length: rows.length / 2 }, (_, i) => [
+      rows[i * 2],
+      rows[i * 2 + 1],
+      0,
+      0,
+      0,
+      1,
+    ]).flat(),
+  );
+  return { data, vertexCount: data.length / 6 };
 };
 
 // --- picking --------------------------------------------------------------------
@@ -821,19 +813,30 @@ export const pickPart = (
   return hit;
 };
 
+/** A mesh in the skin of its class (ship.wgsl HIDE). */
+export const inHide = (cls: ShipClass, mesh: Mesh): Mesh => ({
+  ...mesh,
+  constants: { HIDE: CLASS_SLOT[cls] },
+});
+
 /** Build the baked hull mesh for a ship class at a given rank (defaults to L1 stock). */
 export const makeShipMesh = (cls: ShipClass, level = 1): Mesh =>
-  assembleShipMesh(recipeForLevel(cls, level));
+  inHide(cls, assembleShipMesh(recipeForLevel(cls, level)));
 
 /** Bake any hull, player class or horror, at a rank. */
-export const makeHullMesh = (id: HullId, level = 1): Mesh =>
-  assembleShipMesh(formParts(id, level));
+export const makeHullMesh = (id: HullId, level = 1): Mesh => {
+  const mesh = assembleShipMesh(formParts(id, level));
+  return isHorror(id) ? mesh : inHide(id, mesh);
+};
 
 /** The pilot's hull: the class plus everything it can grow. */
 export const makePilotMesh = (cls: ShipClass): Mesh => ({
-  ...assemble(
-    pilotParts(cls).flatMap((p) => bakeTris(p, gearRow)),
-    true,
+  ...inHide(
+    cls,
+    assemble(
+      pilotParts(cls).flatMap((p) => bakeTris(p, gearRow)),
+      true,
+    ),
   ),
   entry: "vsPilot",
 });

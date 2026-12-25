@@ -102,7 +102,7 @@ describe("persistence", () => {
     expect(draft.isDirty()).toBe(true);
   });
 
-  test("save writes the draft and clears dirty and history", () => {
+  test("save writes the draft, clears dirty and keeps history", () => {
     draft.pushUndo("scout", 0, "position x");
     nudge(draft, 0.5);
     draft.save();
@@ -112,8 +112,7 @@ describe("persistence", () => {
     expect(JSON.parse(raw as string).scout.parts[0].pos[0]).toBe(0.5);
     expect(draft.isDirty()).toBe(false);
     expect(draft.dirtyClasses()).toEqual([]);
-    expect(draft.peekUndo()).toBeNull();
-    expect(draft.peekRedo()).toBeNull();
+    expect(draft.peekUndo()).toBe("position x");
     // Unmodified classes are omitted so they never shadow future stock updates.
     expect(JSON.parse(raw as string).fighter).toBeUndefined();
   });

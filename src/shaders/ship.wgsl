@@ -258,61 +258,155 @@ fn noise3D(p: vec3f) -> f32 {
   return mix(mix(lx0, ly0, u.y), mix(lx1, ly1, u.y), u.z) * 2.0;
 }
 
-// Multi-scale machined starfighter paneling: large primary armor sheets with
-// selective sub-panel hatches (avoids repetitive brick tiling). Returns:
-//   x = hairline seam AO (0 in groove, 1 on plate)
-//   y = subtle per-plate alloy tone variation
-//   z, w = local seam bevel gradient (for bump-mapped metallic edge glints)
-fn hullPlating(p: vec2f) -> vec4f {
-  let g1 = p * vec2f(2.4, 2.1);
-  let c1 = floor(g1);
-  let f1 = fract(g1);
-  let h1 = hash3(vec3f(c1, 1.3));
+// --- hides ---------------------------------------------------------------------
+// Every class wears its own skin. HIDE is a pipeline constant that travels with
+// the mesh (Mesh.constants), so each class compiles only its own.
+override HIDE: u32 = 0u; // CLASS_SLOT in hull/catalog.ts
 
-  // Subdivide ~45% of primary sheets into smaller inspection hatches
-  let sub = step(0.55, h1.z);
-  let g2 = g1 * 2.0;
-  let c2 = floor(g2);
-  let f2 = fract(g2);
-  let h2 = hash3(vec3f(c2, 7.9));
-
-  let f = mix(f1, f2, sub);
-  let h = mix(h1, h2, sub);
-
-  let dx = min(f.x, 1.0 - f.x);
-  let dy = min(f.y, 1.0 - f.y);
-  let edge = min(dx, dy);
-  let seam = smoothstep(0.018, 0.048, edge);
-
-  // Directional bevel normal kick near panel grooves so key light catches edges
-  let bx = (step(0.5, f.x) * 2.0 - 1.0) * (1.0 - smoothstep(0.02, 0.08, dx));
-  let by = (step(0.5, f.y) * 2.0 - 1.0) * (1.0 - smoothstep(0.02, 0.08, dy));
-
-  // Subtle alloy tone shift per plate (±8%, never loud)
-  let tone = 0.92 + h.x * 0.16;
-  return vec4f(seam, tone, bx, by);
+struct Hide {
+  albedo: vec3f,
+  bump: vec2f, // tilts the normal
+  spec: f32,
+  gloss: f32,
+  glow: vec3f,
 }
 
-// Fine longitudinal brushed-alloy micro-grain (reads like machined metal).
-fn brushedAlloy(sym: vec3f) -> f32 {
-  let streak = noise3D(vec3f(sym.x * 44.0, sym.y * 6.5, sym.z * 26.0));
-  let micro = noise3D(sym * 32.0 + vec3f(2.1, 4.3, 1.7)) * 0.45;
-  return 1.0 + (streak * 0.045 + micro * 0.03);
+/** What a hide is grown on. `near` is 0 where a hull is too small for detail. */
+struct Flesh {
+  p: vec3f, // ship-local
+  sym: vec2f, // the same on both sides
+  base: vec3f,
+  team: vec3f,
+  bone: f32,
+  shell: f32,
+  facing: f32,
+  near: f32,
 }
 
-// Subtle recessed mechanical radiator ribs for dark sinew internals.
-fn mechanicalLouvers(p: vec2f) -> f32 {
-  let rib = smoothstep(0.18, 0.34, abs(fract(p.y * 14.0) - 0.5));
-  let frame = smoothstep(0.06, 0.16, abs(fract(p.x * 4.0) - 0.5));
-  return mix(0.76, 1.04, rib * frame);
+// Cells: x = how near a cell wall is (0 on it), y = distance to the cell's
+// middle, z = a number for each cell.
+fn cells(p: vec2f) -> vec3f {
+  let at = floor(p);
+  var f1 = 9.0; var f2 = 9.0; var id = 0.0;
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let c = at + vec2f(f32(i), f32(j));
+      let h = hash3(vec3f(c, 4.7));
+      let d = length(c + 0.15 + 0.7 * h.xy - p);
+      if (d < f1) { f2 = f1; f1 = d; id = h.z; } else if (d < f2) { f2 = d; }
+    }
+  }
+  return vec3f(f2 - f1, f1, id);
 }
 
-// Clean squadron trim accent (narrow machined stripe along wings / nose).
-fn squadronTrim(sym: vec3f) -> f32 {
-  let wingTrim = smoothstep(0.50, 0.525, sym.x) * (1.0 - smoothstep(0.57, 0.595, sym.x));
-  let spineTrim = (1.0 - smoothstep(0.07, 0.095, sym.x))
-    * smoothstep(0.35, 0.38, sym.y) * (1.0 - smoothstep(0.68, 0.72, sym.y));
-  return clamp(wingTrim + spineTrim * 0.65, 0.0, 1.0);
+fn bandAt(x: f32, mid: f32, half: f32, soft: f32) -> f32 {
+  return 1.0 - smoothstep(half - soft, half + soft, abs(x - mid));
+}
+
+// scout "Lamprey": wet eel skin. Marbled back, rays in the fins, and a lateral
+// line of light organs that ripples from nose to tail.
+fn eelHide(f: Flesh) -> Hide {
+  let marble = noise3D(vec3f(f.sym * vec2f(6.0, 4.0), 2.0)) + 0.45 * noise3D(vec3f(f.sym * 11.0, 6.0));
+  let blot = smoothstep(-0.10, 0.10, marble);
+  let halo = bandAt(marble, 0.02, 0.05, 0.05);
+  var col = f.base * mix(0.40, 1.12, blot) + f.team * halo * 0.16;
+
+  // Fins: rays from the shoulder, and thin skin that lets the light through.
+  let arm = f.sym - vec2f(0.08, 0.36);
+  let fin = smoothstep(0.24, 0.42, f.sym.x);
+  let ray = pow(0.5 + 0.5 * cos(atan2(arm.y, arm.x) * 34.0), 4.0) * f.near;
+  col *= mix(1.0, 0.80 + 0.45 * ray, fin);
+  let web = f.team * fin * (0.10 + 0.14 * (1.0 - ray)) * smoothstep(0.3, 0.8, f.sym.x);
+
+  let run = 0.155 * smoothstep(-1.25, 0.25, f.p.y);
+  let step_ = 0.145;
+  let organ = vec2f(f.sym.x - run, (fract(f.p.y / step_) - 0.5) * step_);
+  let lit = (1.0 - smoothstep(0.016, 0.040, length(organ))) * step(f.p.y, 0.24);
+  let wave = pow(0.5 + 0.5 * sin(u.time * 4.4 + f.p.y * 5.0), 5.0);
+  let glow = mix(f.team, vec3f(1.0), 0.35) * lit * (0.30 + 1.5 * wave);
+  return Hide(col, vec2f(marble) * 0.10 * f.near, 0.75, 70.0, web + glow);
+}
+
+// fighter "Ossuary": old dry bone. Fissures, growth rings along the fingers of
+// the wing, and bars of war paint that show the team from afar.
+fn boneHide(f: Flesh) -> Hide {
+  let warp = noise3D(vec3f(f.sym * 4.0, 1.0));
+  let c = cells(f.sym * 6.5 + warp * 1.4);
+  let crack = (1.0 - smoothstep(0.0, 0.07, c.x)) * step(0.45, c.z) * f.near;
+  let stain = 0.80 + 0.35 * noise3D(vec3f(f.sym * 2.6, 9.0)) + 0.10 * c.z;
+  let root = length(f.sym - vec2f(0.08, 0.16));
+  let rings = sin(root * 74.0 + warp * 5.0);
+  var col = f.base * stain * (1.0 + 0.09 * rings * f.near * f.bone);
+  col = mix(col, vec3f(0.10, 0.065, 0.055), crack * 0.75);
+
+  // Brushed on by hand: the edge is ragged and the bone shows through.
+  let rough = 0.022 * noise3D(vec3f(f.sym * 26.0, 3.0));
+  let wing = smoothstep(0.30, 0.36, f.sym.x);
+  let bars = (bandAt(root + rough, 0.62, 0.055, 0.012) + bandAt(root + rough, 0.78, 0.028, 0.012)) * wing
+    + bandAt(f.sym.x + rough, 0.115, 0.020, 0.010) * step(0.42, f.p.y);
+  let worn = 0.78 + 0.35 * noise3D(vec3f(f.sym * 15.0, 5.0)) - crack * 0.6;
+  col = mix(col, f.team * 0.95 + 0.03, clamp(bars * worn, 0.0, 1.0));
+  return Hide(col, vec2f(0.0, rings * 0.07 * f.bone * f.near) - crack * 0.2, 0.16, 14.0,
+    f.team * clamp(bars, 0.0, 1.0) * 0.16);
+}
+
+// heavy "Leviathan": a shell so thick it has weather. Tubercles, barnacles, and
+// the fire of its furnace in the seams.
+fn shellHide(f: Flesh) -> Hide {
+  let warp = noise3D(vec3f(f.sym * 3.0, 7.0));
+  let seam = cells(f.sym * 2.6 + warp * 0.7);
+  let split = 1.0 - smoothstep(0.0, 0.055, seam.x);
+  let lump = cells(f.sym * 9.0 + 3.0);
+  let bump = 1.0 - smoothstep(0.10, 0.42, lump.y);
+  let ridge = sin((f.p.y + 0.10 * f.sym.x * f.sym.x + warp * 0.05) * 62.0);
+  var col = (f.base + f.team * 0.10) * (0.80 + 0.26 * seam.z + 0.16 * warp) * (1.0 + 0.10 * ridge * f.near);
+  col *= 1.0 + 0.34 * bump * f.shell * f.near;
+
+  // Barnacles keep to a few patches: a pale ring round a dark mouth.
+  let patch_ = smoothstep(0.10, 0.22, noise3D(vec3f(f.sym * 2.3, 14.0))) * f.bone * f.near;
+  let rim = bandAt(lump.y, 0.27, 0.07, 0.05);
+  col = mix(col, vec3f(0.66, 0.62, 0.52) * rim, patch_ * step(lump.y, 0.36) * 0.85);
+
+  let beat = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(u.time * 3.5 - f.p.y * 2.0), 2.0);
+  let fire = mix(vec3f(1.0, 0.36, 0.07), f.team, 0.55) * split * f.shell * beat * 1.15;
+  col = mix(col, col * 0.25, split);
+  return Hide(col, vec2f(0.0, ridge * 0.10 * f.near) + (lump.xy - 0.3) * 0.22 * bump * f.near,
+    0.20, 16.0, fire);
+}
+
+// interceptor "Stinger": beetle glass. The colour turns with the angle, over
+// warning bands on the abdomen and a mesh of tiny scales.
+fn chitinHide(f: Flesh) -> Hide {
+  let turn = f.facing * 0.85 + f.p.y * 0.35 + f.sym.x * 0.5;
+  let sheen = 0.5 + 0.5 * cos(6.2832 * (turn + vec3f(0.02, 0.36, 0.68)));
+  let scale = cells(f.sym * vec2f(17.0, 13.0));
+  let mesh = smoothstep(0.02, 0.14, scale.x);
+  var col = f.base * mix(vec3f(0.85), sheen * 1.25 + f.team * 0.25, 0.35 + 0.35 * f.shell);
+  col *= mix(1.0, 0.72 + 0.34 * mesh + 0.10 * scale.z, f.near);
+
+  let aft = smoothstep(-0.22, -0.32, f.p.y) * step(f.sym.x, 0.24);
+  let bend = f.p.y + f.sym.x * f.sym.x * 1.6;
+  let dark = smoothstep(-0.25, 0.25, sin(bend * 44.0));
+  col = mix(col, mix(vec3f(0.035, 0.028, 0.05), f.team * 0.9 + 0.06, dark), aft * 0.9);
+  // Notches along the scythes, closer together toward the tip.
+  let reach = length(f.sym - vec2f(0.1, 0.12));
+  let notch = smoothstep(0.55, 0.95, sin(reach * reach * 34.0)) * smoothstep(0.36, 0.46, f.sym.x);
+  col = mix(col, vec3f(0.04, 0.03, 0.06), notch * 0.75);
+  let edge = pow(1.0 - f.facing, 2.0);
+  return Hide(col, (scale.xy - 0.3) * 0.16 * f.near, 0.95, 95.0,
+    mix(sheen, f.team, 0.5) * edge * 0.40 + f.team * dark * aft * 0.12);
+}
+
+fn hideOf(f: Flesh) -> Hide {
+  if (HIDE == 1u) { return boneHide(f); }
+  if (HIDE == 2u) { return shellHide(f); }
+  if (HIDE == 3u) { return chitinHide(f); }
+  return eelHide(f);
+}
+
+// Rings of muscle round the dark sinew of an engine.
+fn muscle(p: vec2f) -> f32 {
+  return mix(0.62, 1.12, smoothstep(0.10, 0.42, abs(fract(p.y * 9.0 + 0.6 * p.x) - 0.5)));
 }
 
 // A point of cold light at the bottom of a pit. `shape` stretches it: round,
@@ -421,6 +515,8 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let folds = sin(in.look.w * 60.0 + noise3D(in.localPos * 5.0) * 5.0) * 0.007 * step(0.001, in.look.w);
   let height = noise3D(in.localPos * 9.0) * 0.022 + folds;
   let bump = clamp(vec2f(dpdx(height), dpdy(height)) * in.tissue.x, vec2f(-0.7), vec2f(0.7));
+  // How much of a hull a pixel covers decides how much detail it can show.
+  let near = 1.0 - smoothstep(0.018, 0.05, length(fwidth(in.localPos.xy)));
   let k = 0.55;
   let tint = (1.0 - k) + k * in.color.rgb;
 
@@ -446,51 +542,33 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     return vec4f(moulting(in, skin, baseN), in.color.a);
   }
 
-  // Bilaterally symmetric hull coordinates for crisp surface patterns
-  let sym = vec3f(abs(in.localPos.x), in.localPos.y, in.localPos.z);
   let baseLum = dot(in.baseCol, vec3f(0.3, 0.59, 0.11));
-
   let isBone = smoothstep(0.58, 0.68, baseLum);
-  let isCarapace = smoothstep(0.28, 0.36, baseLum) * (1.0 - isBone);
-  let isSinew = smoothstep(0.14, 0.2, baseLum) * (1.0 - smoothstep(0.28, 0.36, baseLum));
+  let isShell = smoothstep(0.28, 0.36, baseLum) * (1.0 - isBone);
+  let isSinew = 1.0 - smoothstep(0.24, 0.32, baseLum);
 
-  // 1. Multi-scale machined plating + bump-perturbed normal at seams
-  let plate = hullPlating(sym.xy);
-  let bumpStrength = (isBone * 0.22 + isCarapace * 0.16);
-  let N = normalize(baseN + vec3f(plate.z, plate.w, 0.0) * bumpStrength);
+  // Only bone and shell carry the hide; sinew and a dark mouth stay bare.
+  let hide = hideOf(Flesh(in.localPos, vec2f(abs(in.localPos.x), in.localPos.y), in.baseCol,
+    in.color.rgb, isBone, isShell, max(baseN.z, 0.0), near));
+  let bare = in.baseCol * mix(1.0, muscle(in.localPos.xy), near);
+  let albedo = mix(hide.albedo, bare, isSinew);
+  let N = normalize(baseN + vec3f(hide.bump * (1.0 - isSinew), 0.0));
 
-  let seamAO = mix(0.84, 1.0, plate.x);
-  let alloy = brushedAlloy(sym);
-  let louvers = mechanicalLouvers(sym.xy);
-
-  let machined = mix(1.0, plate.y * seamAO, isBone)
-    * mix(1.0, mix(0.92, 1.04, plate.y) * mix(0.88, 1.0, plate.x), isCarapace)
-    * mix(1.0, louvers, isSinew)
-    * alloy;
-
-  // 2. Subtle squadron trim painted onto bone armor (respects panel seams)
-  let trim = squadronTrim(sym) * isBone * plate.x;
-  let trimCol = mix(in.baseCol, in.color.rgb * 1.1, 0.52);
-  let albedo = mix(in.baseCol, trimCol, trim * 0.55) * machined;
-
-  // 3. Cavity depth AO + subtle weathering in lower recesses
+  // Cavity depth AO, then two lights (warm key, cool bounce) and a crisp rim.
   let cavityAO = clamp(0.82 + 0.24 * (in.localPos.z + 0.2), 0.76, 1.06);
-
-  // 4. Two-point metallic shading (warm key + cool bounce + crisp rim)
   let diffKey = max(dot(N, L), 0.0);
   let diffFill = max(dot(N, L2), 0.0) * 0.22;
   let amb = 0.22;
 
   let H = normalize(L + V);
-  let roughSpec = mix(22.0, 42.0, isBone * clamp((plate.y - 0.9) * 5.0, 0.0, 1.0));
-  let specAmt = (0.24 + 0.18 * isBone) * plate.x;
-  let spec = pow(max(dot(N, H), 0.0), roughSpec) * specAmt;
+  let spec = pow(max(dot(N, H), 0.0), mix(hide.gloss, 26.0, isSinew)) * mix(hide.spec, 0.3, isSinew);
   let specTint = mix(vec3f(0.85, 0.92, 1.0), tint, 0.45);
 
   let fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   let rim = fresnel * 0.28 * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
 
-  let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim;
+  let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim
+    + hide.glow * (1.0 - isSinew);
   let growth = in.color.rgb * in.moult.y * 1.1 + vec3f(1.0, 0.40, 0.10) * in.moult.z * 0.55;
   return vec4f(shade + growth, in.color.a);
 }

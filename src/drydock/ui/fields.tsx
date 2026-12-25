@@ -1,337 +1,149 @@
-// Shared numeric field rows for the designer: slider for exploration plus an
-// exact-entry number input (the Figma/Blender pattern). Callers pass a
-// mutating `onChange`; the field clamps and triggers the hull re-bake.
+// Rows of the properties editor: a name on the left, the control on the right.
+// Every edit goes through `edit`, which is what makes it undoable.
 
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Slider } from "@astryxdesign/core/Slider";
-import { HStack, StackItem } from "@astryxdesign/core/Stack";
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactElement,
-  useRef,
-} from "react";
-import { beginEdit, touchHull } from "~/drydock/store";
+import { AccordionItem } from "@ganymede/ui/components/accordion";
+import { NumberField } from "@ganymede/ui/components/number-field";
+import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
+import type { ReactElement, ReactNode } from "react";
+import { beginEdit, pushUndo, touchHull } from "~/drydock/store";
+import { AXES, AXIS_NAME, type Axis } from "~/drydock/transform";
+import type { V3 } from "~/hull/catalog";
 
-export interface SliderFieldProps {
+/** A stream of small changes: a run of them is one undo step. */
+const edit = (label: string, change: () => void): void => {
+  beginEdit(label);
+  change();
+  touchHull();
+};
+
+export const Row = ({
+  label,
+  children,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+}): ReactElement => (
+  <div className="grid min-h-6 grid-cols-[5.5rem_1fr] items-center gap-2 text-xs">
+    <span className="truncate text-right text-muted-foreground">{label}</span>
+    <div className="flex min-w-0 items-center gap-1">{children}</div>
+  </div>
+);
+
+interface NumberRowProps {
   label: string;
-  min: number;
-  max: number;
-  step: number;
+  /** Says which thing it is, when the label alone could be one of several. */
+  of?: string;
   value: number;
-  onChange: (v: number) => void;
+  onChange: (value: number) => void;
+  range: readonly [min: number, max: number, step: number];
+  /** Off for a value that is a place, not an amount. */
+  meter?: boolean;
 }
 
-export const SliderField = ({
+export const NumberRow = ({
   label,
-  min,
-  max,
-  step,
+  of,
   value,
   onChange,
-}: SliderFieldProps): ReactElement => {
-  const set = (v: number): void => {
-    if (Number.isNaN(v)) return;
-    // Before the mutation, or the snapshot captures the new value. A whole
-    // drag's worth of ticks coalesces into one undo step.
-    beginEdit(label);
-    onChange(Math.min(max, Math.max(min, v)));
-    touchHull();
-  };
+  range: [min, max, step],
+  meter = true,
+}: NumberRowProps): ReactElement => {
+  const name = of ? `${of} ${label.toLowerCase()}` : label;
   return (
-    <HStack gap={1} vAlign="center" className="numeric-field">
-      <StackItem size="fill">
-        <Slider
-          label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={set}
-        />
-      </StackItem>
-      <div className="num-entry">
-        <NumberInput
-          label={`${label} exact value`}
-          isLabelHidden
-          size="sm"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={set}
-        />
-      </div>
-    </HStack>
+    <Row label={label}>
+      <NumberField
+        aria-label={name}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        meter={meter}
+        // A typed 4.5 is not a whole count.
+        onValueChange={(v) =>
+          edit(name.toLowerCase(), () =>
+            onChange(step === 1 ? Math.round(v) : v),
+          )
+        }
+      />
+    </Row>
   );
 };
 
-const AXES = ["x", "y", "z"] as const;
+const AXIS_BAR = ["bg-axis-x", "bg-axis-y", "bg-axis-z"] as const;
 
-export interface KnobFieldProps {
-  marker: string;
-  label: string;
-  title?: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  unit?: string;
-  onChange: (value: number) => void;
-}
-
-const DRAG_PIXELS = 140;
-
-const snapToStep = (
-  raw: number,
-  min: number,
-  max: number,
-  step: number,
-): number => {
-  const clamped = Math.min(max, Math.max(min, raw));
-  if (step <= 0) return clamped;
-  const snapped = Math.round((clamped - min) / step) * step + min;
-  const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
-  return Number(Math.min(max, Math.max(min, snapped)).toFixed(decimals));
-};
-
-const stepFromKey = (
-  key: string,
-  step: number,
-  shift: boolean,
-): number | null => {
-  const mult = shift ? 10 : 1;
-  if (key === "ArrowUp" || key === "ArrowRight") return step * mult;
-  if (key === "ArrowDown" || key === "ArrowLeft") return -step * mult;
-  return null;
-};
-
-const RotaryDial = ({
+/** Three stacked numbers, one an axis, in the axis colours of the viewport. */
+export const VectorRows = ({
   label,
-  min,
-  max,
-  step,
   value,
-  onSet,
+  onChange,
+  range: [min, max, step],
 }: {
   label: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onSet: (next: number) => void;
-}): ReactElement => {
-  const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
-  const ratio = max > min ? (value - min) / (max - min) : 0;
-  const angle = -135 + ratio * 270;
-
-  const handlePointerDown = (e: PointerEvent<HTMLDivElement>): void => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { startY: e.clientY, startVal: value };
-  };
-
-  const handlePointerMove = (e: PointerEvent<HTMLDivElement>): void => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const scale = e.shiftKey ? DRAG_PIXELS * 4 : DRAG_PIXELS;
-    const delta = ((drag.startY - e.clientY) / scale) * (max - min);
-    onSet(snapToStep(drag.startVal + delta, min, max, step));
-  };
-
-  const endDrag = (): void => {
-    dragRef.current = null;
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const delta = stepFromKey(e.key, step, e.shiftKey);
-    if (delta === null) return;
-    e.preventDefault();
-    onSet(snapToStep(value + delta, min, max, step));
-  };
-
-  const handleDoubleClick = (): void => {
-    const neutral = min <= 0 && max >= 0 ? 0 : (min + max) / 2;
-    onSet(snapToStep(neutral, min, max, step));
-  };
-
-  return (
-    <div
-      role="slider"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      title="Drag up/down to turn (Shift for fine, double-click to center)"
-      className="axis-knob__dial"
-      style={{ "--knob-angle": `${angle}deg` } as CSSProperties}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onKeyDown={handleKeyDown}
-      onDoubleClick={handleDoubleClick}
-    >
-      <span className="axis-knob__cap" aria-hidden="true">
-        <span className="axis-knob__needle" />
-      </span>
-    </div>
-  );
-};
-
-export const KnobField = ({
-  marker,
-  label,
-  title,
-  min,
-  max,
-  step,
-  value,
-  unit,
-  onChange,
-}: KnobFieldProps): ReactElement => {
-  const set = (next: number): void => {
-    if (Number.isNaN(next)) return;
-    beginEdit(label);
-    onChange(Math.min(max, Math.max(min, next)));
-    touchHull();
-  };
-
-  return (
-    <div className="axis-knob">
-      <div className="axis-knob__heading">
-        <span className="axis-knob__title">{title ?? marker}</span>
-        <span className="axis-knob__badge">{marker}</span>
-      </div>
-      <div className="axis-knob__visual">
-        <RotaryDial
-          label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onSet={set}
-        />
-      </div>
-      <div className="axis-knob__meta">
-        <div className="axis-knob__number">
-          <NumberInput
-            label={`${label} exact value`}
-            isLabelHidden
-            size="sm"
+  value: V3;
+  onChange: (axis: Axis, value: number) => void;
+  range: NumberRowProps["range"];
+}): ReactElement => (
+  <div className="flex flex-col gap-px">
+    {AXES.map((axis) => {
+      const name = `${label} ${AXIS_NAME[axis]}`;
+      return (
+        <Row key={axis} label={axis === 0 ? name : AXIS_NAME[axis]}>
+          <span
+            aria-hidden="true"
+            className={`h-4 w-0.5 rounded-full ${AXIS_BAR[axis]}`}
+          />
+          <NumberField
+            aria-label={name}
+            value={value[axis]}
             min={min}
             max={max}
             step={step}
-            value={value}
-            onChange={set}
+            onValueChange={(v) =>
+              edit(name.toLowerCase(), () => onChange(axis, v))
+            }
           />
-          {unit && <span className="axis-knob__unit">{unit}</span>}
-        </div>
-      </div>
-    </div>
-  );
-};
+        </Row>
+      );
+    })}
+  </div>
+);
 
-export interface AxisKnobFieldsProps {
-  label: string;
-  values: [number, number, number];
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  onChange: (index: number, value: number) => void;
-}
-
-export const AxisKnobFields = ({
+export const SwitchRow = ({
   label,
-  values,
-  min,
-  max,
-  step,
-  unit,
+  checked,
   onChange,
-}: AxisKnobFieldsProps): ReactElement => (
-  <div className="axis-group">
-    <div className="axis-group__heading">
-      <span>{label}</span>
-      <span>drag dial or type exact</span>
-    </div>
-    <div className="axis-grid">
-      {AXES.map((axis, i) => (
-        <KnobField
-          key={axis}
-          marker={axis}
-          label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={values[i]}
-          unit={unit}
-          title={`${axis} axis`}
-          onChange={(value) => onChange(i, value)}
-        />
-      ))}
-    </div>
-  </div>
-);
-
-export interface ScalarKnobDefinition {
-  id: string;
-  marker: string;
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  unit?: string;
-  onChange: (value: number) => void;
-}
-
-export const ScalarKnobFields = ({
-  fields,
 }: {
-  fields: ScalarKnobDefinition[];
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
 }): ReactElement => (
-  <div className={`shape-knob-grid${fields.length === 1 ? " is-single" : ""}`}>
-    {fields.map((field) => (
-      <KnobField
-        key={field.id}
-        marker={field.marker}
-        label={field.label}
-        title={field.label}
-        min={field.min}
-        max={field.max}
-        step={field.step}
-        value={field.value}
-        unit={field.unit}
-        onChange={field.onChange}
-      />
-    ))}
-  </div>
+  <SwitchLabel className="grid min-h-6 grid-cols-[5.5rem_1fr] gap-2">
+    <span className="truncate text-right text-muted-foreground">{label}</span>
+    <Switch
+      checked={checked}
+      onCheckedChange={(next) => {
+        pushUndo(label.toLowerCase());
+        onChange(next);
+        touchHull();
+      }}
+    />
+  </SwitchLabel>
 );
 
-export interface Vec3FieldsProps {
-  label: string;
-  min: number;
-  max: number;
-  vec: [number, number, number];
-}
+export const Panel = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}): ReactElement => (
+  <AccordionItem value={title} title={title}>
+    <div className="flex flex-col gap-1.5">{children}</div>
+  </AccordionItem>
+);
 
-export const Vec3Fields = ({
-  label,
-  min,
-  max,
-  vec,
-}: Vec3FieldsProps): ReactElement => (
-  <AxisKnobFields
-    label={label}
-    values={vec}
-    min={min}
-    max={max}
-    step={0.01}
-    onChange={(i, value) => {
-      vec[i] = value;
-    }}
-  />
+export const Hint = ({ children }: { children: ReactNode }): ReactElement => (
+  <p className="text-[11px] leading-relaxed text-pretty text-muted-foreground">
+    {children}
+  </p>
 );

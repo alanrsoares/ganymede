@@ -91,6 +91,27 @@ fn fbm(p: vec3f) -> f32 {
     return v;
 }
 
+// Signed distance to a five-pointed star, one point up, `R` to the points.
+fn starFive(q: vec2f, R: f32, waist: f32) -> f32 {
+    let k1 = vec2f(0.809017, -0.587785);
+    let k2 = vec2f(-0.809017, -0.587785);
+    var p = vec2f(abs(q.x), q.y);
+    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+    p = vec2f(abs(p.x), p.y - R);
+    let arm = waist * vec2f(0.587785, 0.809017) - vec2f(0.0, 1.0);
+    let h = clamp(dot(p, arm) / dot(arm, arm), 0.0, R);
+    return length(p - arm * h) * sign(p.y * arm.x - p.x * arm.y);
+}
+
+// Mirror of overlay.wgsl `elderSign`.
+fn elderSign(q: vec2f, R: f32) -> f32 {
+    let r = length(q);
+    let turn = 0.10 * sin(r * 7.0 / R) + 0.05 * sin(q.y * 9.0 / R + 1.0);
+    let c = cos(turn); let s = sin(turn);
+    return abs(starFive(mat2x2f(c, s, -s, c) * q, R, 0.42));
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
     let N = normalize(in.normal);
@@ -122,6 +143,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let flash = in.flash;
     let ripple = pow(1.0 - abs((1.0 - facing) - (1.0 - flash)), 8.0) * flash;
 
+    // What stops the shot is the elder sign: it burns on the bubble for a moment.
+    let mark = elderSign(vec2f(N.x, -N.y), 0.86);
+    let front = step(0.0, N.z) * flash;
+    let sign_ = ((1.0 - smoothstep(0.02, 0.06, mark)) + 0.35 * exp(-mark * 16.0)) * front;
+
     // Cyan/blue body; arcs only lightly tinted toward white so they don't blow out.
     let base = in.color.rgb;
     let arcCol = mix(base, vec3f(1.0), 0.4);
@@ -130,14 +156,14 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         base * (fres * 0.5 + 0.05) +
         arcCol * arc * flicker * 0.6 +
         base * fres * fres * 0.18 +
-        flareCol * (flash * (fres * 0.6 + 0.12) + ripple * 0.7);
+        flareCol * (flash * (fres * 0.6 + 0.12) + ripple * 0.7 + sign_ * 1.5);
 
     // Dim + translucent: rim + crackle drive a low alpha, faint everywhere else.
     let a =
         strength *
         clamp(
             fres * 0.38 + arc * flicker * 0.45 + 0.02 +
-                flash * 0.35 + ripple * 0.5,
+                flash * 0.35 + ripple * 0.5 + sign_,
             0.0,
             1.0,
         ) *

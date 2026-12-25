@@ -37,6 +37,8 @@ import { createSession, type Session } from "~/runtime/session";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
+import { createPadNav } from "~/ui/padNav";
+import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
 import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
@@ -210,6 +212,8 @@ const wirePreGame = (
   const pause = mountPauseMenu({
     onRestart: () => replayLast?.(),
     onQuit: onDialogClose,
+    onCodex: () => codex.toggle(),
+    audio,
     quality,
     frameMs: () => governor.frameMs(),
     statusOn: ui.statusOn,
@@ -232,7 +236,6 @@ const wirePreGame = (
     w.begun.then((mode) => {
       begun = true;
       welcomeRef.up = false;
-      audio.resume();
       session.begin();
       revealForMode(mode, lobby, setup, ui, codex);
     });
@@ -285,9 +288,12 @@ const wireGamepad = (
   dispatch: (msg: Msg) => void,
   sim: Sim,
   ui: Ui,
+  session: Session,
   isPaused: () => boolean,
-) =>
-  createGamepadPoller({
+  pauseMatch: () => void,
+) => {
+  watchInputMode();
+  return createGamepadPoller({
     dispatch,
     getWorld: () => sim.world,
     isMenuOpen: chromeGate(flow.setup, flow.lobby, flow.welcomeRef, sim),
@@ -297,7 +303,19 @@ const wireGamepad = (
     onToggleDirect: () => {
       ui.directOn.val = !ui.directOn.val;
     },
+    menu: createPadNav(padInUse),
+    onUse: (id) => {
+      notePad(id);
+      session.wake();
+    },
+    // A flat battery must not cost a ship.
+    onLost: () => {
+      if (!padInUse()) return;
+      inputMode.val = "keys";
+      pauseMatch();
+    },
   });
+};
 
 interface LiveCtx {
   sim: Sim;
@@ -324,10 +342,12 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
 
 type Pad = { rumble: (s: number, w: number, ms: number) => void };
 
-// A blast is felt on the pad, and on a phone in the hand.
+// A blast is felt in the hand that plays: on the pad, or on a phone. The battle
+// behind the title screen is not the player's, so it is not felt.
 const rumble = (pad: Pad, shake: number, inMatch: boolean) => {
-  pad.rumble(0.35 * shake, 0.2 * shake, 90);
-  if (inMatch && shake > 0 && isTouchPrimary())
+  if (!inMatch) return;
+  if (padInUse()) pad.rumble(0.35 * shake, 0.2 * shake, 90);
+  else if (shake > 0 && isTouchPrimary())
     navigator.vibrate?.(Math.round(30 * shake));
 };
 
@@ -379,12 +399,10 @@ const startRuntime = (
   const loopState = initLoopState();
   const { startMatch, startArcadeMatch } = createStarters(sim, ui, loopState);
 
-  const session = createSession({
-    audio,
-    onHide: () => {
-      if (flow.inMatch() && !isPaused()) flow.pause.open();
-    },
-  });
+  const pauseMatch = () => {
+    if (flow.inMatch() && !isPaused()) flow.pause.open();
+  };
+  const session = createSession({ audio, onHide: pauseMatch });
   const flow = wirePreGame(
     renderer,
     dispatch,
@@ -399,7 +417,15 @@ const startRuntime = (
     governor,
   );
   const { augmentOffer, isPaused } = wireFreeze(flow, dispatch, ui, sim);
-  const gamepad = wireGamepad(flow, dispatch, sim, ui, isPaused);
+  const gamepad = wireGamepad(
+    flow,
+    dispatch,
+    sim,
+    ui,
+    session,
+    isPaused,
+    pauseMatch,
+  );
   const live: LiveCtx = {
     sim,
     dispatch,
@@ -413,8 +439,8 @@ const startRuntime = (
   const syncCanvasSize = createResizeSync(renderer, canvas);
   const loop = createLoop((dt, now) => {
     syncCanvasSize();
-    // Poll gamepad every frame (even while paused) so Start can resume.
-    gamepad.poll();
+    // Poll gamepad every frame (even while paused): it also drives the menus.
+    gamepad.poll(now);
     session.sync(flow.inMatch() && !isPaused());
     if (!isPaused()) stepLive(live, dt, now);
     presentFrame(live, renderer, overlay, audio, augmentOffer, gamepad, now);

@@ -409,6 +409,9 @@ export interface LightCycle extends Entity {
   readonly colorName: string;
   readonly level: number; // 1 basic → 5 ace (MAX_LEVEL)
   readonly angle: number; // nose faces travel dir
+  // Speed across the hull as a share of cruise, eased; + is toward the hull's
+  // own +x wing. Drives the drawn bank only. Unset before the first step.
+  readonly lean?: number;
   readonly hp: number;
   readonly maxHp: number;
   readonly shield: number; // secondary HP layer; absorbs damage before hp

@@ -1,17 +1,15 @@
 // The HUD settings cluster: one corner button that opens one panel holding both
 // the audio mixer and the graphics tier picker. They used to be two stacked
 // popovers fighting for the bottom-right corner (and, on a phone, for the same
-// safe-area gutter) — one button, one surface, two labelled sections.
+// safe-area gutter) — one button, one surface, labelled sections.
 
-import { Divider } from "@astryxdesign/core/Divider";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Section } from "@astryxdesign/core/Section";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
-import { useState } from "react";
+import { Card } from "@ganymede/ui/components/card";
+import { HudButton } from "@ganymede/ui/components/hud";
+import { SlidersIcon } from "@ganymede/ui/components/icons";
+import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
+import { useRef, useState } from "react";
 import type { Audio } from "~/runtime/audio";
-import { mountReactDialog } from "./dialog";
+import { MenuSection, mountReactDialog } from "./dialog";
 import type { GraphicsPanelProps } from "./graphics";
 import { GraphicsSettings } from "./graphics";
 import { AudioSettings } from "./mixer";
@@ -26,24 +24,17 @@ export const HudStatusToggle = ({
   statusOn,
 }: {
   statusOn: Signal<boolean>;
-}) => {
-  const shown = useSignal(statusOn);
-  return (
-    <HStack justify="between" vAlign="center">
-      <Text size="xsm" weight="semibold">
-        Status readout
-      </Text>
-      <ToggleButton
-        label={shown ? "Shown" : "Hidden"}
-        isPressed={shown}
-        onPressedChange={(next) => {
-          statusOn.val = next;
-        }}
-        size="sm"
-      />
-    </HStack>
-  );
-};
+}) => (
+  <SwitchLabel>
+    Status readout
+    <Switch
+      checked={useSignal(statusOn)}
+      onCheckedChange={(next) => {
+        statusOn.val = next;
+      }}
+    />
+  </SwitchLabel>
+);
 
 const SettingsPanel = ({
   audio,
@@ -52,30 +43,40 @@ const SettingsPanel = ({
   statusOn,
 }: SettingsPanelProps) => {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   return (
-    <div className="hud-settings fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2">
+    // biome-ignore lint/a11y/noStaticElementInteractions: only catches Escape from the controls inside.
+    <div
+      data-pad-root="corner"
+      className="hud-settings fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        setOpen(false);
+        opener.current?.focus();
+      }}
+    >
       {open && (
-        <Section
-          variant="section"
-          padding={3}
-          width="min(330px, calc(100vw - 1.5rem))"
-          className="max-h-[calc(100dvh-5rem)] overflow-y-auto"
-        >
-          <VStack gap={2}>
+        <Card className="flex max-h-[calc(100dvh-5rem)] w-[min(330px,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto bg-popover p-4 shadow-2xl">
+          <MenuSection title="Sound">
             <AudioSettings audio={audio} />
-            <Divider label="Graphics" />
+          </MenuSection>
+          <MenuSection title="Graphics">
             <GraphicsSettings quality={quality} frameMs={frameMs} />
-            <Divider label="HUD" />
+          </MenuSection>
+          <MenuSection title="HUD">
             <HudStatusToggle statusOn={statusOn} />
-          </VStack>
-        </Section>
+          </MenuSection>
+        </Card>
       )}
-      <IconButton
-        icon="🎚️"
-        label="Settings"
-        variant="secondary"
+      <HudButton
+        ref={opener}
+        aria-label="Settings"
+        aria-expanded={open}
+        className="grid size-10 place-items-center"
         onClick={() => setOpen((o) => !o)}
-      />
+      >
+        <SlidersIcon className="size-5" />
+      </HudButton>
     </div>
   );
 };

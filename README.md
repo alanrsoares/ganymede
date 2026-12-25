@@ -38,7 +38,7 @@ Or pilot one ship through escalating enemy waves.
 | ------------------------- | ------------------------------------- |
 | Click a ship              | Take manual control                   |
 | `W` `A` `S` `D` / arrows  | Steer the controlled ship             |
-| `Space`                   | Boost                                 |
+| `Space`                   | Fire                                  |
 | `1`–`7`                   | Weapon / ability actions              |
 | Right-click / Shift-click | Set a team rally point (autobattle)   |
 | Click empty space         | Release control, or drop a ship       |
@@ -50,6 +50,23 @@ Or pilot one ship through escalating enemy waves.
 | `Shift` (hold)            | Focus: slow, tight fire (stages)      |
 | `R`                       | Break: cancel enemy bullets (stages)  |
 | `I`                       | Toggle direct / inertial stick        |
+
+A standard gamepad works everywhere, menus included. The prompts on screen change
+to match the last device you used.
+
+| Gamepad (Xbox / PlayStation)   | Action                                  |
+| ------------------------------ | --------------------------------------- |
+| Left stick / D-pad             | Steer; move in menus                    |
+| `RT` or `A` / `R2` or `✕`      | Fire; `A` / `✕` selects in menus        |
+| `LB` hold / `L1` hold          | Focus: slow, tight fire (stages)        |
+| `LB` `RB` / `L1` `R1`          | Change target (arena); change codex tab |
+| `B` / `○`                      | Boost; back in menus                    |
+| `X` / `□`                      | Missile                                 |
+| `Y` / `△`                      | Break or nova special                   |
+| `LT` / `L2` + a face button    | Mine, shield, cloak, force field        |
+| View / Create                  | Toggle direct / inertial stick          |
+| Menu / Options                 | Pause; the main action in menus         |
+| `RB` / `R1`, right stick click | Take, release a ship (autobattle)       |
 
 ## Ship classes
 
@@ -132,9 +149,10 @@ so runs are fully deterministic and testable.
 | --------------------- | ------------------------------------------------------------------------------- |
 | `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory |
 | `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation      |
-| `src/drydock/`        | Interactive 3D hull inspector & editor (`/drydock.html`)                        |
+| `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                         |
 | `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                        |
 | `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)       |
 | `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                         |
 
-UI chrome is React, styled with Tailwind v4 and Astryx.
+UI chrome is React and Tailwind v4. The shared components are in `packages/ui`:
+shadcn/ui conventions on Base UI, written with styled-cva.

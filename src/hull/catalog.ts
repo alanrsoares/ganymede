@@ -382,6 +382,19 @@ export const ENGINES: Record<keyof typeof RECIPES, readonly EngineAnchor[]> = {
 export type ShipClass = keyof typeof RECIPES;
 export const SHIP_CLASSES = Object.keys(RECIPES) as readonly ShipClass[];
 
+/**
+ * The number each class goes by in the shaders, which give it a drive and a
+ * hide of its own. plume.wgsl: rings that pulse from the gills, a burner, a
+ * furnace, a needle of charge. ship.wgsl (HIDE): wet eel skin, dry bone, a
+ * barnacled shell, beetle glass.
+ */
+export const CLASS_SLOT: Record<ShipClass, number> = {
+  scout: 0,
+  fighter: 1,
+  heavy: 2,
+  interceptor: 3,
+};
+
 /** Visual evolution tiers: 0 = L1–L2 (Stock), 1 = L3–L4 (Veteran), 2 = L5 (Ace). */
 export const HULL_TIERS = [0, 1, 2] as const;
 export type HullTier = (typeof HULL_TIERS)[number];
