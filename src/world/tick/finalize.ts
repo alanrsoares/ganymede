@@ -11,13 +11,17 @@ import {
   BULLET_CANCEL_ORB_SPEED,
   burstLife,
   CHAIN_WINDOW_GENS,
+  CHAIN_WINDOW_WAVE_GENS,
   chainMultiplier,
   EXPLOSION_VARIANTS,
+  GRAZE_BREAK_CHARGE,
+  GRAZE_CHAIN_GENS,
   MAX_ARCADE_SHIPS,
   MAX_SCROLL_SHIPS,
   MAX_SHIPS,
   NUM_ASTEROIDS,
   NUM_PICKUPS,
+  SCORE_GRAZE,
   SCORE_KILL,
 } from "~/world/tuning";
 import {
@@ -31,6 +35,7 @@ import {
   PICKUP_KINDS,
   type Pickup,
   type Rgb,
+  type RunState,
   type World,
   XP_ORB_KIND,
 } from "~/world/types";
@@ -64,6 +69,7 @@ const commitBursts = (
       x2: b.x2,
       y2: b.y2,
       gore: b.gore,
+      points: b.points,
     }));
   }
   return [retain(bursts, (b) => now - b.start < burstLife(b)), s];
@@ -244,51 +250,61 @@ const commitScenery = (
   return [{ asteroids, pickups }, seed];
 };
 
-const advanceScrollRun = (
-  run: NonNullable<World["run"]>,
-  kills: number,
-  steps: number,
-): NonNullable<World["run"]> => {
-  if (kills > 0) {
-    const chain = (run.chain ?? 0) + kills;
-    return {
-      ...run,
-      kills: run.kills + kills,
-      breakCharge: Math.min(
-        BREAK_MAX_CHARGE,
-        (run.breakCharge ?? 0) + kills * BREAK_KILL_CHARGE,
-      ),
-      chain,
-      chainTimer: CHAIN_WINDOW_GENS,
-      maxChain: Math.max(run.maxChain ?? 0, chain),
-    };
+/** Time left on the chain: a kill refills it, a graze puts some back. */
+const chainTimerAfter = (
+  run: RunState,
+  ctx: TickCtx,
+  window: number,
+): number => {
+  const left = run.chainTimer ?? 0;
+  if (ctx.kills > 0) return window;
+  if (ctx.grazes > 0 && left > 0) {
+    return Math.min(window, left + ctx.grazes * GRAZE_CHAIN_GENS);
   }
-  const timer = Math.max(0, (run.chainTimer ?? 0) - steps);
-  if (timer === (run.chainTimer ?? 0)) return run;
-  return { ...run, chainTimer: timer, ...(timer === 0 ? { chain: 0 } : {}) };
+  return Math.max(0, left - ctx.steps);
 };
 
-const commitRun = (
-  world: World,
-  kills: number,
-  steps: number,
-): World["run"] => {
-  if (!world.run) return world.run;
-  if (world.config.format === "scroll") {
-    return advanceScrollRun(world.run, kills, steps);
+const breakChargeAfter = (run: RunState, ctx: TickCtx): number =>
+  Math.min(
+    BREAK_MAX_CHARGE,
+    (run.breakCharge ?? 0) +
+      ctx.kills * BREAK_KILL_CHARGE +
+      ctx.grazes * GRAZE_BREAK_CHARGE,
+  );
+
+const commitRun = (ctx: TickCtx): World["run"] => {
+  const { run, config } = ctx.world;
+  if (!run) return run;
+  const scroll = config.format === "scroll";
+  const window = scroll ? CHAIN_WINDOW_GENS : CHAIN_WINDOW_WAVE_GENS;
+  const chainTimer = chainTimerAfter(run, ctx, window);
+  if (!ctx.kills && !ctx.grazes && chainTimer === (run.chainTimer ?? 0)) {
+    return run;
   }
-  return kills > 0
-    ? { ...world.run, kills: world.run.kills + kills }
-    : world.run;
+  const chain = chainTimer === 0 ? 0 : (run.chain ?? 0) + ctx.kills;
+  return {
+    ...run,
+    kills: run.kills + ctx.kills,
+    grazes: (run.grazes ?? 0) + ctx.grazes,
+    chain,
+    chainTimer,
+    maxChain: Math.max(run.maxChain ?? 0, chain),
+    ...(scroll && { breakCharge: breakChargeAfter(run, ctx) }),
+  };
 };
 
-const applyChainBonus = (ctx: TickCtx, nextRun: World["run"]): void => {
-  if (ctx.kills <= 0 || ctx.world.config.format !== "scroll") return;
+/** Pay the chain's share of this tick's kills and grazes, then write what the
+ * kills came to on the last one, where the number pops. */
+const settleScore = (ctx: TickCtx, run: World["run"]): void => {
   const team = ctx.world.config.run?.playerTeam;
-  if (!team || !nextRun) return;
-  const extra = chainMultiplier(nextRun.chain ?? 0) - 1;
-  if (extra > 0)
-    ctx.score[team] = (ctx.score[team] ?? 0) + extra * SCORE_KILL * ctx.kills;
+  if (!team || !run) return;
+  const mult = chainMultiplier(run.chain ?? 0);
+  ctx.score[team] =
+    (ctx.score[team] ?? 0) + (mult - 1) * SCORE_KILL * ctx.kills;
+  const last = ctx.burstAt.findLast((b) => b.bounty);
+  const earned = ctx.score[team] - (ctx.world.score[team] ?? 0);
+  if (last && earned > 0) last.points = earned;
+  ctx.score[team] += mult * SCORE_GRAZE * ctx.grazes;
 };
 
 const CANCEL_GOLD: Rgb = [1.0, 0.85, 0.35];
@@ -374,6 +390,8 @@ export const finalizeTick = (
   cancelAnchorBullets(ctx, motion, projectiles);
   const { world, steps, now } = ctx;
   const ships = commitShips(ctx);
+  const nextRun = commitRun(ctx);
+  settleScore(ctx, nextRun);
   const [bursts, sBursts] = commitBursts(
     world.bursts,
     ctx.burstAt,
@@ -388,8 +406,6 @@ export const finalizeTick = (
     sBursts,
   );
   const nextAge = world.age + steps;
-  const nextRun = commitRun(world, ctx.kills, steps);
-  applyChainBonus(ctx, nextRun);
 
   return {
     ships,

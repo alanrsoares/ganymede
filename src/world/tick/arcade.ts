@@ -19,6 +19,7 @@ import {
   SPAWN_INVULN_GENS,
   WING_MAX,
   WING_RESPAWN_CD,
+  waveClearScore,
 } from "~/world/tuning";
 import {
   baseByName,
@@ -274,6 +275,12 @@ function advanceWave(
       // The lull between waves is a yard-crew moment: whatever the wave chipped
       // off the home base is patched back to full before the next muster.
       baseHp: { ...next.baseHp, [cfg.playerTeam]: BASE_MAX_HP },
+      score: {
+        ...next.score,
+        [cfg.playerTeam]:
+          (next.score[cfg.playerTeam] ?? 0) +
+          waveClearScore(w.wave, !w.woundedWave),
+      },
       run: {
         ...a,
         offer,

@@ -139,6 +139,23 @@ export interface GuideRow {
   action: string;
 }
 
+/** The keyboard and mouse layout. Matches runtime/input.ts. */
+export const KEY_GUIDE: readonly GuideRow[] = [
+  { keys: "WASD / arrows", action: "Steer" },
+  { keys: "Space", action: "Fire" },
+  { keys: "Shift", action: "Focus (slow + laser)" },
+  { keys: "2 - 7", action: "Abilities" },
+  { keys: "R", action: "Break / Nova special" },
+  { keys: "I", action: "Inertial / direct stick" },
+  { keys: "H", action: "Health bars" },
+  { keys: "M", action: "Mute" },
+  { keys: "C", action: "Codex" },
+  { keys: "Click a ship", action: "Take control (autobattle)" },
+  { keys: "Click empty space", action: "Release, or drop a ship (autobattle)" },
+  { keys: "Shift + click", action: "Set a rally point (autobattle)" },
+  { keys: "Z / X", action: "Launch reinforcements (autobattle)" },
+];
+
 /** The pad layout in flight. Matches runtime/gamepad.ts. */
 export const padGuide = (family: PadFamily): GuideRow[] => {
   const n = (...b: number[]) => buttonNames(family, ...b);

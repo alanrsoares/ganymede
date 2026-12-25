@@ -329,13 +329,35 @@ export const PICKUP_MAGNET_SPEED = 3.2;
 export const PICKUP_VACUUM_SPEED = 5.5;
 export const PICKUP_VACUUM_LINE = 0.35; // top 35% of window triggers auto-vacuum
 
-// Scroll-stage Chain scoring & Boss clear bonus.
+// Chain scoring & Boss clear bonus.
 export const CHAIN_WINDOW_GENS = 140; // ~2.7s grace window to keep chain alive
+// Waves come from the enemy bases, so the next target is a flight away.
+export const CHAIN_WINDOW_WAVE_GENS = 320;
 export const CHAIN_STEP_KILLS = 4; // +1× multiplier every 4 chained kills
 export const CHAIN_MAX_MULT = 5;
 export const BOSS_CLEAR_BONUS = 500;
 export const chainMultiplier = (chain: number): number =>
   1 + Math.min(CHAIN_MAX_MULT - 1, Math.floor(chain / CHAIN_STEP_KILLS));
+
+// Graze: an enemy bolt that misses the pilot's hull by less than this pays.
+export const GRAZE_BAND = 9;
+export const SCORE_GRAZE = 10; // times the chain multiplier
+export const GRAZE_FUEL = 15;
+export const GRAZE_CHAIN_GENS = 25; // time it puts back on a live chain
+export const GRAZE_BREAK_CHARGE = 1;
+
+/** Bonus for a cleared wave; it doubles when the wave cost no life. */
+export const waveClearScore = (wave: number, clean: boolean): number =>
+  wave * 100 * (clean ? 2 : 1);
+
+/** Fuel each pilot ability burns. */
+export const ABILITY_FUEL = {
+  missile: 150,
+  boost: 200,
+  shield: 300,
+  cloak: 400,
+  field: 300,
+} as const;
 
 // Nova (arcade Nova augment): a fuel-gated forward-cone blast that thins a
 // saturated front. Each stack past the first widens the arc and adds reach +

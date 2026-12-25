@@ -1,11 +1,10 @@
-// Pause menu: a dialog raised with ESC or a pad's Start mid-match. It carries
-// the codex and the mixer too, because a pad cannot reach the HUD corners that
-// open them. The render loop keeps drawing the frozen world behind the veil (see `wirePause`
-// in main.ts, which ORs this store's `isOpen()` into the sim-freeze predicate),
-// so this module only owns the menu chrome. The keyboard equivalent of the
-// touch pause button (`makePauseButton`, src/ui/mobileControls.ts).
+// Pause menu: the one way out of a match, raised with ESC, a pad's Start or the
+// button in the top-left corner. It carries the codex, the settings and the
+// controls, so the HUD does not have to. The loop keeps drawing the frozen world
+// behind the veil (`isPaused` in main.ts reads this store's `isOpen()`).
 
 import { Button } from "@ganymede/ui/components/button";
+import { HudButton } from "@ganymede/ui/components/hud";
 import type { QualityStore } from "~/render/quality";
 import type { Audio } from "~/runtime/audio";
 import { BTN } from "~/runtime/gamepad";
@@ -17,10 +16,18 @@ import {
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
+import { PauseIcon } from "./gameIcons";
 import { GraphicsSettings } from "./graphics";
 import { AudioSettings } from "./mixer";
-import { HelpRow, inputMode, padGuide, usePrompt } from "./padPrompts";
-import { HudStatusToggle } from "./settings";
+import { isTouchPrimary } from "./mobileControls";
+import {
+  HelpRow,
+  inputMode,
+  KEY_GUIDE,
+  padGuide,
+  usePrompt,
+} from "./padPrompts";
+import { HudSettings, type HudSwitches } from "./settings";
 import { type Signal, useSignal } from "./signal";
 
 export interface PauseMenu {
@@ -42,23 +49,46 @@ export interface PauseMenuOpts {
   quality: QualityStore;
   /** Smoothed frame time from the governor, for the readout. */
   frameMs: () => number;
-  /** Persistent visibility signal for the top-right HUD status readout. */
-  statusOn: Signal<boolean>;
+  hud: HudSwitches;
+  /** True while the title screen owns the page. */
+  chromeHidden: Signal<boolean>;
 }
 
-const PadGuide = () => {
+const Guide = () => {
   const mode = useSignal(inputMode);
-  if (mode === "keys") return null;
+  // A phone has its controls on the screen.
+  if (mode === "keys" && isTouchPrimary()) return null;
   return (
-    <MenuSection title="Controller">
-      <div className="flex flex-col gap-1">
-        {padGuide(mode).map((row) => (
+    <MenuSection title={mode === "keys" ? "Controls" : "Controller"}>
+      <div className="flex flex-col gap-1.5">
+        {(mode === "keys" ? KEY_GUIDE : padGuide(mode)).map((row) => (
           <HelpRow key={row.action} {...row} />
         ))}
       </div>
     </MenuSection>
   );
 };
+
+const MenuButton = ({
+  store,
+  chromeHidden,
+}: {
+  store: DialogStore;
+  chromeHidden: Signal<boolean>;
+}) =>
+  useSignal(chromeHidden) ? null : (
+    <HudButton
+      aria-label="Pause"
+      className="hud-menu grid place-items-center"
+      // A later Space must fire, not press this again.
+      onClick={(e) => {
+        e.currentTarget.blur();
+        store.open();
+      }}
+    >
+      <PauseIcon className="size-5" />
+    </HudButton>
+  );
 
 const PauseView = ({
   store,
@@ -68,7 +98,7 @@ const PauseView = ({
   audio,
   quality,
   frameMs,
-  statusOn,
+  hud,
 }: {
   store: DialogStore;
 } & PauseMenuOpts) => {
@@ -111,17 +141,22 @@ const PauseView = ({
       <MenuSection title="Graphics">
         <GraphicsSettings quality={quality} frameMs={frameMs} />
       </MenuSection>
-      <MenuSection title="HUD">
-        <HudStatusToggle statusOn={statusOn} />
+      <MenuSection title="Display">
+        <HudSettings hud={hud} />
       </MenuSection>
-      <PadGuide />
+      <Guide />
     </DialogShell>
   );
 };
 
 export const mountPauseMenu = (opts: PauseMenuOpts): PauseMenu => {
   const store = createDialogStore(false);
-  mountReactDialog(<PauseView store={store} {...opts} />);
+  mountReactDialog(
+    <>
+      <MenuButton store={store} chromeHidden={opts.chromeHidden} />
+      <PauseView store={store} {...opts} />
+    </>,
+  );
   return {
     open: () => store.open(),
     close: () => store.close(),

@@ -5,9 +5,16 @@
 import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
 import { fieldViewport } from "~/render/view";
-import type { Lobby } from "~/ui/arcade-lobby";
-import { recordScore, runScore } from "~/ui/highscores";
+import { bestScore } from "~/ui/highscores";
+import {
+  readBossHud,
+  readCockpit,
+  readObjective,
+  readRunHud,
+  readTeams,
+} from "~/ui/hudState";
 import type { Setup } from "~/ui/setup";
+import type { Signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
 import {
   ARENA,
@@ -17,18 +24,11 @@ import {
   type MatchConfig,
   type Msg,
   nextStage,
-  type RunState,
   setOrbitPhase,
   stageRank,
   type World,
 } from "~/world";
-import { augmentTier } from "~/world/augments";
-import { formMarks } from "~/world/stage";
-import {
-  BOSS_BURST_GENS,
-  BREAK_MAX_CHARGE,
-  chainMultiplier,
-} from "~/world/tuning";
+import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
@@ -52,6 +52,13 @@ export interface LoopState {
   shake: number;
   flash: number;
   hitstopUntil: number;
+  /** Slow motion: until when, and what share of real time passes. */
+  slowUntil: number;
+  slowRate: number;
+  /** When a pending growth offer may open, so a cleared wave lands first. */
+  offerAt: number;
+  /** The score to beat, read when the run starts. */
+  best: number;
   lastBoomId: number;
   prevAge: number;
   prevBreakCharge: number;
@@ -71,6 +78,10 @@ export const initLoopState = (): LoopState => ({
   shake: 0,
   flash: 0,
   hitstopUntil: 0,
+  slowUntil: 0,
+  slowRate: 1,
+  offerAt: 0,
+  best: 0,
   lastBoomId: 0,
   prevAge: 0,
   prevBreakCharge: 0,
@@ -92,7 +103,7 @@ export const stepSimulation = (
   state: LoopState,
 ) => {
   if (now < state.hitstopUntil) return;
-  const steps = advanceSim(dt);
+  const steps = advanceSim(now < state.slowUntil ? dt * state.slowRate : dt);
   if (steps > 0) {
     dispatch({ kind: "tick", steps, now });
     state.gen += steps;
@@ -152,75 +163,45 @@ export const handleMatchEnd = (
   }
 };
 
-const newBest = (rank: number | null): string =>
-  rank === 0 ? " · NEW BEST" : "";
-
-const stageClearBanner = (world: World, a: RunState): string => {
+const stageClearBanner = (world: World, next: string): string => {
   const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
-  const chain = a.maxChain ?? 0;
-  const next = nextStage(world);
-  const title = next
-    ? "STAGE CLEAR"
-    : "THE LAST LOCK IS BROKEN\nThey were not guarding the light. They were keeping it asleep.\nGanymede wakes.\n";
   return (
-    `${title}${next ? " · " : ""}RANK ${stageRank(world)} · ${pts} pts` +
-    (chain > 0 ? ` · max chain ${chain}` : "") +
-    (next ? ` · NEXT: ${next.name}` : "")
+    `Stage clear · Rank ${stageRank(world)}\n` +
+    `${pts.toLocaleString()} points. Longest chain ${world.run?.maxChain ?? 0}.\n` +
+    `Next: ${next}`
   );
 };
 
-const arcadeEndBanner = (
-  world: World,
-  a: RunState,
-  result: ReturnType<typeof runScore>,
-  rank: number | null,
-): string => {
-  const cleared =
-    world.config.format === "scroll" &&
-    world.winner === world.config.run?.playerTeam;
-  if (cleared) return stageClearBanner(world, a) + newBest(rank);
-  return (
-    `GAME OVER${a.waves ? ` · wave ${a.waves.wave}` : ""} · ${a.kills} kills` +
-    (result ? ` · ${result.entry.score} pts` : "") +
-    newBest(rank)
-  );
-};
+const STAGE_BANNER_MS = 3600;
+/** The last blast plays out before the results cover it. */
+const RESULTS_DELAY_MS = 1500;
 
-const END_BANNER_MS = 3600;
-const ENDING_HOLD_MS = 9000; // time to read how it ends
-
-// Arcade run end: the pilot burned their last life or cleared the stage. Show
-// the end banner once, then fly the next stage if there is one, else reopen the
-// lobby. Mirrors handleMatchEnd's latch.
+// Run end: the pilot burned their last life or cleared the stage. `close` banks
+// the run at once and hands back what opens its results, so a quit or a restart
+// in the delay still keeps the score. A stage with another after it flies on.
 export const handleArcadeEnd = (
   world: World,
   ui: Ui,
   state: LoopState,
-  lobby: Lobby,
   dispatch: (msg: Msg) => void,
+  close: (world: World) => () => void,
 ) => {
-  const a = world.run;
-  if (a?.over && !state.resetScheduled) {
-    state.resetScheduled = true;
-    // Bank the run before the banner so a new personal best can be called out;
-    // the lobby that reopens below reads the same table.
-    const result = runScore(world);
-    const rank = result ? recordScore(result.board, result.entry) : null;
-    ui.banner.val = arcadeEndBanner(world, a, result, rank);
-    const ending = world.winner != null && !nextStage(world);
-    const hold = ending ? ENDING_HOLD_MS : END_BANNER_MS;
-    setTimeout(() => {
-      // A restart under the banner already launched a new run: leave it alone.
+  if (!world.run?.over || state.resetScheduled) return;
+  state.resetScheduled = true;
+  const next = nextStage(world);
+  const showResults = next ? null : close(world);
+  if (next) ui.banner.val = stageClearBanner(world, next.name);
+  setTimeout(
+    () => {
+      // A restart in between already launched a new run: leave it alone.
       if (!state.resetScheduled) return;
       ui.banner.val = "";
-      if (nextStage(world)) {
-        dispatch({ kind: "nextStage" });
-        state.resetScheduled = false;
-      } else {
-        lobby.show();
-      }
-    }, hold);
-  }
+      if (showResults) return showResults();
+      dispatch({ kind: "nextStage" });
+      state.resetScheduled = false;
+    },
+    next ? STAGE_BANNER_MS : RESULTS_DELAY_MS,
+  );
 };
 
 // How far into the fight the beat's line stays up, in generations. It announces
@@ -381,99 +362,21 @@ export const updateScreenShake = (
     flashAmp > 0.04 ? `brightness(${(1 + flashAmp * 0.65).toFixed(2)})` : "";
 };
 
-const stageProgressTag = (world: World): string => {
-  const stage = world.config.run?.stage;
-  if (!stage) return "";
-  if (world.boss) return `${stage.name} · BOSS · `;
-  if (world.flip?.phase === "fight") {
-    return `${stage.name} · ${world.flip.banner.toLowerCase()} · `;
-  }
-  if (!stage.length) return `${stage.name} · `;
-  const pct = Math.min(100, Math.round((-world.scrollY / stage.length) * 100));
-  return `${stage.name} ${pct}% · `;
-};
-
-// The HUD status/phase line for the current world (arcade wave/lives, autobattle
-// reinforce/sudden-death, or endless).
-const getRunPhaseText = (world: World, a: RunState): string => {
-  if (a.over) {
-    return world.winner === world.config.run?.playerTeam
-      ? "stage clear"
-      : "game over";
-  }
-  const tier = augmentTier(a.augments);
-  const mk = tier > 0 ? ` · Mk ${tier}` : ""; // prestige readout past L5
-  const w = a.waves;
-  if (w) return `wave ${w.wave} · ${w.waveRemaining + w.pending} enemies${mk}`;
-  const points = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
-  return `${stageProgressTag(world)}${points} pts · ${a.kills} kills${mk}`;
-};
-
-const getHudPhaseText = (world: World): string => {
-  if (world.run) return getRunPhaseText(world, world.run);
-  if (world.winner) return "match over";
-  if (world.config.format === "endless") return "endless";
-  const remain = world.config.reinforceGens - world.age;
-  return remain > 0
-    ? `reinforcements ${Math.ceil(remain / world.config.tempo)}s`
-    : "no reinforcements";
-};
-
-export const readBossHud = (world: World) => {
-  const boss = world.boss;
-  const spec = world.config.run?.stage?.boss;
-  if (!boss || !spec || world.run?.over) return null;
-  const ship = world.ships.items.find((s) => s.id === boss.shipId);
-  if (!ship) return null;
-  const form = ship.form ?? 0;
-  const moulting = ship.moult !== undefined;
-  return {
-    name: form > 0 ? (spec.trueName ?? boss.name) : boss.name,
-    hp: ship.hp + ship.shield,
-    maxHp: boss.maxHp,
-    phase: boss.phase,
-    phases: spec.phases.length,
-    form: spec.forms?.[form],
-    marks: formMarks(spec),
-    moulting,
-    omen: moulting && form > 0 ? spec.omens?.[form - 1] : undefined,
-  };
-};
-
-const readScrollHud = (world: World) => {
-  if (world.config.format !== "scroll" || !world.run || world.run.over) {
-    return null;
-  }
-  const chain = world.run.chain ?? 0;
-  return {
-    breakCharge: world.run.breakCharge ?? 0,
-    chain,
-    mult: chainMultiplier(chain),
-  };
+// The readers build a new object each frame; only a changed one may render.
+const put = <T>(s: Signal<T>, next: T) => {
+  if (JSON.stringify(next) !== JSON.stringify(s.val)) s.val = next;
 };
 
 // Push per-frame world state into the reactive HUD handles.
-export const updateHud = (ui: Ui, world: World) => {
-  ui.score.val = world.score;
-  const counts: Record<string, number> = {};
-  for (const s of world.ships.items) {
-    counts[s.colorName] = (counts[s.colorName] ?? 0) + 1;
-  }
-  ui.counts.val = counts;
-  const phase = getHudPhaseText(world);
-  const rallyText = world.rally ? ` · ${world.rally.team} rally point` : "";
-  ui.status.val =
-    `ships ${world.ships.items.length} · ${phase}` +
-    ` · HP bars: ${ui.hpOn.val ? "on (h)" : "off (h)"}` +
-    ` · stick: ${world.controlModel} (i)` +
-    rallyText;
+export const updateHud = (ui: Ui, world: World, best: number) => {
+  const boss = readBossHud(world);
+  put(ui.bossHud, boss);
+  put(ui.objective, boss ? null : readObjective(world));
+  put(ui.teams, readTeams(world));
+  put(ui.run, readRunHud(world, best));
+  put(ui.cockpit, readCockpit(world));
   ui.controlledShip.val =
-    world.controlledShipId !== null
-      ? world.ships.items.find((s) => s.id === world.controlledShipId) || null
-      : null;
-  ui.arcadeLives.val = world.run && !world.run.over ? world.run.lives : null;
-  ui.bossHud.val = readBossHud(world);
-  ui.scrollHud.val = readScrollHud(world);
+    world.ships.items.find((s) => s.id === world.controlledShipId) ?? null;
 };
 
 // Track the canvas backing size; when the client box changes, re-derive the grid
@@ -500,20 +403,17 @@ export const createResizeSync = (
 export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
   const reset = (cfg: MatchConfig) => {
     sim.simRate = cfg.tempo;
-    ui.activeTeamCount.val = cfg.teams;
     ui.banner.val = "";
     // The HUD toggle overwrites the world's model every frame, so it has to
     // open on the one this format starts with (see syncControlModel).
     ui.directOn.val = sim.world.controlModel === "direct";
     loopState.resetScheduled = false;
+    loopState.best = bestScore(sim.world);
   };
   const startMatch = (cfg: MatchConfig) => {
     sim.world = initWorld(Date.now(), { ...cfg, initialShips: 0 });
     sim.reinforceRate = cfg.reinforceRate;
     reset(cfg);
-    ui.hudTitle.val = "Autobattle";
-    ui.setSimKnobsHidden(false);
-    ui.setScoreHidden(false);
     loopState.deployRemaining = cfg.initialShips;
     loopState.deployTimer = DEPLOY_INTERVAL_S;
   };
@@ -521,13 +421,6 @@ export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
     sim.world = initArcadeWorld(Date.now(), cfg);
     sim.reinforceRate = 0;
     reset(cfg);
-    // Arcade: the stage/wave sets tempo + spawns, so hide the sim knobs.
-    const diff = cfg.run?.difficulty ?? "normal";
-    ui.hudTitle.val = `Arcade · ${diff[0].toUpperCase()}${diff.slice(1)}`;
-    ui.setSimKnobsHidden(true);
-    // A stage is flown against a script, not against rival teams: the board
-    // would rank four colours where only two are ever on the field.
-    ui.setScoreHidden(cfg.format === "scroll");
     loopState.deployRemaining = 0;
     loopState.deployTimer = 0;
   };

@@ -17,7 +17,6 @@ import {
   DialogScroll,
   DialogTitle,
 } from "@ganymede/ui/components/dialog";
-import { HudButton } from "@ganymede/ui/components/hud";
 import { Meter } from "@ganymede/ui/components/meter";
 import { RadioGroup, RadioSegment } from "@ganymede/ui/components/radio-group";
 import {
@@ -28,14 +27,20 @@ import {
 } from "@ganymede/ui/components/tabs";
 import { tint } from "@ganymede/ui/lib/utils";
 import tw from "@styled-cva/react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL } from "~/world";
 import { CREATURES, PREMISE } from "./creatures";
-import { mountReactDialog } from "./dialog";
+import {
+  createDialogStore,
+  type DialogStore,
+  mountReactDialog,
+  useDialogOpen,
+} from "./dialog";
+import { earnedFeats, FEATS } from "./feats";
 import { PadHints, usePrompt } from "./padPrompts";
 import {
   ARCHETYPE_INFO,
@@ -50,61 +55,6 @@ const cap = (a: string) => a[0].toUpperCase() + a.slice(1);
 
 const Note = tw.p`text-xs leading-normal text-muted-foreground`;
 const Eyebrow = tw.h3`text-[11px] tracking-[0.08em] text-muted-foreground uppercase`;
-
-// --- Store bridge -----------------------------------------------------------
-// The imperative game loop reads `isOpen()` synchronously (to freeze the sim)
-// and drives visibility (`toggle`/`close`/`setHidden`), while React subscribes
-// via `useSyncExternalStore`. Two flags: `open` (panel up) and `hidden` (opener
-// chrome suppressed under the welcome splash). Mirrors the drydock store.
-interface CodexStore {
-  getOpen: () => boolean;
-  getHidden: () => boolean;
-  open: () => void;
-  close: () => void;
-  toggle: () => void;
-  setHidden: (hidden: boolean) => void;
-  subscribe: (cb: () => void) => () => void;
-}
-
-const createCodexStore = (): CodexStore => {
-  let open = false;
-  let hidden = false;
-  const subs = new Set<() => void>();
-  const emit = () => {
-    for (const cb of subs) cb();
-  };
-  return {
-    getOpen: () => open,
-    getHidden: () => hidden,
-    open: () => {
-      if (!open) {
-        open = true;
-        emit();
-      }
-    },
-    close: () => {
-      if (open) {
-        open = false;
-        emit();
-      }
-    },
-    toggle: () => {
-      open = !open;
-      emit();
-    },
-    setHidden: (h) => {
-      hidden = h;
-      if (h) open = false;
-      emit();
-    },
-    subscribe: (cb) => {
-      subs.add(cb);
-      return () => {
-        subs.delete(cb);
-      };
-    },
-  };
-};
 
 // --- Ship glyph badge (raw SVG, kept) ---------------------------------------
 // A glyph is a schematic top-down hull (nose up) in a 24×24 viewBox: `hull` is
@@ -464,7 +414,47 @@ const CreaturePage = () => (
   </>
 );
 
-type Page = "ships" | "creatures";
+const FeatPage = () => {
+  const earned = useMemo(() => earnedFeats(), []);
+  const count = FEATS.filter((f) => earned.has(f.id)).length;
+  return (
+    <>
+      <p className="text-sm">
+        {count} of {FEATS.length} earned
+      </p>
+      <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {FEATS.map((f) => {
+          const has = earned.has(f.id);
+          return (
+            <li key={f.id} className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className={`mt-1 size-2.5 shrink-0 rotate-45 border ${has ? "border-gold bg-gold" : "border-muted-foreground"}`}
+              />
+              <div>
+                <h3
+                  className={`text-sm font-bold ${has ? "text-gold" : "text-muted-foreground"}`}
+                >
+                  {f.name}
+                  {has && <span className="sr-only"> (earned)</span>}
+                </h3>
+                <Note>{f.note}</Note>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+};
+
+type Page = "ships" | "creatures" | "feats";
+
+const PAGE_NOTE = {
+  ships: "Four classes, each beats one other.",
+  creatures: "What lives in the moon.",
+  feats: "Goals that outlive a run.",
+} satisfies Record<Page, string>;
 
 const PageControl = ({
   page,
@@ -481,6 +471,7 @@ const PageControl = ({
   >
     <RadioSegment value="ships">Ships</RadioSegment>
     <RadioSegment value="creatures">Creatures</RadioSegment>
+    <RadioSegment value="feats">Feats</RadioSegment>
   </RadioGroup>
 );
 
@@ -535,8 +526,8 @@ const useRankKeys = (
   }, [active, setLvl]);
 };
 
-const CodexPanel = ({ store }: { store: CodexStore }) => {
-  const open = useSyncExternalStore(store.subscribe, store.getOpen);
+const CodexPanel = ({ store }: { store: DialogStore }) => {
+  const open = useDialogOpen(store);
   const [lvl, setLvl] = useState(3);
   const [page, setPage] = useState<Page>("ships");
   const lb = usePrompt("", BTN.LB);
@@ -550,9 +541,8 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
         <DialogHeader>
           <DialogTitle>Codex</DialogTitle>
           <DialogDescription>
-            {page === "ships"
-              ? `Four classes, each beats one other. ${tip}.`
-              : "What lives in the moon."}
+            {PAGE_NOTE[page]}
+            {page === "ships" && ` ${tip}.`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap justify-between gap-2 pb-3">
@@ -560,7 +550,9 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
           {page === "ships" && <RankControl lvl={lvl} setLvl={setLvl} />}
         </div>
         <DialogScroll data-pad-scroll className="flex flex-col gap-5">
-          {page === "ships" ? <ShipPage lvl={lvl} /> : <CreaturePage />}
+          {page === "ships" && <ShipPage lvl={lvl} />}
+          {page === "creatures" && <CreaturePage />}
+          {page === "feats" && <FeatPage />}
         </DialogScroll>
         <DialogFooter>
           <PadHints back="Close" />
@@ -570,45 +562,18 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
   );
 };
 
-// --- Opener -----------------------------------------------------------------
-// Always-visible opener, tucked in the free top-left corner (HUD is top-right,
-// scoreboard top-center, controls bottom-left). Hidden while the codex is open
-// or the welcome splash owns the screen. Keeps the `hud-codex-open` hook the
-// mobile reflow CSS targets.
-const CodexOpener = ({ store }: { store: CodexStore }) => {
-  const open = useSyncExternalStore(store.subscribe, store.getOpen);
-  const hidden = useSyncExternalStore(store.subscribe, store.getHidden);
-  return open || hidden ? null : (
-    <HudButton
-      onClick={() => store.open()}
-      className="hud-codex-open fixed left-4 top-4 z-30 bg-deep/75 px-3 py-1.5 text-[11px] backdrop-blur-xs"
-    >
-      ◈ Codex (C)
-    </HudButton>
-  );
-};
-
 export interface Codex {
   toggle: () => void;
   hide: () => void;
   isOpen: () => boolean;
-  // Hide the always-visible opener (and close the panel) — keeps the welcome
-  // splash clean; revealed once the player launches.
-  setChromeHidden: (hidden: boolean) => void;
 }
 
 export const mountCodex = (): Codex => {
-  const store = createCodexStore();
-  mountReactDialog(
-    <>
-      <CodexOpener store={store} />
-      <CodexPanel store={store} />
-    </>,
-  );
+  const store = createDialogStore(false);
+  mountReactDialog(<CodexPanel store={store} />);
   return {
-    toggle: () => store.toggle(),
+    toggle: () => (store.isOpen() ? store.close() : store.open()),
     hide: () => store.close(),
-    isOpen: () => store.getOpen(),
-    setChromeHidden: (h) => store.setHidden(h),
+    isOpen: () => store.isOpen(),
   };
 };

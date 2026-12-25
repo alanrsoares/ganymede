@@ -29,10 +29,11 @@ export const ChoiceCard = tw
 
 export const ChoiceCardTitle = tw.span`
   block truncate text-[11px] font-bold tracking-[0.06em] uppercase sm:text-xs
+  short:text-[11px] short:tracking-normal
 `;
 
 export const ChoiceCardDescription = tw.span`
-  line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px] short:hidden
+  line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px]
 `;
 
 export const RadioCard = (props: Radio.Root.Props) => (

@@ -14,6 +14,7 @@ import { cycleLock } from "./lock";
 import { tick } from "./tick";
 import { startNextStage } from "./tick/arcade";
 import {
+  ABILITY_FUEL,
   BREAK_DAMAGE,
   BREAK_INVULN_GENS,
   BREAK_MAX_CHARGE,
@@ -287,14 +288,14 @@ function handleMissile(
   ships: readonly LightCycle[],
 ): number {
   const carries = carriesMissiles(s.archetype) || s.level >= 3;
-  if (!carries || s.fuel <= 150) return missileId;
+  if (!carries || s.fuel <= ABILITY_FUEL.missile) return missileId;
   const bestTgt = findNearestMissileTarget(s, ships);
   if (bestTgt) {
     const launch = s.level >= MAX_LEVEL ? spawnEmpMissile : spawnMissile;
     nextMissiles.push(launch(missileId, s, bestTgt));
     nextShips[idx] = {
       ...s,
-      fuel: Math.max(0, s.fuel - 150),
+      fuel: Math.max(0, s.fuel - ABILITY_FUEL.missile),
     };
     return missileId + 1;
   }
@@ -307,29 +308,33 @@ function handleBuffs(
   idx: number,
   actionId: number,
 ) {
-  if (actionId === 4 && s.fuel > 200) {
+  if (actionId === 4 && s.fuel > ABILITY_FUEL.boost) {
     nextShips[idx] = {
       ...s,
       boostTime: s.boostTime + 120,
-      fuel: Math.max(0, s.fuel - 200),
+      fuel: Math.max(0, s.fuel - ABILITY_FUEL.boost),
     };
-  } else if (actionId === 5 && s.fuel > 300 && s.maxShield > 0) {
+  } else if (
+    actionId === 5 &&
+    s.fuel > ABILITY_FUEL.shield &&
+    s.maxShield > 0
+  ) {
     nextShips[idx] = {
       ...s,
       shield: Math.min(s.maxShield, s.shield + 2),
-      fuel: Math.max(0, s.fuel - 300),
+      fuel: Math.max(0, s.fuel - ABILITY_FUEL.shield),
     };
-  } else if (actionId === 6 && s.fuel > 400) {
+  } else if (actionId === 6 && s.fuel > ABILITY_FUEL.cloak) {
     nextShips[idx] = {
       ...s,
       invulnTime: s.invulnTime + 120,
-      fuel: Math.max(0, s.fuel - 400),
+      fuel: Math.max(0, s.fuel - ABILITY_FUEL.cloak),
     };
-  } else if (actionId === 7 && s.fuel > 300) {
+  } else if (actionId === 7 && s.fuel > ABILITY_FUEL.field) {
     nextShips[idx] = {
       ...s,
       forceFieldTime: s.forceFieldTime + 120,
-      fuel: Math.max(0, s.fuel - 300),
+      fuel: Math.max(0, s.fuel - ABILITY_FUEL.field),
     };
   }
 }

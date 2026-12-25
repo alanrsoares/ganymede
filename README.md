@@ -26,6 +26,9 @@ Or pilot one ship through escalating enemy waves.
   Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
+  Destroy ships fast, one after another, to build a chain: it multiplies your
+  score up to ×5. Let an enemy bolt pass close to your hull and the graze gives
+  you fuel. Feats are goals that last between runs; the codex lists them.
 - **Arcade stages**: a descent into the moon, which is alive and asleep. A vertical
   shmup run through three authored stages, each
   with an all-range brawl halfway and a boss at the end. Score, lives, pilot
@@ -46,6 +49,7 @@ Or pilot one ship through escalating enemy waves.
 | `H`                       | Toggle HP bars                        |
 | `M`                       | Mute / unmute audio                   |
 | `.`                       | Skip to the next soundtrack variation |
+| `Esc`                     | Pause menu; back in menus             |
 | `C`                       | Codex (pauses the game)               |
 | `Shift` (hold)            | Focus: slow, tight fire (stages)      |
 | `R`                       | Break: cancel enemy bullets (stages)  |
@@ -98,8 +102,9 @@ Audio follows the deterministic sim. Combat events such as muzzle flashes,
 explosions, and EMP blasts become sounds without a separate gameplay state.
 Larger hits use pre-rendered OGG samples; frequent effects such as gunfire and
 impacts are synthesized to avoid exhausting audio voices. Menu, battle, and
-arcade tracks crossfade with the game state and loop without a gap. The corner
-**mixer** (🎚️) controls master, music, and SFX levels, plus mute; settings persist.
+arcade tracks crossfade with the game state and loop without a gap. The pause
+menu and the title screen control master, music, and SFX levels, plus mute;
+settings persist. Each kill of a chain sounds one note higher than the last.
 
 - **SFX** are procedural. Regenerate them with `bun run scripts/gen-audio.ts`
   (needs `ffmpeg`).

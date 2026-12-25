@@ -87,7 +87,7 @@ const OfferView = ({
           </DialogDescription>
         </DialogHeader>
         <DialogBody data-pad-scroll>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 [column-span:all] sm:grid-cols-3 short:grid-cols-3">
             {(offer ?? []).map((id) => {
               const { label, blurb, stat } = AUGMENTS[id];
               return (
