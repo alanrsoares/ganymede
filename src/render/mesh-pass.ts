@@ -11,6 +11,7 @@ import { type Mesh, meshStride } from "./mesh";
 const MESH_POS_LOC = 6;
 const MESH_NRM_LOC = 7;
 const MESH_RIG_LOC = [9, 10, 12]; // one vec4 each (meshes with `rigged`)
+const LATE_ROW_LOC = [11, 13]; // instance rows past the sixth fit in between
 const MESH_COL_LOC = 8; // optional per-vertex rgb (meshes with `hasColor`)
 
 /**
@@ -31,8 +32,7 @@ export const instanceLayout = <T extends string>(
 ): InstanceLayout<T> => ({
   floats: fields.length,
   attrs: Array.from({ length: fields.length / 4 }, (_, i) => ({
-    // The mesh holds 6 to 10, so a seventh row carries on after it.
-    shaderLocation: i < MESH_POS_LOC ? i : i + 5,
+    shaderLocation: i < MESH_POS_LOC ? i : LATE_ROW_LOC[i - MESH_POS_LOC],
     offset: i * 16,
     format: "float32x4" as const,
   })),

@@ -335,7 +335,7 @@ const advanceShip = (
     ...(onStagePath && s.stagePath
       ? { stagePath: { ...s.stagePath, age: s.stagePath.age + steps } }
       : {}),
-    ...(manual && { gear: growGear(s, world.run?.augments, steps) }),
+    ...(manual && { gear: growGear(s, world.run, steps) }),
     vx,
     vy,
     ...attitude(s, velocity, turnEase, cruise, steps),

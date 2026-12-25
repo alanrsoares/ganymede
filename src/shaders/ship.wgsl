@@ -203,20 +203,31 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
 struct GearIn {
   @location(4) buffs: vec4f,  // [boost, overcharge, cloak, force], 0..1
   @location(5) arms: vec4f,   // [spread, power, haste, nova], in stacks
-  @location(11) frame: vec4f, // [armour, thrust, rank, flux]
+  @location(11) frame: vec4f, // [armour, thrust, rank, weapon]
+  @location(13) form: vec4f,  // [path a, path b, brood, flux]
   @location(9) root: vec4f,   // [pivot x, pivot y, reach, 1 + channel, or 0]
-  @location(10) grow: vec4f,  // [starts at, full grown at, _, _]
+  // [starts at, full grown at, worn by: 1 the hull with no path + 2 path a
+  //  + 4 path b, gone again at, or 0]
+  @location(10) grow: vec4f,
 }
 
 @vertex
 fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
-  var held = array<f32, 12>(
+  var held = array<f32, 16>(
     g.buffs.x, g.buffs.y, g.buffs.z, g.buffs.w,
     g.arms.x, g.arms.y, g.arms.z, g.arms.w,
-    g.frame.x, g.frame.y, g.frame.z, g.frame.w);
+    g.frame.x, g.frame.y, g.frame.z, g.frame.w,
+    g.form.x, g.form.y, g.form.z, g.form.w);
   let channel = i32(g.root.w);
   var k = 1.0;
-  if (channel > 0) { k = smoothstep(g.grow.x, g.grow.y, held[channel - 1]); }
+  if (channel > 0) {
+    let h = held[channel - 1];
+    k = smoothstep(g.grow.x, g.grow.y, h);
+    if (g.grow.w > 0.0) { k *= 1.0 - smoothstep(g.grow.w - 1.0, g.grow.w, h); }
+  }
+  let by = vec3<bool>((vec3u(u32(g.grow.z)) & vec3u(1u, 2u, 4u)) != vec3u(0u));
+  let forms = vec3f(1.0 - g.form.x - g.form.y, g.form.xy);
+  k *= smoothstep(0.0, 1.0, dot(forms, vec3f(by)));
   let boost = g.buffs.x; let charge = g.buffs.y; let cloak = g.buffs.z; let force = g.buffs.w;
 
   // Each power-up has a stance. Boost sweeps the wings back, overcharge throws
@@ -241,7 +252,7 @@ fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
   var out = place(moved, moved.pos.y);
   out.localPos = in.pos;
   // New growth glows until it hardens; an overcharge heats the wing tips.
-  out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k) * f32(channel > 0), 0.4 * g.frame.w), charge * g.root.z * g.root.z);
+  out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k), 0.4 * g.form.w), charge * g.root.z * g.root.z);
   return out;
 }
 

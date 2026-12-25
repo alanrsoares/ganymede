@@ -1,13 +1,14 @@
 // The pilot's hull grows what the pilot carries: the easing, and the one mesh.
 import { expect, test } from "bun:test";
 import { makePilotMesh } from "~/hull/bake";
-import { RECIPES, SHIP_CLASSES } from "~/hull/catalog";
+import { ENGINES, RECIPES, SHIP_CLASSES } from "~/hull/catalog";
 import { GEAR_CHANNELS, gearFlux, pilotParts } from "~/hull/gear";
 import { meshStride } from "~/render/mesh";
 import { createOverlay } from "~/render/overlay";
 import {
   initArcadeWorld,
   type LightCycle,
+  MAX_WEAPON,
   type MatchConfig,
   update,
 } from "~/world";
@@ -57,12 +58,12 @@ test("an upgrade grows in over time and stops at its stack count", () => {
   const plain = pilot();
   let s = { ...plain, gear: growGear(plain, {}, 1) };
   expect(s.gear.spread).toBe(0);
-  s = { ...s, gear: growGear(s, { spread: 2 }, 10) };
+  s = { ...s, gear: growGear(s, { augments: { spread: 2 } }, 10) };
   expect(s.gear.spread).toBeGreaterThan(0);
   expect(s.gear.spread).toBeLessThan(1);
   expect(gearFlux(s.gear)).toBeGreaterThan(0);
   for (let i = 0; i < 20; i++)
-    s = { ...s, gear: growGear(s, { spread: 2 }, 10) };
+    s = { ...s, gear: growGear(s, { augments: { spread: 2 } }, 10) };
   expect(s.gear.spread).toBe(2);
   expect(gearFlux(s.gear)).toBe(0);
 });
@@ -82,8 +83,10 @@ test("a power-up's shape is gone by the time the power-up is", () => {
 test("every class carries every channel, and its whole recipe", () => {
   for (const cls of SHIP_CLASSES) {
     const parts = pilotParts(cls);
-    // A cloak grows nothing: it folds the wings, in the shader.
-    for (const c of GEAR_CHANNELS.filter((x) => x !== "cloak"))
+    // A cloak grows nothing: it folds the wings, in the shader. A path decides
+    // who wears a part, and never grows one itself.
+    const silent: string[] = ["cloak", "pathA", "pathB"];
+    for (const c of GEAR_CHANNELS.filter((x) => !silent.includes(x)))
       expect(parts.some((p) => p.gear?.channel === c)).toBe(true);
     // The mesh only ever grows, so a part that retires at a rank would stay on.
     for (const p of RECIPES[cls] as readonly { maxLevel?: number }[])
@@ -92,6 +95,41 @@ test("every class carries every channel, and its whole recipe", () => {
     expect(mesh.entry).toBe("vsPilot");
     expect(meshStride(mesh)).toBe(21);
   }
+});
+
+test("a path and a weapon level grow in, and the arena shows neither", () => {
+  const s = pilot();
+  const arena = growGear(s, { augments: {} }, 1);
+  expect([arena.weapon, arena.pathA, arena.pathB]).toEqual([0, 0, 0]);
+  const stage = growGear(s, { weapon: 4, path: "shoal" }, 1);
+  expect([stage.weapon, stage.pathA, stage.pathB]).toEqual([4, 0, 1]);
+  const turning = growGear({ ...s, gear: arena }, { path: "maw" }, 10);
+  expect(turning.pathA).toBeGreaterThan(0);
+  expect(turning.pathA).toBeLessThan(1);
+});
+
+test("every form of a hull keeps the nozzles of its engines", () => {
+  for (const cls of SHIP_CLASSES) {
+    const bare = pilotParts(cls).filter((p) => p.worn);
+    for (const { pos } of ENGINES[cls])
+      expect(
+        bare.some(
+          (p) =>
+            p.color === "acid" &&
+            Math.hypot(p.pos[0] - Math.abs(pos[0]), p.pos[1] - pos[1]) < 0.12,
+        ),
+      ).toBe(false);
+  }
+});
+
+test("each path of a hull has parts of its own at every stage of the gun", () => {
+  for (const cls of SHIP_CLASSES)
+    for (const side of ["a", "b"] as const) {
+      const own = pilotParts(cls).filter((p) => p.worn?.join() === side);
+      const levels = own.map((p) => p.gear?.to ?? 0);
+      expect(Math.min(...levels)).toBeLessThanOrEqual(1);
+      expect(levels).toContain(MAX_WEAPON);
+    }
 });
 
 test("the piloted ship is drawn once, in its own mesh", () => {

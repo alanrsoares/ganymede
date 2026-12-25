@@ -2,8 +2,14 @@
 // into the fight. It lives in the sim so a replay grows the same ship.
 
 import { GEAR_CHANNELS, type Gear } from "~/hull/gear";
-import { type AugmentStacks, augCount } from "./augments";
-import type { LightCycle } from "./types";
+import { augCount } from "./augments";
+import { PATHS } from "./paths";
+import type { LightCycle, RunState } from "./types";
+
+/** The arena has no weapon level and no path, so there both stay off the hull. */
+export type Grown = Pick<RunState, "weapon" | "path"> & {
+  readonly augments?: RunState["augments"];
+};
 
 const STACK_GENS = 55; // to grow one stack's worth
 const BUFF_GENS = 22; // to take a power-up's shape, and to lose it
@@ -11,7 +17,10 @@ const BUFF_GENS = 22; // to take a power-up's shape, and to lose it
 /** On while a buff has time to spare, so the hull is back as it runs out. */
 const buff = (left: number): number => (left > BUFF_GENS ? 1 : 0);
 
-const wanted = (s: LightCycle, stacks: AugmentStacks): Gear => ({
+const wanted = (
+  s: LightCycle,
+  { augments: stacks = {}, weapon = 0, path }: Grown,
+): Gear => ({
   boost: buff(s.boostTime),
   overcharge: buff(s.overchargeTime),
   cloak: buff(s.invulnTime),
@@ -26,6 +35,10 @@ const wanted = (s: LightCycle, stacks: AugmentStacks): Gear => ({
     2 * augCount(stacks, "aegis"),
   thrust: augCount(stacks, "thrusters"),
   rank: s.level,
+  weapon,
+  pathA: path && PATHS[path].side === "a" ? 1 : 0,
+  pathB: path && PATHS[path].side === "b" ? 1 : 0,
+  brood: augCount(stacks, "wing"),
 });
 
 const BUFFS: ReadonlySet<string> = new Set([
@@ -38,10 +51,10 @@ const BUFFS: ReadonlySet<string> = new Set([
 /** A ship newly taken over already wears its gear; only changes are played. */
 export const growGear = (
   s: LightCycle,
-  stacks: AugmentStacks = {},
+  grown: Grown | null | undefined,
   steps: number,
 ): Gear => {
-  const goal = wanted(s, stacks);
+  const goal = wanted(s, grown ?? {});
   const now = s.gear;
   if (!now) return goal;
   return Object.fromEntries(

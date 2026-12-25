@@ -16,9 +16,10 @@ import {
   type ShipClass,
   type V3,
 } from "./catalog";
-import { GEAR_CHANNELS, type GearPart, pilotParts } from "./gear";
+import { GEAR_CHANNELS, pilotParts } from "./gear";
 import { type FormPart, formParts, type HullId, isHorror } from "./ids";
 import { type LimbRest, limbKey, limbsOf } from "./limbs";
+import type { GearPart, Wearer } from "./pilot/kit";
 
 type Tri = [V3, V3, V3];
 
@@ -555,6 +556,10 @@ type RowOf<P extends PartDef> = (
   centre: V3,
 ) => number[];
 
+/** Bits of GearIn `grow.z` in ship.wgsl. */
+const WORN_BIT: Record<Wearer, number> = { stock: 1, a: 2, b: 4 };
+const ANY_FORM: readonly Wearer[] = ["stock", "a", "b"];
+
 /** The 8 floats ship.wgsl `vsPilot` reads: see GearIn there. A horn turns about
  * its root; anything else swells from its middle. */
 const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
@@ -564,8 +569,8 @@ const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
   def.gear ? GEAR_CHANNELS.indexOf(def.gear.channel) + 1 : 0,
   def.gear?.from ?? 0,
   def.gear?.to ?? 1,
-  0,
-  0,
+  (def.worn ?? ANY_FORM).reduce((bits, w) => bits + WORN_BIT[w], 0),
+  def.gear?.until ?? 0,
 ];
 
 /** A hull's rows. `limbs` is the order its limbs are posed in. */
