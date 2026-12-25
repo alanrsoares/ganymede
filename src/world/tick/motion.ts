@@ -25,6 +25,7 @@ import {
   PICKUP_VACUUM_SPEED,
   regenForLevel,
   SPEED_EASE_LVL,
+  STICK_TURN_EASE,
   shipRadius,
   TURN_EASE_LVL,
 } from "~/world/tuning";
@@ -147,6 +148,10 @@ interface Velocity {
   vy: number;
   hx: number;
   hy: number;
+  /** How hard a direct stick is pushed, 0..1: a light push turns slowly. */
+  push?: number;
+  /** The part of `vy` that is the stage moving, which leans nobody. */
+  drift?: number;
 }
 
 /**
@@ -178,9 +183,10 @@ const inertialVelocity = (
  *
  * Two details keep "stopped" honest. The heading holds when the stick is
  * centred, so a parked hull keeps its nose where the pilot last pointed it
- * rather than snapping to a default. And on a scroll stage the window is moving
- * underneath, so stopped has to mean stopped *on screen*: a centred stick rides
- * the stage at its own rate instead of sliding off the trailing edge.
+ * rather than snapping to a default. Only in a stage's corridor does it come
+ * back to face up-stage, where the guns fire. And on a scroll stage the window
+ * is moving underneath, so stopped has to mean stopped *on screen*: a centred
+ * stick rides the stage at its own rate instead of sliding off the trailing edge.
  */
 const directVelocity = (
   s: LightCycle,
@@ -192,22 +198,19 @@ const directVelocity = (
   // either end of a flip beat — a brake the pilot has to fight is not a stop.
   const drift = -scrollSpeed(world);
   const still = ix === 0 && iy === 0;
-  // While flying a scroll corridor (outside an all-range flip fight), keep the
-  // hull pointed up-stage so strafing/dodging never spins the nose away from
-  // incoming formations. Heading stays unit-length even at partial analog tilt.
   const corridor =
     world.config.format === "scroll" && world.flip?.phase !== "fight";
-  const [hx, hy] = corridor
-    ? [0, -1]
-    : still
-      ? [s.dx, s.dy]
-      : normalize([ix, iy], [s.dx, s.dy]);
+  const rest: [number, number] = corridor ? [0, -1] : [s.dx, s.dy];
+  // Heading stays unit-length even at partial analog tilt.
+  const [hx, hy] = still ? rest : normalize([ix, iy], rest);
   const speed = world.controlKeys.focus ? cruise * FOCUS_SPEED_MULT : cruise;
   return {
     vx: ix * speed,
     vy: iy * speed + drift,
     hx,
     hy,
+    push: still ? 1 : Math.hypot(ix, iy),
+    drift,
   };
 };
 
@@ -274,14 +277,19 @@ const regenHp = (
 // reads as a glitch.
 const attitude = (
   s: LightCycle,
-  { vx, vy, hx, hy }: Velocity,
+  { vx, vy, hx, hy, push, drift = 0 }: Velocity,
   turnEase: number,
   cruise: number,
   steps: number,
 ) => {
-  const turn = Math.min(1, turnEase * steps);
-  const angle = easeAngle(s.angle, angleTo([hx, hy]), turn);
-  const across = (vx * Math.cos(angle) - vy * Math.sin(angle)) / cruise;
+  const ease = push === undefined ? turnEase : STICK_TURN_EASE * push;
+  const angle = easeAngle(
+    s.angle,
+    angleTo([hx, hy]),
+    Math.min(1, ease * steps),
+  );
+  const across =
+    (vx * Math.cos(angle) - (vy - drift) * Math.sin(angle)) / cruise;
   const lean = lerp(s.lean ?? 0, across, Math.min(1, LEAN_EASE * steps));
   return { dx: hx, dy: hy, angle, lean };
 };

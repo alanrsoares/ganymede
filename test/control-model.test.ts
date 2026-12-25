@@ -205,14 +205,34 @@ const fly = (w: World, gens: number): World => {
   return next;
 };
 
-test("a strafing pilot dips the leading wing with its nose held", () => {
-  for (const side of ["left", "right"] as const) {
-    const s = pilot(
-      fly(press(direct(pilotWorld("scroll")), { [side]: true }), 12),
-    );
-    expect(Math.abs(s.dx)).toBeLessThan(1e-9);
-    expect(leadingWingZ(s)).toBeLessThan(-0.4);
+test("on a stage the nose comes round to the stick, banking on the way", () => {
+  for (const [sx, sy] of [
+    [1, 0],
+    [-1, 0],
+    [0.6, 0.8],
+  ]) {
+    const w = press(direct(pilotWorld("scroll")), { sx, sy });
+    expect(leadingWingZ(pilot(fly(w, 3)))).toBeLessThan(-0.1);
+    const s = pilot(fly(w, 40));
+    expect(Math.sin(s.angle)).toBeCloseTo(sx, 2);
+    expect(Math.cos(s.angle)).toBeCloseTo(sy, 2);
   }
+});
+
+test("a light push turns the nose less than a full one", () => {
+  const turned = (sx: number): number =>
+    Math.sin(
+      pilot(fly(press(direct(pilotWorld("scroll")), { sx, sy: 0 }), 4)).angle,
+    );
+  expect(turned(0.3)).toBeGreaterThan(0);
+  expect(turned(0.3)).toBeLessThan(turned(1) / 2);
+});
+
+test("on a stage a released stick brings the nose back up-stage, level", () => {
+  const w = fly(press(direct(pilotWorld("scroll")), { right: true }), 40);
+  // The stage moves under a hull that still points aside: that is no lean.
+  expect(Math.abs(pilot(fly(press(w, {}), 2)).lean ?? 1)).toBeLessThan(0.02);
+  expect(Math.cos(pilot(fly(press(w, {}), 40)).angle)).toBeCloseTo(-1, 2);
 });
 
 test("a turning ship banks into the turn", () => {
@@ -223,14 +243,10 @@ test("a turning ship banks into the turn", () => {
   expect(leadingWingZ(s)).toBeLessThan(-0.05);
 });
 
-test("the lean eases in, and levels out when the stick is released", () => {
+test("the lean eases in, and levels out once the nose has come round", () => {
   const w = press(direct(pilotWorld("scroll")), { right: true });
-  const early = Math.abs(pilot(fly(w, 1)).lean ?? 0);
-  const held = fly(w, 20);
-  const full = Math.abs(pilot(held).lean ?? 0);
-  expect(early).toBeGreaterThan(0);
-  expect(early).toBeLessThan(full / 2);
-  expect(Math.abs(pilot(fly(press(held, {}), 40)).lean ?? 1)).toBeLessThan(
-    0.01,
-  );
+  const lean = (gens: number) => Math.abs(pilot(fly(w, gens)).lean ?? 0);
+  expect(lean(1)).toBeGreaterThan(0);
+  expect(lean(1)).toBeLessThan(lean(5) / 2);
+  expect(lean(40)).toBeLessThan(0.01);
 });

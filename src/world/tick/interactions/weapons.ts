@@ -338,8 +338,9 @@ const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
         y: s.y + deltaY(s.y, t.y),
       };
   }
-  // No lock (no enemy in range): in a scrolling corridor under direct flight,
-  // free-aim stays up-stage while strafing; otherwise follow the steering stick.
+  // No lock (no enemy in range): a scrolling corridor under direct flight aims
+  // up-stage, where the next ones come from, whichever way the nose points;
+  // otherwise follow the steering stick.
   const corridorDirect =
     ctx.world.config.format === "scroll" &&
     ctx.world.flip?.phase !== "fight" &&

@@ -51,7 +51,7 @@ test("a scroll stage starts in direct flight mode while arcade stays inertial", 
   expect(arcade.controlModel).toBe("inertial");
 });
 
-test("strafing left/right in a scroll corridor keeps the direct pilot pointed up-stage", () => {
+test("in a scroll corridor the nose turns to the stick and the guns stay up-stage", () => {
   let w = initArcadeWorld(7 as Seed, stageConfig(STAGE_ONE));
   syncField(w);
   w = { ...w, asteroids: { items: [], nextId: 1 } };
@@ -62,15 +62,19 @@ test("strafing left/right in a scroll corridor keeps the direct pilot pointed up
       down: false,
       left: false,
       right: true,
-      space: false,
+      space: true,
     },
     w,
   );
+  const loaded = w.ships.items.map((s) => ({ ...s, fireCooldown: 0 }));
+  w = { ...w, ships: { ...w.ships, items: loaded } };
   for (let i = 0; i < 6; i++) w = tick(w, 1, 16 * i);
   const p = pilot(w);
   expect(p.vx).toBeGreaterThan(0);
-  expect(p.dx).toBe(0);
-  expect(p.dy).toBe(-1);
+  expect(p.dx).toBe(1);
+  const shots = w.bullets.items.filter((b) => b.owner === p.id);
+  expect(shots.length).toBeGreaterThan(0);
+  for (const b of shots) expect(b.vy).toBeLessThan(-Math.abs(b.vx));
 });
 
 test("wiping a flip beat authored with offer: true presents a 3-choice augment", () => {
