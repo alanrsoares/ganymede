@@ -24,8 +24,12 @@ import {
   initArcadeWorld,
   initWorld,
   type LightCycle,
+  MAX_WEAPON,
+  NO_KEYS,
+  PATHS,
   type PickupKind,
   PORTALS,
+  pathsOf,
   SHOGGOTH,
   STAGES,
   type StageBossSpec,
@@ -37,6 +41,7 @@ import {
 } from "~/world";
 import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
 import { syncField } from "~/world/field";
+import { growGear } from "~/world/gear";
 import { spawnShip } from "~/world/init";
 import { SCROLL_RATE } from "~/world/scroll";
 import { formMarks, stageStep } from "~/world/stage";
@@ -131,6 +136,102 @@ const SHIPS: readonly Exhibit[] = ARCHETYPES.map((archetype) => ({
   pose: (p) =>
     at0(oneShip(TEAM.name, p, { archetype, level: 1 + stop(p.dial, 5) })),
 }));
+
+/** A hull with no path yet, then the two paths it can take. */
+const ARMS = ARCHETYPES.flatMap((archetype) =>
+  [undefined, ...pathsOf(archetype)].map((path) => ({
+    arm: path ?? archetype,
+    archetype,
+    path,
+    name: path ? PATHS[path].label : title(archetype),
+  })),
+);
+
+/** The rank that a campaign has reached at each level of the gun. */
+const RANK_AT = [2, 3, 4, 4, 5];
+const POWER_UPS = [
+  "boostTime",
+  "overchargeTime",
+  "invulnTime",
+  "forceFieldTime",
+] as const;
+
+const GROWN: readonly Exhibit[] = ARMS.map(
+  ({ arm, archetype, path, name }) => ({
+    id: `pilot-${arm}`,
+    group: "Pilot",
+    name,
+    span: 34,
+    hittable: true,
+    dial: { label: "Gun 1 to 5, then a power-up", steps: 9 },
+    pose: (p) => {
+      const step = stop(p.dial, 9);
+      const weapon = Math.min(MAX_WEAPON, step + 1);
+      const power = POWER_UPS[step - MAX_WEAPON];
+      const world = oneShip(TEAM.name, p, {
+        archetype,
+        level: RANK_AT[weapon - 1],
+        ...(power && { [power]: 200 }),
+      });
+      const [ship] = world.ships.items;
+      const gear = growGear(ship, { weapon, path }, 1);
+      return at0({ ...world, ships: only({ ...ship, gear }) });
+    },
+  }),
+);
+
+const VOLLEY_GENS = 90; // one loop of a gun that fires at nothing
+
+const flyGun = (arm: (typeof ARMS)[number], weapon: number): World[] => {
+  const { archetype, path } = arm;
+  const run = { ...ARCADE_RUN, playerArchetype: archetype };
+  let w = clear(initArcadeWorld(1, { ...VOID.config, run }));
+  w = spawnShip(w, 240, w.scrollY + 230, TEAM.name, {
+    archetype,
+    angle: Math.PI,
+    level: RANK_AT[weapon - 1],
+  });
+  w = {
+    ...w,
+    controlledShipId: w.ships.items[0].id,
+    controlKeys: { ...NO_KEYS, space: true },
+    run: w.run && { ...w.run, weapon, path },
+  };
+  const flown = Array.from({ length: VOLLEY_GENS * 2 }, (_, i) => {
+    w = { ...tick(w, 1, i * 16), asteroids: none, pickups: none };
+    return w;
+  });
+  syncField(VOID);
+  return flown.slice(VOLLEY_GENS);
+};
+
+const GUNS: readonly Exhibit[] = ARMS.map((arm) => {
+  const flown: World[][] = [];
+  return {
+    id: `gun-${arm.arm}`,
+    group: "Pilot's guns",
+    name: arm.name,
+    span: 220,
+    dial: { label: "Level", steps: MAX_WEAPON },
+    pose: (p) => {
+      const level = 1 + stop(p.dial, MAX_WEAPON);
+      flown[level] ??= flyGun(arm, level);
+      const i = Math.floor(p.now / 16) % VOLLEY_GENS;
+      const world = flown[level][i];
+      // The flashes are timed by the clock of the flight.
+      const late = p.now - (VOLLEY_GENS + i) * 16;
+      const bursts = world.bursts.items.map((b) => ({
+        ...b,
+        start: b.start + late,
+      }));
+      return {
+        world: { ...world, bursts: { ...world.bursts, items: bursts } },
+        x: 240,
+        y: world.scrollY + 150,
+      };
+    },
+  };
+});
 
 const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
   const great = GREAT_HORRORS.includes(skin);
@@ -572,6 +673,8 @@ const FIGHTS: readonly Exhibit[] = STAGES.flatMap((stage, i) => {
 
 export const EXHIBITS: readonly Exhibit[] = [
   ...SHIPS,
+  ...GROWN,
+  ...GUNS,
   ...CREATURES.filter((e) => e.group === "Creatures"),
   ...CREATURES.filter((e) => e.group === "Great horrors"),
   ...STRUCTURES,

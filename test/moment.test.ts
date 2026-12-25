@@ -14,9 +14,17 @@ test("a moment is a stage and a place in it; the rest are exhibits", () => {
     "4:boss",
     "4:boss@0.2",
     "4:clear",
+    "scout-1/1:600",
+    "reef-5/3:boss@0.2",
   ])
     expect(isMoment(name)).toBe(true);
-  for (const name of ["elder", "elder/0.5/700", "5:boss", "1:"])
+  for (const name of [
+    "elder",
+    "elder/0.5/700",
+    "5:boss",
+    "1:",
+    "elder-5/1:600",
+  ])
     expect(isMoment(name)).toBe(false);
 });
 
@@ -26,6 +34,15 @@ test("it flies to the arena, and to a boss at its share of hit points", () => {
   const hp = ships.items.find((s) => s.id === boss?.shipId)?.hp ?? 0;
   expect(boss?.phase).toBeGreaterThan(0);
   expect(hp / (boss?.maxHp ?? 0)).toBeLessThanOrEqual(0.2);
+});
+
+test("it flies with the hull, the gun and the path that the name asks for", () => {
+  const { world, launched } = flyTo("needle-4/3:60", WIDE);
+  expect(launched.run?.playerArchetype).toBe("interceptor");
+  expect(world.run?.path).toBe("needle");
+  expect(world.run?.weapon).toBe(4);
+  // A hull with no path yet is a moment too.
+  expect(flyTo("scout-2/1:60", WIDE).world.run?.path).toBeUndefined();
 });
 
 test("it flies to the last breath of a boss, before the stage is clear", () => {

@@ -10,8 +10,10 @@ import {
   shipMat,
   turntable,
 } from "~/drydock/mat3";
+import type { InstanceLayout } from "~/render/mesh-pass";
 import {
   type FrameInstances,
+  PILOT_LAYOUT,
   PLUME_LAYOUT,
   ROCK_LAYOUT,
   SHIP_LAYOUT,
@@ -31,7 +33,7 @@ const turned = (m: Mat3, { yaw, pitch }: Turn, lean: number): Mat3 =>
 const turnShips = (
   d: Rows,
   count: number,
-  { floats, idx }: typeof SHIP_LAYOUT | typeof PLUME_LAYOUT,
+  { floats, idx }: InstanceLayout<"heading" | "tilt" | "roll">,
   turn: Turn,
 ): void => {
   for (let o = 0; o < count * floats; o += floats) {
@@ -59,11 +61,13 @@ const turnRocks = (d: Rows, count: number, turn: Turn): void => {
  * stay as they are. */
 export const turnFrame = (frame: FrameInstances, turn: Turn): void => {
   if (turn.yaw === 0 && turn.pitch === 0) return;
-  const { instances, counts, plumes, plumeCount } = frame.ships;
+  const { instances, counts, plumes, plumeCount, pilot, pilotClass } =
+    frame.ships;
   for (const id of Object.keys(instances) as (keyof typeof instances)[])
     instances[id].forEach((rows, tier) => {
       turnShips(rows, counts[id][tier], SHIP_LAYOUT, turn);
     });
+  turnShips(pilot, pilotClass ? 1 : 0, PILOT_LAYOUT, turn);
   turnShips(plumes, plumeCount, PLUME_LAYOUT, turn);
   turnRocks(frame.rockInstances, frame.rockCount, turn);
   turnRocks(frame.baseInstances, frame.baseCount, turn);
