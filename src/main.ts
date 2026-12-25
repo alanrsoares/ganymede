@@ -3,6 +3,7 @@
 // runtime/input.ts (DOM events) and runtime/frame.ts (stepping + render/HUD).
 
 import { createAccumulator, createLoop } from "~/engine/loop";
+import { startApp, takeShortcut } from "~/pwa/app";
 import { createRenderer, loadCycleTextures, type Renderer } from "~/render/gpu";
 import { acquireGpu } from "~/render/gpu-context";
 import { createOverlay, type Overlay } from "~/render/overlay";
@@ -32,9 +33,10 @@ import {
 } from "~/runtime/frame";
 import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
+import { createSession, type Session } from "~/runtime/session";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
-import { mountMobileControls } from "~/ui/mobileControls";
+import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
 import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
@@ -175,6 +177,7 @@ const wirePreGame = (
   ui: Ui,
   sim: Sim,
   audio: Audio,
+  session: Session,
   welcome: Welcome,
   startMatch: (config: MatchConfig) => void,
   startArcadeMatch: (config: MatchConfig) => void,
@@ -230,6 +233,7 @@ const wirePreGame = (
       begun = true;
       welcomeRef.up = false;
       audio.resume();
+      session.begin();
       revealForMode(mode, lobby, setup, ui, codex);
     });
   wireBegun(welcome);
@@ -318,13 +322,22 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
 };
 
+type Pad = { rumble: (s: number, w: number, ms: number) => void };
+
+// A blast is felt on the pad, and on a phone in the hand.
+const rumble = (pad: Pad, shake: number, inMatch: boolean) => {
+  pad.rumble(0.35 * shake, 0.2 * shake, 90);
+  if (inMatch && shake > 0 && isTouchPrimary())
+    navigator.vibrate?.(Math.round(30 * shake));
+};
+
 const presentFrame = (
   c: LiveCtx,
   renderer: Renderer,
   overlay: Overlay,
   audio: Audio,
   augmentOffer: AugmentOffer,
-  gamepad: { rumble: (s: number, w: number, ms: number) => void },
+  gamepad: Pad,
   now: number,
 ) => {
   const gfx = c.quality.settings();
@@ -339,7 +352,7 @@ const presentFrame = (
     gfx.detail,
   );
   updateScreenShake(canvas, c.sim.world, now, c.loopState, gfx.shake, () =>
-    gamepad.rumble(0.35 * gfx.shake, 0.2 * gfx.shake, 90),
+    rumble(gamepad, gfx.shake, c.flow.inMatch()),
   );
   updateHud(c.ui, c.sim.world);
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
@@ -366,12 +379,19 @@ const startRuntime = (
   const loopState = initLoopState();
   const { startMatch, startArcadeMatch } = createStarters(sim, ui, loopState);
 
+  const session = createSession({
+    audio,
+    onHide: () => {
+      if (flow.inMatch() && !isPaused()) flow.pause.open();
+    },
+  });
   const flow = wirePreGame(
     renderer,
     dispatch,
     ui,
     sim,
     audio,
+    session,
     welcome,
     startMatch,
     startArcadeMatch,
@@ -395,6 +415,7 @@ const startRuntime = (
     syncCanvasSize();
     // Poll gamepad every frame (even while paused) so Start can resume.
     gamepad.poll();
+    session.sync(flow.inMatch() && !isPaused());
     if (!isPaused()) stepLive(live, dt, now);
     presentFrame(live, renderer, overlay, audio, augmentOffer, gamepad, now);
   });
@@ -404,6 +425,7 @@ const startRuntime = (
 const main = async () => {
   // Show the title screen immediately — it also masks the GPU init latency and
   // directs the composite camera over the live attract scene behind it.
+  startApp(typeof __BUILD__ !== "undefined");
   const welcome = mountWelcome();
   const overlay = createOverlay();
   const audio = createAudio();
@@ -442,6 +464,8 @@ const main = async () => {
     updateGridDimensions(canvas);
     sim.world = initWorld(Date.now(), ATTRACT_CONFIG);
     startRuntime(renderer, overlay, ui, welcome, sim, audio, quality, governor);
+    const shortcut = takeShortcut();
+    if (shortcut) welcome.begin(shortcut);
   } catch (e: unknown) {
     ui.showError(
       e instanceof Error

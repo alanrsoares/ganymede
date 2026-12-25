@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Ganymede</title>
-  <rect width="64" height="64" rx="14" fill="#050b0f" />
-  <circle cx="32" cy="32" r="26" fill="none" stroke="#3fd8ff" stroke-opacity="0.24" stroke-width="2" />
-  <!-- Ganymede fighter silhouette: twin cannons, swept wings, dorsal spine, glowing canopy -->
-  <path d="M32 9 L37 24 L56 44 L51 47 L37 38 L36 51 L28 51 L27 38 L13 47 L8 44 L27 24 Z" fill="#183446" stroke="#3fd8ff" stroke-width="2" stroke-linejoin="round" />
-  <path d="M24 14 L26 26 M40 14 L38 26" stroke="#8fe6ff" stroke-width="2.2" stroke-linecap="round" />
-  <ellipse cx="32" cy="24" rx="3.4" ry="4.5" fill="#ff55e0" />
-  <circle cx="29" cy="53.5" r="2.2" fill="#8bff5c" />
-  <circle cx="35" cy="53.5" r="2.2" fill="#8bff5c" />
+  <defs>
+    <radialGradient id="void" cx=".5" cy=".46" r=".7"><stop offset="0" stop-color="#2a0f12"/><stop offset=".6" stop-color="#0c0a0f"/><stop offset="1" stop-color="#04070a"/></radialGradient>
+    <radialGradient id="iris" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e08a1e"/><stop offset=".85" stop-color="#6b2c0a"/><stop offset="1" stop-color="#1c0b06"/></radialGradient>
+    <clipPath id="lids"><path d="M62 244 Q256 84 450 244 Q256 404 62 244Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#void)"/>
+  <g clip-path="url(#lids)"><rect width="512" height="512" fill="#120809"/><circle cx="256" cy="240" r="112" fill="url(#iris)"/><ellipse cx="256" cy="240" rx="23" ry="106" fill="#050304"/></g>
+  <path d="M62 244 Q256 84 450 244 Q256 404 62 244Z" fill="none" stroke="#c9b48a" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M256 262 L270 302 L322 356 L308 365 L270 340 L267 376 L245 376 L242 340 L204 365 L190 356 L242 302Z" fill="#0b2230" stroke="#3fd8ff" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="256" cy="312" r="8" fill="#ff55e0"/>
 </svg>

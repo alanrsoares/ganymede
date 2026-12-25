@@ -8,6 +8,7 @@
 
 import { $ } from "bun";
 import tailwind from "bun-plugin-tailwind";
+import { buildPwa } from "./pwa";
 
 const OUT = "dist";
 
@@ -38,5 +39,7 @@ if (!result.success) {
 // Textures load from an absolute `/assets/...` URL at runtime, so they must sit
 // at the site root next to index.html.
 await $`cp -R src/assets ${OUT}/assets`;
+
+await buildPwa(OUT);
 
 console.log(`Built ${result.outputs.length} files → ${OUT}/ (+ assets)`);
