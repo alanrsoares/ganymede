@@ -473,6 +473,48 @@ fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, clamp(max(a_out, sun), 0.0, 1.0));
 }
 
+// A dead star: a black disc, a thin ring of light bent round it, and a disc of
+// fire seen from low down, near side in front. Dust runs in from as far as it
+// pulls. `core` is the radius of the black.
+fn deadStar(p: vec2f, t: f32, core: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let fade = 1.0 - smoothstep(0.72, 1.0, r);
+    // Dust winds in faster the nearer it is.
+    let wind = a + 1.9 * log(r + 0.02);
+    let dust = fbm2(vec2f(cos(wind), sin(wind)) * 3.4 + vec2f(log(r + 0.05) * 1.6 + t * 0.22));
+    let arm = smoothstep(0.42, 0.80, dust) * fade * smoothstep(core, core * 3.0, r);
+    var rgb = tint * 0.55;
+    var alpha = arm * 0.42 + exp(-r * 5.5) * 0.35;
+
+    // The disc of fire, tilted. `e` is where this point lies on it.
+    let tilt = vec2f(0.94, 0.34);
+    let q = vec2f(dot(p, tilt), dot(p, vec2f(-tilt.y, tilt.x)));
+    let e = vec2f(q.x, q.y * 3.4);
+    let er = length(e) / core;
+    let ea = atan2(e.y, e.x);
+    // One speed for the whole disc: rings at their own speeds wind up for ever.
+    let turn = ea - t * 1.1 + er * 0.9;
+    let band = smoothstep(1.25, 1.7, er) * (1.0 - smoothstep(2.6, 4.3, er));
+    let fire = fbm2(vec2f(cos(turn), sin(turn)) * 2.6 + vec2f(er * 2.4 + t * 0.5, 5.0));
+    // The side that turns toward us burns brighter.
+    let near = 1.0 - 0.62 * q.x / (core * 4.3);
+    let heat = band * (0.12 + 0.95 * fire) * near;
+    // Light from the far side of the disc, bent over the top of the star.
+    let over = exp(-abs(r / core - 1.42) * 7.0) * (0.55 + 0.45 * near) * (0.7 + 0.5 * fire);
+    let ring = (1.0 - smoothstep(px * 0.3, px * 0.3 + px, abs(r - core * 1.08))) * 0.8;
+
+    let glow = clamp(max(max(over * 0.8, ring), heat), 0.0, 1.3);
+    let hot = mix(tint, vec3f(1.0, 0.93, 0.80), smoothstep(0.55, 1.4, glow));
+    rgb = mix(rgb, hot, clamp(glow * 1.6, 0.0, 1.0));
+    alpha = max(alpha, clamp(glow, 0.0, 1.0));
+    // The black hides everything but the near half of the disc.
+    let black = 1.0 - smoothstep(core - px, core + px, r);
+    let front = heat * step(0.0, q.y);
+    rgb = mix(rgb, mix(vec3f(0.0), hot, clamp(front * 1.4, 0.0, 1.0)), black);
+    return vec4f(rgb, max(alpha, black));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -516,7 +558,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 15.5 {
+    if in.shape > 16.5 {
+        let star = deadStar(in.local, u.time, in.layer, in.color.rgb, px);
+        if star.a < 0.004 { discard; }
+        return vec4f(star.rgb, star.a * in.color.a);
+    } else if in.shape > 15.5 {
         let kind = i32(floor(in.layer));
         var lit: vec4f;
         if kind == 5 { lit = castSign(in.local, fract(in.layer), in.color.rgb, px); }

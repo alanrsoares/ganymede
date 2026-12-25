@@ -23,6 +23,7 @@ import {
   resolveShipCollisions,
   shipCollisionPairs,
 } from "./ship-collisions";
+import { resolveStructures } from "./structures";
 
 const tickOnce = (world: World, steps: number, now: number): World => {
   // Stage first, then the field it implies: everything below wraps and culls
@@ -36,6 +37,8 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   const hazards = createHazardState();
   const interactions = createInteractionState();
   const projectiles = createProjectileState();
+
+  resolveStructures(ctx, motion);
 
   // Ship×ship dogfights run through the spatial-hash broad-phase (candidate
   // pairs → live narrow-phase), bit-identical to the old nested loop but O(n)

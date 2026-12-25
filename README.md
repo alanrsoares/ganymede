@@ -40,6 +40,8 @@ Or pilot one ship through escalating enemy waves.
 - **Enemy bases**: two stand on the floor of each of the first three stages. A ward
   covers the core while any of its guns live. Break the guns, then the core, before the
   scroll carries it past: that clears every enemy bullet, mends your shield and pays.
+- **Dead stars**: two drift in the Orbital Trench. A dead star draws in every ship and
+  bends every shot, yours too. Its black core burns, but no shot crosses it: hide behind it.
 
 ## Controls
 

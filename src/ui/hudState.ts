@@ -6,6 +6,7 @@ import { type Archetype, type RunState, TEAMS, type World } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { isWarded } from "~/world/forts";
 import { formMarks } from "~/world/stage";
+import { standing } from "~/world/structures";
 import {
   BREAK_MAX_CHARGE,
   CHAIN_WINDOW_GENS,
@@ -151,6 +152,9 @@ const fortNote = (world: World): string => {
     : `${name.fort}: core open`;
 };
 
+const structureNote = (world: World): string =>
+  standing(world).length > 0 ? "Dead star: it bends every shot" : "";
+
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
@@ -159,7 +163,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     note:
       world.flip?.phase === "fight"
         ? world.flip.banner.toLowerCase()
-        : fortNote(world),
+        : fortNote(world) || structureNote(world),
     progress: stage.length
       ? percent(Math.max(0, -world.scrollY), stage.length)
       : null,

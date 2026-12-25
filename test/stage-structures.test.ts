@@ -1,0 +1,114 @@
+// Cosmic structures: what the dead star does to ships and shots, and where the
+// stages put them.
+
+import { afterEach, expect, test } from "bun:test";
+import type { Seed } from "~/engine/rng";
+import { buildRunConfig } from "~/ui/arcade-lobby";
+import {
+  DEFAULT_GRID_H,
+  DEFAULT_GRID_W,
+  initArcadeWorld,
+  type LightCycle,
+  STAGES,
+  type StageScript,
+  setGridBounds,
+  type World,
+} from "~/world";
+import { STAR_CORE, STRUCTURE_REACH, standing } from "~/world/structures";
+import { tick } from "~/world/tick";
+import { STAR_PULL } from "~/world/tick/structures";
+import { cruiseFor } from "~/world/tuning";
+
+afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
+
+const SCRIPT: StageScript = {
+  name: "test",
+  entries: [],
+  // Its middle is on row 100, inside the first window.
+  structures: [{ at: -100 - STRUCTURE_REACH.star, x: 240, kind: "star" }],
+};
+
+const pilotOf = (w: World) =>
+  w.ships.items.find((s) => s.id === w.controlledShipId) as LightCycle;
+
+/** The pilot at rest `(dx, dy)` from the star, with nothing else about. */
+const near = (dx: number, dy: number, script = SCRIPT): World => {
+  const config = buildRunConfig("fighter", "normal", "stage", script);
+  const w = initArcadeWorld(7 as Seed, config);
+  const ship = {
+    ...pilotOf(w),
+    x: 240 + dx,
+    y: 100 + dy,
+    invulnTime: 0,
+    shield: 0,
+  };
+  return {
+    ...w,
+    controlModel: "direct",
+    asteroids: { items: [], nextId: 1 },
+    ships: { ...w.ships, items: [ship] },
+  };
+};
+const shoot = (w: World, x: number, y: number, vx: number, vy: number) => ({
+  ...w,
+  bullets: {
+    items: [
+      {
+        id: 1,
+        x,
+        y,
+        vx,
+        vy,
+        team: "orange",
+        rgb: [1, 0, 0] as const,
+        angle: 0,
+        damage: 1,
+        life: 500,
+        owner: 99,
+        bounces: 0,
+        kind: 3,
+      },
+    ],
+    nextId: 2,
+  },
+});
+
+test("the dead star draws a ship in and burns it at the core", () => {
+  const before = pilotOf(near(60, 0));
+  const after = pilotOf(tick(near(60, 0), 1, 0));
+  expect(after.x).toBeLessThan(before.x);
+  const far = pilotOf(tick(near(STRUCTURE_REACH.star + 5, 0), 1, 0));
+  expect(far.x).toBe(240 + STRUCTURE_REACH.star + 5);
+  const burnt = pilotOf(tick(near(STAR_CORE - 5, 0), 1, 0));
+  expect(burnt.hp).toBeLessThan(before.hp);
+});
+
+test("every hull can leave, whatever its rank", () => {
+  for (const hull of ["scout", "fighter", "heavy", "interceptor"] as const)
+    expect(cruiseFor(hull, 1), hull).toBeGreaterThan(STAR_PULL);
+});
+
+test("a shot bends toward the star at the same speed, and none crosses it", () => {
+  const w = near(0, 150);
+  const bent = tick(shoot(w, 200, 40, 0, 1.5), 1, 0).bullets.items[0];
+  expect(bent.vx).toBeGreaterThan(0);
+  expect(Math.hypot(bent.vx, bent.vy)).toBeCloseTo(1.5);
+  let fed = shoot(w, 240, 60, 0, 1.5) as World;
+  for (let i = 0; i < 40; i++) fed = tick(fed, 1, i * 16);
+  expect(fed.bullets.items.some((b) => b.owner === 99)).toBe(false);
+});
+
+test("no authored structure is on screen when the scroll stops", () => {
+  for (const stage of STAGES)
+    for (const s of stage.structures ?? []) {
+      const stops = [
+        ...(stage.flips ?? []).map((f) => f.at),
+        stage.length ?? Infinity,
+      ].filter((at) => at > s.at);
+      const pass = DEFAULT_GRID_H + 2 * STRUCTURE_REACH[s.kind];
+      expect(Math.min(...stops) - s.at, stage.name).toBeGreaterThan(pass);
+      // It does not follow the pilot past the edge, either.
+      const w = near(0, 0, stage);
+      expect(standing({ ...w, scrollY: -s.at - pass - 1 })).toEqual([]);
+    }
+});

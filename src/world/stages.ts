@@ -449,6 +449,10 @@ export const STAGE_TWO: StageScript = {
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
   length: 2360,
+  structures: [
+    { at: 120, x: 330, kind: "star" },
+    { at: 1260, x: 130, kind: "star" },
+  ],
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
     wave(30, 140, ENEMY_LANCER),

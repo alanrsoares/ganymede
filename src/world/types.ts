@@ -311,6 +311,14 @@ export interface StageBossState {
 export type Scenery = "boneyard" | "trench" | "womb" | "court";
 
 /** A whole stage: entries in ascending `at` order. */
+/** Something on the floor of a stage that belongs to nobody (structures.ts). */
+export interface StageStructure {
+  /** Cells of stage travelled when its edge comes on screen. */
+  readonly at: number;
+  readonly x: number;
+  readonly kind: "star";
+}
+
 export interface StageScript {
   readonly name: string;
   readonly scenery?: Scenery;
@@ -319,6 +327,7 @@ export interface StageScript {
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;
   readonly entries: readonly StageEntry[];
+  readonly structures?: readonly StageStructure[];
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];

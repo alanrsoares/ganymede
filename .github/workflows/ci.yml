@@ -4,6 +4,7 @@ name: CI
 # workflow only ever runs against code that has already passed checks.
 on:
   pull_request:
+  workflow_dispatch: # try a branch before it goes to main
   push:
     branches: [main]
 

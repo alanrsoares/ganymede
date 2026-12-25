@@ -41,6 +41,7 @@ import {
 } from "./projectiles";
 import { createPusher, type PushFn } from "./push";
 import { drawBossPage, drawShips } from "./ships";
+import { drawStructures } from "./structures";
 
 export interface OverlayFrame {
   /** Drawing-buffer pixels per cell — `fieldViewport().scale`. */
@@ -170,6 +171,7 @@ const drawFloor = (
     drawWards(push, cell, cell, world);
     drawPortals(push, cell, cell);
   }
+  drawStructures(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
   drawCastSigns(push, cell, cell, now, world);
 };

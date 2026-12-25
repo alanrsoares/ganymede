@@ -34,6 +34,7 @@ import {
 import { syncField } from "~/world/field";
 import { spawnShip } from "~/world/init";
 import { formMarks, stageStep } from "~/world/stage";
+import { STRUCTURE_REACH } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
   BASE_MAX_HP,
@@ -220,6 +221,23 @@ const FORTS: readonly Exhibit[] = STAGES.flatMap((s) => s.entries)
       return { world, x: core.x, y: core.y };
     },
   }));
+
+const COSMIC: readonly Exhibit[] = [
+  {
+    id: "dead-star",
+    group: "Cosmic structures",
+    name: "Dead star",
+    span: STRUCTURE_REACH.star * 2,
+    pose: () => {
+      const at = -STRUCTURE_REACH.star; // its middle on row 0
+      const built = { at, x: 0, kind: "star" } as const;
+      const stage = { name: "", entries: [], structures: [built] };
+      const run = { ...ARCADE_RUN, stage };
+      const world = { ...VOID, config: { ...VOID.config, run } };
+      return at0(world);
+    },
+  },
+];
 
 const PICKUP_NAMES = [
   "Heal",
@@ -422,9 +440,10 @@ const PLACES: readonly Exhibit[] = STAGES.map((stage) => ({
   span: 0,
   dial: { label: "Depth", steps: 101 },
   pose: (p) => {
+    const bare = { ...stage, structures: [] };
     const world: World = {
       ...VOID,
-      config: { ...VOID.config, run: { ...ARCADE_RUN, stage } },
+      config: { ...VOID.config, run: { ...ARCADE_RUN, stage: bare } },
       scrollY: -p.dial * (stage.length ?? 0),
     };
     return { world, x: 0, y: world.scrollY };
@@ -482,6 +501,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...CREATURES.filter((e) => e.group === "Great horrors"),
   ...STRUCTURES,
   ...FORTS,
+  ...COSMIC,
   ...FIGHTS,
   ...PICKUPS,
   ...SHOTS,
