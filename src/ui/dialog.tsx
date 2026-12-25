@@ -151,6 +151,8 @@ export interface DialogShellProps {
   store: DialogStore;
   title: string;
   subtitle: string;
+  /** The subtitle is the point of this dialog, so a small screen keeps it. */
+  keepSubtitle?: boolean;
   onClose: () => void;
   /** Something else closes this dialog on Escape. */
   ignoreEscape?: boolean;
@@ -178,6 +180,7 @@ export const DialogShell = ({
   store,
   title,
   subtitle,
+  keepSubtitle = false,
   onClose,
   ignoreEscape = false,
   children,
@@ -201,7 +204,13 @@ export const DialogShell = ({
     >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className="max-[474px]:hidden [@media(max-height:700px)]:hidden">
+        <DialogDescription
+          className={
+            keepSubtitle
+              ? undefined
+              : "max-[474px]:hidden [@media(max-height:700px)]:hidden"
+          }
+        >
           {subtitle}
         </DialogDescription>
       </DialogHeader>

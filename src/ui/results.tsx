@@ -114,6 +114,7 @@ const ResultsView = ({
       store={store}
       title={run.title}
       subtitle={run.story}
+      keepSubtitle
       onClose={leaveTo(onLobby)}
       padArm={ARM_MS}
       focusAction

@@ -64,7 +64,7 @@ export const CREATURES: Record<HorrorId, Creature> = {
   },
   cantor: {
     name: "Cantor",
-    note: "It has no eyes and no weapon. It sings until something hears. What answers is a body you know, grown great.",
+    note: "It has no eyes and no weapon. It sings until something hears. Kill it before the song ends.",
   },
   shoggoth: {
     name: "Shoggoth",
