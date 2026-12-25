@@ -12,22 +12,34 @@
 //   bun run hull:sheet bosses --levels   # boss mutations
 //   bun run hull:sheet bosses --levels --moult   # each form as it arrives
 //   bun run hull:sheet --levels     # all 4 classes × L1 / L3 / L5 progression
+//   bun run hull:sheet --pilot [class]   # what the pilot grows, see pilotRows
 //   OUT=docs/hull-sheet.png bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { init as initNode } from "vgpu/node";
-import { makeHullMesh } from "~/hull/bake";
-import { HULL_TIERS, SHIP_CLASSES, TIER_LEVELS } from "~/hull/catalog";
+import { makeHullMesh, makePilotMesh } from "~/hull/bake";
+import {
+  HULL_TIERS,
+  SHIP_CLASSES,
+  type ShipClass,
+  TIER_LEVELS,
+} from "~/hull/catalog";
+import { GEAR_CHANNELS } from "~/hull/gear";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
 import { HULL_IDS, type HullId, isHorror } from "~/hull/ids";
-import { meshStride } from "~/render/mesh";
-import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
-import { SHIP_LAYOUT } from "~/render/overlay/frame";
+import { type Mesh, meshStride } from "~/render/mesh";
+import {
+  createMeshPass,
+  type InstanceLayout,
+  type MeshPass,
+} from "~/render/mesh-pass";
+import { PILOT_LAYOUT, SHIP_LAYOUT } from "~/render/overlay/frame";
 import { moultPose } from "~/render/overlay/horror-pose";
 import { createLimbs } from "~/render/overlay/limbs";
 import { orthoPixels } from "~/render/view";
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
-import type { LightCycle } from "~/world";
+import { type LightCycle, type PathId, pathsOf } from "~/world";
+import { growGear } from "~/world/gear";
 import { TEAMS } from "~/world/types";
 import { blitRgba, downsampleRgba, encodePng } from "./lib/png";
 
@@ -247,6 +259,119 @@ const tinyStripInstances = (heading: number): Float32Array => {
   return out;
 };
 
+interface Tile {
+  readonly instances: Float32Array;
+  readonly count: number;
+  readonly pose?: AngleSpec["pose"];
+}
+interface Row {
+  readonly name: string;
+  readonly cls: HullId;
+  readonly level: number;
+  readonly mesh: Mesh;
+  readonly layout: InstanceLayout<string>;
+  readonly tiles: readonly Tile[];
+}
+
+const MIDDLE = RENDER_SIZE / 2;
+
+const hullRow = (cls: HullId, level: number): Row => {
+  // Ships stand nose up; horrors come at the pilot nose down.
+  const heading = isHorror(cls) ? 0 : Math.PI;
+  const mesh = makeHullMesh(cls, level);
+  const radius =
+    (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data, meshStride(mesh));
+  return {
+    name: `${cls}:L${level}`,
+    cls,
+    level,
+    mesh,
+    layout: SHIP_LAYOUT,
+    tiles: [
+      ...views.map((spec) => ({
+        instances: packInstance(MIDDLE, MIDDLE, radius, spec, heading),
+        count: 1,
+        pose: spec.pose,
+      })),
+      { instances: tinyStripInstances(heading), count: TINY_RADII.length },
+    ],
+  };
+};
+
+// --- --pilot: one row for each form of a hull --------------------------------
+// Weapon 1, 3 and 5 from above, weapon 5 in the hero and the bank view, weapon 5
+// under each power-up, and last the three levels at the size of play.
+
+/** One scale for every form, so a hull that grew also looks bigger. */
+const PILOT_RADIUS = RENDER_SIZE * 0.2;
+/** Ship-local radius in play, where the pilot is about 40 px wide. */
+const PLAY_RADIUS = 19 * SS;
+/** The rank that a campaign has reached at each weapon level. */
+const GROWN = [
+  { weapon: 1, level: 2 },
+  { weapon: 3, level: 4 },
+  { weapon: 5, level: 5 },
+] as const;
+const LAST = GROWN[2];
+const POWER_UPS = [
+  "boostTime",
+  "overchargeTime",
+  "invulnTime",
+  "forceFieldTime",
+] as const;
+
+const packPilot = (
+  [y, radius]: readonly [number, number],
+  spec: AngleSpec,
+  { weapon, level }: (typeof GROWN)[number],
+  path?: PathId,
+  power?: (typeof POWER_UPS)[number],
+): Float32Array => {
+  const d = new Float32Array(PILOT_LAYOUT.floats);
+  d.set(packInstance(MIDDLE, y, radius, spec, Math.PI).subarray(0, 16));
+  const ship = {
+    level,
+    boostTime: 0,
+    overchargeTime: 0,
+    invulnTime: 0,
+    forceFieldTime: 0,
+    ...(power && { [power]: 999 }),
+  } as LightCycle;
+  const gear = growGear(ship, { weapon, path }, 1);
+  for (const c of GEAR_CHANNELS) d[PILOT_LAYOUT.idx[c]] = gear[c];
+  return d;
+};
+
+const pilotRow = (cls: ShipClass, path?: PathId): Row => {
+  const at = [MIDDLE, PILOT_RADIUS] as const;
+  const one = (instances: Float32Array): Tile => ({ instances, count: 1 });
+  const [above, hero, bank] = ANGLES;
+  const strip = GROWN.flatMap((grown, i) => [
+    ...packPilot(
+      [RENDER_SIZE * (0.2 + i * 0.3), PLAY_RADIUS],
+      above,
+      grown,
+      path,
+    ),
+  ]);
+  return {
+    name: path ?? cls,
+    cls,
+    level: LAST.level,
+    mesh: makePilotMesh(cls),
+    layout: PILOT_LAYOUT,
+    tiles: [
+      ...GROWN.map((grown) => one(packPilot(at, above, grown, path))),
+      ...[hero, bank].map((spec) => one(packPilot(at, spec, LAST, path))),
+      ...POWER_UPS.map((p) => one(packPilot(at, above, LAST, path, p))),
+      { instances: new Float32Array(strip), count: GROWN.length },
+    ],
+  };
+};
+
+const pilotRows = (cls: ShipClass): Row[] =>
+  [undefined, ...pathsOf(cls)].map((path) => pilotRow(cls, path));
+
 const args = process.argv.slice(2);
 const views = args.includes("--moult")
   ? MOULT
@@ -272,13 +397,12 @@ const pickHulls = (arg: typeof clsArg): readonly HullId[] => {
 const classes = pickHulls(clsArg);
 const outPath = process.env.OUT ?? "/tmp/hull-sheet.png";
 
-const rows: readonly { cls: HullId; level: number }[] = showLevels
-  ? classes.flatMap((cls) =>
-      HULL_TIERS.map((tier) => ({ cls, level: TIER_LEVELS[tier] })),
-    )
-  : classes.map((cls) => ({ cls, level: 1 }));
+const levels = showLevels ? HULL_TIERS.map((tier) => TIER_LEVELS[tier]) : [1];
+const rows: readonly Row[] = args.includes("--pilot")
+  ? SHIP_CLASSES.filter((cls) => classes.includes(cls)).flatMap(pilotRows)
+  : classes.flatMap((cls) => levels.map((level) => hullRow(cls, level)));
 
-const cols = views.length + 1;
+const cols = Math.max(...rows.map((row) => row.tiles.length));
 const sheetW = PAD + cols * (CELL + PAD);
 const sheetH = PAD + rows.length * (CELL + PAD);
 const sheet = new Uint8Array(sheetW * sheetH * 4);
@@ -311,60 +435,40 @@ const colorTex = device.createTexture({
   usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
 });
 
-for (let r = 0; r < rows.length; r++) {
-  const { cls, level } = rows[r];
-  // Ships stand nose up; horrors come at the pilot nose down.
-  const heading = (HORROR_IDS as readonly HullId[]).includes(cls) ? 0 : Math.PI;
-  const mesh = makeHullMesh(cls, level);
+for (const [r, row] of rows.entries()) {
   const pass = createMeshPass(device, {
     format: "rgba8unorm",
     uniformBuffer: ub,
-    mesh,
+    mesh: row.mesh,
     shader: shipWGSL,
-    layout: SHIP_LAYOUT,
+    layout: row.layout,
     maxInstances: TINY_RADII.length,
     depthFormat: "depth24plus",
     depthWrite: true,
     depthCompare: "less",
-    resources: isHorror(cls) ? [{ buffer: limbBuffer }] : [],
+    resources: isHorror(row.cls) ? [{ buffer: limbBuffer }] : [],
   });
-  const radius =
-    (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data, meshStride(mesh));
   const cy = PAD + r * (CELL + PAD);
-
-  for (let c = 0; c < views.length; c++) {
+  for (const [c, tile] of row.tiles.entries()) {
     const cx = PAD + c * (CELL + PAD);
     fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
-    bendLimbs(cls, level, views[c].pose);
-    const tile = await drawPass(
+    bendLimbs(row.cls, row.level, tile.pose);
+    const image = await drawPass(
       device,
       pass,
       colorTex,
       depthTex,
-      packInstance(RENDER_SIZE / 2, RENDER_SIZE / 2, radius, views[c], heading),
-      1,
+      tile.instances,
+      tile.count,
     );
-    blitRgba(sheet, sheetW, sheetH, tile, CELL, CELL, cx, cy);
+    blitRgba(sheet, sheetW, sheetH, image, CELL, CELL, cx, cy);
   }
-
-  const sx = PAD + views.length * (CELL + PAD);
-  fillRect(sheet, sheetW, sx, cy, CELL, CELL, CELL_BG);
-  bendLimbs(cls, level, undefined);
-  const strip = await drawPass(
-    device,
-    pass,
-    colorTex,
-    depthTex,
-    tinyStripInstances(heading),
-    TINY_RADII.length,
-  );
-  blitRgba(sheet, sheetW, sheetH, strip, CELL, CELL, sx, cy);
 }
 
 await mkdir(dirname(outPath), { recursive: true });
 await writeFile(outPath, encodePng(sheet, sheetW, sheetH));
 console.log(
-  `hull sheet (${rows.map((r) => `${r.cls}:L${r.level}`).join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
+  `hull sheet (${rows.map((r) => r.name).join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
 );
 
 depthTex.destroy();
