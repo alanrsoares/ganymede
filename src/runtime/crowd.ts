@@ -31,8 +31,8 @@ const takes = (name: string, count: number) =>
 // The great events first. A big fight fills up from the top, so the shots and
 // pings give way, and never the Break that caused them.
 export const BATTLE = {
-  sign: { takes: ["detonation"], gain: 0.9, most: 1, over: 0.9 },
-  rite: { takes: ["detonation"], gain: 0.8, most: 1, over: 0.9 },
+  sign: { takes: ["sign"], gain: 0.65, most: 1, over: 0.9 },
+  rite: { takes: ["rite"], gain: 0.55, most: 1, over: 0.9 },
   detonation: { takes: ["detonation"], gain: 0.6, most: 2 },
   kill: { takes: takes("kill", 4), gain: 0.4, most: 4 },
   // One salvo is one shot, however many barrels flash.

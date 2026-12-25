@@ -198,11 +198,81 @@ const VOICES: Record<string, () => Clip> = {
     c.tail(0.07, 0.3);
     return c;
   }),
+  // A mine or a warhead: one blow, and what it threw comes down.
   detonation() {
-    const c = new Clip(0.9);
-    c.tone(120, 32, 0.75, 0.6);
-    c.noise(0.6, 1.4, 800);
+    const c = new Clip(1.1);
+    c.tone(120, 34, 0.75, 0.6);
+    c.noise(0.6, 2, 900, { to: 250 });
+    for (let k = 0; k < 7; k++)
+      c.crack(
+        0.06 + k * 0.07 + roll() * 0.05,
+        240 + roll() * 400,
+        0.5 - k / 16,
+      );
+    c.drive(1.8);
     c.tail(0.08, 0.34);
+    return c;
+  },
+  // The elder sign: a great bell in A minor, with a shock under the stroke.
+  sign() {
+    const c = new Clip(2);
+    c.strike(0, [
+      [110, 0.55, 0.5],
+      [220, 0.5, 0.5],
+      [221.5, 0.5, 0.35],
+      [261.6, 0.42, 0.45],
+      [329.6, 0.34, 0.35],
+      [440, 0.36, 0.4],
+      [523.3, 0.22, 0.25],
+      [659.3, 0.24, 0.3],
+      [880, 0.16, 0.2],
+      [1318.5, 0.09, 0.15],
+    ]);
+    c.tone(100, 38, 0.5, 0.9);
+    c.noise(0.6, 0.9, 3200, { to: 300 });
+    c.drive(1.6);
+    c.tail(0.13, 0.35);
+    return c;
+  },
+  // The seal of a caller: many low mouths swell, and a door shuts on them.
+  rite() {
+    const c = new Clip(1.9);
+    c.throat([55, 64, 60, 44], 0.7, { rasp: 9, waver: 0.02 });
+    c.throat([78, 90, 85, 62], 0.6, { rasp: 7, waver: 0.03 });
+    c.throat([165, 196, 175, 131], 0.35, { rasp: 13, waver: 0.03 });
+    c.noise(1.3, 1.6, 240, { rise: 0.7 });
+    c.crack(1.2, 90, 0.9);
+    c.drive(2);
+    return c;
+  },
+  // A great body gives way under its death cry, faster and faster (2.7 s, to
+  // BOSS_BURST_GENS).
+  "boss-breaks"() {
+    const c = new Clip(2.8);
+    for (let at = 0, gap = 0.44; at < 2.6; at += gap, gap *= 0.84) {
+      c.crack(at, 90 + roll() * 130, 0.7 + at * 0.15);
+      c.crack(at + 0.03 + roll() * 0.04, 260 + roll() * 300, 0.4);
+      gap = Math.max(gap, 0.07);
+    }
+    c.throat([62, 55, 71, 80, 49], 0.4, { rasp: 15, waver: 0.03 });
+    c.noise(2.7, 1.2, 500, { rise: 0.95, grains: 14 });
+    c.drive(2.2);
+    return c;
+  },
+  // Then it bursts: all of its weight at once, and a long fall of pieces.
+  "boss-bursts"() {
+    const c = new Clip(4.6);
+    c.tone(88, 30, 2.4, 1);
+    c.tone(190, 48, 0.8, 0.7);
+    for (let k = 0; k < 6; k++) c.crack(k * 0.045, 120 + roll() * 240, 0.9);
+    c.noise(0.7, 4, 2600, { to: 350 });
+    c.noise(4.4, 2.4, 240, { to: 80 });
+    for (let k = 0; k < 30; k++) {
+      const t = (k + roll()) / 30;
+      c.crack(0.35 + t ** 1.5 * 3, 150 + roll() * 420, 0.4 * (1 - t) + 0.04);
+    }
+    c.drive(3);
+    c.tail(0.12, 0.3);
     return c;
   },
   emp() {
@@ -296,10 +366,14 @@ const VOICES: Record<string, () => Clip> = {
   },
 };
 
-/** As loud as it goes, 1 dB under full. */
+/** As loud as it goes, 1 dB under full, and closed at its end: no click. */
 const normal = (buf: Float32Array): Float32Array => {
   const peak = buf.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
-  return buf.map((s) => (s * 0.89) / (peak || 1));
+  const close = 0.03 * SR;
+  return buf.map(
+    (s, i) =>
+      ((s * 0.89) / (peak || 1)) * Math.min(1, (buf.length - 1 - i) / close),
+  );
 };
 
 await $`mkdir -p ${OUT}`;

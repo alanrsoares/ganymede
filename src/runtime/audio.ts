@@ -19,6 +19,7 @@ import {
   heft,
   type Noise,
 } from "./crowd";
+import { type Deed, readDeeds } from "./deeds";
 import { createMusic, fetchDecode, type Scene } from "./music";
 import { createVoice } from "./voice";
 
@@ -181,12 +182,19 @@ const CRY_GAIN: Record<CryId, number> = {
 
 export type HurtPart = "shield" | "hull";
 /** `sfx/hurt-<part>.ogg`, and how loud. */
-const HURT_GAIN: Record<HurtPart, number> = { shield: 0.75, hull: 1 };
+const HURT_GAIN: Record<HurtPart, number> = { shield: 0.9, hull: 1.25 };
+
+/** How loud, and for how many seconds the crowd gives way. */
+const DEEDS: Record<Deed, { gain: number; over: number }> = {
+  "boss-breaks": { gain: 0.55, over: 2 },
+  "boss-bursts": { gain: 0.9, over: 2 },
+};
 
 /** Every baked clip, by file name in `sfx/`. */
 type Clips = Map<string, AudioBuffer>;
 const CLIPS = new Set([
   ...Object.values(BATTLE).flatMap((s) => s.takes),
+  ...Object.keys(DEEDS),
   ...CRIES.map((id) => `cry-${id}`),
   ...Object.keys(HURT_GAIN).map((part) => `hurt-${part}`),
 ]);
@@ -196,6 +204,7 @@ interface Kit {
   bus: GainNode;
   /** Shots, hits and kills go in here. It gives way to what matters more. */
   crowd: GainNode;
+  clips: Clips;
   /** When each chime last began. */
   rung: Map<ChimeId, number>;
 }
@@ -226,7 +235,7 @@ const pluck = (k: Kit, semitone: number, at: number, c: Chime) => {
 };
 
 const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
-  if (k?.ctx.state !== "running") return;
+  if (!isRunning(k)) return;
   const t = k.ctx.currentTime;
   if (t - (k.rung.get(id) ?? -1) < SAME_CHIME) return;
   k.rung.set(id, t);
@@ -256,15 +265,30 @@ const playSample = (
   src.start();
 };
 
+const isRunning = (k: Kit | undefined): k is Kit => k?.ctx.state === "running";
+
+/** A clip that the crowd gives way to, for so many seconds. */
+const playClip = (
+  k: Kit | undefined,
+  file: string,
+  shot: Shot,
+  over: number,
+) => {
+  const buf = k?.clips.get(file);
+  if (!buf || !isRunning(k)) return;
+  playSample(k, buf, shot);
+  hush(k, over);
+};
+
 /** The share of a clip that keeps its place. The rest is tail. */
 const BUSY = 0.5;
 
-const createBattle = (k: Kit, clips: Clips) => {
+const createCrowd = (k: Kit) => {
   let busy: { sound: BattleSound; until: number }[] = [];
   let turn = 0;
   const play = ({ sound, burst, among }: Heard) => {
     const { takes, gain, over }: Noise = BATTLE[sound];
-    const buf = clips.get(takes[turn++ % takes.length]);
+    const buf = k.clips.get(takes[turn++ % takes.length]);
     if (!buf) return;
     const body = heft(burst.gore);
     const rate = body.rate * (0.96 + Math.random() * 0.08);
@@ -285,18 +309,26 @@ const createBattle = (k: Kit, clips: Clips) => {
   };
 };
 
-const freshBursts = (world: World, cursor: number) =>
-  world.bursts.items.filter((b) => b.id > cursor);
-
 const pilotOf = (world: World) =>
   world.ships.items.find((s) => s.id === world.controlledShipId);
 
-// Highest live burst id — fast-forwards the cursor while muted so unmuting
-// doesn't dump a backlog of stale bursts.
-const maxBurstId = (world: World, cursor: number) => {
-  let m = cursor;
-  for (const b of world.bursts.items) if (b.id > m) m = b.id;
-  return m;
+/** Sounds what is new in the world since the last frame. */
+const createBattle = (k: Kit) => {
+  const crowd = createCrowd(k);
+  let last: World | null = null;
+  let cursor = 0; // the last burst that was heard
+  return (world: World, silent: boolean) => {
+    const prev = last ?? world;
+    last = world;
+    if (world.age < prev.age) cursor = 0; // a match reset rewound the sim
+    const fresh = world.bursts.items.filter((b) => b.id > cursor);
+    // Even in silence, or the bursts of a mute would all sound at its end.
+    cursor = fresh.reduce((max, b) => Math.max(max, b.id), cursor);
+    if (silent) return;
+    for (const deed of readDeeds(prev, world))
+      playClip(k, deed, DEEDS[deed], DEEDS[deed].over);
+    crowd(fresh, pilotOf(world));
+  };
 };
 
 interface Engine {
@@ -305,7 +337,6 @@ interface Engine {
   master: GainNode;
   musicBus: GainNode;
   music: ReturnType<typeof createMusic>;
-  clips: Clips;
   voiceBus: GainNode;
   voice: ReturnType<typeof createVoice>;
 }
@@ -358,7 +389,7 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   limiter.threshold.value = -3;
   limiter.knee.value = 0;
   limiter.ratio.value = 20;
-  limiter.attack.value = 0.003;
+  limiter.attack.value = 0.001;
   limiter.release.value = 0.1;
   master.connect(limiter).connect(ctx.destination);
   const bus = ctx.createGain();
@@ -389,30 +420,16 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
     { node: spoken, share: 0.6 },
   ]);
   music.setScene(scene);
-  const kit: Kit = { ctx, bus, crowd, rung: new Map() };
+  const kit: Kit = { ctx, bus, crowd, clips, rung: new Map() };
   return {
     kit,
-    battle: createBattle(kit, clips),
+    battle: createBattle(kit),
     master,
     musicBus,
     music,
-    clips,
     voiceBus,
     voice,
   };
-};
-
-/** A clip that the crowd gives way to, for so many seconds. */
-const playClip = (
-  eng: Engine | null,
-  file: string,
-  shot: Shot,
-  over: number,
-) => {
-  const buf = eng?.clips.get(file);
-  if (!eng || !buf || eng.kit.ctx.state !== "running") return;
-  playSample(eng.kit, buf, shot);
-  hush(eng.kit, over);
 };
 
 /** What rewards.ts asks for by name. */
@@ -422,16 +439,16 @@ const cuesOf = (
   chime: (id, chain = 1) => playChime(engine()?.kit, id, chain),
   cry: (boss, when) => {
     const shot = { gain: CRY_GAIN[boss], rate: CRY_RATE[when] };
-    playClip(engine(), `cry-${boss}`, shot, 1.2);
+    playClip(engine()?.kit, `cry-${boss}`, shot, 1.2);
   },
   hurt: (part) => {
     const shot = { gain: HURT_GAIN[part], rate: 0.8 + Math.random() * 0.08 };
-    playClip(engine(), `hurt-${part}`, shot, 0.25);
+    playClip(engine()?.kit, `hurt-${part}`, shot, 0.25);
   },
 });
 
 const speak = (eng: Engine | null, order: Order | null) => {
-  if (eng?.kit.ctx.state === "running") eng.voice.hear(order);
+  if (isRunning(eng?.kit)) eng?.voice.hear(order);
 };
 
 const sleepAll = (eng: Engine | null, on: boolean) => {
@@ -456,8 +473,6 @@ export const createAudio = (): Audio => {
   let muted = localStorage.getItem(MUTE_KEY) === "1";
   const levels = loadLevels();
   let eng: Engine | null = null;
-  let cursor = 0;
-  let prevAge = 0;
   let scene: Scene = "menu";
 
   // The value each bus should sit at now.
@@ -488,16 +503,10 @@ export const createAudio = (): Audio => {
     eng?.music.setScene(s);
   };
   const frame = (world: World, _now: number) => {
-    const e = eng;
-    if (!e) return;
-    if (e.kit.ctx.state !== "running") return;
-    e.music.pump();
-    if (world.age < prevAge) cursor = 0; // a match reset rewound the sim
-    prevAge = world.age;
+    if (!eng || !isRunning(eng.kit)) return;
+    eng.music.pump();
     // The battle behind the menus is a picture.
-    if (!muted && scene !== "menu")
-      e.battle(freshBursts(world, cursor), pilotOf(world));
-    cursor = maxBurstId(world, cursor);
+    eng.battle(world, muted || scene === "menu");
   };
 
   return {
