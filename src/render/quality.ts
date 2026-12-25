@@ -25,8 +25,6 @@ export interface QualitySettings {
   readonly bloom: "off" | "quarter" | "half";
   /** How many H+V blur pairs the chain runs. 2 buys a wider, softer glow. */
   readonly blurPasses: number;
-  /** Draw the engine plume cones (a whole extra instanced mesh pass). */
-  readonly plumes: boolean;
   /** 0..1 share of the leftover rock budget shrapnel may fill. */
   readonly detail: number;
   /** Screen-shake multiplier; forced to 0 under prefers-reduced-motion. */
@@ -39,7 +37,6 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
     renderScale: 0.7,
     bloom: "off",
     blurPasses: 1,
-    plumes: false,
     detail: 0.3,
     shake: 0.6,
   },
@@ -48,7 +45,6 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
     renderScale: 0.85,
     bloom: "quarter",
     blurPasses: 1,
-    plumes: true,
     detail: 0.7,
     shake: 1,
   },
@@ -57,7 +53,6 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
     renderScale: 1,
     bloom: "half",
     blurPasses: 1,
-    plumes: true,
     detail: 1,
     shake: 1,
   },
@@ -66,7 +61,6 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
     renderScale: 1,
     bloom: "half",
     blurPasses: 2,
-    plumes: true,
     detail: 1,
     shake: 1,
   },

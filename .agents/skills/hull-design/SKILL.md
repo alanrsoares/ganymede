@@ -75,6 +75,15 @@ centre-outward normals hold), and:
 3. Old localStorage hulls (`drydock-hulls-v1`) won't have the new kind — fine;
    loader falls back per-class only when data is missing, not per-prim.
 
+## Hides
+
+Each class wears its own skin, drawn in `src/shaders/ship.wgsl`: scout wet eel
+skin, fighter dry bone with war paint, heavy barnacled shell with a furnace in
+the seams, interceptor beetle glass. `CLASS_SLOT` in `src/hull/catalog.ts` picks
+the skin through the `HIDE` pipeline constant, so a mesh drawn for a class must
+go through `inHide` (`src/hull/bake.ts`). Fine detail fades out at arena size.
+Check a change with `bun run hull:sheet`, whose last column is 16 to 40 px.
+
 ## Palette semantics
 
 `PALETTE` keys are meaning, not just color. Team tint multiplies on top in

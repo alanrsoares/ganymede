@@ -1,7 +1,7 @@
 // view: background furniture — bases, portals, heal pads, the center pad and
 // the rally beacon. Pure — reads world, animation is derived from `now`.
 
-import { clamp01 } from "~/engine/physics";
+import { clamp01, lerp } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
 import {
   CENTER_PAD,
@@ -13,200 +13,117 @@ import {
 } from "~/world";
 import {
   BASE_MAX_HP,
+  BASE_RADIUS,
+  CENTER_PAD_PHASE_GENS,
+  CENTER_PAD_PHASES,
   type CenterPadPhase,
   centerPadPhase,
 } from "~/world/tuning";
-import { drawForceField, type FieldDir } from "./effects";
 import { MAX_BASES, ROCK_LAYOUT } from "./frame";
 import type { PushFn, Rgba } from "./push";
 
-// Integrity bar under a base (green→red), hidden once razed.
-function drawBaseIntegrityBar(
+type Rgb = readonly [number, number, number];
+
+// The circle each structure stands in (overlay.wgsl `ward`). These go in the
+// leading sprites, so the structures and the ships are drawn over them.
+const WARD = { base: 0, heal: 1, hp: 2, fuel: 3, shield: 4 } as const;
+// The sprite quad is a tenth wider than its size (overlay.wgsl `vs`).
+const wardSize = (r: number, cell: number) => (r * cell) / 1.1;
+
+const drawWard = (
   push: PushFn,
-  bx: number,
-  by: number,
+  at: { readonly x: number; readonly y: number },
+  r: number,
   cellPx: number,
   cellPy: number,
-  hpFrac: number,
-) {
-  const barW = 16 * cellPx;
-  const barY = by + 8 * cellPy;
+  [red, green, blue]: Rgb,
+  alpha: number,
+  layer: number,
+): void =>
   push(
-    bx,
-    barY,
-    barW / 2,
-    1.1 * cellPy,
+    (at.x + 0.5) * cellPx,
+    (at.y + 0.5) * cellPy,
+    wardSize(r, cellPx),
+    wardSize(r, cellPy),
     0,
-    SHAPE.rect,
-    [0.05, 0.05, 0.08, 0.7],
+    SHAPE.ward,
+    [red, green, blue, alpha],
+    layer,
   );
-  push(
-    bx - barW / 2 + (barW * hpFrac) / 2,
-    barY,
-    (barW * hpFrac) / 2,
-    1.1 * cellPy,
-    0,
-    SHAPE.rect,
-    [1 - hpFrac, 0.2 + 0.7 * hpFrac, 0.2, 0.9],
-  );
-}
-// A hex-prism "energy platform" — the shared visual spine of both team bases and
-// the center pad. It writes one 3D dais instance and layers the 2D glow over it:
-// a soft halo, a force-field ring wave, a counter-rotating boundary ring and a
-// bright core. Every 2D radius derives from `scale` (the platform radius in
-// cells), so a base and the ~2× center pad are the same composition at a
-// different size, tint and field direction. `intensity` (0..1) fades the whole
-// 2D glow at once — a base passes its hpFrac (razed → only the 3D rubble left);
-// the pad passes 1.
-interface PlatformSpec {
-  gx: number; // cell-space centre
-  gy: number;
-  scale: number; // platform radius in cells; drives every 2D radius
-  tint: readonly [number, number, number]; // 2D glow colour
-  dir: FieldDir; // "in" pulls (base), "out" repels (pad)
-  intensity: number; // 0..1 glow multiplier
-  seed: number; // per-instance phase offset (spin + pulse)
-  meshRgb: readonly [number, number, number]; // 3D dais colour
-  damage: number; // 3D crack amount, 0..1
-}
 
-// Write the 3D metal dais instance: flat to the camera with a small fixed tilt
-// for rim depth and a slow Z spin drifting its running lights.
-function writePlatformDais(
+// One 3D structure: a small fixed tilt shows its depth, and it turns slowly.
+function writeStation(
   instances: Float32Array<ArrayBuffer>,
   slot: number,
   px: number,
   py: number,
   radius: number,
-  now: number,
-  spec: PlatformSpec,
+  spin: number,
+  rgb: Rgb,
+  damage: number,
+  form = 0,
 ): void {
   const R = ROCK_LAYOUT.idx;
   const o = slot * ROCK_LAYOUT.floats;
   instances[o + R.cx] = px;
   instances[o + R.cy] = py;
   instances[o + R.radius] = radius;
+  instances[o + R.form] = form;
   instances[o + R.rx] = 0.2;
   instances[o + R.ry] = -0.12;
-  instances[o + R.rz] = now * 0.00025 + spec.seed;
-  instances[o + R.r] = spec.meshRgb[0];
-  instances[o + R.g] = spec.meshRgb[1];
-  instances[o + R.b] = spec.meshRgb[2];
-  instances[o + R.damage] = spec.damage;
+  instances[o + R.rz] = spin;
+  instances[o + R.r] = rgb[0];
+  instances[o + R.g] = rgb[1];
+  instances[o + R.b] = rgb[2];
+  instances[o + R.damage] = damage;
 }
 
-function drawEnergyPlatform(
+// 0..1; nothing stands where a base was razed or a team does not play.
+const baseHealth = (world: World, name: string): number =>
+  clamp01((world.baseHp[name] ?? 0) / BASE_MAX_HP);
+
+// How far the ward reaches past the walls: about the reach of the base's pull.
+const BASE_WARD = BASE_RADIUS * 1.75;
+
+const drawBaseWards = (
   push: PushFn,
-  instances: Float32Array<ArrayBuffer>,
-  slot: number,
   cellPx: number,
   cellPy: number,
-  now: number,
-  spec: PlatformSpec,
-): void {
-  const { scale: s, tint, intensity: I, seed } = spec;
-  const px = (spec.gx + 0.5) * cellPx;
-  const py = (spec.gy + 0.5) * cellPy;
-  const pulse = 0.5 + 0.4 * Math.sin(now / 560 + seed);
-  const lit = (k: number, a: number): Rgba => [
-    tint[0] + (1 - tint[0]) * k,
-    tint[1] + (1 - tint[1]) * k,
-    tint[2] + (1 - tint[2]) * k,
-    a * I,
-  ];
-
-  writePlatformDais(instances, slot, px, py, s * cellPx, now, spec);
-
-  // 2D glow, every radius a fixed fraction of the platform scale.
-  push(
-    px,
-    py,
-    s * 1.6 * cellPx,
-    s * 1.6 * cellPy,
-    -now / 800,
-    SHAPE.ring,
-    lit(0, 0.25 * pulse),
-  ); // halo
-  drawForceField(push, px, py, cellPx, cellPy, s * 1.5, now, tint, {
-    dir: spec.dir,
-    alpha: 0.55 * I,
-  });
-  push(
-    px,
-    py,
-    s * 0.645 * cellPx,
-    s * 0.645 * cellPy,
-    -now / 1900,
-    SHAPE.ring,
-    lit(0.65, 0.5 + 0.3 * pulse),
-  ); // boundary
-  push(
-    px,
-    py,
-    s * 0.26 * cellPx,
-    s * 0.26 * cellPy,
-    0,
-    SHAPE.solid,
-    lit(0.8, 0.72 + 0.25 * pulse),
-  ); // core
-}
-
-// A team base: the energy platform tinted to the team with an inward (pulling)
-// field, its glow and 3D dais both fading as integrity falls, plus an HP bar.
-function drawBase(
-  push: PushFn,
-  instances: Float32Array<ArrayBuffer>,
-  slot: number,
-  base: (typeof TEAM_BASES)[number],
-  cellPx: number,
-  cellPy: number,
-  now: number,
-  hpFrac: number,
-) {
-  const dead = hpFrac <= 0;
-  const dim = 0.45 + 0.55 * hpFrac;
-  const meshRgb: readonly [number, number, number] = dead
-    ? [0.25, 0.25, 0.25]
-    : [base.rgb[0] * dim, base.rgb[1] * dim, base.rgb[2] * dim];
-  drawEnergyPlatform(push, instances, slot, cellPx, cellPy, now, {
-    gx: base.x,
-    gy: base.y,
-    scale: 6.2,
-    tint: base.rgb,
-    dir: "in",
-    intensity: hpFrac, // razed → glow vanishes, only the 3D rubble remains
-    seed: base.x,
-    meshRgb,
-    damage: dead ? 1 : 1 - hpFrac,
-  });
-  if (!dead) {
-    const bx = (base.x + 0.5) * cellPx;
-    const by = (base.y + 0.5) * cellPy;
-    drawBaseIntegrityBar(push, bx, by, cellPx, cellPy, hpFrac);
+  world: World,
+): void => {
+  for (const base of TEAM_BASES) {
+    const hp = baseHealth(world, base.name);
+    if (hp <= 0) continue;
+    const alpha = 0.3 + 0.45 * hp;
+    drawWard(push, base, BASE_WARD, cellPx, cellPy, base.rgb, alpha, WARD.base);
   }
-}
+};
 
-// Team bases (furthest back).
+/** Pack the team bases. Their plates show their health (hull/stations.ts). */
 export function drawBases(
   baseInstances: Float32Array<ArrayBuffer>,
   cellPx: number,
   cellPy: number,
   now: number,
   world: World,
-  push: PushFn,
 ): number {
-  let baseCount = 0;
+  let count = 0;
   for (const base of TEAM_BASES) {
-    const hpFrac = Math.max(
-      0,
-      Math.min(1, (world.baseHp[base.name] ?? 0) / BASE_MAX_HP),
+    const hp = baseHealth(world, base.name);
+    if (hp <= 0 || count >= MAX_BASES) continue;
+    writeStation(
+      baseInstances,
+      count,
+      (base.x + 0.5) * cellPx,
+      (base.y + 0.5) * cellPy,
+      BASE_RADIUS * cellPx,
+      now * 0.00025 + count,
+      base.rgb,
+      1 - hp,
     );
-    if (hpFrac <= 0 && world.age > 0) continue; // razed or an inactive team (< 4 players)
-    if (baseCount >= MAX_BASES) break;
-    drawBase(push, baseInstances, baseCount, base, cellPx, cellPy, now, hpFrac);
-    baseCount++;
+    count++;
   }
-  return baseCount;
+  return count;
 }
 
 // Portals (background). Lime-green procedural vortex (portal-gun swirl) held in
@@ -233,58 +150,90 @@ export function drawPortals(
   });
 }
 
-// Healing pads (background). Green pulsing rings on the field.
-export function drawHealPads(
+const HEAL_RGB: Rgb = [0.25, 1.0, 0.5];
+
+// The resource the center pad gives now colours its light, the same as the
+// pickups, so a glance tells you what holding it is worth.
+const PHASE_COLOR: Record<CenterPadPhase, Rgb> = {
+  hp: [0.3, 1.0, 0.5],
+  fuel: [1.0, 0.65, 0.1],
+  shield: [0.4, 0.78, 1.0],
+};
+
+/** Share of the current phase still to run, 1 to 0. */
+export const phaseLeft = (age: number): number =>
+  1 - (age % CENTER_PAD_PHASE_GENS) / CENTER_PAD_PHASE_GENS;
+
+const MORPH_GENS = 55; // it starts to change this long before it gives the next
+
+/** The form of the pad (base.wgsl `formOf`): 3 is the globes, 4 the burning eye,
+ * 5 the stone, and what lies between is on the way to the next. */
+export const padForm = (age: number): number => {
+  const n = CENTER_PAD_PHASES.length;
+  const left = CENTER_PAD_PHASE_GENS - (age % CENTER_PAD_PHASE_GENS);
+  const phase = Math.floor(age / CENTER_PAD_PHASE_GENS) % n;
+  return n + phase + clamp01(1 - left / MORPH_GENS);
+};
+
+/** The colour of the light, which changes with the form. */
+const padRgb = (age: number): Rgb => {
+  const n = CENTER_PAD_PHASES.length;
+  const form = padForm(age);
+  const from = PHASE_COLOR[CENTER_PAD_PHASES[Math.floor(form) % n]];
+  const to = PHASE_COLOR[CENTER_PAD_PHASES[(Math.floor(form) + 1) % n]];
+  const mix = (i: 0 | 1 | 2) => lerp(from[i], to[i], form % 1);
+  return [mix(0), mix(1), mix(2)];
+};
+
+/** The burning eye turns: a third of a circle at a time, which its three tusks hide,
+ * so it can start and stop with no jump. */
+const padSpin = (age: number): number =>
+  centerPadPhase(age) === "fuel"
+    ? ((Math.PI * 2) / 3) * 3 * (1 - phaseLeft(age))
+    : 0;
+
+export function drawWards(
   push: PushFn,
   cellPx: number,
   cellPy: number,
-  now: number,
-) {
-  const pulse = 0.5 + 0.5 * Math.sin(now / 380);
-  for (const pad of HEAL_PADS) {
-    push(
-      (pad.x + 0.5) * cellPx,
-      (pad.y + 0.5) * cellPy,
-      pad.r * cellPx,
-      pad.r * cellPy,
-      now / 1000,
-      SHAPE.ring,
-      [0.25, 1.0, 0.5, 0.35 + 0.35 * pulse],
-    );
-  }
+  world: World,
+): void {
+  drawBaseWards(push, cellPx, cellPy, world);
+  for (const pad of HEAL_PADS)
+    drawWard(push, pad, pad.r, cellPx, cellPy, HEAL_RGB, 0.8, WARD.heal);
+  const phase = centerPadPhase(world.age);
+  drawWard(
+    push,
+    CENTER_PAD,
+    CENTER_PAD.r,
+    cellPx,
+    cellPy,
+    padRgb(world.age),
+    0.95,
+    // Below 1, or a full clock would read as the next kind.
+    WARD[phase] + Math.min(0.999, phaseLeft(world.age)),
+  );
 }
 
-// The resource the center pad currently dispenses drives its ring colour, so a
-// glance tells you what holding it is worth right now (matches the pickup hues).
-const PHASE_COLOR: Record<CenterPadPhase, readonly [number, number, number]> = {
-  hp: [0.3, 1.0, 0.5], // green — health
-  fuel: [1.0, 0.65, 0.1], // amber — fuel
-  shield: [0.4, 0.78, 1.0], // blue — shield
-};
-
-// The center pad (foreground furniture): the same energy platform as a base, but
-// ~2× scale, a neutral-gold pristine dais, and an outward (repelling) field. Its
-// glow tint tracks the active resource phase (hp/fuel/shield) — the one piece of
-// state a base doesn't have — so it reads as "the prize" and signals its yield.
+/** Pack the center pad: the star the arena turns round. */
 export function drawCenterPad(
   centerPadInstances: Float32Array<ArrayBuffer>,
   cellPx: number,
   cellPy: number,
   now: number,
-  push: PushFn,
   world: World,
 ): number {
-  drawEnergyPlatform(push, centerPadInstances, 0, cellPx, cellPy, now, {
-    gx: CENTER_PAD.x,
-    gy: CENTER_PAD.y,
-    scale: 13.0, // ~2× a base; boundary ring lands at CENTER_PAD.r * 0.42
-    tint: PHASE_COLOR[centerPadPhase(world.age)],
-    dir: "out",
-    intensity: 1,
-    seed: 0,
-    meshRgb: [1.0, 0.78, 0.35], // neutral gold — the prize dais, not a fourth base
-    damage: 0, // pristine: clean running lights, no cracks
-  });
+  writeStation(
+    centerPadInstances,
+    0,
+    (CENTER_PAD.x + 0.5) * cellPx,
+    (CENTER_PAD.y + 0.5) * cellPy,
+    CENTER_PAD.r * cellPx,
+    now * 0.0001 + padSpin(world.age),
+    padRgb(world.age),
+    0,
+    padForm(world.age),
+  );
   return 1;
 }
 

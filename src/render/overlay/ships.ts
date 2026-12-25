@@ -7,6 +7,7 @@ import { clamp01 } from "~/engine/physics";
 import { spineOffset } from "~/hull/articulation";
 import {
   type ArticulationDef,
+  CLASS_SLOT,
   classEnginesForLevel,
   hullTierForLevel,
   SHIP_CLASSES,
@@ -44,13 +45,13 @@ export const shipSize = (level: number): number => SHIP_LEVEL_SIZES[level - 1];
 // Fixed camera tilt leaning every hull toward the viewer so its 3D form reads
 // under the top-down camera — same default the drydock inspector uses.
 const HULL_TILT = (28 * Math.PI) / 180;
-// Banking gain/cap: the hull's heading lags its velocity while turning; the
-// residual drives a continuous roll about the thrust axis.
+// Banking gain/cap: a hull rolls about its thrust axis toward the side it is
+// moving to, whether it is turning or strafing with its nose held.
 const ROLL_GAIN = 1.4;
-const ROLL_MAX = 0.6;
+const ROLL_MAX = 0.7;
 const BOSS_BANK = 0.14; // roll per cell/gen of sideways speed
-// Spine bend: the same turn residual that drives roll leans the flexible
-// spine through the turn (ship.wgsl spineDeform). Sign follows roll.
+// Spine bend: the same lean swings the flexible tail out behind the move
+// (ship.wgsl spineDeform), so its sign opposes roll.
 const BEND_GAIN = 0.5;
 const BEND_MAX = 0.35;
 const BOSS_DRAG = 0.05; // limbs trail behind a sideways move
@@ -91,12 +92,16 @@ export interface ShipVisual {
   drive: number;
   /** Spine wave phase — stateless, derived from `now` + ship id. */
   wavePhase: number;
-  /** Spine turn lean, negated with roll (heading x-mirror flips handedness). */
+  /** Spine lean: the tail trails the side the ship moves to. */
   bendCurve: number;
   /** Class articulation with the *effective* amp (drive/drift scaled) —
    * exactly what the instance row and the plume anchor shift both use. */
   art: ArticulationDef;
 }
+
+/** Close to `gain` for a slight lean, never past `max` for a hard one. */
+const softCap = (x: number, gain: number, max: number): number =>
+  max * Math.tanh((x * gain) / max);
 
 // Resolves the per-ship screen transform + derived render state shared by
 // the shadow, exhaust, smoke, shield, hull and beam draws below.
@@ -122,15 +127,12 @@ export function computeShipVisual(
     : 1;
   const size = drawnSize(cycle) * breath * moultScale(cycle);
 
-  // Banking: the hull angle lags its heading while turning, so the residual
-  // is the turn amount — rolled continuously about the thrust axis.
-  let turn = Math.atan2(cycle.dx, cycle.dy) - cycle.angle;
-  turn = Math.atan2(Math.sin(turn), Math.cos(turn)); // wrap to [-π, π]
-  // Negated with heading (see below): the x-mirror flips handedness, so the
-  // roll sign flips with it to keep the hull banking into the turn.
-  // A boss keeps its face on the pilot, so it banks by its sideways speed.
-  const bank = boss ? cycle.vx * BOSS_BANK : -turn * ROLL_GAIN;
-  const roll = Math.max(-ROLL_MAX, Math.min(ROLL_MAX, bank));
+  // Positive roll drops the hull's +x wing away from the viewer, and positive
+  // lean is a move toward that wing: the leading wing dips.
+  const lean = cycle.lean ?? 0;
+  const roll = boss
+    ? softCap(cycle.vx, BOSS_BANK, ROLL_MAX)
+    : softCap(lean, ROLL_GAIN, ROLL_MAX);
 
   // Distress ramp: 0 above 30% HP → 1 near death. Drives smoke + a reddening
   // hull so a dying ship reads at a glance. Render-only (no sim state).
@@ -159,10 +161,9 @@ export function computeShipVisual(
     hy: Math.cos(cycle.angle),
     drive,
     wavePhase: now * 0.004 * stock.speed + cycle.id * 1.7,
-    bendCurve: Math.max(
-      -BEND_MAX,
-      Math.min(BEND_MAX, boss ? -cycle.vx * BOSS_DRAG : -turn * BEND_GAIN),
-    ),
+    bendCurve: boss
+      ? softCap(-cycle.vx, BOSS_DRAG, BEND_MAX)
+      : softCap(-lean, BEND_GAIN, BEND_MAX),
     art,
   };
 }
@@ -210,10 +211,19 @@ function drawHorrorHaze(
   );
 }
 
-// Engine plumes: one additive 3D cone per ENGINES nozzle anchor, carried
-// through the same heading/tilt/roll transform as the hull (plume.wgsl), so
-// every tail sits exactly on its nozzle at any bank angle. Throttle scales
-// length/brightness with real thrust; a dead tank cuts the engines.
+const EXHAUST_SPEED = 2.5; // cells per generation, for how far a wake drifts
+
+/** The exhaust keeps the ship's old course, so a slide bends the wake away. */
+const jetDrift = ({ vx, vy }: LightCycle, { hx, hy }: ShipVisual): number => {
+  const ahead = vx * hx + vy * hy;
+  const aside = vx * hy - vy * hx;
+  return softCap(-aside / Math.max(1, EXHAUST_SPEED + ahead), 1, 0.7);
+};
+
+// Engine jets: one strip per ENGINES nozzle anchor, carried through the same
+// heading/tilt/roll transform as the hull (plume.wgsl), so every jet sits
+// exactly on its nozzle at any bank angle. Throttle scales length/brightness
+// with real thrust, boost drives it past 1; a dead tank cuts the engines.
 function packShipPlumes(
   ships: ShipBuckets,
   cycle: LightCycle,
@@ -223,118 +233,44 @@ function packShipPlumes(
 ) {
   // Horrors swim; they have no engines.
   if (cycle.fuel <= 0 || cycle.skin) return;
-  const throttle = cycle.boostTime > 0 ? 1 : v.drive * 0.85;
+  const boosted = cycle.boostTime > 0;
+  const throttle = boosted ? 1.6 : v.drive * 0.85;
+  const reach = (1 + 3.6 * v.drive) * (boosted ? 1.7 : 1);
+  const bend = v.bendCurve + jetDrift(cycle, v);
   const P = PLUME_LAYOUT.idx;
   const d = ships.plumes;
   const [across, along] =
     isControlled && cycle.gear ? gearStretch(cycle.gear) : [1, 1];
-  for (const eng of classEnginesForLevel(
-    hullClass(cycle.archetype),
-    cycle.level,
-  )) {
-    if (ships.plumeCount >= MAX_PLUMES) return;
-    const o = ships.plumeCount * PLUME_LAYOUT.floats;
-    d[o + P.cx] = v.scx;
-    d[o + P.cy] = v.scy;
-    d[o + P.radius] = v.size * cellPx;
-    d[o + P.roll] = v.roll;
-    d[o + P.heading] = v.heading;
-    d[o + P.tilt] = HULL_TILT;
-    d[o + P.throttle] = throttle;
-    d[o + P.phase] = cycle.id * 1.7 + ships.plumeCount;
-    // Tail-follow: shift the nozzle by the spine's lateral offset at its y —
-    // same deformation the hull vertices get in ship.wgsl, applied CPU-side.
-    const ny = eng.pos[1] * along;
-    d[o + P.nx] =
-      eng.pos[0] * across + spineOffset(ny, v.wavePhase, v.bendCurve, v.art);
-    d[o + P.ny] = ny;
-    d[o + P.nz] = eng.pos[2];
-    d[o + P.w] = eng.w;
-    d[o + P.r] = cycle.color[0];
-    d[o + P.g] = cycle.color[1];
-    d[o + P.b] = cycle.color[2];
-    d[o + P.alpha] = cycle.invulnTime > 0 ? 0.4 : 1;
-    ships.plumeCount++;
-  }
-}
-
-// Afterburner extra: Mach-diamond shock puffs marching down the thrust axis,
-// shrinking + fading toward the tip. Boost only.
-function drawShipBoostDiamonds(
-  push: PushFn,
-  cycle: LightCycle,
-  v: ShipVisual,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-) {
-  if (cycle.boostTime <= 0 || cycle.fuel <= 0) return;
-  const flick =
-    1 +
-    0.18 * Math.sin(now * 0.05 + cycle.id * 2.3) +
-    0.08 * Math.sin(now * 0.11 + cycle.id);
-  const DIAMONDS = 4;
-  for (let k = 1; k <= DIAMONDS; k++) {
-    const t = k / DIAMONDS;
-    const back = v.size * (0.9 + t * 3.2);
-    const sz = v.size * 0.3 * (1 - t * 0.7) * flick;
-    push(
-      v.scx - v.hx * back * cellPx,
-      v.scy - v.hy * back * cellPy,
-      sz * cellPx,
-      sz * cellPy,
-      0,
-      SHAPE.solid,
-      [0.6, 0.8, 1.0, 0.55 * (1 - t)],
-    );
-  }
-}
-
-// Comet tail: a bright coma just behind the engine that stretches into a long,
-// thin, tapering streak. Many tightly-spaced soft discs overlap into one
-// continuous glow — hot-white at the head, bleeding to the team color and
-// fading to nothing at the tip. Length + brightness scale with speed and stretch
-// under boost; a dead tank shows none. Deterministic — no sim state.
-function drawShipTrail(
-  push: PushFn,
-  cycle: LightCycle,
-  v: ShipVisual,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-) {
-  if (cycle.fuel <= 0 || cycle.skin) return;
-  const speed = Math.hypot(cycle.vx, cycle.vy);
-  const drive = Math.max(0.3, Math.min(1, speed / 3));
-  const boost = cycle.boostTime > 0 ? 1.7 : 1;
-  const hot: readonly [number, number, number] = [1.0, 0.95, 0.82];
-  const px = -v.hy; // perpendicular to heading
-  const py = v.hx;
-  const len = v.size * (2.2 + 4.5 * drive) * boost; // total tail reach
-  const PUFFS = 12;
-  for (let k = 1; k <= PUFFS; k++) {
-    const t = k / PUFFS; // 0 at head → 1 at tip
-    const back = 0.5 * v.size + t * len; // tight near the coma, spreading back
-    // Slight wispy sway that grows toward the tip so the tail curls, not rigid.
-    const wob = Math.sin(now * 0.02 + cycle.id * 1.7) * t * t * 0.5 * v.size;
-    const sz = v.size * (0.62 * (1 - t) ** 1.3 + 0.06); // fat coma → thin tip
-    const alpha = (1 - t) ** 1.8 * 0.6 * drive * boost;
-    const mix = t ** 0.6; // hot core bleeds to team colour quickly
-    push(
-      v.scx - v.hx * back * cellPx + px * wob * cellPx,
-      v.scy - v.hy * back * cellPy + py * wob * cellPy,
-      sz * cellPx,
-      sz * cellPy,
-      0,
-      SHAPE.solid,
-      [
-        hot[0] + (cycle.color[0] - hot[0]) * mix,
-        hot[1] + (cycle.color[1] - hot[1]) * mix,
-        hot[2] + (cycle.color[2] - hot[2]) * mix,
-        alpha,
-      ],
-    );
-  }
+  classEnginesForLevel(hullClass(cycle.archetype), cycle.level).forEach(
+    (eng, i) => {
+      if (ships.plumeCount >= MAX_PLUMES) return;
+      const o = ships.plumeCount * PLUME_LAYOUT.floats;
+      d[o + P.cx] = v.scx;
+      d[o + P.cy] = v.scy;
+      d[o + P.radius] = v.size * cellPx;
+      d[o + P.roll] = v.roll;
+      d[o + P.heading] = v.heading;
+      d[o + P.tilt] = HULL_TILT;
+      d[o + P.throttle] = throttle;
+      d[o + P.phase] = (cycle.id % 97) * 1.7 + i;
+      // Tail-follow: shift the nozzle by the spine's lateral offset at its y —
+      // same deformation the hull vertices get in ship.wgsl, applied CPU-side.
+      const ny = eng.pos[1] * along;
+      d[o + P.nx] =
+        eng.pos[0] * across + spineOffset(ny, v.wavePhase, v.bendCurve, v.art);
+      d[o + P.ny] = ny;
+      d[o + P.nz] = eng.pos[2];
+      d[o + P.w] = eng.w;
+      d[o + P.r] = cycle.color[0];
+      d[o + P.g] = cycle.color[1];
+      d[o + P.b] = cycle.color[2];
+      d[o + P.alpha] = cycle.invulnTime > 0 ? 0.4 : 1;
+      d[o + P.bend] = bend;
+      d[o + P.reach] = reach;
+      d[o + P.drive] = CLASS_SLOT[hullClass(cycle.archetype)];
+      ships.plumeCount++;
+    },
+  );
 }
 
 // Distress smoke: a hurt ship trails a few dark puffs from its tail that
@@ -813,9 +749,7 @@ function drawShip(
   if (cycle.skin && !cycle.bodyRadius)
     drawHorrorHaze(push, cycle.id, v, cellPx, cellPy);
   else drawShipShadow(push, v, cellPx, cellPy);
-  drawShipTrail(push, cycle, v, cellPx, cellPy, now);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
-  drawShipBoostDiamonds(push, cycle, v, cellPx, cellPy, now);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);
   const nextShieldCount = drawShipShield(
     shieldInstances,

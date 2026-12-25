@@ -570,6 +570,7 @@ export const FUEL_CELL_KIND = 8;
 export const FUEL_CELL_YIELD = 900; // tank units injected per harvest
 export const FUEL_CELL_PUMP_RADIUS = 45; // reach of the instant team pump
 export const TURN_EASE_LVL = [0.11, 0.17, 0.24, 0.3, 0.35]; // heading tracking
+export const LEAN_EASE = 0.2; // how fast a hull rolls into and out of a bank
 export const SPEED_EASE_LVL = [0.05, 0.09, 0.14, 0.18, 0.22]; // cruise control
 // Passive self-repair HP/gen — deliberately slow (~4× slower than before) so a
 // hull mends over tens of seconds, not a couple; heal pads / center are the

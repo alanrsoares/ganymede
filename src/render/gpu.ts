@@ -2,10 +2,16 @@
 // game sprites (ships, asteroids, mines, pickups, explosions, HUD rings).
 
 import * as d from "typegpu/data";
-import { makeHullMesh, makePilotMesh, makePlumeMesh } from "~/hull/bake";
+import {
+  assembleShipMesh,
+  makeHullMesh,
+  makePilotMesh,
+  makePlumeMesh,
+} from "~/hull/bake";
 import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
 import type { SceneView } from "~/render/scenery";
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
@@ -17,12 +23,7 @@ import shieldWGSL from "~/shaders/shield.wgsl" with { type: "text" };
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
 import type { GpuContext } from "./gpu-context";
-import {
-  type Mesh,
-  makeAsteroidMesh,
-  makeFacetedOrbMesh,
-  makeSphereMesh,
-} from "./mesh";
+import { type Mesh, makeAsteroidMesh, makeSphereMesh } from "./mesh";
 import {
   createMeshPass,
   type InstanceLayout,
@@ -290,7 +291,7 @@ const createOpaquePasses = (
     device,
     format,
     ub,
-    makeFacetedOrbMesh(), // 100-face vertex-coloured orb
+    assembleShipMesh(BASE_PARTS),
     baseWGSL,
     ROCK_LAYOUT,
     MAX_BASES,
@@ -299,7 +300,7 @@ const createOpaquePasses = (
     device,
     format,
     ub,
-    makeFacetedOrbMesh(), // same 100-face orb as a base, scaled up by the instance
+    assembleShipMesh(PAD_PARTS),
     baseWGSL,
     ROCK_LAYOUT,
     MAX_CENTER_PADS,
@@ -396,7 +397,7 @@ const createMeshPasses = (
   ...createTransparentPasses(device, format, ub),
   shipPasses: createShipPasses(device, format, ub),
   pilotPasses: createPilotPasses(device, format, ub),
-  // Additive engine-plume cones: no depth write (glow), still occluded by
+  // Additive engine jets: no depth write (glow), still occluded by
   // hulls written just before.
   plumePass: createHelperMeshPass(
     device,
@@ -465,8 +466,6 @@ interface ScenePassInput {
   pilotPasses: Record<ShipClass, MeshPass>;
   plumePass: MeshPass;
   frame: FrameInstances;
-  /** Engine plumes are a whole extra instanced pass; the low tier drops them. */
-  plumes: boolean;
 }
 
 // Pass 1: the scene, into the offscreen sceneTex (+depth for the rocks).
@@ -534,9 +533,7 @@ const encodeScenePass = (
   }
   const { pilotClass, pilot } = frame.ships;
   if (pilotClass) input.pilotPasses[pilotClass].draw(pass, pilot, 1);
-  if (input.plumes) {
-    input.plumePass.draw(pass, frame.ships.plumes, frame.ships.plumeCount);
-  }
+  input.plumePass.draw(pass, frame.ships.plumes, frame.ships.plumeCount);
 
   // Shots and bursts over the hulls.
   drawSprites(frame.count - frame.topStart, frame.topStart);
@@ -586,7 +583,6 @@ const createRenderFn =
     encodeScenePass(encoder, deps.bloomPass, {
       ...deps,
       frame,
-      plumes: deps.settings().plumes,
     });
     device.queue.submit([encoder.finish()]);
     deps.bloomPass.render(camera);

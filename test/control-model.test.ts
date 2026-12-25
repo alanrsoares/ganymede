@@ -4,6 +4,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
+import { computeShipVisual } from "~/render/overlay/ships";
 import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
@@ -188,5 +189,48 @@ test("analog stick clamps vectors outside the unit disk", () => {
   expect(Math.hypot(clamped.vx, clamped.vy + SCROLL_RATE)).toBeCloseTo(
     Math.abs(full.vx),
     5,
+  );
+});
+
+// Screen depth of the wing on the side the ship is moving to: ship.wgsl's
+// Ry(roll) puts the hull's +x wing at z = -sin(roll), + toward the viewer.
+const leadingWingZ = (s: LightCycle): number => {
+  const across = s.vx * Math.cos(s.angle) - s.vy * Math.sin(s.angle);
+  return -Math.sin(computeShipVisual(s, 1, 1, 0).roll) * Math.sign(across);
+};
+
+const fly = (w: World, gens: number): World => {
+  let next = w;
+  for (let i = 0; i < gens; i++) next = tick(next, 1, 16 * i);
+  return next;
+};
+
+test("a strafing pilot dips the leading wing with its nose held", () => {
+  for (const side of ["left", "right"] as const) {
+    const s = pilot(
+      fly(press(direct(pilotWorld("scroll")), { [side]: true }), 12),
+    );
+    expect(Math.abs(s.dx)).toBeLessThan(1e-9);
+    expect(leadingWingZ(s)).toBeLessThan(-0.4);
+  }
+});
+
+test("a turning ship banks into the turn", () => {
+  const w = pilotWorld("arcade");
+  const { dx, dy } = pilot(w);
+  // Push square to the heading, so the hull has to come round.
+  const s = pilot(fly(press(w, { sx: -dy, sy: dx }), 3));
+  expect(leadingWingZ(s)).toBeLessThan(-0.05);
+});
+
+test("the lean eases in, and levels out when the stick is released", () => {
+  const w = press(direct(pilotWorld("scroll")), { right: true });
+  const early = Math.abs(pilot(fly(w, 1)).lean ?? 0);
+  const held = fly(w, 20);
+  const full = Math.abs(pilot(held).lean ?? 0);
+  expect(early).toBeGreaterThan(0);
+  expect(early).toBeLessThan(full / 2);
+  expect(Math.abs(pilot(fly(press(held, {}), 40)).lean ?? 1)).toBeLessThan(
+    0.01,
   );
 });

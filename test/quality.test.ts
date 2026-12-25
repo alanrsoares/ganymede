@@ -39,9 +39,8 @@ describe("settingsFor", () => {
     }
   });
 
-  test("low drops the whole bloom chain and the plume pass", () => {
+  test("low drops the whole bloom chain", () => {
     expect(settingsFor("low").bloom).toBe("off");
-    expect(settingsFor("low").plumes).toBe(false);
   });
 
   test("detail stays a valid 0..1 budget everywhere", () => {

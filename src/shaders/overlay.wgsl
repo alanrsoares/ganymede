@@ -183,15 +183,37 @@ fn sdBox(p: vec2f, b: vec2f) -> f32 {
     return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
 }
 
+// Signed distance to a five-pointed star, one point up, `R` to the points.
+fn starFive(q: vec2f, R: f32, waist: f32) -> f32 {
+    let k1 = vec2f(0.809017, -0.587785);
+    let k2 = vec2f(-0.809017, -0.587785);
+    var p = vec2f(abs(q.x), q.y);
+    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+    p = vec2f(abs(p.x), p.y - R);
+    let arm = waist * vec2f(0.587785, 0.809017) - vec2f(0.0, 1.0);
+    let h = clamp(dot(p, arm) / dot(arm, arm), 0.0, R);
+    return length(p - arm * h) * sign(p.y * arm.x - p.x * arm.y);
+}
+
+// The elder sign: a star drawn by a shaking hand. Its eye is left to whoever
+// uses it. Distance to the stroke, y up.
+fn elderSign(q: vec2f, R: f32) -> f32 {
+    let r = length(q);
+    let turn = 0.10 * sin(r * 7.0 / R) + 0.05 * sin(q.y * 9.0 / R + 1.0);
+    let c = cos(turn); let s = sin(turn);
+    return abs(starFive(mat2x2f(c, s, -s, c) * q, R, 0.42));
+}
+
 // The organ held in a pickup, one per PickupKind. Signed distance, y up.
 fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
     let r = length(q);
     switch kind {
         case 0: { return min(sdBox(q, vec2f(0.24, 0.78)), sdBox(q, vec2f(0.78, 0.24))) - 0.04; } // heal: cross
-        case 1: { // shield: a plate, open in the middle
+        case 1: { // shield: a plate that bears the elder star
             let w = 0.70 * sqrt(max(0.0, 1.0 - pow(max(0.0, -q.y + 0.15) / 1.05, 2.0)));
             let d = max(max(abs(q.x) - w, q.y - 0.72), -0.88 - q.y);
-            return max(d, -(d + 0.24));
+            return min(max(d, -(d + 0.17)), max(starFive(q + vec2f(0.0, 0.03), 0.44, 0.42), -0.3));
         }
         case 2: { // speed: two chevrons
             let y = q.y + abs(q.x) * 0.9;
@@ -379,6 +401,63 @@ fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     return vec4f(col, page * (0.72 + 0.22 * etch * worn));
 }
 
+// The circle a structure stands in: a ring of letters, and light that flows
+// along the floor to the middle of a base and out of a pad. A pad also shows
+// what it gives, and an outer arc that runs down until that changes. `kind`:
+// 0 base, 1 heal pad, 2 center pad on health, 3 on fuel, 4 on shield.
+fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let hub = kind > 1;
+    let flow = select(-1.0, 1.0, kind > 0);
+    let w = max(px * 0.5, 0.004);
+
+    // Rays of dust, bent a little, so the floor never looks like a dial.
+    let bend = a + r * 0.9;
+    let ray = fbm2(vec2f(cos(bend), sin(bend)) * 5.0 + vec2f(3.0));
+    let run = fbm2(vec2f(cos(a), sin(a)) * 2.0 + vec2f(r * 6.0 - t * 0.9 * flow, 1.7));
+    let floor_ = exp(-r * r * 3.2) * 0.30 + smoothstep(0.45, 0.75, ray) * run * (1.0 - r) * 0.75;
+
+    let turn = t * 0.06 * flow;
+    let letters = select(20.0, 34.0, hub);
+    let half = select(0.085, 0.055, hub);
+    let ring = runeRing(p, turn, letters, 0.84, half);
+    let stroke = 1.0 - smoothstep(w, w + px, ring.x);
+    let chase = pow(0.5 + 0.5 * cos(ring.y * 6.2832 / letters - t * 1.1 * flow), 6.0);
+    let line = 1.0 - smoothstep(w * 0.6, w * 0.6 + px, min(abs(r - 0.955), abs(r - 0.735)));
+
+    var a_out = floor_ + stroke * (0.30 + 0.70 * chase) + line * 0.34;
+    var white = stroke * chase * 0.5;
+    if kind == 0 {
+        // A base stands on the elder sign, and its own eye fills the middle.
+        let sign_ = elderSign(vec2f(p.x, -p.y), 0.955);
+        let lit = 1.0 - smoothstep(0.013, 0.013 + px, sign_);
+        let live = 0.62 + 0.25 * sin(t * 1.4 - r * 5.0);
+        a_out = max(a_out * smoothstep(0.02, 0.09, sign_), lit * live);
+        a_out += exp(-sign_ * 26.0) * 0.16;
+        white = max(white * smoothstep(0.02, 0.09, sign_), lit * 0.3);
+    }
+    if hub {
+        let clock = fract(atan2(p.x, -p.y) / 6.2832 + 1.0);
+        let arc = (1.0 - smoothstep(0.016, 0.016 + px, abs(r - 0.955))) * step(clock, left);
+        a_out = max(a_out, arc * 0.95);
+        white = max(white, arc * 0.35);
+    }
+    if kind == 1 {
+        // The cross on a heal pad beats like a heart.
+        let mark = organ(0, vec2f(p.x, -p.y) / 0.34, t) * 0.34;
+        let beat = 0.6 + 0.4 * pow(0.5 + 0.5 * sin(t * 2.6), 3.0);
+        a_out = max(a_out, (1.0 - smoothstep(-px, px, abs(mark) - 0.012)) * beat);
+        a_out += exp(-max(mark, 0.0) * 14.0) * 0.28 * beat;
+    }
+    a_out *= 1.0 - smoothstep(0.97, 1.0, r);
+    // The heart of the center pad lights the floor round it.
+    let sun = select(0.0, exp(-max(r - 0.33, 0.0) * 8.0) * 0.6, hub);
+    let warm = select(mix(tint, vec3f(1.0), 0.25), vec3f(1.0, 0.55, 0.15), kind == 3);
+    let rgb = mix(mix(tint, vec3f(1.0), white), warm, sun);
+    return vec4f(rgb, clamp(max(a_out, sun), 0.0, 1.0));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -422,7 +501,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 14.5 {
+    if in.shape > 15.5 {
+        let lit = ward(i32(floor(in.layer)), fract(in.layer), in.local, u.time, in.color.rgb, px);
+        if lit.a < 0.004 { discard; }
+        return vec4f(lit.rgb, lit.a * in.color.a);
+    } else if in.shape > 14.5 {
         if in.layer >= 1.0 {
             // Bare lamplight: the same page, too small to carry any writing.
             let smoke = 0.55 + 0.9 * fbm2(in.local * 2.2 + vec2f(in.layer * 7.0, u.time * 0.12));
