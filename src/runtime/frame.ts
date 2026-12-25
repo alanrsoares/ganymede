@@ -26,6 +26,7 @@ import {
   nextStage,
   setOrbitPhase,
   stageRank,
+  syncField,
   type World,
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
@@ -70,6 +71,7 @@ export interface LoopState {
   // else's). Kept so the beat only ever clears a line it wrote itself and can
   // never wipe a win/game-over banner out from under its timeout.
   flipBanner: string;
+  pan: number; // see panTo
 }
 
 export const initLoopState = (): LoopState => ({
@@ -90,6 +92,7 @@ export const initLoopState = (): LoopState => ({
   deployRemaining: 0,
   deployTimer: 0,
   flipBanner: "",
+  pan: 0.5,
 });
 
 // Advance the fixed-timestep sim by however many ticks have accumulated, and
@@ -232,6 +235,16 @@ export const handleFlipBanner = (world: World, ui: Ui, state: LoopState) => {
   state.flipBanner = text;
 };
 
+/** Where across the field the view looks, eased: a respawn moves the pilot. */
+export const panTo = (world: World, state: LoopState): number => {
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  if (pilot) {
+    const share = Math.min(1, Math.max(0, (pilot.x - ARENA.x0) / ARENA.w));
+    state.pan += (share - state.pan) * 0.15;
+  }
+  return state.pan;
+};
+
 // Build this frame's instance buffers from the World and hand them to the GPU
 // renderer.
 export const buildAndRender = (
@@ -243,17 +256,22 @@ export const buildAndRender = (
   showHp: boolean,
   camera: CameraView,
   detail: number,
+  /** 0..1 across the field: which part of it a narrow screen shows. */
+  pan = 0.5,
 ) => {
   // Align the furniture ring to the world being drawn (the sim advances age
   // between renders; this keeps rendered bases/portals/pads on the live orbit).
   setOrbitPhase(world.age);
+  // A resize under the pause menu resets the field, and no tick puts it back.
+  syncField(world);
   // Where the field lands in the window, and how big a cell is there.
-  const vp = fieldViewport(canvas.width, canvas.height, ARENA.w, ARENA.h);
+  const vp = fieldViewport(canvas.width, canvas.height, ARENA.seen, ARENA.h);
   // Follow the stage: the field origin is where the window sits, so the camera
   // is that origin in pixels, less the gutter that centres the field. Zero for
   // all-range play, where the origin is 0,0 and the field fills the window.
+  const hidden = ARENA.w - ARENA.seen;
   renderer.setCamera(
-    ARENA.x0 * vp.scale - vp.offsetX,
+    (ARENA.x0 + hidden * pan) * vp.scale - vp.offsetX,
     ARENA.y0 * vp.scale - vp.offsetY,
   );
   const frame = overlay.build({

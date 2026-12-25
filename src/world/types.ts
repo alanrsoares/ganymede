@@ -26,6 +26,8 @@ export interface Field {
   h: number;
   wrapX: boolean;
   wrapY: boolean;
+  /** Cells of the width on screen: all of them, but for a tall stage window. */
+  seen: number;
 }
 
 export const ARENA: Field = globalThis.ARENA ?? {
@@ -35,6 +37,7 @@ export const ARENA: Field = globalThis.ARENA ?? {
   h: DEFAULT_GRID_H,
   wrapX: true,
   wrapY: true,
+  seen: DEFAULT_GRID_W,
 };
 globalThis.ARENA = ARENA;
 export const MAX_LEVEL = 5;

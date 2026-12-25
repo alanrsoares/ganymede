@@ -8,6 +8,10 @@
 // depth band. The renderer writes it every frame; nothing moves until something
 // writes a different one.
 
+import type { StageWindow } from "~/world/field";
+import { SCROLL_FIELD_W } from "~/world/scroll";
+import { DEFAULT_GRID_H } from "~/world/types";
+
 /** 16 floats, column-major — the layout WGSL expects for a `mat4x4f` uniform. */
 export type ViewProj = Float32Array;
 
@@ -57,7 +61,8 @@ export const orthoPixels = (
 export interface Viewport {
   /** Drawing-buffer pixels per cell. */
   scale: number;
-  /** Half the leftover, on each axis: the field is centred in the window. */
+  /** Half the leftover, on each axis: the field is centred in the window. A
+   * tall screen has it all on top instead, under the HUD. */
   offsetX: number;
   offsetY: number;
 }
@@ -72,8 +77,26 @@ export const fieldViewport = (
   return {
     scale,
     offsetX: (canvasW - gridW * scale) / 2,
-    offsetY: (canvasH - gridH * scale) / 2,
+    offsetY: (canvasH - gridH * scale) / (canvasH > canvasW ? 1 : 2),
   };
+};
+
+/** Share of a tall screen above the stage window: the HUD stands there. */
+const SKY = 0.12;
+/** Cells across a tall phone. The whole 480 would shrink a ship to a speck. */
+const TALL_W = 210;
+
+/**
+ * The stage window this screen gets. A wide one shows the whole 480x270, which
+ * a tall one would shrink to a band across the middle. So a tall one shows part
+ * of the width, larger, and runs the window down to the bottom.
+ */
+export const stageWindow = (screenW: number, screenH: number): StageWindow => {
+  if (screenH <= screenW) return { w: SCROLL_FIELD_W, h: DEFAULT_GRID_H };
+  const ratio = (screenH / screenW) * (1 - SKY);
+  // A tablet shows more of the width: the window is never less tall than usual.
+  const w = Math.max(TALL_W, DEFAULT_GRID_H / ratio);
+  return { w, h: Math.round(w * ratio) };
 };
 
 /** World pixels → normalised device coords (the perspective divide included). */

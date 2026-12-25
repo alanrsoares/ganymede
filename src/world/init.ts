@@ -16,6 +16,7 @@ import {
 } from "./tuning";
 import {
   ARCADE_PICKUP_KINDS,
+  ARENA,
   baseByName,
   DEFAULT_GRID_H,
   type LightCycle,
@@ -160,7 +161,8 @@ export const pilotStart = (
   }
   return {
     x: SCROLL_FIELD_W / 2,
-    y: scrollY + DEFAULT_GRID_H * 0.72,
+    // A tall window's bottom is under the thumbs, so start well above it.
+    y: scrollY + DEFAULT_GRID_H * 0.72 + (ARENA.h - DEFAULT_GRID_H) / 6,
     dx: 0,
     dy: -1,
     vx: 0,

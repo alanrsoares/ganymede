@@ -3,6 +3,7 @@
 // move, overshoots, settles, and blends from one behaviour into the next.
 
 import { normalize } from "~/engine/physics";
+import { clampFieldX } from "./math";
 import { scrollSpeed } from "./scroll";
 import {
   ARENA,
@@ -59,8 +60,8 @@ const targetFor = (
   hold: number,
   px: number,
 ): Target => {
-  const mid = ARENA.w / 2;
-  const reach = mid - WALL;
+  const mid = ARENA.x0 + ARENA.w / 2;
+  const reach = ARENA.w / 2 - WALL;
   const ease = Math.min(1, age / EASE_IN_GENS);
   switch (kind) {
     case "prowl": // a wide figure of eight
@@ -98,7 +99,7 @@ export const bossVelocity = (
   kind: BossPathKind,
 ): { vx: number; vy: number; hx: number; hy: number } => {
   const pilot = pilotOf(world);
-  const px = Math.max(WALL, Math.min(ARENA.w - WALL, pilot?.x ?? ARENA.w / 2));
+  const px = clampFieldX(pilot?.x ?? ARENA.x0 + ARENA.w / 2, WALL);
   const age = s.stagePath?.age ?? 0;
   const hold = s.stagePath?.holdY ?? 56;
   const [tx, ty, k] = targetFor(kind, s, age, hold, px);

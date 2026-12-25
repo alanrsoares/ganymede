@@ -2,6 +2,7 @@ export * from "./enemies";
 export {
   hasArenaFurniture,
   hasBaseObjective,
+  type StageWindow,
   setGridBounds,
   syncField,
 } from "./field";

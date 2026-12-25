@@ -97,8 +97,8 @@ const EDGE_MARGIN = 8;
  */
 const formationCentre = (spec: FormationSpec, offsets: [number, number][]) => {
   const xs = offsets.map(([ox]) => ox);
-  const lo = EDGE_MARGIN - Math.min(...xs);
-  const hi = ARENA.w - EDGE_MARGIN - Math.max(...xs);
+  const lo = ARENA.x0 + EDGE_MARGIN - Math.min(...xs);
+  const hi = ARENA.x0 + ARENA.w - EDGE_MARGIN - Math.max(...xs);
   // A formation wider than the corridor can't fit; centre it and let the edges
   // spill rather than pinning it to one side.
   if (hi < lo) return (lo + hi) / 2;
@@ -204,6 +204,8 @@ const DEFAULT_HOLD_Y = 68;
 const DEFAULT_HOLD_GENS = 200;
 /** Gens allotted for a hover anchor's entry descent before the hold clock ends. */
 const HOVER_ENTRY_GENS = 80;
+
+const midX = (): number => ARENA.x0 + ARENA.w / 2;
 /** Gens a swoop formation descends straight before banking across the corridor. */
 const SWOOP_LEAD_GENS = 45;
 
@@ -230,7 +232,7 @@ const hoverVelocity = (
   const holdY = path.holdY ?? DEFAULT_HOLD_Y;
   const holdEnd = HOVER_ENTRY_GENS + (path.holdGens ?? DEFAULT_HOLD_GENS);
   if (path.age >= holdEnd) {
-    const dir = path.anchorX < ARENA.w / 2 ? -1 : 1;
+    const dir = path.anchorX < midX() ? -1 : 1;
     return orientedVelocity(dir * cruise * 0.7, cruise * 0.6);
   }
   const dy = world.scrollY + holdY - s.y;
@@ -247,7 +249,7 @@ const hoverVelocity = (
 };
 
 const pincerVelocity = (path: StagePathState, cruise: number) => {
-  const dir = path.anchorX < ARENA.w / 2 ? 1 : -1;
+  const dir = path.anchorX < midX() ? 1 : -1;
   const t = Math.min(1, path.age / 70);
   return orientedVelocity(
     dir * cruise * (0.95 - 0.5 * t),
@@ -264,7 +266,7 @@ const strafeVelocity = (
   const holdY = path.holdY ?? DEFAULT_HOLD_Y;
   const holdEnd = HOVER_ENTRY_GENS + (path.holdGens ?? DEFAULT_HOLD_GENS);
   if (path.age >= holdEnd) {
-    const dir = path.anchorX < ARENA.w / 2 ? -1 : 1;
+    const dir = path.anchorX < midX() ? -1 : 1;
     return orientedVelocity(dir * cruise * 0.7, cruise * 0.6);
   }
   const dy = world.scrollY + holdY - s.y;
@@ -276,9 +278,9 @@ const strafeVelocity = (
   const margin = 56;
   const rawVx = Math.cos(path.age * 0.028 + s.id * 0.9) * cruise * 0.95;
   const vx =
-    s.x < margin
+    s.x < ARENA.x0 + margin
       ? Math.abs(rawVx)
-      : s.x > ARENA.w - margin
+      : s.x > ARENA.x0 + ARENA.w - margin
         ? -Math.abs(rawVx)
         : rawVx;
   return { vx, vy: drift + dy * 0.15, hx: 0, hy: 1 };
@@ -410,7 +412,7 @@ const survivorCentre = (
  * nothing. Otherwise every formation is a guaranteed power-up for dodging.
  */
 const escaped = (d: StageDrop): boolean =>
-  d.y > ARENA.y0 + ARENA.h || d.x < 0 || d.x > ARENA.w;
+  d.y > ARENA.y0 + ARENA.h || d.x < ARENA.x0 || d.x > ARENA.x0 + ARENA.w;
 
 // Settle the pending rewards: track the survivors, and pay out where the last
 // of them died.
@@ -522,7 +524,7 @@ const spawnBoss = (
   const name = spec.team ?? cfg.enemyTeams[0];
   const team = teams.find((t) => t.name === name) ?? teams[teams.length - 1];
   const id = world.ships.nextId;
-  const cx = ARENA.w / 2;
+  const cx = midX();
   const base = placeShip(
     id,
     cx,

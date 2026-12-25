@@ -26,6 +26,7 @@ import {
   handleFlipBanner,
   handleMatchEnd,
   initLoopState,
+  panTo,
   type Sim,
   stepDeploy,
   stepSimulation,
@@ -434,6 +435,7 @@ const presentFrame = (
     c.ui.hpOn.val && !c.ui.chromeHidden.val,
     c.flow.welcomeRef.current.camera,
     gfx.detail,
+    panTo(c.sim.world, c.loopState),
   );
   updateScreenShake(canvas, c.sim.world, now, c.loopState, shake, () =>
     rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
@@ -450,7 +452,7 @@ const fieldToScreen = (renderer: Renderer) => (x: number, y: number) => {
   const { scale } = fieldViewport(
     canvas.width,
     canvas.height,
-    ARENA.w,
+    ARENA.seen,
     ARENA.h,
   );
   return worldToScreen(

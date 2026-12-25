@@ -18,6 +18,7 @@ declare global {
         h: number;
         wrapX: boolean;
         wrapY: boolean;
+        seen: number;
       }
     | undefined;
   // Build label inlined by the production bundler (`scripts/build.ts`) via

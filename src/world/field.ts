@@ -14,8 +14,13 @@
 // makes the field 480x270 at origin (0, scrollY) with both axes toroidal —
 // which is exactly today's arena, one stage-length up the y axis. No entity
 // coordinate moves across the flip; only these six numbers change.
+//
+// A tall screen gets a taller stage window, so the pilot can fall back to the
+// bottom of it. It shows only part of the width, so the flip's arena stands on
+// its side there: the corridor's walls close in as it brakes, and all of the
+// torus is on screen. They close in for a boss as well.
 
-import { SCROLL_FIELD_W } from "./scroll";
+import { SCROLL_FIELD_W, scrollFactor } from "./scroll";
 import {
   ARENA,
   DEFAULT_GRID_H,
@@ -35,11 +40,21 @@ export type FieldInputs = Pick<World, "config" | "scrollY" | "flip">;
 let requestedW = DEFAULT_GRID_W;
 let requestedH = DEFAULT_GRID_H;
 
+/** The window of a scroll stage, in cells: the width that shows, and the height
+ * that is played. */
+export interface StageWindow {
+  readonly w: number;
+  readonly h: number;
+}
+const WHOLE: StageWindow = { w: SCROLL_FIELD_W, h: DEFAULT_GRID_H };
+let stage = WHOLE;
+
 const allRange = () => {
   ARENA.x0 = 0;
   ARENA.y0 = 0;
   ARENA.w = requestedW;
   ARENA.h = requestedH;
+  ARENA.seen = requestedW;
   ARENA.wrapX = true;
   ARENA.wrapY = true;
 };
@@ -56,16 +71,29 @@ export const syncField = (world: FieldInputs): void => {
   }
   // The window is the field: everything outside it is culled, which is what
   // kills the scroll wake behind the camera and the exits off the sides.
-  ARENA.x0 = 0;
+  ARENA.seen = stage.w;
+  ARENA.w = stage.w + (SCROLL_FIELD_W - stage.w) * openness(world);
+  ARENA.x0 = (SCROLL_FIELD_W - ARENA.w) / 2;
   ARENA.y0 = world.scrollY;
-  ARENA.w = SCROLL_FIELD_W;
-  ARENA.h = DEFAULT_GRID_H;
+  ARENA.h = stage.h;
   // The flip beat: the arena closes back into a torus in place. Only while the
   // beat is actually being fought — the phases either side of it are the
   // corridor braking and winding back up, and a moving window with the wraps on
   // would fold ships across edges that are still sliding.
   ARENA.wrapX = inArena(world);
   ARENA.wrapY = inArena(world);
+};
+
+/** Cells before a boss over which a tall window's walls close in. */
+const CLOSE_IN = 60;
+
+/** 1 in the open corridor, 0 where the walls stand at the arena's width. */
+const openness = ({ config, scrollY, flip }: FieldInputs): number => {
+  const script = config.run?.stage;
+  const toBoss = script?.boss ? (script.length ?? 0) + scrollY : CLOSE_IN;
+  return (
+    scrollFactor(flip ?? null) * Math.min(1, Math.max(0, toBoss / CLOSE_IN))
+  );
 };
 
 /** True while the flip's torus is up: the fight phase, and nothing either side. */
@@ -100,9 +128,15 @@ export const hasBaseObjective = (world: {
   config: { format: MatchConfig["format"] };
 }): boolean => world.config.format !== "scroll";
 
-/** Re-derive the field extent from the canvas aspect (the resize edge). */
-export const setGridBounds = (w: number, h: number): void => {
+/** Re-derive the field extent from the canvas aspect (the resize edge).
+ * `window` is for a scroll stage, whose field ignores the other two. */
+export const setGridBounds = (
+  w: number,
+  h: number,
+  window: StageWindow = WHOLE,
+): void => {
   requestedW = w;
   requestedH = h;
+  stage = window;
   allRange();
 };

@@ -3,7 +3,12 @@
 // grid-dimension sync. No sim logic lives here — every handler just emits a Msg.
 
 import type { Renderer } from "~/render/gpu";
-import { fieldViewport, screenToWorld, type ViewProj } from "~/render/view";
+import {
+  fieldViewport,
+  screenToWorld,
+  stageWindow,
+  type ViewProj,
+} from "~/render/view";
 import { type Codex, mountCodex } from "~/ui/codex";
 import type { PauseMenu } from "~/ui/pauseMenu";
 import { mountShipCard } from "~/ui/shipCard";
@@ -74,7 +79,7 @@ const pointerCell = (
   const { scale } = fieldViewport(
     canvas.width,
     canvas.height,
-    ARENA.w,
+    ARENA.seen,
     ARENA.h,
   );
   return { x: p.x / scale, y: p.y / scale };
@@ -85,7 +90,11 @@ export const updateGridDimensions = (canvas: HTMLCanvasElement) => {
   const w = canvas.clientWidth || window.innerWidth;
   const h = canvas.clientHeight || window.innerHeight;
   const aspect = h > 0 ? w / h : 16 / 9;
-  setGridBounds(Math.round(DEFAULT_GRID_H * aspect), DEFAULT_GRID_H);
+  setGridBounds(
+    Math.round(DEFAULT_GRID_H * aspect),
+    DEFAULT_GRID_H,
+    stageWindow(w, h),
+  );
 };
 
 // True while keyboard focus is inside a form control — we must not hijack its
