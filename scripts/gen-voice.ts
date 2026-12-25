@@ -10,6 +10,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { $ } from "bun";
 import { ORDERS, type OrderId } from "~/ui/orders";
+import { onRadio, RATE } from "./lib/radio";
 
 const HOST = process.env.YAPPR_HOST ?? "ai.local";
 const API = "http://127.0.0.1:8000"; // yappr listens only on its own box
@@ -18,12 +19,11 @@ const OUT = "src/assets/audio/voice";
 // record every line again.
 const DESIGN =
   "A calm middle-aged man on a military radio, with a low, dry, level voice. Close to the microphone, precise and unhurried. He gives orders without feeling, and is a little too gentle.";
-// A narrow band, some grit, hiss while the channel is open, then one loudness.
-const RADIO = [
-  "[0:a]aresample=48000,silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=380:p=2,lowpass=f=3000:p=2,acrusher=bits=9:mix=0.35,adelay=140,apad=pad_dur=0.22[v]",
-  "[1:a]highpass=f=900,lowpass=f=4200[h]",
-  "[v][h]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-17:TP=-2:LRA=7,aresample=48000[out]",
-].join(";");
+const TAKE =
+  "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=300:p=2";
+/** The band of a cheap set, over the voice and the static alike. */
+const BAND =
+  "highpass=f=420:p=2,lowpass=f=3300:p=2,loudnorm=I=-17:TP=-2:LRA=7,aresample=48000";
 
 const ids = Object.keys(ORDERS) as OrderId[];
 const asked = process.argv.slice(2);
@@ -36,6 +36,18 @@ const words = (s: string) =>
     .match(/[a-z']+/g)
     ?.join(" ");
 
+/** Links to try before a person has to listen: some break the wrong word. */
+const LINKS = 8;
+
+/** Put a take on the radio, and say what a listener makes of the clip. */
+const air = async (take: Float32Array, clip: string, seed: number) => {
+  const aired = new Response(onRadio(take, seed));
+  await $`ffmpeg -y -v error -f f32le -ar ${RATE} -ac 1 -i - -af ${BAND} -c:a libopus -b:a 48k ${clip} < ${aired}`;
+  const { text }: { text: string } =
+    await $`ssh ${HOST} ${`curl -fsS -F 'file=@-;filename=a.ogg;type=audio/ogg' ${API}/transcribe`} < ${Bun.file(clip)}`.json();
+  return text;
+};
+
 await mkdir(OUT, { recursive: true });
 // One at a time: the box shares its GPU.
 for (const id of ids.filter((i) => !asked.length || asked.includes(i))) {
@@ -45,11 +57,15 @@ for (const id of ids.filter((i) => !asked.length || asked.includes(i))) {
   const spoken =
     await $`ssh ${HOST} ${`curl -fsS -X POST ${API}/synthesize -H 'content-type: application/json' --data-binary @-`} < ${body}`.quiet();
   await Bun.write(wav, spoken.stdout);
-  const { text: heard }: { text: string } =
-    await $`ssh ${HOST} ${`curl -fsS -F 'file=@-;filename=a.wav;type=audio/wav' ${API}/transcribe`} < ${Bun.file(wav)}`.json();
+  const pcm =
+    await $`ffmpeg -v error -i ${wav} -af ${TAKE} -f f32le -ar ${RATE} -ac 1 -`.quiet();
+  await $`rm ${wav}`;
+  const take = new Float32Array(new Uint8Array(pcm.stdout).buffer);
+  const clip = `${OUT}/${id}.ogg`;
+  let heard = "";
+  for (let link = 0; link < LINKS && words(heard) !== words(text); link++)
+    heard = await air(take, clip, Bun.hash.crc32(`${id}/${link}`));
   if (words(heard) !== words(text))
     console.warn(`${id}: listen to it. Wanted "${text}", heard "${heard}"`);
-  await $`ffmpeg -y -v error -i ${wav} -f lavfi -i anoisesrc=color=pink:amplitude=0.012:seed=7:r=48000 -filter_complex ${RADIO} -map [out] -ac 1 -c:a libopus -b:a 48k ${OUT}/${id}.ogg`;
-  await $`rm ${wav}`;
-  console.log(`${OUT}/${id}.ogg: ${text}`);
+  console.log(`${clip}: ${text}`);
 }
