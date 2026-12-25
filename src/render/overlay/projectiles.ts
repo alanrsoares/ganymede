@@ -323,11 +323,12 @@ function drawBlast(
   const t = (now - burst.start) / look.life;
   if (t < 0 || t >= 1) return;
   const [r, g, b] = burst.rgb ?? STONE;
+  const reach = burst.reach ?? look.reach;
   push(
     (burst.x + 0.5) * cellPx,
     (burst.y + 0.5) * cellPy,
-    look.reach * cellPx,
-    look.reach * cellPy,
+    reach * cellPx,
+    reach * cellPy,
     burst.rot ?? 0, // muzzle flash points along the shot
     SHAPE.blast,
     look.tint ?? [r, g, b, 1],

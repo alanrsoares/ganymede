@@ -32,6 +32,7 @@ import {
   type Burst,
   type Drone,
   type LightCycle,
+  MAX_WEAPON,
   type MatchConfig,
   PICKUP_KINDS,
   type Pickup,
@@ -71,6 +72,8 @@ const commitBursts = (
       y2: b.y2,
       gore: b.gore,
       points: b.points,
+      look: b.look,
+      reach: b.reach,
     }));
   }
   return [retain(bursts, (b) => now - b.start < burstLife(b)), s];
@@ -271,12 +274,20 @@ const chainTimerAfter = (
 };
 
 const breakChargeAfter = (run: RunState, ctx: TickCtx): number =>
-  Math.min(
-    BREAK_MAX_CHARGE,
-    (run.breakCharge ?? 0) +
-      ctx.kills * BREAK_KILL_CHARGE +
-      ctx.grazes * GRAZE_BREAK_CHARGE,
-  );
+  (run.weapon ?? 1) + ctx.cores > MAX_WEAPON
+    ? BREAK_MAX_CHARGE
+    : Math.min(
+        BREAK_MAX_CHARGE,
+        (run.breakCharge ?? 0) +
+          ctx.kills * BREAK_KILL_CHARGE +
+          ctx.grazes * GRAZE_BREAK_CHARGE,
+      );
+
+/** What only a stage run carries. */
+const stageGains = (run: RunState, ctx: TickCtx): Partial<RunState> => ({
+  breakCharge: breakChargeAfter(run, ctx),
+  weapon: Math.min(MAX_WEAPON, (run.weapon ?? 1) + ctx.cores),
+});
 
 const commitRun = (ctx: TickCtx): World["run"] => {
   const { run, config } = ctx.world;
@@ -284,9 +295,8 @@ const commitRun = (ctx: TickCtx): World["run"] => {
   const scroll = config.format === "scroll";
   const window = scroll ? CHAIN_WINDOW_GENS : CHAIN_WINDOW_WAVE_GENS;
   const chainTimer = chainTimerAfter(run, ctx, window);
-  if (!ctx.kills && !ctx.grazes && chainTimer === (run.chainTimer ?? 0)) {
-    return run;
-  }
+  const gained = ctx.kills + ctx.grazes + ctx.cores;
+  if (!gained && chainTimer === (run.chainTimer ?? 0)) return run;
   const chain = chainTimer === 0 ? 0 : (run.chain ?? 0) + ctx.kills;
   return {
     ...run,
@@ -295,7 +305,7 @@ const commitRun = (ctx: TickCtx): World["run"] => {
     chain,
     chainTimer,
     maxChain: Math.max(run.maxChain ?? 0, chain),
-    ...(scroll && { breakCharge: breakChargeAfter(run, ctx) }),
+    ...(scroll && stageGains(run, ctx)),
   };
 };
 

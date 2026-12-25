@@ -46,6 +46,7 @@ import {
   type TickCtx,
 } from "./context";
 import type { HazardState } from "./hazard-collisions";
+import { arcFrom } from "./interactions/weapons";
 import type { MotionState } from "./motion";
 
 export interface ProjectileState {
@@ -86,28 +87,73 @@ const shatterRock = (
   for (const f of frags) motion.shards.push(f);
 };
 
-const bulletVsShip = (
-  ctx: TickCtx,
-  s: Ship,
-  bt: MotionState["bullets"][number],
-  projectiles: ProjectileState,
-): Step => {
-  if (ctx.removed.has(s.id) || s.colorName === bt.team) return "next";
-  const rad = BULLET_RADIUS + hitRadius(s);
-  if (!within(s.x, s.y, bt.x, bt.y, rad)) return "next";
-  projectiles.removedBullets.add(bt.id);
-  ctx.burstAt.push({
-    x: Math.floor(bt.x),
-    y: Math.floor(bt.y),
-    kind: BURST_IMPACT,
-    rgb: bt.rgb,
-    rot: bt.angle, // spray the flash along the bolt's travel direction
-  });
+type Bolt = MotionState["bullets"][number];
+
+const boltHits = (ctx: TickCtx, s: Ship, bt: Bolt): void => {
   hit(ctx, s, bt.damage, "pierce", bt.owner);
   if (s.hp <= 0) {
     ctx.score[bt.team] += SCORE_KILL;
     killShip(ctx, s);
   }
+};
+
+/** The shell takes everything around `struck`, which it already hit. */
+const burstShell = (
+  ctx: TickCtx,
+  struck: Ship,
+  bt: Bolt,
+  blast: number,
+): void => {
+  const near = ctx.moved.filter(
+    (e) =>
+      e !== struck &&
+      e.colorName !== bt.team &&
+      within(e.x, e.y, bt.x, bt.y, blast + hitRadius(e)),
+  );
+  for (const e of near) if (!ctx.removed.has(e.id)) boltHits(ctx, e, bt);
+};
+
+/** What a bolt of the pilot's stage gun does around the ship it hit. */
+const playTraits = (ctx: TickCtx, s: Ship, bt: Bolt): void => {
+  const { blast, arc, drink } = bt.traits ?? {};
+  if (blast) burstShell(ctx, s, bt, blast);
+  if (!arc && !drink) return;
+  const owner = ctx.moved.find(
+    (m) => m.id === bt.owner && !ctx.removed.has(m.id),
+  );
+  if (!owner) return;
+  if (arc) arcFrom(ctx, owner, s, arc, bt.damage);
+  if (drink) owner.shield = Math.min(owner.maxShield, owner.shield + drink);
+};
+
+const bulletVsShip = (
+  ctx: TickCtx,
+  s: Ship,
+  bt: Bolt,
+  projectiles: ProjectileState,
+): Step => {
+  if (ctx.removed.has(s.id) || s.colorName === bt.team) return "next";
+  const rad = BULLET_RADIUS + (bt.traits?.girth ?? 0) + hitRadius(s);
+  if (!within(s.x, s.y, bt.x, bt.y, rad)) return "next";
+  const struck = bt.struck ?? [];
+  if (struck.includes(s.id)) return "next";
+  const blast = bt.traits?.blast;
+  ctx.burstAt.push({
+    x: Math.floor(bt.x),
+    y: Math.floor(bt.y),
+    kind: blast ? BURST_DETONATION : BURST_IMPACT,
+    rgb: bt.rgb,
+    rot: bt.angle, // spray the flash along the bolt's travel direction
+    look: bt.look,
+    reach: blast,
+  });
+  boltHits(ctx, s, bt);
+  playTraits(ctx, s, bt);
+  if (struck.length < (bt.traits?.pierce ?? 0)) {
+    bt.struck = [...struck, s.id];
+    return "next";
+  }
+  projectiles.removedBullets.add(bt.id);
   return "break";
 };
 
@@ -237,7 +283,8 @@ export const bulletShipPairs = (
     motion.bullets,
     ctx.moved,
     ARENA,
-    shipBand(ctx, BULLET_SHIP_BAND),
+    shipBand(ctx, BULLET_SHIP_BAND) +
+      motion.bullets.reduce((g, b) => Math.max(g, b.traits?.girth ?? 0), 0),
   );
 
 // With `pairs`, replay only the candidate bullet×ship pairs (broad-phase); the

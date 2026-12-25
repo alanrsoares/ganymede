@@ -114,6 +114,14 @@ export const CHIMES = {
     gain: 0.14,
     type: "triangle",
   },
+  // A core opens: up from below the rank's own chord.
+  weapon: {
+    notes: [0, 7, 12, 19, 24],
+    gap: 0.07,
+    dur: 0.6,
+    gain: 0.16,
+    type: "sawtooth",
+  },
   pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.13, type: "sine" },
   // A base falls: hammer blows, then the way up.
   fort: {

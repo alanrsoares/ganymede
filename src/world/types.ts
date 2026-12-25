@@ -7,7 +7,9 @@ import type { Seed } from "~/engine/rng";
 import type { HullTier } from "~/hull/catalog";
 import type { Gear } from "~/hull/gear";
 import type { HorrorId } from "~/hull/horrors";
+import type { Arm, ShotTraits } from "~/world/arsenal";
 import type { AugmentId, AugmentStacks } from "~/world/augments";
+import type { PathId } from "~/world/paths";
 
 export const DEFAULT_GRID_W = 480;
 export const DEFAULT_GRID_H = 270;
@@ -351,6 +353,10 @@ export interface StageScript {
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];
+  /** Cells travelled when a pilot without a path is asked for one (paths.ts). */
+  readonly choice?: number;
+  /** What a run that starts on this stage has already grown. */
+  readonly kit?: { readonly weapon: number; readonly rank: number };
   // Optional multi-phase boss that enters when the corridor reaches `length`.
   readonly boss?: StageBossSpec;
 }
@@ -408,6 +414,8 @@ export interface WaveState {
   readonly woundedWave: boolean;
 }
 
+export type OfferId = AugmentId | PathId;
+
 // Live piloted-run state on the World (null in autobattle) — non-null means a
 // human is flying, which is the question the sim actually asks at its branch
 // sites. A run ends when `over` latches: lives exhausted, or a stage cleared,
@@ -430,12 +438,16 @@ export interface RunState {
   // Last-known pilot rank, stashed while alive so a respawn keeps it (dying
   // shouldn't wipe progress); the dead ship is gone by the time we respawn.
   readonly playerLevel: number;
+  // The three below belong to a stage run, and outlive a ship as the rank does.
+  readonly playerXp?: number; // toward the next rank
+  readonly weapon?: number; // 1..5, one more for each core taken
+  readonly path?: PathId;
   // Per-run augment stack: permanent, compounding pilot upgrades that survive
   // death (see src/world/augments.ts). `offer` holds the 3 ids rolled at a wave
-  // clear; while non-null the sim freezes and the pick dialog is up. null =
+  // clear, or the two paths of the hull (see src/world/paths.ts); while non-null the sim freezes and the pick dialog is up. null =
   // fighting. Picking one banks it into `augments` and clears the offer.
   readonly augments: AugmentStacks;
-  readonly offer: readonly AugmentId[] | null;
+  readonly offer: readonly OfferId[] | null;
   // Gens until the escort wing (Wing augment) replaces a fallen drone.
   readonly wingCd: number;
   readonly waves: WaveState | null; // arcade wave director; null for scroll
@@ -526,6 +538,14 @@ export interface LightCycle extends Entity {
   readonly xp: number; // combat XP toward the next level (earned breaking rocks)
 }
 
+/** The gun of the pilot that a bolt or a flash came from: the key to its look
+ * (render/overlay/pilot-shots.ts). */
+export interface ShotLook {
+  readonly arm: Arm;
+  readonly level: number;
+  readonly special?: boolean;
+}
+
 // A weapon bolt fired by a ship at the nearest enemy. Straight-flying, team-
 // tinted, spent on the first enemy-team ship it clips or when its life runs out.
 export interface Bullet extends Entity {
@@ -542,6 +562,11 @@ export interface Bullet extends Entity {
   readonly bounces: number; // ricochets left off asteroids (0 = spent on contact)
   readonly kind: number; // projectile skin (BOLT_*), chosen by shooter archetype
   readonly grazed?: boolean; // already paid the pilot for a near miss
+  // Only on a bolt of the pilot in a stage (arsenal.ts). `curl` is signed here,
+  // in radians per gen.
+  readonly look?: ShotLook;
+  readonly traits?: ShotTraits;
+  readonly struck?: readonly number[]; // ships a piercing bolt went through
 }
 
 // Projectile skins, picked by shooter archetype so each class fires a visually
@@ -593,6 +618,10 @@ export interface Burst extends Entity {
   readonly gore?: number;
   // What the player's team banked for this kill, for the number that pops there.
   readonly points?: number;
+  /** Set on a muzzle flash or a hit of the pilot's gun in a stage. */
+  readonly look?: ShotLook;
+  /** Cells the blast reaches, where its kind does not say. */
+  readonly reach?: number;
 }
 
 // A proximity mine dropped by an L3+ ship. Stationary; arms after a delay, then
@@ -668,7 +697,22 @@ export interface Projectile extends Entity {
 // 10 drones — a short-lived escort of orbiting drones that auto-fire at enemies.
 // 11 xp orb — ejected when bullets strike the center pad; grants combat XP.
 // STAGE-ONLY: 12 sigil — left by a broken base; calls a night-gaunt (hunter.ts).
-export type PickupKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+// STAGE-ONLY: 13 core — raises the pilot's weapon by one level (arsenal.ts).
+export type PickupKind =
+  | 0
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13;
 
 // Names for the kinds a stage script hands out (#30) that didn't already have
 // one (MUSTER_KIND/DRONE_KIND are below). The rest are still rolled by number;
@@ -683,6 +727,8 @@ export const MUSTER_KIND = 9;
 export const DRONE_KIND = 10;
 export const XP_ORB_KIND: PickupKind = 11;
 export const SIGIL_KIND: PickupKind = 12;
+export const CORE_KIND: PickupKind = 13;
+export const MAX_WEAPON = 5;
 
 // A short-lived escort drone orbiting its owner ship and auto-firing at the
 // nearest enemy in range. Purely offensive/cosmetic — it never collides; its
@@ -946,6 +992,6 @@ export type Msg =
   | { readonly kind: "cycleTarget"; readonly dir: 1 | -1 }
   | { readonly kind: "arcadeSkipIntermission" }
   | { readonly kind: "nextStage" }
-  | { readonly kind: "pickAugment"; readonly id: AugmentId };
+  | { readonly kind: "pickAugment"; readonly id: OfferId };
 
 export type { Mutable } from "~/engine/entities";

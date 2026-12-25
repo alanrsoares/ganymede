@@ -31,6 +31,9 @@ import {
 // opening wave isn't a two-hit death; respawns keep whatever rank they reached.
 const PILOT_START_LEVEL = 2;
 
+const startLevel = (cfg: RunConfig): number =>
+  cfg.stage?.kit?.rank ?? PILOT_START_LEVEL;
+
 // Fresh run bookkeeping (lives/kills/augments) for a new pilot run. The wave
 // director rides along only when the config brought a wave curve — a scroll
 // stage supplies its enemies itself and leaves `waves` null.
@@ -40,10 +43,15 @@ const initArcadeRun = (
 ): RunState => ({
   lives: cfg.defeat.kind === "lives" ? cfg.defeat.count : ARCADE_LIVES,
   kills: 0,
-  ...(format === "scroll" ? { breakCharge: BREAK_START_CHARGE } : {}),
+  ...(format === "scroll"
+    ? {
+        breakCharge: BREAK_START_CHARGE,
+        weapon: cfg.stage?.kit?.weapon ?? 1,
+      }
+    : {}),
   startAge: 0,
   over: false,
-  playerLevel: PILOT_START_LEVEL,
+  playerLevel: startLevel(cfg),
   augments: {},
   offer: null,
   wingCd: 0,
@@ -189,7 +197,7 @@ const rollPilot = (
     id,
     0,
     0,
-    PILOT_START_LEVEL,
+    startLevel(cfg),
     cfg.playerTeam,
     cfg.playerArchetype,
     activeTeams(config),

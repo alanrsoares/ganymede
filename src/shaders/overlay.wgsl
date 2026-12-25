@@ -405,6 +405,10 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
             let horns = max(r - 0.82, -(length(q - vec2f(0.0, 0.42)) - 0.70));
             return min(horns, length(q - vec2f(0.0, 0.34)) - 0.20);
         }
+        case 13: { // core: a seed in a split shell
+            let shell = abs(length(q * vec2f(1.0, 0.8)) - 0.62) - 0.14;
+            return min(max(shell, 0.16 - abs(q.x)), length(q * vec2f(1.0, 0.62)) - 0.26);
+        }
         default: { return (pow(abs(q.x), 0.7) + pow(abs(q.y), 0.7) - 0.8) * 0.5; } // XP: a glint
     }
 }

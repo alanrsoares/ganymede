@@ -25,9 +25,11 @@ import {
 } from "~/world/tuning";
 import {
   BURST_RITE,
+  CORE_KIND,
   DRONE_KIND,
   type Drone,
   type LightCycle,
+  MAX_WEAPON,
   type Missile,
   MUSTER_KIND,
   type Mutable,
@@ -146,6 +148,11 @@ export const nearestEnemyToDrone = (
   return best;
 };
 
+/** A core with no level left to raise mends the shield, and fills the Break in
+ * `commitRun`. */
+const isSpareCore = ({ world, cores }: TickCtx): boolean =>
+  (world.run?.weapon ?? 1) + cores > MAX_WEAPON;
+
 /** Apply one collected pickup's effect by kind (heal/shield/boost/.../EMP AoE). */
 const applyPickup = (
   ctx: TickCtx,
@@ -188,6 +195,10 @@ const applyPickup = (
     case DRONE_KIND:
       musterDrones(ctx, s);
       break;
+    case CORE_KIND:
+      ctx.cores += 1;
+      if (isSpareCore(ctx)) s.shield = s.maxShield;
+      break;
     case XP_ORB_KIND:
       awardXp(ctx, s.id, CENTER_PAD_XP_VALUE);
       break;
@@ -200,12 +211,12 @@ const applyPickup = (
 // Fuel cells are a carrier-only resource for the AI — non-carriers coast
 // through and leave them floating for a carrier to harvest. The human pilot
 // is exempt: whatever hull they picked, they must be able to refuel (else a
-// non-carrier pilot runs dry with no recourse). A sigil is only for the pilot:
-// an enemy that flew over one would call the night-gaunt for itself.
+// non-carrier pilot runs dry with no recourse). A sigil and a core are only for
+// the pilot: an enemy over a sigil would call the night-gaunt for itself.
 const mayTake = (ctx: TickCtx, s: LightCycle, kind: number): boolean => {
   if (s.id === ctx.world.controlledShipId) return true;
   if (kind === FUEL_CELL_KIND) return isCarrier(s.archetype);
-  return kind !== SIGIL_KIND;
+  return kind !== SIGIL_KIND && kind !== CORE_KIND;
 };
 
 /**

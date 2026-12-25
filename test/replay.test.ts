@@ -45,6 +45,7 @@ const fly = (launched: MatchConfig, gens: number) => {
 const RUNS: [string, MatchConfig][] = [
   ["arena", buildRunConfig("fighter", "normal")],
   ["stage", buildRunConfig("fighter", "easy", "stage", STAGES[1])],
+  ["path", buildRunConfig("scout", "easy", "stage", STAGES[3])],
 ];
 
 test.each(RUNS)("the %s run ends the same again", (_name, launched) => {

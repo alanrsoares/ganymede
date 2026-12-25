@@ -37,6 +37,8 @@ export type Cue =
   | { readonly kind: "called" | "ally"; readonly name: string }
   | { readonly kind: "wave"; readonly wave: number; readonly points: number }
   | { readonly kind: "rank"; readonly level: number }
+  /** A core raised the gun. */
+  | { readonly kind: "weapon"; readonly level: number }
   | {
       readonly kind: "pickup";
       readonly pickup: number;
@@ -143,6 +145,9 @@ const chainCues = (a: RunState, b: RunState): Cue[] => {
   return cues;
 };
 
+const weaponCues = ({ weapon: was = 1 }: RunState, b: RunState): Cue[] =>
+  b.weapon && b.weapon > was ? [{ kind: "weapon", level: b.weapon }] : [];
+
 const runCues = (a: RunState, b: RunState): Cue[] => {
   const cues: Cue[] = [];
   if (a.waves && b.waves && b.waves.wave > a.waves.wave) {
@@ -154,6 +159,7 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
     cues.push({ kind: "fort", points: FORT_CLEAR_BONUS });
   if (b.gate !== a.gate) cues.push({ kind: "gate" });
   if (isReady(b) && !isReady(a)) cues.push({ kind: "ready" });
+  cues.push(...weaponCues(a, b));
   if (b.lives < a.lives) cues.push({ kind: "life" });
   else if (b.playerLevel > a.playerLevel) {
     cues.push({ kind: "rank", level: b.playerLevel });

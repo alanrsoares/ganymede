@@ -1,6 +1,6 @@
 import { assertNever } from "@onrails/pattern";
 import { nextInt } from "~/engine/rng";
-import { type AugmentId, bakeCaps, pilotMods } from "~/world/augments";
+import { bakeCaps, pilotMods } from "~/world/augments";
 import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
 import {
   hurtShip,
@@ -11,6 +11,7 @@ import {
 } from "./factory";
 import { initArcadeWorld, initWorld, spawnShip } from "./init";
 import { cycleLock } from "./lock";
+import { isPath } from "./paths";
 import { tick } from "./tick";
 import { startNextStage } from "./tick/arcade";
 import {
@@ -57,6 +58,7 @@ import {
   type Mine,
   type Missile,
   type Msg,
+  type OfferId,
   type Pickup,
   type RallyBeacon,
   type Rgb,
@@ -738,9 +740,10 @@ export function update(msg: Msg, world: World): World {
 // never compounding on the stored value — and topped off, since the pick is a
 // reward. Offense augments (damage/cooldown/speed/regen) apply at their per-use
 // read sites, so only hp/shield need baking here.
-function pickAugment(world: World, id: AugmentId): World {
+function pickAugment(world: World, id: OfferId): World {
   const a = world.run;
   if (!a?.offer?.includes(id)) return world;
+  if (isPath(id)) return { ...world, run: { ...a, path: id, offer: null } };
   const augments = { ...a.augments, [id]: (a.augments[id] ?? 0) + 1 };
   const mods = pilotMods(augments);
   const items = world.ships.items.map((s) => {

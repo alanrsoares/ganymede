@@ -2,7 +2,7 @@ import { angleTo, easeAngle, elastic, lerp, normalize } from "~/engine/physics";
 import type { PilotMods } from "~/world/augments";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective, inView } from "~/world/field";
-import { isMoored } from "~/world/forts";
+import { isMoored, isWarded } from "~/world/forts";
 import { growGear } from "~/world/gear";
 import { isHunter } from "~/world/hunter";
 import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
@@ -33,6 +33,7 @@ import {
   ARENA,
   type Asteroid,
   type Bullet,
+  CORE_KIND,
   type Drone,
   type LightCycle,
   type Mine,
@@ -397,7 +398,9 @@ const stepBubble = (
     const dx = deltaX(p.x, pilot.x);
     const dy = deltaY(p.y, pilot.y);
     const d = Math.hypot(dx, dy);
-    if (d > 0.5 && (vacuum || d <= PICKUP_MAGNET_RADIUS)) {
+    // A core comes from any distance: a missed one would cost the whole campaign.
+    const pulled = vacuum || p.kind === CORE_KIND || d <= PICKUP_MAGNET_RADIUS;
+    if (d > 0.5 && pulled) {
       const pull = (vacuum ? PICKUP_VACUUM_SPEED : PICKUP_MAGNET_SPEED) * steps;
       const move = Math.min(d, pull) / d;
       return {
@@ -452,14 +455,65 @@ const advanceMines = (world: World, steps: number): Mutable<Mine>[] =>
     }))
     .filter((m) => m.life > 0);
 
-const advanceBullets = (world: World, steps: number): Mutable<Bullet>[] =>
+/** How far a seeking bolt sees. */
+const SEEK_REACH = 170;
+
+const seekTurn = (
+  b: Bullet,
+  ships: readonly LightCycle[],
+  most: number,
+): number => {
+  let best = SEEK_REACH * SEEK_REACH;
+  let turn = 0;
+  // Only what is on screen, and can be hurt.
+  const prey = ships.filter(
+    (s) => s.colorName !== b.team && s.y > ARENA.y0 && !isWarded(s),
+  );
+  for (const s of prey) {
+    const dx = deltaX(b.x, s.x);
+    const dy = deltaY(b.y, s.y);
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= best) continue;
+    best = d2;
+    turn = easeAngle(b.angle, angleTo([dx, dy]), 1) - b.angle;
+  }
+  return Math.max(-most, Math.min(most, turn));
+};
+
+/** Bend the path of a bolt that curls or seeks (arsenal.ts). */
+const steerBullet = (
+  b: Bullet,
+  ships: readonly LightCycle[],
+  steps: number,
+): Bullet => {
+  const { seek = 0, curl = 0 } = b.traits ?? {};
+  if (!seek && !curl) return b;
+  const turn = curl * steps + (seek ? seekTurn(b, ships, seek * steps) : 0);
+  const angle = b.angle + turn;
+  const speed = Math.hypot(b.vx, b.vy);
+  return {
+    ...b,
+    angle,
+    vx: Math.sin(angle) * speed,
+    vy: Math.cos(angle) * speed,
+  };
+};
+
+const advanceBullets = (
+  world: World,
+  ships: readonly LightCycle[],
+  steps: number,
+): Mutable<Bullet>[] =>
   world.bullets.items
-    .map((b) => ({
-      ...b,
-      x: wrapX(b.x + b.vx * steps),
-      y: wrapY(b.y + b.vy * steps),
-      life: b.life - steps,
-    }))
+    .map((was) => {
+      const b = steerBullet(was, ships, steps);
+      return {
+        ...b,
+        x: wrapX(b.x + b.vx * steps),
+        y: wrapY(b.y + b.vy * steps),
+        life: b.life - steps,
+      };
+    })
     .filter((b) => b.life > 0);
 
 const advanceMissiles = (
@@ -540,7 +594,7 @@ export const advanceMotion = (ctx: TickCtx): MotionState => {
     bubbles: advanceBubbles(world, pilot, steps),
     shards: advanceShards(world, steps),
     mines: advanceMines(world, steps),
-    bullets: advanceBullets(world, steps),
+    bullets: advanceBullets(world, ctx.moved, steps),
     missiles: advanceMissiles(world, shipById, steps),
     drones: advanceDrones(world.drones.items, shipById, steps),
     projId: world.projectiles.nextId,

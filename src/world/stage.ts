@@ -14,6 +14,7 @@ import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
 import { huntVelocity } from "./hunter";
+import { pathsOf } from "./paths";
 import { scrollSpeed } from "./scroll";
 import { gateAt } from "./structures";
 import {
@@ -1025,6 +1026,16 @@ export const stageRank = (world: World): StageGrade => {
   return "C";
 };
 
+/** Ask once which way the hull grows, at the place the script sets. */
+const askPath = (world: World): World => {
+  const cfg = world.config.run;
+  const at = cfg?.stage?.choice;
+  const run = world.run;
+  if (at === undefined || !cfg || !run || run.path || run.offer) return world;
+  if (stageTravelled(world) < at) return world;
+  return { ...world, run: { ...run, offer: pathsOf(cfg.playerArchetype) } };
+};
+
 /**
  * Enter every formation the stage has now reached, then settle what the ones
  * already flying owe. Runs after the tick has committed, so the ships it adds
@@ -1034,7 +1045,8 @@ export const stageRank = (world: World): StageGrade => {
 export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  const met = answerRites(openForts(enterFormations(world), now), now);
+  const asked = askPath(world);
+  const met = answerRites(openForts(enterFormations(asked), now), now);
   const flown = passGate(met, now);
   return checkStageClear(resolveDrops(flown, now), steps, now);
 };

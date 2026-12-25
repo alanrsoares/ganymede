@@ -22,6 +22,7 @@ export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
   [0.55, 0.85, 1.0], // 10 drones — sky blue
   [1.0, 0.92, 0.35], // 11 XP orb — bright gold (center pad fountain)
   [0.62, 0.9, 1.0], // 12 sigil — moonlight
+  [1.0, 0.72, 0.42], // 13 core — a live coal
 ];
 
 // Drifting asteroids are drawn by the 3D mesh pass (rockInstances), not the

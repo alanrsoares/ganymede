@@ -170,6 +170,9 @@ export const xpForLevel = (level: number): number =>
 // ages, so early ranks come fast but late-game promotion via kills/rocks/raid-XP
 // slows — a time brake on the snowball. Arcade paces itself by wave, so it opts
 // out (scale 1). Applied to the XP threshold in awardXp (context.ts).
+// The stages rank up at one slow pace: the last rank belongs to the second half
+// of a campaign, and the cores of the weapon fill the time before it.
+export const STAGE_LEVELUP_SCALE = 22;
 export const LEVELUP_RAMP_GENS = 900; // ~20s at 45 gen/s per +1 ramp step
 export const LEVELUP_RAMP_STEP = 0.5; // +50% of the base requirement per step
 export const LEVELUP_RAMP_MAX = 3; // cap the requirement at 3× its base
@@ -178,6 +181,7 @@ export const levelUpScale = (
   format: MatchConfig["format"],
 ): number => {
   if (format === "arcade") return 1;
+  if (format === "scroll") return STAGE_LEVELUP_SCALE;
   const steps = Math.floor(Math.max(0, age) / LEVELUP_RAMP_GENS);
   return Math.min(LEVELUP_RAMP_MAX, 1 + steps * LEVELUP_RAMP_STEP);
 };
@@ -319,7 +323,6 @@ export const COCKPIT_SHARE = 0.11;
 export const FOCUS_SPEED_MULT = 0.45;
 export const FOCUS_DAMAGE_MULT = 1.35;
 export const FOCUS_SPREAD = 1.6;
-export const WIDE_CORRIDOR_FAN_STEP = 0.11;
 
 /** At this percent of hull or less, the screen and the sound warn the pilot. */
 export const LOW_HULL = 34;

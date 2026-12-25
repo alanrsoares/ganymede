@@ -10,7 +10,8 @@
 // Formation rewards: a wiped formation leaves its power-up where the last of it
 // died. Which formations pay out — and with what — is level design, not a roll:
 // the spread emitters are the ones worth stopping to clear, so they are the
-// ones that pay.
+// ones that pay. A core is worth a weapon level for the whole campaign, so it
+// comes from a weak formation that nearly every pilot shoots down.
 import {
   BYAKHEE,
   base,
@@ -31,6 +32,7 @@ import {
   wave,
 } from "./enemies";
 import {
+  CORE_KIND,
   DRONE_KIND,
   type FortSpec,
   MUSTER_KIND,
@@ -265,6 +267,7 @@ export const STAGE_ONE: StageScript = {
       hull: "scout",
       level: 2,
       path: "swoop-left",
+      drop: CORE_KIND,
     },
 
     // --- Act 3 (post-flip): High-energy overlapping choreography -------------
@@ -452,6 +455,7 @@ export const STAGE_TWO: StageScript = {
   subtitle: "Cut into the ice by something with many hands.",
   radio: "CONTROL: Do not listen to it. Go down.",
   length: 2330,
+  kit: { weapon: 2, rank: 3 },
   structures: [
     { at: 120, x: 330, kind: "star" },
     { at: 1260, x: 130, kind: "star" },
@@ -463,7 +467,11 @@ export const STAGE_TWO: StageScript = {
     wave(170, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
     wave(200, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
     wave(300, 240, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
-    wave(380, 90, ENEMY_WASP, { path: "swoop-right", count: 3 }),
+    wave(380, 90, ENEMY_WASP, {
+      path: "swoop-right",
+      count: 3,
+      drop: CORE_KIND,
+    }),
     wave(430, 390, ENEMY_WASP, { path: "swoop-left", count: 3 }),
 
     // --- Act 1 Escalation: Weaver curtains + Reaper shotgun flankers ---------
@@ -479,7 +487,7 @@ export const STAGE_TWO: StageScript = {
     wave(1080, 380, ENEMY_LEECH),
 
     // --- Act 3 (post-flip): High-tempo crafted combinations ------------------
-    wave(1240, 90, ENEMY_REAPER),
+    wave(1240, 90, ENEMY_REAPER, { drop: CORE_KIND }),
     wave(1290, 390, ENEMY_REAPER),
     wave(1400, 150, ENEMY_BASTION),
     wave(1400, 330, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
@@ -568,6 +576,9 @@ export const STAGE_THREE: StageScript = {
   subtitle: "There is no core. Only an eye, half asleep.",
   radio: "CONTROL: One more.",
   length: 2310,
+  kit: { weapon: 4, rank: 4 },
+  // Before the first enemy, so the new body opens on an empty screen.
+  choice: 12,
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
     // They close along the walls, so the first fans can be seen coming.
@@ -610,7 +621,7 @@ export const STAGE_THREE: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1400, 240, ENEMY_CYCLONE),
+    wave(1400, 240, ENEMY_CYCLONE, { drop: CORE_KIND }),
     base(1470, 240, UMBILICAL, "burst", OVERCHARGE_KIND),
     wave(1620, 130, ENEMY_REAPER),
     wave(1660, 350, ENEMY_REAPER),
@@ -716,9 +727,12 @@ export const STAGE_FOUR: StageScript = {
   scenery: "court",
   subtitle: "The lock is open. You were ordered to open it.",
   length: 1180,
+  kit: { weapon: 4, rank: 5 },
+  // For a run that starts here. A campaign has chosen on the stage before.
+  choice: 12,
   entries: [
     // --- The procession: ranks in step, both sides of the aisle --------------
-    wave(30, 110, ENEMY_LANCER),
+    wave(30, 110, ENEMY_LANCER, { drop: CORE_KIND }),
     wave(30, 370, ENEMY_LANCER),
     wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),
     // Rank 2 here took the first life of every scout.

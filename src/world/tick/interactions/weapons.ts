@@ -1,5 +1,6 @@
 import type { Seed } from "~/engine/rng";
 import { nextFloat } from "~/engine/rng";
+import { type Barrel, type Gun, gunFor, type Volley } from "~/world/arsenal";
 import {
   acquireTarget,
   spawnBullet,
@@ -27,6 +28,7 @@ import {
   BURST_EMITTER_CD_MULT,
   BURST_EMITTER_GAP,
   BURST_EMITTER_SHOTS,
+  bulletDamageFor,
   CROSS_EMITTER_BARRELS,
   CROSS_EMITTER_CD_MULT,
   CROSS_EMITTER_STEP,
@@ -70,7 +72,6 @@ import {
   VORTEX_EMITTER_CD_MULT,
   VORTEX_EMITTER_STEP,
   type WeaponProfile,
-  WIDE_CORRIDOR_FAN_STEP,
   weaponFor,
 } from "~/world/tuning";
 import {
@@ -83,6 +84,7 @@ import {
   type Missile,
   type Mutable,
   type Rgb,
+  type ShotLook,
   TEAM_BASES,
 } from "~/world/types";
 
@@ -125,6 +127,7 @@ const muzzleFlash = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
   angle: number,
+  look?: ShotLook,
 ): void => {
   const muzzle = hitRadius(s) + 1; // where the bolt leaves the body
   ctx.burstAt.push({
@@ -133,6 +136,7 @@ const muzzleFlash = (
     kind: BURST_MUZZLE,
     rgb: s.skin ? SPIT_FLASH : s.color,
     rot: angle,
+    look,
   });
 };
 
@@ -173,9 +177,6 @@ const spawnSalvo = (
   const ax = deltaX(s.x, aim.x);
   const ay = deltaY(s.y, aim.y);
   let id = bulletId;
-  const corridorPilot =
-    s.id === ctx.world.controlledShipId && inScrollCorridor(ctx.world);
-  const minCorridorLife = corridorPilot ? 110 : 0;
   for (let i = 0; i < shots; i++) {
     const off = i - mid;
     const ca = Math.cos(off * coneStep);
@@ -184,11 +185,8 @@ const spawnSalvo = (
       coneStep > 0
         ? spawnBullet(id, s, s.x + ax * ca - ay * sa, s.y + ax * sa + ay * ca)
         : spawnBullet(id, s, aim.x, aim.y, off * wp.spread);
-    const life = Math.max(bolt.life, minCorridorLife);
     bullets.push(
-      dmgMul === 1 && life === bolt.life
-        ? bolt
-        : { ...bolt, damage: bolt.damage * dmgMul, life },
+      dmgMul === 1 ? bolt : { ...bolt, damage: bolt.damage * dmgMul },
     );
     muzzleFlash(ctx, s, bolt.angle);
     id += 1;
@@ -196,32 +194,14 @@ const spawnSalvo = (
   return id;
 };
 
-// The pilot's live weapon: its archetype profile, fanned wider by each Spread
-// augment stack (extra barrels + a diverging cone). In a scroll corridor,
-// unfocused fire opens into a gentle wide sweep for popcorn while Focus
-// collapses all barrels into a tight high-DPS forward laser stream.
+// The pilot's live weapon in the arena: its archetype profile, fanned wider by
+// each Spread augment stack (extra barrels + a diverging cone).
 const pilotWeapon = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
 ): { wp: WeaponProfile; coneStep: number } => {
   const base = weaponFor(s.archetype, s.level);
   const fan = ctx.mods.fanBarrels;
-  if (inScrollCorridor(ctx.world)) {
-    // Guarantee at least 3 barrels in corridor mode so 1-barrel hulls (scout,
-    // interceptor) always have a center stream + flanking spread instead of a
-    // 2-barrel gap that misses targets directly ahead.
-    const barrels = Math.max(3, base.barrels + (fan > 0 ? fan : 1));
-    if (ctx.world.controlKeys.focus) {
-      return {
-        wp: { ...base, pattern: "parallel", barrels, spread: FOCUS_SPREAD },
-        coneStep: 0,
-      };
-    }
-    return {
-      wp: { ...base, pattern: "parallel", barrels, spread: 0 },
-      coneStep: fan > 0 ? FAN_ANGLE_STEP : WIDE_CORRIDOR_FAN_STEP,
-    };
-  }
   return fan > 0
     ? {
         wp: {
@@ -233,6 +213,105 @@ const pilotWeapon = (
         coneStep: FAN_ANGLE_STEP,
       }
     : { wp: base, coneStep: 0 };
+};
+
+const RAD = Math.PI / 180;
+
+/** Gens a bolt flies in a corridor, enough to cross the window. */
+const CORRIDOR_LIFE = 110;
+
+/** Fire each barrel of one volley of the stage gun. Returns the next bolt id. */
+const fireVolley = (
+  ctx: TickCtx,
+  s: Mutable<LightCycle>,
+  aim: Aim,
+  bullets: Mutable<Bullet>[],
+  firstId: number,
+  volley: Volley,
+  look: ShotLook,
+  focus: number | null,
+): number => {
+  const { barrels, damage, speed = 1, life, ...traits } = volley;
+  const curl = (traits.curl ?? 0) * RAD;
+  const ax = deltaX(s.x, aim.x);
+  const ay = deltaY(s.y, aim.y);
+  const power = damage * bulletDamageFor(s.level) * pilotDamageMul(ctx, s);
+  const least = inScrollCorridor(ctx.world) ? CORRIDOR_LIFE : 0;
+  barrels.forEach(([deg, side], i) => {
+    const a = deg * RAD * (focus ?? 1);
+    const lateral =
+      focus === 0 ? (i - (barrels.length - 1) / 2) * FOCUS_SPREAD : side;
+    const bolt = spawnBullet(
+      firstId + i,
+      s,
+      s.x + ax * Math.cos(a) - ay * Math.sin(a),
+      s.y + ax * Math.sin(a) + ay * Math.cos(a),
+      lateral,
+    );
+    bullets.push({
+      ...bolt,
+      vx: bolt.vx * speed,
+      vy: bolt.vy * speed,
+      damage: power,
+      life: life ?? Math.max(bolt.life, least),
+      look,
+      // The angles of the sim run against the clock on the screen, so a barrel
+      // on the right turns back to the left with a positive one.
+      traits: curl ? { ...traits, curl: Math.sign(deg) * curl } : traits,
+    });
+    muzzleFlash(ctx, s, bolt.angle, look);
+  });
+  return firstId + barrels.length;
+};
+
+/** Each "New mouth" adds a small bolt on both sides of the fan, and together
+ * they are worth this share of the gun. */
+const MOUTH_SHARE = 0.2;
+const MOUTH_STEP = 9;
+
+const mouths = ({ barrels, damage }: Gun, stacks: number): Volley => {
+  const wide = Math.max(
+    ...barrels.map(([a]) => (Math.abs(a) < 90 ? Math.abs(a) : 0)),
+  );
+  return {
+    damage: (damage * barrels.length * MOUTH_SHARE) / 2,
+    barrels: Array.from(
+      { length: stacks },
+      (_, k) => wide + (k + 1) * MOUTH_STEP,
+    ).flatMap((a): Barrel[] => [
+      [-a, 0],
+      [a, 0],
+    ]),
+  };
+};
+
+/** One pull of the stage gun: the row of the hull or its path (arsenal.ts). */
+const fireArsenal = (
+  ctx: TickCtx,
+  s: Mutable<LightCycle>,
+  aim: Aim,
+  bullets: Mutable<Bullet>[],
+  bulletId: number,
+): number => {
+  const { run, controlKeys } = ctx.world;
+  const arm = run?.path ?? s.archetype;
+  const level = run?.weapon ?? 1;
+  const gun = gunFor(arm, level);
+  const focused = controlKeys.focus && inScrollCorridor(ctx.world);
+  const focus = focused ? (gun.focus ?? 0) : null;
+  const shoot = (id: number, volley: Volley, look: ShotLook) =>
+    fireVolley(ctx, s, aim, bullets, id, volley, look, focus);
+  let id = shoot(bulletId, gun, { arm, level });
+  if (ctx.mods.fanBarrels > 0) {
+    id = shoot(id, mouths(gun, ctx.mods.fanBarrels), { arm, level });
+  }
+  s.burstCount += 1;
+  if (gun.special && s.burstCount % gun.special.nth === 0) {
+    id = shoot(id, gun.special, { arm, level, special: true });
+  }
+  const rush = s.overchargeTime > 0 ? OVERCHARGE_MULT : 1;
+  s.fireCooldown = gun.every * rush * ctx.mods.cooldownMul;
+  return id;
 };
 
 /**
@@ -484,6 +563,26 @@ const isBehind = ({ world, moved }: TickCtx, s: LightCycle): boolean => {
   return s.y + hitRadius(s) + 1 > (low ? Math.min(pilot.y, line) : line);
 };
 
+// Pilot's primary blaster is free (fuel gates only abilities) and snappier
+// than the base cadence, so waves clear faster / you're exposed less.
+const firePilotGun = (
+  ctx: TickCtx,
+  s: Mutable<LightCycle>,
+  bullets: Mutable<Bullet>[],
+  bulletId: number,
+): number => {
+  if (!ctx.world.controlKeys.space || s.fireCooldown > 0) return bulletId;
+  const aim = pilotAim(ctx, s);
+  if (ctx.world.config.format === "scroll") {
+    return fireArsenal(ctx, s, aim, bullets, bulletId);
+  }
+  const { wp, coneStep } = pilotWeapon(ctx, s);
+  const nextId = spawnSalvo(ctx, s, aim, bullets, bulletId, wp, coneStep);
+  s.fireCooldown =
+    applyFireCadence(s, wp) * PILOT_FIRE_MULT * ctx.mods.cooldownMul;
+  return nextId;
+};
+
 export const fireWeapon = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
@@ -491,17 +590,7 @@ export const fireWeapon = (
   bulletId: number,
 ): number => {
   if (s.id === ctx.world.controlledShipId) {
-    // Pilot's primary blaster is free (fuel gates only abilities) and snappier
-    // than the base cadence, so waves clear faster / you're exposed less.
-    if (ctx.world.controlKeys.space && s.fireCooldown <= 0) {
-      const aim = pilotAim(ctx, s);
-      const { wp, coneStep } = pilotWeapon(ctx, s);
-      const nextId = spawnSalvo(ctx, s, aim, bullets, bulletId, wp, coneStep);
-      s.fireCooldown =
-        applyFireCadence(s, wp) * PILOT_FIRE_MULT * ctx.mods.cooldownMul;
-      return nextId;
-    }
-    return bulletId;
+    return firePilotGun(ctx, s, bullets, bulletId);
   }
   const { moved, removed } = ctx;
   if (!(s.fuel > 0 && s.fireCooldown <= 0)) return bulletId;
@@ -610,20 +699,23 @@ const nearestEnemyTo = (
 };
 
 // Walk the lightning from node to node: each link jumps to the nearest unstruck
-// enemy within ARC_CHAIN_RANGE of the last node, up to ARC_MAX_LINKS nodes, and
+// enemy within ARC_CHAIN_RANGE of the last node, up to `links` nodes, and
 // deals pierce damage that decays ARC_CHAIN_FALLOFF× per hop. Deterministic —
 // no RNG inside (nearest-by-distance over the fixed ship order).
 const chainArc = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
-  first: Mutable<LightCycle>,
+  first: Mutable<LightCycle> | null,
+  from: Aim = s,
+  struck = new Set<number>([s.id]),
+  links = ARC_MAX_LINKS,
+  damage = ARC_DAMAGE,
 ) => {
-  const struck = new Set<number>([s.id]);
-  let fx = s.x;
-  let fy = s.y;
-  let node: Mutable<LightCycle> | null = first;
-  let dmg = ARC_DAMAGE;
-  for (let link = 0; node && link < ARC_MAX_LINKS; link++) {
+  let fx = from.x;
+  let fy = from.y;
+  let node = first;
+  let dmg = damage;
+  for (let link = 0; node && link < links; link++) {
     paintArc(ctx, s, fx, fy, node);
     arcStrike(ctx, s, node, dmg);
     struck.add(node.id);
@@ -632,6 +724,21 @@ const chainArc = (
     dmg *= ARC_CHAIN_FALLOFF;
     node = nearestEnemyTo(ctx, s, fx, fy, ARC_CHAIN_RANGE, struck);
   }
+};
+
+/** Lightning that leaves a ship a bolt just hit, for the ships around it. */
+export const arcFrom = (
+  ctx: TickCtx,
+  s: Mutable<LightCycle>,
+  hitShip: Mutable<LightCycle>,
+  links: number,
+  damage: number,
+): void => {
+  const struck = new Set([s.id, hitShip.id]);
+  const { x, y } = hitShip;
+  const next = nearestEnemyTo(ctx, s, x, y, ARC_CHAIN_RANGE, struck);
+  const first = damage * ARC_CHAIN_FALLOFF;
+  chainArc(ctx, s, next, { x, y }, struck, links, first);
 };
 
 /**

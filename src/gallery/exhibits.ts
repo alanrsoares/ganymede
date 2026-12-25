@@ -326,6 +326,7 @@ const PICKUP_NAMES = [
   "Satellites",
   "XP orb",
   "Sigil",
+  "Core",
 ];
 const PICKUPS: readonly Exhibit[] = PICKUP_NAMES.map((name, kind) => ({
   id: `pickup-${kind}`,

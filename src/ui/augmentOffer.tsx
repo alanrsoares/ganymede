@@ -1,5 +1,6 @@
-// Wave-clear augment offer: a forced-choice dialog that surfaces the 3
-// augments the sim rolled, raised whenever `world.run.offer` is non-null. The
+// The growth offer: a forced-choice dialog that surfaces the 3 augments the sim
+// rolled, or the two paths of the hull, raised whenever `world.run.offer` is
+// non-null. The
 // render loop freezes the frozen field behind it (see main.ts: the offer feeds
 // the sim-freeze predicate) and pushes the live offer into this module's store
 // each frame; picking one dispatches `pickAugment`, which clears the offer and
@@ -19,23 +20,24 @@ import {
 import { ChoiceCard } from "@ganymede/ui/components/radio-group";
 import { tint } from "@ganymede/ui/lib/utils";
 import { useSyncExternalStore } from "react";
-import { AUGMENTS, type AugmentId, type AugmentStat } from "~/world/augments";
+import { isPath, type OfferId, PATHS } from "~/world";
+import { AUGMENTS, type AugmentStat } from "~/world/augments";
 import { ChoiceText, mountReactDialog } from "./dialog";
 import { PadHints } from "./padPrompts";
 
 export interface AugmentOffer {
   /** Push the sim's current offer (or null) into the dialog each frame. */
-  sync: (offer: readonly AugmentId[] | null) => void;
+  sync: (offer: readonly OfferId[] | null) => void;
 }
 
 interface OfferStore {
-  get: () => readonly AugmentId[] | null;
+  get: () => readonly OfferId[] | null;
   subscribe: (cb: () => void) => () => void;
-  set: (offer: readonly AugmentId[] | null) => void;
+  set: (offer: readonly OfferId[] | null) => void;
 }
 
 const createOfferStore = (): OfferStore => {
-  let current: readonly AugmentId[] | null = null;
+  let current: readonly OfferId[] | null = null;
   const subs = new Set<() => void>();
   return {
     get: () => current,
@@ -72,24 +74,32 @@ const OfferView = ({
   onPick,
 }: {
   store: OfferStore;
-  onPick: (id: AugmentId) => void;
+  onPick: (id: OfferId) => void;
 }) => {
   const offer = useSyncExternalStore(store.subscribe, store.get);
+  const fork = offer?.some(isPath);
   return (
     // Controlled with no change handler: the pick is the only way out.
     <AlertDialog open={offer !== null && offer.length > 0}>
       {/* It opens mid-fight, under a thumb that is still on the fire button. */}
       <AlertDialogContent className="max-w-140" data-pad-arm={700}>
         <DialogHeader>
-          <DialogTitle>Your hull is growing</DialogTitle>
+          <DialogTitle>
+            {fork ? "Your hull must choose" : "Your hull is growing"}
+          </DialogTitle>
           <DialogDescription>
-            Choose one. It lasts until the run ends.
+            {fork
+              ? "Choose what it becomes. There is no way back."
+              : "Choose one. It lasts until the run ends."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody data-pad-scroll>
-          <div className="grid gap-2 [column-span:all] sm:grid-cols-3 short:grid-cols-3">
+          <div
+            className={`grid gap-2 [column-span:all] ${fork ? "sm:grid-cols-2 short:grid-cols-2" : "sm:grid-cols-3 short:grid-cols-3"}`}
+          >
             {(offer ?? []).map((id) => {
-              const { label, blurb, stat } = AUGMENTS[id];
+              const { label, blurb } = isPath(id) ? PATHS[id] : AUGMENTS[id];
+              const stat = isPath(id) ? undefined : AUGMENTS[id].stat;
               return (
                 <ChoiceCard
                   key={id}
@@ -116,7 +126,7 @@ const OfferView = ({
 };
 
 export const mountAugmentOffer = (
-  onPick: (id: AugmentId) => void,
+  onPick: (id: OfferId) => void,
 ): AugmentOffer => {
   const store = createOfferStore();
   mountReactDialog(<OfferView store={store} onPick={onPick} />);

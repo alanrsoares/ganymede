@@ -18,7 +18,7 @@ import {
 import type { Callout } from "~/ui/events";
 import { createFeatLog, type Feat } from "~/ui/feats";
 import type { Pops } from "~/ui/pops";
-import type { World } from "~/world";
+import { MAX_WEAPON, type World } from "~/world";
 
 /** How long the world hangs in slow motion before the growth offer opens. */
 export const WAVE_BEAT_MS = 900;
@@ -45,9 +45,26 @@ const PICKUP_WORDS: readonly string[] = [
   "Fuel",
   "Two escorts",
   "Satellites",
+  "",
+  "",
+  "Core",
 ];
 
 type CalloutSpec = Omit<Callout, "id">;
+
+const GATE_CALLOUT: CalloutSpec = {
+  text: "Elder gate",
+  note: "Shield mended",
+  tone: "gold",
+  weight: 4,
+};
+
+const gunCallout = (level: number): CalloutSpec => ({
+  text: level === MAX_WEAPON ? "Fully grown" : "Your gun grows",
+  note: `Level ${level}`,
+  tone: "gold",
+  weight: 3,
+});
 
 /** The big line for a cue, if it earns one. A higher `weight` wins the slot. */
 export const calloutFor = (cue: Cue): CalloutSpec | null => {
@@ -67,12 +84,9 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
         weight: 4,
       };
     case "gate":
-      return {
-        text: "Elder gate",
-        note: "Shield mended",
-        tone: "gold",
-        weight: 4,
-      };
+      return GATE_CALLOUT;
+    case "weapon":
+      return gunCallout(cue.level);
     case "halt":
       return {
         text: cue.name,
@@ -120,6 +134,7 @@ export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   called: "called",
   ally: "ally",
   rank: "rank",
+  weapon: "weapon",
   pickup: "pickup",
   ready: "ready",
   lowHull: "lowHull",

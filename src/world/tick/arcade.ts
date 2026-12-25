@@ -146,7 +146,7 @@ function respawnPlayer(world: World, cfg: RunConfig, lvl: number): World {
     ships: {
       ...next.ships,
       items: next.ships.items.map((s) =>
-        s.id === id ? { ...s, ...start } : s,
+        s.id === id ? { ...s, ...start, xp: world.run?.playerXp ?? 0 } : s,
       ),
     },
   };
@@ -154,8 +154,8 @@ function respawnPlayer(world: World, cfg: RunConfig, lvl: number): World {
 
 /**
  * Fly a cleared run on into the next stage: a fresh field, with the pilot's
- * score, lives, kills, level, augments and Break charge carried over. Identity
- * when there is no next stage.
+ * score, lives, kills, rank, weapon, path, augments and Break charge carried over.
+ * Identity when there is no next stage.
  */
 export function startNextStage(world: World): World {
   const stage = nextStage(world);
@@ -188,6 +188,9 @@ export function startNextStage(world: World): World {
       augments: run.augments,
       breakCharge: run.breakCharge,
       playerLevel,
+      playerXp: me?.xp ?? run.playerXp,
+      weapon: run.weapon,
+      path: run.path,
     },
   };
   return respawnPlayer(carried, nextCfg, playerLevel);
@@ -370,10 +373,14 @@ export function arcadeStep(world: World): World {
 
   if (!playerAlive(world)) return maintainWing(loseLife(world, a, cfg), cfg);
 
-  // Stash the live pilot's rank so a respawn can restore it (see loseLife).
+  // Stash the live pilot's rank so a respawn can restore it (see loseLife). A
+  // stage ranks up so slowly that a death must not cost the way there either.
   const me = world.ships.items.find((s) => s.id === world.controlledShipId);
+  const xp = world.config.format === "scroll" ? me?.xp : a.playerXp;
   const a2 =
-    me && me.level !== a.playerLevel ? { ...a, playerLevel: me.level } : a;
+    me && (me.level !== a.playerLevel || xp !== a.playerXp)
+      ? { ...a, playerLevel: me.level, playerXp: xp }
+      : a;
 
   // No wave director (a scroll stage places its own enemies) → the run still
   // keeps its wing and its lives, there is just no wave to advance.

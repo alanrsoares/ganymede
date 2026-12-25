@@ -31,11 +31,13 @@ test("an item that passes another trades places with it, and nothing else change
   expect(second.at).toBe(30);
   const lines = moveInSource(text, STAGE_FOUR.name, moves).split("\n");
   const was = text.split("\n");
-  const at = was.indexOf("    wave(30, 110, ENEMY_LANCER),");
+  const at = was.indexOf(
+    "    wave(30, 110, ENEMY_LANCER, { drop: CORE_KIND }),",
+  );
   expect(lines.slice(at, at + 3)).toEqual([
     "    wave(30, 370, ENEMY_LANCER),",
     "    wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),",
-    "    wave(135, 60, ENEMY_LANCER),",
+    "    wave(135, 60, ENEMY_LANCER, { drop: CORE_KIND }),",
   ]);
   expect(lines.toSpliced(at, 3)).toEqual(was.toSpliced(at, 3));
 });

@@ -9,6 +9,7 @@ export {
   syncField,
 } from "./field";
 export { initArcadeWorld, initWorld, NO_KEYS } from "./init";
+export { isPath, PATH_IDS, PATHS, type PathId, pathsOf } from "./paths";
 export {
   advanceScroll,
   FLIP_HALT_GENS,

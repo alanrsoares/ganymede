@@ -38,6 +38,7 @@ import {
   type Mutable,
   type Pickup,
   type Rgb,
+  type ShotLook,
   TEAMS,
   type World,
 } from "~/world/types";
@@ -53,6 +54,8 @@ export type BurstSpec = {
   gore?: number; // radius of a living body that burst
   bounty?: boolean; // an enemy of the run died here
   points?: number;
+  look?: ShotLook;
+  reach?: number;
 };
 
 /** Mutable scratch state for one simulation tick; phases read/write this in order. */
@@ -82,6 +85,7 @@ export interface TickCtx {
   // to the field cap — is not a kill.
   kills: number;
   grazes: number; // enemy bolts that just missed the pilot (see graze.ts)
+  cores: number; // weapon cores the pilot took this tick
 }
 
 export const createTickCtx = (
@@ -108,6 +112,7 @@ export const createTickCtx = (
   removed: new Set<number>(),
   kills: 0,
   grazes: 0,
+  cores: 0,
 });
 
 export function replace(ctx: TickCtx) {

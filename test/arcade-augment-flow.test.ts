@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { MatchConfig } from "~/world";
 import { initArcadeWorld, update } from "~/world";
-import { AUGMENTS } from "~/world/augments";
+import { AUGMENTS, type AugmentId } from "~/world/augments";
 import { tick } from "~/world/tick";
 import { ARCADE_TIERS } from "~/world/tuning";
 import { patchWaves } from "./arcade-helpers";
@@ -52,7 +52,7 @@ test("picking an augment banks it, clears the offer, and resumes muster", () => 
   w = patchWaves(w, { waveRemaining: 3 });
   w = tick(w, 1, 16);
   // biome-ignore lint/style/noNonNullAssertion: offer was just rolled
-  const id = w.run!.offer![0];
+  const id = w.run!.offer![0] as AugmentId;
 
   w = update({ kind: "pickAugment", id }, w);
   expect(w.run?.augments[id]).toBe(1);
