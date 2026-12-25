@@ -1,5 +1,6 @@
 // Fly a stage without a window to a moment worth looking at.
 
+import { spare, weave } from "~/gallery/autopilot";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -10,7 +11,6 @@ import {
   STAGES,
   type StageWindow,
   setGridBounds,
-  update,
   type World,
 } from "~/world";
 
@@ -22,40 +22,6 @@ const SETTLE = 260;
  * `boss` or `boss@<share of its hit points>`. */
 export const isMoment = (name: string): boolean =>
   /^[1-4]:(\d+|halt|fight|boss(@[\d.]+)?)$/.test(name);
-
-/** The pilot cannot die, and a boss stays at `share` of its hit points. */
-const spare = (world: World, share: number): World => ({
-  ...world,
-  run: world.run && { ...world.run, lives: 9 },
-  ships: {
-    ...world.ships,
-    items: world.ships.items.map((s) => {
-      if (s.id === world.controlledShipId)
-        return { ...s, hp: s.maxHp, shield: s.maxShield };
-      if (s.id !== world.boss?.shipId) return s;
-      const hp = world.boss.maxHp * share;
-      return { ...s, hp, shield: share < 1 ? 0 : s.shield };
-    }),
-  },
-});
-
-/** One tick of a pilot who weaves and holds fire. */
-const fly = (world: World): World => {
-  let w = update(
-    {
-      kind: "controlKeys",
-      up: false,
-      down: false,
-      left: false,
-      right: false,
-      space: true,
-      sx: Math.sin(world.age / 40) * 0.8,
-    },
-    world,
-  );
-  if (w.run?.offer) w = update({ kind: "pickAugment", id: w.run.offer[0] }, w);
-  return update({ kind: "tick", steps: 1, now: w.age * 16 }, w);
-};
 
 const reached = (when: string, world: World, bossGens: number): boolean => {
   if (when === "halt")
@@ -81,7 +47,7 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
   for (let i = 0; i < MAX_GENS; i++) {
     if (reached(when, world, bossGens)) return { world, launched };
     if (world.boss) bossGens++;
-    world = fly(spare(world, Number(share)));
+    world = weave(spare(world, Number(share)));
   }
   throw new Error(`${name} did not come in ${MAX_GENS} ticks`);
 };

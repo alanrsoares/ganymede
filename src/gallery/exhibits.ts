@@ -94,7 +94,7 @@ const clear = (w: World): World => ({
 });
 
 // A scroll run without a stage: open space and no arena furniture.
-const VOID = clear(
+export const VOID = clear(
   initArcadeWorld(1, { ...DEFAULT_CONFIG, format: "scroll", run: ARCADE_RUN }),
 );
 const RING = clear(initWorld(1));

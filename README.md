@@ -213,5 +213,10 @@ so runs are fully deterministic and testable.
 | `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)                                          |
 | `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                            |
 
+The gallery's four stages have a timeline: drag along it to go to a point, drag a
+mark to move a formation, a base or a structure, then write the result into
+`src/world/stages.ts`. Run `bun test` after that: the tests say if a base stands
+too near a flip.
+
 UI chrome is React and Tailwind v4. The shared components are in `packages/ui`:
 shadcn/ui conventions on Base UI, written with styled-cva.

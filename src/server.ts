@@ -1,5 +1,6 @@
-import type { ServerWebSocket } from "bun";
+import { $, type ServerWebSocket } from "bun";
 import drydock from "./drydock.html";
+import { moveInSource } from "./gallery/stageSource";
 import gallery from "./gallery.html";
 import index from "./index.html";
 
@@ -50,12 +51,31 @@ const settle = (raw: string): void => {
   else p.resolve(msg.result);
 };
 
+// The gallery's stage timeline writes its moves into the source. Dev tooling, as
+// above; the check keeps other web pages from doing it.
+const STAGES_FILE = `${import.meta.dir}/world/stages.ts`;
+const writeStage = async (req: Request): Promise<Response> => {
+  if (req.headers.get("origin") !== new URL(req.url).origin)
+    return Response.json({ error: "not from the gallery" }, { status: 403 });
+  try {
+    const { stage, moves } = await req.json();
+    const text = await Bun.file(STAGES_FILE).text();
+    await Bun.write(STAGES_FILE, moveInSource(text, stage, moves));
+    await $`bun x @biomejs/biome format --write ${STAGES_FILE}`.quiet();
+    return Response.json({ ok: true });
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    return Response.json({ error }, { status: 400 });
+  }
+};
+
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   routes: {
     "/": index,
     "/drydock": drydock,
     "/gallery": gallery,
+    "/api/stages": { POST: writeStage },
     "/agent-ws": (req, srv) =>
       srv.upgrade(req)
         ? undefined

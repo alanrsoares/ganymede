@@ -14,8 +14,11 @@ import { createOverlay } from "~/render/overlay";
 import { createQualityStore } from "~/render/quality";
 import { setOrbitPhase } from "~/world";
 import { EXHIBITS, type Exhibit } from "./exhibits";
+import { FLIGHTS } from "./flights";
+import { Timeline } from "./timeline";
 import { type Turn, turnFrame } from "./turn";
 
+const ALL: readonly Exhibit[] = [...EXHIBITS, ...FLIGHTS];
 const HIT_MS = 260;
 const ZOOM = { min: 0.25, max: 6 } as const;
 
@@ -44,7 +47,7 @@ const fromHash = () => {
   const [id, dial, ms] = location.hash.slice(1).split("/");
   const still = ms ? Number(ms) : null;
   return {
-    exhibit: EXHIBITS.find((e) => e.id === id) ?? EXHIBITS[0],
+    exhibit: ALL.find((e) => e.id === id) ?? ALL[0],
     dial: Number(dial) || 0,
     still,
     paused: still !== null,
@@ -124,7 +127,7 @@ const startLoop = async (
   return () => cancelAnimationFrame(raf);
 };
 
-const GROUPS = [...new Set(EXHIBITS.map((e) => e.group))];
+const GROUPS = [...new Set(ALL.map((e) => e.group))];
 
 const List = ({
   active,
@@ -140,7 +143,7 @@ const List = ({
     {GROUPS.map((group) => (
       <section key={group} className="mb-4">
         <h2 className="mb-1 px-2 text-xs text-muted-foreground">{group}</h2>
-        {EXHIBITS.filter((e) => e.group === group).map((e) => (
+        {ALL.filter((e) => e.group === group).map((e) => (
           <button
             key={e.id}
             type="button"
@@ -228,6 +231,7 @@ const App = () => {
   }, []);
 
   const { exhibit, zoom } = state;
+  const flight = FLIGHTS.find((f) => f === exhibit);
   return (
     <div className="flex h-full w-full flex-col sm:flex-row">
       <List
@@ -236,33 +240,40 @@ const App = () => {
           location.hash = e.id;
         }}
       />
-      <main className="relative min-h-0 min-w-0 flex-1">
-        <canvas
-          ref={canvas}
-          className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            const el = e.currentTarget;
-            const { movementX: dx, movementY: dy, shiftKey } = e;
-            if (el.hasPointerCapture(e.pointerId))
-              setState((s) => dragged(el, s, dx, dy, shiftKey));
-          }}
-          onDoubleClick={() => set(UNMOVED)}
-          onWheel={(e) =>
-            set({
-              zoom: Math.min(
-                ZOOM.max,
-                Math.max(ZOOM.min, zoom * Math.exp(-e.deltaY * 0.002)),
-              ),
-            })
-          }
-        />
-        {error && (
-          <p role="alert" className="absolute inset-x-0 top-1/2 text-center">
-            {error}
-          </p>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="relative min-h-0 flex-1">
+          <canvas
+            ref={canvas}
+            className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+            onPointerDown={(e) =>
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }
+            onPointerMove={(e) => {
+              const el = e.currentTarget;
+              const { movementX: dx, movementY: dy, shiftKey } = e;
+              if (el.hasPointerCapture(e.pointerId))
+                setState((s) => dragged(el, s, dx, dy, shiftKey));
+            }}
+            onDoubleClick={() => set(UNMOVED)}
+            onWheel={(e) =>
+              set({
+                zoom: Math.min(
+                  ZOOM.max,
+                  Math.max(ZOOM.min, zoom * Math.exp(-e.deltaY * 0.002)),
+                ),
+              })
+            }
+          />
+          {error && (
+            <p role="alert" className="absolute inset-x-0 top-1/2 text-center">
+              {error}
+            </p>
+          )}
+          <Controls state={state} set={set} />
+        </div>
+        {flight && (
+          <Timeline key={flight.id} flight={flight} start={state.dial} />
         )}
-        <Controls state={state} set={set} />
       </main>
     </div>
   );
