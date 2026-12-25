@@ -63,6 +63,7 @@ import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
 import { mountPops } from "~/ui/pops";
 import { mountResults, type Results } from "~/ui/results";
+import { seeThrough } from "~/ui/seeThrough";
 import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
 import { mountUi, type Ui } from "~/ui/ui";
@@ -479,6 +480,8 @@ const presentFrame = (
     rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
   );
   updateHud(c.ui, told, c.loopState.best);
+  const flown = c.ui.controlledShip.val;
+  seeThrough(flown && fieldToScreen(c.renderer)(flown.x, flown.y));
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));

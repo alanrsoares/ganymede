@@ -50,7 +50,9 @@ const Bar = ({
   fill: string;
 }) => (
   <div className="flex items-center gap-2">
-    <span className="hud-reserve-name w-11 text-2xs text-frost">{label}</span>
+    <span className="hud-reserve-name w-11 text-2xs leading-none text-frost">
+      {label}
+    </span>
     <HudMeter aria-label={label} value={value} className="h-2 flex-1">
       <div
         className={`h-full origin-left transition-transform duration-150 ${fill}`}
@@ -99,19 +101,21 @@ const Slot = ({
   return (
     <li
       aria-label={`${a.label}, ${state === "dry" && count === 0 ? "none left" : STATE_WORD[state]}`}
-      className="flex w-12 flex-col items-center gap-0.5"
+      className="flex w-11 flex-col items-center gap-0.5"
     >
       <span
-        className={`relative grid size-9 place-items-center rounded-md border transition-colors ${SLOT[state]}`}
+        className={`relative grid size-7 place-items-center rounded-md border transition-colors ${SLOT[state]}`}
       >
-        <a.Icon className="size-5" />
+        <a.Icon className="size-4.5" />
         {count !== undefined && (
-          <span className="absolute right-0.5 bottom-0 text-3xs font-bold tabular-nums">
+          <span className="absolute right-0.5 bottom-0 text-3xs leading-none font-bold tabular-nums">
             {count}
           </span>
         )}
       </span>
-      <span className="text-3xs whitespace-nowrap text-frost">{key}</span>
+      <span className="text-3xs leading-tight whitespace-nowrap text-frost">
+        {key}
+      </span>
     </li>
   );
 };
@@ -124,16 +128,16 @@ const Special = ({ special }: { special: SpecialHud }) => {
       <HudMeter
         aria-label={`${special.name} charge`}
         value={special.charge}
-        className={`grid size-9 place-items-center rounded-full border ${ready ? "special-ready border-gold text-gold-ink" : "border-gold/30 text-frost/55"}`}
+        className={`grid size-7 place-items-center rounded-full border ${ready ? "special-ready border-gold text-gold-ink" : "border-gold/30 text-frost/55"}`}
       >
         <span
           className="absolute inset-0 origin-bottom bg-gold/35 transition-transform duration-150"
           style={{ transform: `scaleY(${special.charge / 100})` }}
         />
-        <BreakIcon className="relative size-5" />
+        <BreakIcon className="relative size-4.5" />
       </HudMeter>
       <span
-        className={`text-3xs whitespace-nowrap ${ready ? "font-bold text-gold" : "text-frost"}`}
+        className={`text-3xs leading-tight whitespace-nowrap ${ready ? "font-bold text-gold" : "text-frost"}`}
       >
         {special.name} {key}
       </span>
@@ -159,7 +163,7 @@ export const Cockpit = memo(function Cockpit({
         <div className="hud-danger" aria-hidden="true" />
       )}
       <HudPanel className="hud-cockpit pointer-events-none">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           {c.lives !== null && <Lives c={c} lives={c.lives} />}
           <span className="hud-cockpit-rank text-2xs whitespace-nowrap text-frost">
             {rankText(c)}
