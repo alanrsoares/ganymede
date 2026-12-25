@@ -126,20 +126,22 @@ export const STAGE_ONE: StageScript = {
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
+    // The first column peels away and the second only grazes: a pilot who still
+    // looks for the keys sees the threat well before it takes a life.
     {
       at: 30,
-      x: 110,
+      x: 180,
       shape: "column",
-      count: 4,
+      count: 5,
       hull: "scout",
       level: 1,
-      path: "swoop-right",
+      path: "swoop-left",
     },
     {
       at: 110,
       x: 370,
       shape: "column",
-      count: 4,
+      count: 2,
       hull: "scout",
       level: 1,
       path: "swoop-left",
@@ -579,12 +581,13 @@ export const STAGE_THREE: StageScript = {
   length: 2310,
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
-    wave(30, 80, ENEMY_WASP, {
+    // They close along the walls, so the first fans can be seen coming.
+    wave(30, 40, ENEMY_WASP, {
       path: "pincer",
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(60, 400, ENEMY_WASP, {
+    wave(60, 440, ENEMY_WASP, {
       path: "pincer",
       level: 2,
       emitter: "aimed-fan",

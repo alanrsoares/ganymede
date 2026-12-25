@@ -70,7 +70,7 @@ test("a flight goes to any point of its stage, and a moved item comes there", ()
   const foes = () =>
     flight.pose({ dial: 0, now: 0, hit: false }).world.ships.items.length - 1;
   flight.seek(60 / 2290);
-  expect(foes()).toBe(4);
+  expect(foes()).toBe(first.count);
   flight.fly({ ...STAGE_ONE, entries });
   expect(foes()).toBe(0);
 });
