@@ -191,9 +191,10 @@ const Hud = ({
       <Cockpit cockpit={s.cockpit} />
       <BattleKnobs cfg={cfg} teams={s.teams} objective={s.objective} />
       <CoachLine hint={s.hint} />
+      {/* Before the callout, which hangs from it. */}
+      <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
       <FeatToast feat={s.feat} />
-      <Banner banner={s.banner} />
     </>
   );
 
