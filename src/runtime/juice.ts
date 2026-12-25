@@ -73,6 +73,13 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
         tone: "gold",
         weight: 4,
       };
+    case "halt":
+      return {
+        text: cue.name,
+        note: "Shoot them all down",
+        tone: "blood",
+        weight: 5,
+      };
     case "called":
       return { text: "It answers", note: cue.name, tone: "blood", weight: 5 };
     case "ally":

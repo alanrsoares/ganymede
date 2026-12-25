@@ -5,15 +5,13 @@
 
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
-import { handleFlipBanner, initLoopState } from "~/runtime/frame";
-import { signal } from "~/ui/signal";
-import type { Ui } from "~/ui/ui";
+import { readCues } from "~/runtime/rewards";
+import { readObjective } from "~/ui/hudState";
 import {
   ARENA,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   FLIP_HALT_GENS,
-  type FlipState,
   hasArenaFurniture,
   initArcadeWorld,
   type MatchConfig,
@@ -110,64 +108,16 @@ test("the ease is a stopped stage at the ends, and nothing past them", () => {
   );
 });
 
-// --- the banner -------------------------------------------------------------
-// `handleFlipBanner` only ever touches `ui.banner`, so the HUD it needs is one
-// signal: the rest of the Ui surface has nothing to do with the beat.
+// --- the line ---------------------------------------------------------------
 
-const bannerUi = () => {
-  const banner = signal("");
-  return { ui: { banner } as unknown as Ui, banner };
-};
-
-const haltState = (gens: number): FlipState => ({
-  phase: "halt",
-  gens,
-  maxGens: beat.maxGens,
-  banner: beat.banner,
-  spawns: beat.spawns,
-  ids: [],
-});
-
-const halted = (w: World, gens: number): World => ({
-  ...w,
-  flip: haltState(gens),
-});
-
-test("the beat's line goes up with the brake and comes down in the fight", () => {
-  const { ui, banner } = bannerUi();
-  const state = initLoopState();
-  const w = flipWorld();
-
-  handleFlipBanner(w, ui, state);
-  expect(banner.val).toBe("");
-
-  handleFlipBanner(halted(w, 4), ui, state);
-  expect(banner.val).toBe("ALL-RANGE MODE");
-
-  // Held briefly into act two, then out of the way of the fight it announced.
-  const fighting = (gens: number): World => ({
-    ...w,
-    flip: { ...haltState(0), phase: "fight", gens, ids: [2] },
-  });
-  handleFlipBanner(fighting(10), ui, state);
-  expect(banner.val).toBe("ALL-RANGE MODE");
-  handleFlipBanner(fighting(400), ui, state);
-  expect(banner.val).toBe("");
-});
-
-test("the beat never writes over a banner it does not own", () => {
-  const { ui, banner } = bannerUi();
-  const state = initLoopState();
-  const w = flipWorld();
-
-  // A run that ends mid-beat: the game-over line owns the slot and its own
-  // timeout clears it, so the beat must neither post over it nor wipe it.
-  handleFlipBanner(halted(w, 4), ui, state);
-  banner.val = "GAME OVER";
-  const over: World = {
-    ...halted(w, 5),
-    run: w.run && { ...w.run, over: true },
-  };
-  handleFlipBanner(over, ui, state);
-  expect(banner.val).toBe("GAME OVER");
+test("the halt names the fight once, and the panel counts what is left", () => {
+  let w = flipWorld();
+  const cues = [];
+  for (let i = 0; i < 2000 && w.flip?.phase !== "fight"; i++) {
+    const next = tick(w, 1, 16 * i);
+    cues.push(...readCues(w, next, 0).filter((c) => c.kind === "halt"));
+    w = next;
+  }
+  expect(cues).toEqual([{ kind: "halt", name: "ALL-RANGE MODE" }]);
+  expect(readObjective(w)?.note).toBe("all-range mode: 3 left");
 });

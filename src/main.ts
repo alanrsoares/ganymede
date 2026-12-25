@@ -24,7 +24,6 @@ import {
   createResizeSync,
   createStarters,
   handleArcadeEnd,
-  handleFlipBanner,
   handleMatchEnd,
   initLoopState,
   panTo,
@@ -482,7 +481,6 @@ const presentFrame = (
   updateHud(c.ui, told, c.loopState.best);
   const flown = c.ui.controlledShip.val;
   seeThrough(flown && fieldToScreen(c.renderer)(flown.x, flown.y));
-  handleFlipBanner(c.sim.world, c.ui, c.loopState);
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
   c.audio.frame(told, now);

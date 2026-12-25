@@ -182,6 +182,13 @@ const structureNote = (world: World): string => {
   return near ? STRUCTURE_NOTES[near.kind] : "";
 };
 
+/** The halfway fight ends with the last of its own ships. */
+const fightNote = ({ flip, ships }: World): string => {
+  if (flip?.phase !== "fight") return "";
+  const left = ships.items.filter((s) => flip.ids.includes(s.id)).length;
+  return `${flip.banner.toLowerCase()}: ${left} left`;
+};
+
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
@@ -189,12 +196,11 @@ const stageObjective = (world: World): ObjectiveHud | null => {
   return {
     title: stage.name,
     note:
-      world.flip?.phase === "fight"
-        ? world.flip.banner.toLowerCase()
-        : orderFor(world)?.text ||
-          riteNote(world) ||
-          fortNote(world) ||
-          structureNote(world),
+      fightNote(world) ||
+      orderFor(world)?.text ||
+      riteNote(world) ||
+      fortNote(world) ||
+      structureNote(world),
     progress: stage.length ? percent(flown, stage.length) : null,
   };
 };

@@ -32,6 +32,8 @@ export type Cue =
   | { readonly kind: "chainLost"; readonly chain: number }
   | { readonly kind: "fort"; readonly points: number }
   | { readonly kind: "gate" }
+  /** The stage stops for its halfway fight. */
+  | { readonly kind: "halt"; readonly name: string }
   | { readonly kind: "called" | "ally"; readonly name: string }
   | { readonly kind: "wave"; readonly wave: number; readonly points: number }
   | { readonly kind: "rank"; readonly level: number }
@@ -159,6 +161,9 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
   return cues;
 };
 
+const haltCues = (prev: World, next: World): Cue[] =>
+  next.flip && !prev.flip ? [{ kind: "halt", name: next.flip.banner }] : [];
+
 const isMoulting = (world: World): boolean =>
   world.ships.items.some(
     (s) => s.id === world.boss?.shipId && s.moult !== undefined,
@@ -209,6 +214,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...hurtCues(prev, next),
     ...pickupCues(prev, next),
     ...calledCues(prev, next),
+    ...haltCues(prev, next),
     ...bossCues(prev, next),
     ...(passed ? [{ kind: "best" } as const] : []),
   ];
