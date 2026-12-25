@@ -30,14 +30,8 @@ const ChainBadge = ({ run }: { run: RunHud }) =>
     </div>
   );
 
-export const RunScore = memo(function RunScore({
-  run: source,
-}: {
-  run: Signal<RunHud | null>;
-}) {
-  const run = useSignal(source);
-  const shown = useCountUp(run?.score ?? 0);
-  if (!run) return null;
+const Score = ({ run }: { run: RunHud }) => {
+  const shown = useCountUp(run.score);
   const leads = run.best > 0 && run.score > run.best;
   return (
     <HudPanel className="hud-score pointer-events-none px-3 pt-1.5 pb-2.5 text-right">
@@ -54,6 +48,16 @@ export const RunScore = memo(function RunScore({
       <ChainBadge run={run} />
     </HudPanel>
   );
+};
+
+export const RunScore = memo(function RunScore({
+  run: source,
+}: {
+  run: Signal<RunHud | null>;
+}) {
+  const run = useSignal(source);
+  // It goes between two stages, so the counter opens on the score so far.
+  return run && <Score run={run} />;
 });
 
 const TeamChips = ({ teams }: { teams: readonly TeamHud[] }) => {
@@ -120,7 +124,8 @@ export const Objective = memo(function Objective({
           </span>
         )}
       </p>
-      {o.progress !== null && <Progress value={o.progress} />}
+      {/* A new stage is a new bar, so the last one does not run back. */}
+      {o.progress !== null && <Progress key={o.title} value={o.progress} />}
     </HudPanel>
   );
 });
