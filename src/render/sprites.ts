@@ -281,6 +281,7 @@ export const SHAPE = {
   relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  gate: 18.0, // the elder gate; layer = 1 once its light is spent
   dead: 17.0, // dead star; layer = share of its size that is the black disc
   sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;

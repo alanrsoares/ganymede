@@ -310,15 +310,15 @@ export interface StageBossState {
 /** The place a stage flies through, drawn behind the play plane. */
 export type Scenery = "boneyard" | "trench" | "womb" | "court";
 
-/** A whole stage: entries in ascending `at` order. */
 /** Something on the floor of a stage that belongs to nobody (structures.ts). */
 export interface StageStructure {
   /** Cells of stage travelled when its edge comes on screen. */
   readonly at: number;
   readonly x: number;
-  readonly kind: "star";
+  readonly kind: "star" | "gate";
 }
 
+/** A whole stage: entries in ascending `at` order. */
 export interface StageScript {
   readonly name: string;
   readonly scenery?: Scenery;
@@ -396,6 +396,7 @@ export interface RunState {
   readonly lives: number;
   readonly kills: number; // enemies destroyed this run (run stat)
   readonly forts?: number; // enemy bases broken this run
+  readonly gate?: number; // `at` of the last elder gate flown through
   // Scroll-stage Break Special gauge (0..100). Starts full on a scroll stage
   // and refills on enemy kills; triggers screen-wide bullet cancel + shockwave.
   readonly breakCharge?: number;

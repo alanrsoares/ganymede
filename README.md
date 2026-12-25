@@ -42,6 +42,9 @@ Or pilot one ship through escalating enemy waves.
   scroll carries it past: that clears every enemy bullet, mends your shield and pays.
 - **Dead stars**: two drift in the Orbital Trench. A dead star draws in every ship and
   bends every shot, yours too. Its black core burns, but no shot crosses it: hide behind it.
+- **Elder gates**: two stand in Approach, and one before the last boss. Fly between the
+  horns while the sign burns: it mends your shield and turns every enemy shot into an XP
+  orb. Each gate works once, so choose the moment.
 
 ## Controls
 

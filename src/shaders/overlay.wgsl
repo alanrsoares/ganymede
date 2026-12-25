@@ -515,6 +515,50 @@ fn deadStar(p: vec2f, t: f32, core: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, max(alpha, black));
 }
 
+// The elder gate: two horns of old stone, and the elder sign burning between
+// them. `spent` is 1 once the pilot has flown through: only cold stone is left.
+fn elderGate(p: vec2f, t: f32, spent: f32, tint: vec3f, px: f32) -> vec4f {
+    let live = 1.0 - spent;
+    let r = length(p);
+    // Each horn is a disc less a wider disc set off to the far side.
+    let outer = r - 0.96;
+    let inner = 1.636 - length(vec2f(abs(p.x) + 0.916, p.y));
+    let d = max(outer, inner);
+
+    // A sheet of light hangs from horn to horn, and the sign burns in it.
+    let run = fbm2(vec2f(p.x * 3.0 + t * 0.25, p.y * 9.0 - t * 0.6));
+    let veil = exp(-abs(p.y) * 8.0) * (0.20 + 0.85 * smoothstep(0.30, 0.70, run));
+    let breath = 0.82 + 0.18 * sin(t * 1.8);
+    let s = elderSign(p, 0.60);
+    let ink = 1.0 - smoothstep(-px, px, s);
+    // The sign's distance stops growing at its edge, so its glow must end first.
+    let halo = max(exp(-max(s, 0.0) * 14.0) - 0.14, 0.0) * 0.55 * (1.0 - smoothstep(0.58, 0.68, r));
+    let inside = 1.0 - smoothstep(-px, px, -inner);
+    var a = (veil + ink * 0.95 + halo) * breath * live * inside;
+    var rgb = mix(tint, vec3f(1.0, 0.96, 0.84), ink * 0.6);
+    // The dead sign is a scorch on the floor.
+    a = max(a, ink * 0.30 * spent);
+    rgb = mix(rgb, vec3f(0.20, 0.17, 0.12), spent);
+
+    let chip = fbm2(p * 7.0 + 2.0);
+    let turn = atan2(p.y, abs(p.x));
+    let block = abs(fract(turn * 2.4 + 0.5) - 0.5) * r * 0.4167;
+    let lit = dot(p / max(r, 0.001), vec2f(-0.63, -0.78)); // the same key light as the rocks
+    let bevel = smoothstep(-0.09, 0.0, outer) - smoothstep(-0.07, 0.0, inner);
+    var col = vec3f(0.150, 0.146, 0.128) * (0.35 + 1.25 * chip) * (1.0 + 0.85 * lit * bevel);
+    col *= 0.25 + 0.75 * smoothstep(0.004, 0.020, block);
+    col += tint * exp(inner * 16.0) * 0.55 * breath * live;
+    let ring = runeRing(p, 0.0, 22.0, 0.845, 0.062);
+    let w = max(px * 0.45, 0.008);
+    let cut = (1.0 - smoothstep(w, w + px, ring.x)) * step(d, -0.035);
+    col = mix(col, vec3f(0.010, 0.012, 0.008), cut * 0.85);
+    let chase = pow(0.5 + 0.5 * cos(ring.y * 0.5712 - t * 1.4), 4.0);
+    col += tint * cut * (0.35 + 0.95 * chase) * live;
+
+    let stone = 1.0 - smoothstep(-px, px, d);
+    return vec4f(mix(rgb, col, stone), max(a, stone));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -558,7 +602,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 16.5 {
+    if in.shape > 17.5 {
+        let gate = elderGate(in.local, u.time, in.layer, in.color.rgb, px);
+        if gate.a < 0.004 { discard; }
+        return vec4f(gate.rgb, gate.a * in.color.a);
+    } else if in.shape > 16.5 {
         let star = deadStar(in.local, u.time, in.layer, in.color.rgb, px);
         if star.a < 0.004 { discard; }
         return vec4f(star.rgb, star.a * in.color.a);

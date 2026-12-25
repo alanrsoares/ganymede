@@ -27,6 +27,7 @@ import {
   STAGES,
   type StageBossSpec,
   type StageScript,
+  type StageStructure,
   setOrbitPhase,
   TEAM_BASES,
   type World,
@@ -222,21 +223,30 @@ const FORTS: readonly Exhibit[] = STAGES.flatMap((s) => s.entries)
     },
   }));
 
-const COSMIC: readonly Exhibit[] = [
-  {
-    id: "dead-star",
-    group: "Cosmic structures",
-    name: "Dead star",
-    span: STRUCTURE_REACH.star * 2,
-    pose: () => {
-      const at = -STRUCTURE_REACH.star; // its middle on row 0
-      const built = { at, x: 0, kind: "star" } as const;
-      const stage = { name: "", entries: [], structures: [built] };
-      const run = { ...ARCADE_RUN, stage };
-      const world = { ...VOID, config: { ...VOID.config, run } };
-      return at0(world);
-    },
+const cosmic = (
+  id: string,
+  name: string,
+  kind: StageStructure["kind"],
+  dial?: Exhibit["dial"],
+): Exhibit => ({
+  id,
+  group: "Cosmic structures",
+  name,
+  span: STRUCTURE_REACH[kind] * 2,
+  ...(dial ? { dial } : {}),
+  pose: (p) => {
+    const at = -STRUCTURE_REACH[kind]; // its middle on row 0
+    const stage = { name: "", entries: [], structures: [{ at, x: 0, kind }] };
+    const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+    const { run } = initArcadeWorld(1, config);
+    const spent = p.dial > 0.5 && run ? { ...run, gate: at } : run;
+    return at0({ ...VOID, config, run: spent });
   },
+});
+
+const COSMIC: readonly Exhibit[] = [
+  cosmic("dead-star", "Dead star", "star"),
+  cosmic("elder-gate", "Elder gate", "gate", { label: "Used", steps: 2 }),
 ];
 
 const PICKUP_NAMES = [

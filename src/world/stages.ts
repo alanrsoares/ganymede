@@ -374,6 +374,11 @@ export const STAGE_ONE: StageScript = {
       emitter: "burst",
     },
   ],
+  // The first gate stands in the open. The second is between two ring gunships.
+  structures: [
+    { at: 430, x: 240, kind: "gate" },
+    { at: 1420, x: 240, kind: "gate" },
+  ],
   // The flip beat (#31), sited at the stage's halfway mark: ambush enters in
   // the upper/mid arena so the pilot has space to react and flank rather than
   // taking instant contact damage at the bottom of the screen.
@@ -738,6 +743,8 @@ export const STAGE_FOUR: StageScript = {
     wave(980, 240, ENEMY_LOTUS, { drop: SHIELD_KIND }),
     wave(1080, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
   ],
+  // The last light before the boss.
+  structures: [{ at: 800, x: 240, kind: "gate" }],
   boss: {
     name: "CONTROL",
     forms: ["Pharaoh", "Haunter", "Howler"],

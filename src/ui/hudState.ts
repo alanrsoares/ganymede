@@ -6,7 +6,7 @@ import { type Archetype, type RunState, TEAMS, type World } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { isWarded } from "~/world/forts";
 import { formMarks } from "~/world/stage";
-import { standing } from "~/world/structures";
+import { isSpent, standing } from "~/world/structures";
 import {
   BREAK_MAX_CHARGE,
   CHAIN_WINDOW_GENS,
@@ -152,8 +152,15 @@ const fortNote = (world: World): string => {
     : `${name.fort}: core open`;
 };
 
-const structureNote = (world: World): string =>
-  standing(world).length > 0 ? "Dead star: it bends every shot" : "";
+const STRUCTURE_NOTES = {
+  star: "Dead star: it bends every shot",
+  gate: "Elder gate: fly through it",
+} as const;
+
+const structureNote = (world: World): string => {
+  const near = standing(world).find((s) => !isSpent(world, s));
+  return near ? STRUCTURE_NOTES[near.kind] : "";
+};
 
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;

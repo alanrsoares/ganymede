@@ -13,6 +13,7 @@ import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
 import { scrollSpeed } from "./scroll";
+import { gateAt } from "./structures";
 import {
   activeTeams,
   BOSS_BURST_GENS,
@@ -648,14 +649,51 @@ const openForts = (world: World, now: number): World => {
   };
 };
 
-/** The core is dead: the pilot's elder sign burns where it stood. Their bolts
- * turn to orbs, the shield mends, and the score pays. */
+const pilotOf = (world: World): LightCycle | undefined =>
+  world.ships.items.find((s) => s.id === world.controlledShipId);
+
+/** An elder sign burns here, gold unless `rgb` says: enemy bolts turn to orbs,
+ * and the pilot's shield mends. */
+const lightSign = (
+  world: World,
+  { x, y }: { readonly x: number; readonly y: number },
+  now: number,
+  rgb?: Burst["rgb"],
+): World => {
+  const team = world.config.run?.playerTeam;
+  const w = cancelBullets(world, (b) => b.team !== team);
+  const pilot = pilotOf(w);
+  const sign: Burst = {
+    id: w.bursts.nextId,
+    x,
+    y,
+    start: now,
+    variant: 0,
+    kind: BURST_SIGN,
+    ...(rgb ? { rgb } : {}),
+  };
+  return {
+    ...w,
+    bursts: { items: [...w.bursts.items, sign], nextId: sign.id + 1 },
+    ships: pilot ? withShip(w, { ...pilot, shield: pilot.maxShield }) : w.ships,
+  };
+};
+
+const passGate = (world: World, now: number): World => {
+  const pilot = pilotOf(world);
+  const gate = pilot && gateAt(world, pilot);
+  if (!gate || !world.run) return world;
+  return {
+    ...lightSign(world, gate, now),
+    run: { ...world.run, gate: gate.at },
+  };
+};
+
+/** The core is dead: it bursts, the pilot's sign burns there, the score pays. */
 const breakFort = (world: World, at: StageDrop, now: number): World => {
   const team = world.config.run?.playerTeam ?? "";
-  const w = cancelBullets(world, (b) => b.team !== team);
-  const pilot = w.ships.items.find((s) => s.id === w.controlledShipId);
   const bursts = throwSplashes(
-    w,
+    world,
     BURST_SPLASHES.map(([k, size]): Splash => {
       const a = k * 2.4;
       const r = k ? 14 : 0;
@@ -663,24 +701,10 @@ const breakFort = (world: World, at: StageDrop, now: number): World => {
     }),
     now,
   );
+  const rgb = pilotOf(world)?.color;
+  const w = lightSign({ ...world, bursts }, at, now, rgb);
   return {
     ...w,
-    bursts: {
-      items: [
-        ...bursts.items,
-        {
-          id: bursts.nextId,
-          x: at.x,
-          y: at.y,
-          start: now,
-          variant: 0,
-          kind: BURST_SIGN,
-          ...(pilot ? { rgb: pilot.color } : {}),
-        },
-      ],
-      nextId: bursts.nextId + 1,
-    },
-    ships: pilot ? withShip(w, { ...pilot, shield: pilot.maxShield }) : w.ships,
     score: { ...w.score, [team]: (w.score[team] ?? 0) + FORT_CLEAR_BONUS },
     run: w.run ? { ...w.run, forts: (w.run.forts ?? 0) + 1 } : w.run,
   };
@@ -943,6 +967,6 @@ export const stageRank = (world: World): StageGrade => {
 export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  const flown = openForts(enterFormations(world), now);
+  const flown = passGate(openForts(enterFormations(world), now), now);
   return checkStageClear(resolveDrops(flown, now), steps, now);
 };

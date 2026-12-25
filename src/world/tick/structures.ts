@@ -1,6 +1,6 @@
-// What the cosmic structures do. The dead star draws in every ship and bends
-// every shot, the pilot's too. What crosses its rim is gone, so a pilot can
-// shelter behind it.
+// What the dead star does (stage.ts lights the elder gate). It draws in every
+// ship and bends every shot, the pilot's too. What crosses its rim is gone, so
+// a pilot can shelter behind it.
 
 import { angleTo } from "~/engine/physics";
 import { isMoored } from "~/world/forts";
@@ -62,7 +62,8 @@ const bend = (b: Mutable<Bullet>, star: Standing, steps: number): void => {
 };
 
 export const resolveStructures = (ctx: TickCtx, motion: MotionState): void => {
-  for (const star of standing(ctx.world)) {
+  const stars = standing(ctx.world).filter((s) => s.kind === "star");
+  for (const star of stars) {
     for (const s of ctx.moved) {
       const fixed = isMoored(s) || s.id === ctx.world.boss?.shipId;
       if (!fixed && !ctx.removed.has(s.id)) fall(ctx, s, star);

@@ -1,4 +1,4 @@
-// Cosmic structures: what the dead star does to ships and shots, and where the
+// Cosmic structures: what the dead star and the elder gate do, and where the
 // stages put them.
 
 import { afterEach, expect, test } from "bun:test";
@@ -96,6 +96,28 @@ test("a shot bends toward the star at the same speed, and none crosses it", () =
   let fed = shoot(w, 240, 60, 0, 1.5) as World;
   for (let i = 0; i < 40; i++) fed = tick(fed, 1, i * 16);
   expect(fed.bullets.items.some((b) => b.owner === 99)).toBe(false);
+});
+
+test("the elder gate mends the pilot and turns enemy shots, once", () => {
+  const at = -100 - STRUCTURE_REACH.gate;
+  const script: StageScript = {
+    name: "test",
+    entries: [],
+    structures: [{ at, x: 240, kind: "gate" }],
+  };
+  const w = shoot(near(0, 0, script), 60, 40, 0, 0.1);
+  const lit = tick(w, 1, 0);
+  const pilot = pilotOf(lit);
+  expect(pilot.shield).toBeGreaterThan(0);
+  expect(pilot.shield).toBe(pilot.maxShield);
+  expect(lit.bullets.items).toEqual([]);
+  expect(lit.pickups.items.length).toBe(1);
+  expect(lit.run?.gate).toBe(at);
+  const again = tick(shoot(lit, 60, 40, 0, 0.1), 1, 16);
+  expect(again.bullets.items.length).toBe(1);
+  // Beside the horns there is nothing.
+  const beside = tick(shoot(near(60, 0, script), 60, 40, 0, 0.1), 1, 0);
+  expect(beside.run?.gate).toBeUndefined();
 });
 
 test("no authored structure is on screen when the scroll stops", () => {

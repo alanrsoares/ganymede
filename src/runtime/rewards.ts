@@ -25,6 +25,7 @@ export type Cue =
   | { readonly kind: "tier"; readonly mult: number }
   | { readonly kind: "chainLost"; readonly chain: number }
   | { readonly kind: "fort"; readonly points: number }
+  | { readonly kind: "gate" }
   | { readonly kind: "wave"; readonly wave: number; readonly points: number }
   | { readonly kind: "rank"; readonly level: number }
   | {
@@ -79,6 +80,7 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
   }
   if ((b.forts ?? 0) > (a.forts ?? 0))
     cues.push({ kind: "fort", points: FORT_CLEAR_BONUS });
+  if (b.gate !== a.gate) cues.push({ kind: "gate" });
   if (b.lives < a.lives) cues.push({ kind: "life" });
   else if (b.playerLevel > a.playerLevel) {
     cues.push({ kind: "rank", level: b.playerLevel });
