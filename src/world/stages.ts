@@ -470,12 +470,12 @@ export const STAGE_TWO: StageScript = {
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
     wave(30, 140, ENEMY_LANCER),
-    wave(90, 340, ENEMY_LANCER),
-    wave(170, 80, ENEMY_WASP, { path: "pincer", level: 2 }),
-    wave(200, 400, ENEMY_WASP, { path: "pincer", level: 2 }),
+    wave(110, 340, ENEMY_LANCER),
+    wave(170, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(200, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
     wave(300, 240, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
-    wave(380, 90, ENEMY_WASP, { path: "swoop-right", level: 2 }),
-    wave(430, 390, ENEMY_WASP, { path: "swoop-left", level: 2 }),
+    wave(380, 90, ENEMY_WASP, { path: "swoop-right", count: 3 }),
+    wave(430, 390, ENEMY_WASP, { path: "swoop-left", count: 3 }),
 
     // --- Act 1 Escalation: Weaver curtains + Reaper shotgun flankers ---------
     base(540, 240, COLD_HAND, "burst", SHIELD_KIND),
