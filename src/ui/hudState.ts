@@ -5,6 +5,7 @@ import { rgbCss } from "~/ui/shipStats";
 import { type Archetype, type RunState, TEAMS, type World } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { isWarded } from "~/world/forts";
+import { isHunter } from "~/world/hunter";
 import { formMarks } from "~/world/stage";
 import { isSpent, standing } from "~/world/structures";
 import {
@@ -155,7 +156,7 @@ const fortNote = (world: World): string => {
 const riteNote = (world: World): string => {
   const { items } = world.ships;
   if (items.some((s) => s.calls)) return "Cantor: kill it before 7 lights";
-  const it = items.find((s) => s.called);
+  const it = items.find((s) => s.called && !isHunter(s));
   return it ? `${it.called}: it came through` : "";
 };
 

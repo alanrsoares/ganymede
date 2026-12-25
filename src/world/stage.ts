@@ -13,6 +13,7 @@ import { CALLED_HOLD_GENS, riteShare } from "./calls";
 import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
+import { huntVelocity } from "./hunter";
 import { scrollSpeed } from "./scroll";
 import { gateAt } from "./structures";
 import {
@@ -321,6 +322,8 @@ export const stagePathVelocity = (
       return strafeVelocity(s, path, world, cruise);
     case "dive":
       return diveVelocity(path, world, cruise);
+    case "hunt":
+      return huntVelocity(s, world);
     case "moored":
       return { vx: 0, vy: 0, hx: 0, hy: 1 };
   }

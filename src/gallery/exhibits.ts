@@ -142,9 +142,16 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
     ...(great ? { dial: { label: "Form", steps: 3 } } : {}),
     pose: (p) =>
       at0(
-        oneShip(TEAM_BASES[1].name, p, {
+        oneShip(skin === "nightgaunt" ? TEAM.name : TEAM_BASES[1].name, p, {
           skin,
           angle: 0,
+          // It flies the other way, on the side of the pilot.
+          ...(skin === "nightgaunt"
+            ? {
+                angle: Math.PI,
+                stagePath: { kind: "hunt", age: 0, anchorX: 0 },
+              }
+            : {}),
           ...(great
             ? { bodyRadius: 24, form: stop(p.dial, 3) as HullTier }
             : {}),
@@ -317,6 +324,7 @@ const PICKUP_NAMES = [
   "Muster",
   "Drones",
   "XP orb",
+  "Sigil",
 ];
 const PICKUPS: readonly Exhibit[] = PICKUP_NAMES.map((name, kind) => ({
   id: `pickup-${kind}`,

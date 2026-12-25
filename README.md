@@ -50,6 +50,8 @@ Or pilot one ship through escalating enemy waves.
 - **Cantors**: one sings in each stage after the first. It never fires, but its red seal
   lights a point about once a second. Kill it before all seven burn, or a giant comes
   through in its place.
+- **Sigils**: one base in each of the first three stages leaves a sigil. Take it to call a
+  night-gaunt. For about 20 seconds it dives on small enemies and draws their fire.
 
 ## Controls
 

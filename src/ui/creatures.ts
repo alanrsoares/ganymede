@@ -53,6 +53,10 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Cantor",
     note: "It has no eyes and no weapon. It sings until something hears.",
   },
+  nightgaunt: {
+    name: "Night-gaunt",
+    note: "It has no face. It hates what sleeps below, so it hunts beside you.",
+  },
   seraph: {
     name: "VALKYRIE-01",
     note: "First ship to reach the ice. It still answers to its callsign.",

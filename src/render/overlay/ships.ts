@@ -18,6 +18,7 @@ import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { isWarded } from "~/world/forts";
+import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
 import {
   BOSS_BURST_GENS,
@@ -196,7 +197,7 @@ const HAZE: Rgba = [0.8, 0.43, 0.16, 0.62];
  * black shape on a black sky; a boss has its page instead. */
 function drawHorrorHaze(
   push: PushFn,
-  id: number,
+  cycle: LightCycle,
   v: ShipVisual,
   cellPx: number,
   cellPy: number,
@@ -209,8 +210,8 @@ function drawHorrorHaze(
     reach * cellPy,
     0,
     SHAPE.sigil,
-    HAZE,
-    1 + (id % 16) / 16,
+    isHunter(cycle) ? [...cycle.color, 0.5] : HAZE,
+    1 + (cycle.id % 16) / 16,
   );
 }
 
@@ -777,7 +778,7 @@ function drawShip(
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
   if (cycle.skin && !isBoss(cycle))
-    drawHorrorHaze(push, cycle.id, v, cellPx, cellPy);
+    drawHorrorHaze(push, cycle, v, cellPx, cellPy);
   else drawShipShadow(push, v, cellPx, cellPy);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);

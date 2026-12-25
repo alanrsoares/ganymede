@@ -4,6 +4,7 @@ import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective } from "~/world/field";
 import { isMoored } from "~/world/forts";
 import { growGear } from "~/world/gear";
+import { isHunter } from "~/world/hunter";
 import {
   clampFieldX,
   clampFieldY,
@@ -240,7 +241,7 @@ const followsStagePath = (
   !empty &&
   s.stagePath !== undefined &&
   world.config.format === "scroll" &&
-  world.flip?.phase !== "fight";
+  (world.flip?.phase !== "fight" || isHunter(s));
 
 const resolveVelocity = (
   s: LightCycle,

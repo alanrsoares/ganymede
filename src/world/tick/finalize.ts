@@ -1,6 +1,7 @@
 import { capExcept, type EntityList, retain, spawn } from "~/engine/entities";
 import { nextInt, type Seed } from "~/engine/rng";
 import { rollAsteroid, rollMany, rollPickup } from "~/world/factory";
+import { isHunter } from "~/world/hunter";
 import { resolveLock } from "~/world/lock";
 import { inField } from "~/world/math";
 import {
@@ -369,8 +370,9 @@ const shipCapFor = (world: World): number =>
 
 const commitShips = (ctx: TickCtx): EntityList<LightCycle> => {
   const keep = trimProtected(ctx.world);
+  // A night-gaunt that has left the window has gone home.
   const survivors = ctx.moved.filter(
-    (s) => !ctx.removed.has(s.id) && (onField(s) || keep(s)),
+    (s) => !ctx.removed.has(s.id) && (onField(s) || (keep(s) && !isHunter(s))),
   );
   return capExcept(
     { items: [...survivors, ...ctx.spawned], nextId: ctx.nextId },

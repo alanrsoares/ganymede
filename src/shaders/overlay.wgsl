@@ -243,6 +243,10 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
             let c = vec2f(cos(t * 3.0), sin(t * 3.0)) * 0.68;
             return min(r - 0.26, min(length(q - c), length(q + c)) - 0.19);
         }
+        case 12: { // sigil: a horned moon over a mote
+            let horns = max(r - 0.82, -(length(q - vec2f(0.0, 0.42)) - 0.70));
+            return min(horns, length(q - vec2f(0.0, 0.34)) - 0.20);
+        }
         default: { return (pow(abs(q.x), 0.7) + pow(abs(q.y), 0.7) - 0.8) * 0.5; } // XP: a glint
     }
 }

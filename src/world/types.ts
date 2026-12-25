@@ -154,6 +154,7 @@ export type StagePathKind =
   | "pincer"
   | "strafe"
   | "dive"
+  | "hunt" // a night-gaunt on the pilot's side (hunter.ts)
   | "moored" // fixed to the floor: part of a base (forts.ts)
   // Boss behaviours (boss-motion.ts).
   | "prowl"
@@ -510,7 +511,7 @@ export interface LightCycle extends Entity {
   readonly guards?: readonly number[];
   /** It holds a rite open, and this is what comes at the end of it. */
   readonly calls?: Called;
-  /** The name of a thing that came through a rite. */
+  /** The name of a thing that somebody called here. */
   readonly called?: string;
   // Hits landed on each enemy base since the last level, keyed by base name.
   // Hit every alive enemy base `level` times → level up, then this resets.
@@ -659,7 +660,8 @@ export interface Projectile extends Entity {
 // 9 muster — reinforces the collector's team with a pair of AI allies.
 // 10 drones — a short-lived escort of orbiting drones that auto-fire at enemies.
 // 11 xp orb — ejected when bullets strike the center pad; grants combat XP.
-export type PickupKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+// STAGE-ONLY: 12 sigil — left by a broken base; calls a night-gaunt (hunter.ts).
+export type PickupKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 // Names for the kinds a stage script hands out (#30) that didn't already have
 // one (MUSTER_KIND/DRONE_KIND are below). The rest are still rolled by number;
@@ -673,6 +675,7 @@ export const ARCADE_PICKUP_KINDS = 11; // arcade roll bound (adds 9 muster, 10 d
 export const MUSTER_KIND = 9;
 export const DRONE_KIND = 10;
 export const XP_ORB_KIND: PickupKind = 11;
+export const SIGIL_KIND: PickupKind = 12;
 
 // A short-lived escort drone orbiting its owner ship and auto-firing at the
 // nearest enemy in range. Purely offensive/cosmetic — it never collides; its

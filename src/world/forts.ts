@@ -12,14 +12,17 @@ export const isMoored = (s: Moored): boolean => s.stagePath?.kind === "moored";
 /** A core some gun still protects. Nothing hurts it. */
 export const isWarded = (s: Warded): boolean => (s.guards?.length ?? 0) > 0;
 
-const inWindow = (y: number, share = 1): boolean =>
+export const inWindow = (y: number, share = 1): boolean =>
   y >= ARENA.y0 && y <= ARENA.y0 + ARENA.h * share;
 
 /** Worth a shot: open, and for a moored thing also on screen. */
 export const isTarget = (s: LightCycle): boolean =>
   !isWarded(s) && (!isMoored(s) || inWindow(s.y));
 
-/** A caller only sings. Guns fall silent once the pilot has them beside or
- * behind, where there is no room left to dodge. */
+/** A caller only sings, and a night-gaunt has claws. Guns fall silent once the
+ * pilot has them beside or behind, where there is no room left to dodge. */
 export const holdsFire = (s: LightCycle): boolean =>
-  s.calls !== undefined || isWarded(s) || (isMoored(s) && !inWindow(s.y, 0.5));
+  s.calls !== undefined ||
+  s.stagePath?.kind === "hunt" ||
+  isWarded(s) ||
+  (isMoored(s) && !inWindow(s.y, 0.5));

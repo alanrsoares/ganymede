@@ -725,6 +725,70 @@ const CANTOR: PartDef[] = [
   ),
 ];
 
+/** Night-gaunt: the one that flies for the pilot. Thin, horned and winged, with
+ * a smooth blank where a face should be. It has no eye and no mouth. */
+const NIGHTGAUNT: PartDef[] = [
+  ...batWings({
+    at: [0.08, 0.22, -0.04],
+    heading: 48,
+    span: 1.5,
+    fingers: 5,
+    spread: 104,
+    torn: 0.12,
+    swing: 0.4,
+  }),
+  ...limb({
+    at: [0, -0.42, 0],
+    heading: 180,
+    curl: 7,
+    joints: 7,
+    length: 1.05,
+    width: 0.1,
+    color: "carapace",
+    tip: "fang",
+    swing: 0.5,
+  }),
+  // Legs folded back, arms thrown forward.
+  ...limb({
+    at: [0.09, -0.36, 0.02],
+    heading: 168,
+    curl: 5,
+    joints: 4,
+    length: 0.66,
+    width: 0.12,
+    color: "carapace",
+    tip: "bone",
+    mirror: true,
+  }),
+  ...limb({
+    at: [0.17, 0.3, 0.06],
+    heading: 40,
+    curl: -15,
+    joints: 4,
+    length: 0.72,
+    width: 0.11,
+    color: "carapace",
+    tip: "bone",
+    mirror: true,
+    swing: 0.3,
+  }),
+  orb([0, -0.05, 0], [0.32, 0.94, 0.3], "carapace"),
+  orb([0, 0.2, 0.06], [0.4, 0.4, 0.3], "flesh"),
+  orb([0, 0.58, 0.08], [0.3, 0.4, 0.32], "bone"),
+  ...limb({
+    at: [0.09, 0.68, 0.1],
+    heading: 32,
+    curl: -14,
+    joints: 4,
+    length: 0.42,
+    width: 0.09,
+    color: "bone",
+    tip: "fang",
+    mirror: true,
+    swing: 0.08,
+  }),
+];
+
 // --- the great ones -------------------------------------------------------------
 // Each wears three bodies (StageBoss form, world/stage.ts): levels 1, 3 and 5.
 // A part's minLevel is the form that grows it, its maxLevel the last that keeps
@@ -1752,6 +1816,7 @@ export const HORRORS = {
   leech: LEECH,
   seer: SEER,
   cantor: CANTOR,
+  nightgaunt: NIGHTGAUNT,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: ELDER,
@@ -1797,6 +1862,7 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   leech: sway(0.22, 1.5, 0.7),
   seer: sway(0.14, 0.7, 0),
   cantor: sway(0.08, 0.6, 0.3),
+  nightgaunt: sway(0.12, 1.1, 0.1),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

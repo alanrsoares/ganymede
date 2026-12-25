@@ -2,6 +2,7 @@
 // frame with this one. The sim stays silent about feedback: sound, pops, slow
 // motion, callouts and feats all come from this one list (see juice.ts).
 
+import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
 import {
   chainMultiplier,
@@ -26,7 +27,7 @@ export type Cue =
   | { readonly kind: "chainLost"; readonly chain: number }
   | { readonly kind: "fort"; readonly points: number }
   | { readonly kind: "gate" }
-  | { readonly kind: "called"; readonly name: string }
+  | { readonly kind: "called" | "ally"; readonly name: string }
   | { readonly kind: "wave"; readonly wave: number; readonly points: number }
   | { readonly kind: "rank"; readonly level: number }
   | {
@@ -60,9 +61,9 @@ const pickupCues = (prev: World, next: World): Cue[] => {
 
 const calledCues = (prev: World, next: World): Cue[] => {
   const were = new Set(prev.ships.items.map((s) => s.called && s.id));
-  return next.ships.items.flatMap((s) =>
+  return next.ships.items.flatMap((s): Cue[] =>
     s.called && !were.has(s.id)
-      ? [{ kind: "called" as const, name: s.called }]
+      ? [{ kind: isHunter(s) ? "ally" : "called", name: s.called }]
       : [],
   );
 };

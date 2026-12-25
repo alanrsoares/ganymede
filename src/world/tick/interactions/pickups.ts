@@ -1,5 +1,6 @@
 import { nextRange } from "~/engine/rng";
 import { rollShip } from "~/world/factory";
+import { GAUNT_HP, GAUNT_NAME } from "~/world/hunter";
 import { distSq, within, wrapX, wrapY } from "~/world/math";
 import { awardXp, promote, type TickCtx } from "~/world/tick/context";
 import {
@@ -23,6 +24,7 @@ import {
   shipRadius,
 } from "~/world/tuning";
 import {
+  BURST_RITE,
   DRONE_KIND,
   type Drone,
   type LightCycle,
@@ -30,6 +32,7 @@ import {
   MUSTER_KIND,
   type Mutable,
   type Pickup,
+  SIGIL_KIND,
   XP_ORB_KIND,
 } from "~/world/types";
 import { fireEmpMissile } from "./weapons";
@@ -73,6 +76,34 @@ const musterAllies = (ctx: TickCtx, s: Mutable<LightCycle>): void => {
     ctx.nextId += 1;
     ctx.spawned.push({ ...ally, droneShip: true });
   }
+};
+
+// Sigil: the seal of a broken base answers to whoever takes it. A heavy, because
+// the heavy is the class that kills by touch.
+const callGaunt = (ctx: TickCtx, s: Mutable<LightCycle>): void => {
+  const [ship, seed] = rollShip(
+    ctx.seed,
+    ctx.nextId,
+    s.x,
+    s.y - 24,
+    5,
+    s.colorName,
+    "heavy",
+  );
+  ctx.seed = seed;
+  ctx.nextId += 1;
+  ctx.spawned.push({
+    ...ship,
+    skin: "nightgaunt",
+    called: GAUNT_NAME,
+    angle: Math.PI,
+    hp: GAUNT_HP,
+    maxHp: GAUNT_HP,
+    shield: 0,
+    maxShield: 0,
+    stagePath: { kind: "hunt", age: 0, anchorX: s.x },
+  });
+  ctx.burstAt.push({ x: s.x, y: s.y - 24, kind: BURST_RITE, rgb: s.color });
 };
 
 // Drone escort power-up: queue DRONE_COUNT drones evenly around the ship's orbit
@@ -151,6 +182,9 @@ const applyPickup = (
     case MUSTER_KIND:
       musterAllies(ctx, s);
       break;
+    case SIGIL_KIND:
+      callGaunt(ctx, s);
+      break;
     case DRONE_KIND:
       musterDrones(ctx, s);
       break;
@@ -161,6 +195,17 @@ const applyPickup = (
       return fireEmpMissile(ctx, s, missiles, missileId);
   }
   return missileId;
+};
+
+// Fuel cells are a carrier-only resource for the AI — non-carriers coast
+// through and leave them floating for a carrier to harvest. The human pilot
+// is exempt: whatever hull they picked, they must be able to refuel (else a
+// non-carrier pilot runs dry with no recourse). A sigil is only for the pilot:
+// an enemy that flew over one would call the night-gaunt for itself.
+const mayTake = (ctx: TickCtx, s: LightCycle, kind: number): boolean => {
+  if (s.id === ctx.world.controlledShipId) return true;
+  if (kind === FUEL_CELL_KIND) return isCarrier(s.archetype);
+  return kind !== SIGIL_KIND;
 };
 
 /**
@@ -178,17 +223,7 @@ export const collectPickups = (
   let nextMissileId = missileId;
   for (const p of bubbles) {
     if (takenPickups.has(p.id)) continue;
-    // Fuel cells are a carrier-only resource for the AI — non-carriers coast
-    // through and leave them floating for a carrier to harvest. The human pilot
-    // is exempt: whatever hull they picked, they must be able to refuel (else a
-    // non-carrier pilot runs dry with no recourse).
-    if (
-      p.kind === FUEL_CELL_KIND &&
-      !isCarrier(s.archetype) &&
-      s.id !== ctx.world.controlledShipId
-    ) {
-      continue;
-    }
+    if (!mayTake(ctx, s, p.kind)) continue;
     if (!within(s.x, s.y, p.x, p.y, PICKUP_RADIUS)) continue;
     takenPickups.add(p.id);
     ctx.score[s.colorName] += SCORE_PICKUP;

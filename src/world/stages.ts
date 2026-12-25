@@ -36,6 +36,7 @@ import {
   MUSTER_KIND,
   OVERCHARGE_KIND,
   SHIELD_KIND,
+  SIGIL_KIND,
   type StageScript,
   type World,
 } from "./types";
@@ -206,7 +207,7 @@ export const STAGE_ONE: StageScript = {
     },
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
-    base(640, 240, BONE_PICKET, "burst", SHIELD_KIND),
+    base(640, 240, BONE_PICKET, "burst", SIGIL_KIND),
     {
       at: 740,
       x: 240,
@@ -496,7 +497,7 @@ export const STAGE_TWO: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    base(1640, 240, ANGLERLIGHT, "shotgun", SHIELD_KIND),
+    base(1640, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
     wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
 
     // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
@@ -596,7 +597,7 @@ export const STAGE_THREE: StageScript = {
     }),
 
     // --- Act 1 Escalation: Cyclone center + Reaper flanks --------------------
-    base(520, 240, BROOD_ALTAR, "shotgun", SHIELD_KIND),
+    base(520, 240, BROOD_ALTAR, "shotgun", SIGIL_KIND),
     wave(600, 75, ENEMY_LEECH),
     wave(650, 405, ENEMY_LEECH),
     wave(760, 110, ENEMY_WEAVER, { level: 3 }),
