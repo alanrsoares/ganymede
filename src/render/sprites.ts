@@ -3,8 +3,6 @@
 // texture loader (gpu.ts) and the pure view (overlay.ts) import from here so the
 // loader and the renderer can never disagree about layer indices or timings.
 
-import { EXPLOSION_DURATION, EXPLOSION_VARIANTS } from "~/world/tuning";
-
 // Relative (no leading slash) so texture URLs resolve against the document base
 // — works at the dev-server root and under a GitHub Pages project subpath alike.
 const ROOT = "assets/SpaceRage";
@@ -53,24 +51,10 @@ const hullLayer0 = ((): Record<HullKey, number> => {
 })();
 const SHIP_LAYER_TOTAL = SHIP_FRAMES.length;
 
-// Three explosion variants with differing frame counts, played at random per
-// blast for visual variety.
-export const EXPLOSION_FRAME_COUNTS = [11, 9, 9] as const;
-// The sim gates burst lifetime on the variant count and longest clip duration
-// (world/tuning.ts). Validate the clip tables against those numbers at module
-// init, so art changes here can't silently desync the gameplay constants.
-if (EXPLOSION_FRAME_COUNTS.length !== EXPLOSION_VARIANTS) {
-  throw new Error(
-    `sprites: ${EXPLOSION_FRAME_COUNTS.length} explosion clips but world/tuning EXPLOSION_VARIANTS=${EXPLOSION_VARIANTS}`,
-  );
-}
 export const EXHAUST_FRAMES = 5;
 export const PROTON_FRAMES = 3; // proton bolt-projectile flicker loop
-export const VULCAN_FRAMES = 3; // vulcan muzzle/impact spark + bolt projectile
+export const VULCAN_FRAMES = 3; // vulcan bolt-projectile flicker loop
 export const PLASMA_FRAMES = 2; // plasma bolt-body flicker loop
-const EXPLOSION_URLS = EXPLOSION_FRAME_COUNTS.flatMap((count, v) =>
-  frames(count, (n) => `${ROOT}/Explosions/explosion_${v + 1}_${pad2(n)}.png`),
-);
 const EXHAUST_URLS = frames(
   EXHAUST_FRAMES,
   (n) => `${ROOT}/FX/exhaust_${pad2(n)}.png`,
@@ -80,7 +64,7 @@ const PROTON_URLS = frames(
   PROTON_FRAMES,
   (n) => `${ROOT}/FX/proton_${pad2(n)}.png`,
 );
-// vulcan_1..3 (no zero-pad) — reused for both muzzle flash and bolt impact.
+// vulcan_1..3 (no zero-pad) — the pilot's plain bolt.
 const VULCAN_URLS = frames(VULCAN_FRAMES, (n) => `${ROOT}/FX/vulcan_${n}.png`);
 // plasma_1..2 (no zero-pad) — the glowing bolt body, flickered as a 2-frame loop.
 const PLASMA_URLS = frames(PLASMA_FRAMES, (n) => `${ROOT}/FX/plasma_${n}.png`);
@@ -91,7 +75,6 @@ const PLASMA_URLS = frames(PLASMA_FRAMES, (n) => `${ROOT}/FX/plasma_${n}.png`);
 // and bases are drawn procedurally (mesh / shader shapes), so they carry no
 // texture here.
 const ATLAS_TAIL = [
-  { key: "explosion", urls: EXPLOSION_URLS },
   { key: "exhaust", urls: EXHAUST_URLS },
   { key: "proton", urls: PROTON_URLS },
   { key: "vulcan", urls: VULCAN_URLS },
@@ -179,51 +162,18 @@ export interface AnimClip {
   readonly layer0: number; // texture layer of frame 0
   readonly frames: number;
   readonly frameMs: number;
-  readonly loop: boolean;
-}
-
-// One clip per explosion variant, laid out contiguously from the "explosion"
-// group's base layer.
-export const EXPLOSION_CLIPS: readonly AnimClip[] = EXPLOSION_FRAME_COUNTS.map(
-  (count, v) => ({
-    layer0:
-      L("explosion") +
-      EXPLOSION_FRAME_COUNTS.slice(0, v).reduce((a, b) => a + b, 0),
-    frames: count,
-    frameMs: 45,
-    loop: false,
-  }),
-);
-
-{
-  const longest = Math.max(...EXPLOSION_CLIPS.map((c) => c.frames * c.frameMs));
-  if (longest !== EXPLOSION_DURATION) {
-    throw new Error(
-      `sprites: longest explosion clip is ${longest}ms but world/tuning EXPLOSION_DURATION=${EXPLOSION_DURATION}`,
-    );
-  }
 }
 
 export const CLIP = {
-  // Default explosion (variant 0) — used where a single clip is needed.
-  explosion: EXPLOSION_CLIPS[0],
   exhaust: {
     layer0: L("exhaust"),
     frames: EXHAUST_FRAMES,
     frameMs: 60,
-    loop: true,
-  },
-  vulcan: {
-    layer0: L("vulcan"),
-    frames: VULCAN_FRAMES,
-    frameMs: 28,
-    loop: false,
   },
   plasma: {
     layer0: L("plasma"),
     frames: PLASMA_FRAMES,
     frameMs: 55,
-    loop: true,
   },
 } as const satisfies Record<string, AnimClip>;
 
@@ -231,46 +181,30 @@ export const CLIP = {
 // a looping flicker of its SpaceRage sprite. Index order matches the BOLT_*
 // constants in world/types (vulcan, plasma, proton).
 export const BOLT_CLIPS: readonly AnimClip[] = [
-  { layer0: L("vulcan"), frames: VULCAN_FRAMES, frameMs: 50, loop: true },
+  { layer0: L("vulcan"), frames: VULCAN_FRAMES, frameMs: 50 },
   CLIP.plasma,
-  { layer0: L("proton"), frames: PROTON_FRAMES, frameMs: 50, loop: true },
+  { layer0: L("proton"), frames: PROTON_FRAMES, frameMs: 50 },
 ];
 
-/** Explosion clip for a variant index (wrapped into range). */
-export const explosionClip = (v: number): AnimClip =>
-  EXPLOSION_CLIPS[
-    ((v % EXPLOSION_VARIANTS) + EXPLOSION_VARIANTS) % EXPLOSION_VARIANTS
-  ];
-
-export const durationOf = (clip: AnimClip): number =>
-  clip.frames * clip.frameMs;
-
-/**
- * Texture layer for a clip's current frame. Looping clips wrap forever (pass
- * start=0 for a free-running loop keyed off the global clock); non-looping clips
- * return -1 once finished.
- */
+/** Texture layer for a clip's current frame. It wraps for ever: pass start = 0
+ * for a loop keyed off the global clock. */
 export const clipLayer = (
   clip: AnimClip,
   start: number,
   now: number,
 ): number => {
   const i = Math.floor((now - start) / clip.frameMs);
-  if (clip.loop)
-    return clip.layer0 + (((i % clip.frames) + clip.frames) % clip.frames);
-  return i >= 0 && i < clip.frames ? clip.layer0 + i : -1;
+  return clip.layer0 + (((i % clip.frames) + clip.frames) % clip.frames);
 };
 
 // Overlay "shape" codes consumed by gpu.ts's fragment shader. `rect` is the
 // shader's fall-through branch (solid quad, no distance falloff); `sprite`
-// covers every textured draw (ships, explosions, exhaust).
+// covers every textured draw (exhaust, the pilot's bolts).
 export const SHAPE = {
   rect: 0.0,
   solid: 1.0,
   ring: 2.0,
   sprite: 3.0,
-  tintsprite: 4.0, // textured, but multiplied by the instance color (team tint)
-  fxsprite: 5.0, // textured FX with a soft radial edge fade (no square cutoff)
   beam: 6.0,
   pad: 7.0,
   bolt: 8.0, // plasma weapon bolt: hot core + team glow, tapered streak
@@ -281,6 +215,7 @@ export const SHAPE = {
   relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  blast: 22.0, // fire, ring or sparks; layer = BLAST kind * BLAST_SEEDS + seed + age (0..1)
   gauge: 21.0, // rounded bar on a dark track; layer = how full it is (0..1)
   seal: 20.0, // the seal of a caller; layer = share of the rite done (0..1), or 1 + age as it flares
   pulsar: 19.0, // the pulsar, beams along x; layer = share of its size that is the star
@@ -288,3 +223,16 @@ export const SHAPE = {
   dead: 17.0, // dead star; layer = share of its size that is the black disc
   sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;
+
+/** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */
+export const BLAST = {
+  fire: 0,
+  proton: 1,
+  wave: 2,
+  ripple: 3,
+  muzzle: 4,
+  impact: 5,
+  counter: 6,
+  death: 7, // the light in a dying boss; its age is `rend`, 0..1
+} as const;
+export const BLAST_SEEDS = 32;

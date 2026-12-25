@@ -41,7 +41,8 @@ struct VSOut {
 // Per-vertex rig (hull/bake.ts rigRow) and the per-ship state that plays it.
 struct RigIn {
   @location(4) state: vec4f, // [drag x, drag y, clench, gaze angle]
-  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, first limb row, _]
+  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, first limb row,
+                              //  rend: 0 whole .. 1 all of it torn off and burnt]
   // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw 3 throat], and the kind
   // carries +8 on a part this form sprouts, +16 on one it casts off.
   @location(9) root: vec4f,
@@ -83,6 +84,8 @@ fn spineDeform(y: f32, phase: f32, curve: f32, art: vec4f) -> vec2f {
 // How every limb is bent, worked out in render/overlay/limbs.ts: one row of
 // four vec4 each, its stretch and then the angle of JOINTS joints.
 const JOINTS = 15;
+/** The `rend` at which a dying body bursts: REND_BURST in render/overlay/ships.ts. */
+const BURST_AT = 0.63;
 @group(0) @binding(1) var<storage, read> limbs: array<vec4f>;
 
 /** Turn of limb `row` at joint `i`, in radians clockwise from its rest. */
@@ -156,6 +159,22 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let away = select(vec2f(0.0, -1.0), normalize(rig.root.xy + vec2f(0.0001)), length(rig.root.xy) > 0.05);
   moved.pos = vec3f(rig.root.xy + (moved.pos.xy - rig.root.xy) * size + away * sheds * k * k * 0.7,
     moved.pos.z * size);
+  // Death takes it apart: the limbs tear off one at a time, and the trunk goes
+  // when the body bursts. Each piece flies from the middle, tumbles and burns.
+  let lot = fract(sin(dot(rig.root.xy, vec2f(41.3, 17.9))) * 4373.17);
+  let tears = select(BURST_AT, BURST_AT * (0.22 + 0.70 * lot), limb);
+  let flown = max(rig.change.w - tears, 0.0);
+  let burnt = smoothstep(0.30, 1.0, flown / (1.0 - tears));
+  if (flown > 0.0) {
+    let th = (lot - 0.5) * 9.0 * (1.0 - exp(-flown * 3.0));
+    let c = cos(th); let s = sin(th);
+    let out_ = away + 0.7 * vec2f(sin(lot * 40.0), cos(lot * 40.0));
+    let far = (0.9 + 1.1 * lot) * (1.0 - exp(-flown * select(5.0, 2.4, limb)));
+    let m = mat2x2f(c, s, -s, c);
+    moved.pos = vec3f(rig.root.xy + out_ * far + m * (moved.pos.xy - rig.root.xy) * (1.0 - burnt * burnt),
+      moved.pos.z);
+    moved.nrm = vec3f(m * moved.nrm.xy, moved.nrm.z);
+  }
   // What stays heaves from inside, as if something there were turning over.
   let heave = sin(u.time * 3.0 + in.pos.y * 5.0 + in.pos.x * 3.0);
   moved.pos *= 1.0 + 0.07 * rig.change.y * heave * (1.0 - rig.root.z);
@@ -175,7 +194,7 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let lid = max(1.0 - smoothstep(0.0, 0.018, abs(blink - 0.5)), shut);
   out.look = vec4f(vec2f(sin(rig.state.w), cos(rig.state.w)) * 0.26 + jump, lid,
     select(0.0, rig.root.z, limb && rig.play.w > 0.0)); // banding: tubes, not plates
-  out.moult = vec3f(rig.change.y, sprouts * (1.0 - k), sheds * k);
+  out.moult = vec3f(rig.change.y, sprouts * (1.0 - k), max(sheds * k, burnt));
   return out;
 }
 

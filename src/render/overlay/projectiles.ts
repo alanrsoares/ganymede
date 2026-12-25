@@ -3,11 +3,10 @@
 
 import { either } from "~/render/palette";
 import {
-  type AnimClip,
+  BLAST,
+  BLAST_SEEDS,
   BOLT_CLIPS,
-  CLIP,
   clipLayer,
-  explosionClip,
   SHAPE,
 } from "~/render/sprites";
 import {
@@ -280,147 +279,60 @@ export function drawMissiles(
   }
 }
 
-interface BurstStyle {
-  clip: AnimClip;
-  bsize: number;
-  shape: number;
-  tint: Rgba;
+/** How a blast of each kind looks: its drawing, half-extent in cells, how long it
+ * takes, and its colour where the shooter's own would not do. */
+interface BlastLook {
+  readonly blast: number;
+  readonly reach: number;
+  readonly life: number;
+  readonly tint?: Rgba;
 }
 
-// Explosions + detonations use the FX sprite (soft radial edge fade so the
-// glow never hard-cuts into a square); muzzle/impact use tintsprite so
-// SHAPE.tintsprite can multiply the vulcan flare by the shooter's team
-// color. Mine detonations reuse a small explosion clip tinted electric-blue —
-// no projectile art here.
-export function burstStyle(burst: Burst): BurstStyle {
-  if (burst.kind === BURST_COUNTER) {
-    // Super-effective (counter-web) pierce hit: a hot gold-white spark, bigger
-    // and brighter than a normal impact so the rock-paper-scissors reads at a
-    // glance. Tinted toward white regardless of team so it always pops.
-    const c = burst.rgb ?? [1, 1, 1];
-    return {
-      clip: CLIP.vulcan,
-      bsize: 8,
-      shape: SHAPE.fxsprite,
-      tint: [
-        Math.min(1, c[0] * 0.4 + 0.9),
-        Math.min(1, c[1] * 0.4 + 0.8),
-        Math.min(1, c[2] * 0.4 + 0.4),
-        1.0,
-      ],
-    };
-  }
-  if (burst.kind === BURST_DETONATION) {
-    return {
-      clip: explosionClip(2),
-      bsize: 9,
-      shape: SHAPE.fxsprite,
-      tint: [0.7, 0.9, 1.0, 1.0],
-    };
-  }
-  if (burst.kind === BURST_MUZZLE || burst.kind === BURST_IMPACT) {
-    const c = burst.rgb ?? [1, 1, 1];
-    return {
-      clip: CLIP.vulcan,
-      bsize: burst.kind === BURST_MUZZLE ? 5.5 : 4.5,
-      shape: SHAPE.tintsprite,
-      tint: [c[0], c[1], c[2], 1.0],
-    };
-  }
-  return {
-    clip: explosionClip(burst.variant),
-    bsize: 14,
-    shape: SHAPE.fxsprite,
-    tint: [1.0, 0.85, 0.6, 1.0],
-  };
-}
+const FIRE: BlastLook = {
+  blast: BLAST.fire,
+  reach: 17,
+  life: EXPLOSION_DURATION,
+};
+const BLAST_LOOK: Readonly<Record<number, BlastLook>> = {
+  [BURST_EXPLOSION]: FIRE,
+  [BURST_DETONATION]: { ...FIRE, blast: BLAST.proton, reach: 12 },
+  // The ring runs out to the edge of the damage, so its size is a fact.
+  [BURST_EMP]: { ...FIRE, blast: BLAST.wave, reach: EMP_RADIUS },
+  [BURST_SHIELD]: { ...FIRE, blast: BLAST.ripple, reach: 16 },
+  [BURST_MUZZLE]: { blast: BLAST.muzzle, reach: 8, life: 110 },
+  [BURST_IMPACT]: { blast: BLAST.impact, reach: 7, life: 170 },
+  // A counter hit pays more, so it burns gold and longer, whoever fired.
+  [BURST_COUNTER]: {
+    blast: BLAST.counter,
+    reach: 12,
+    life: 240,
+    tint: [1, 0.82, 0.4, 1],
+  },
+};
+/** A rock has no colour of its own to throw. */
+const STONE: Rgba = [0.5, 0.46, 0.42, 1];
 
-// AoE detonation: a fiery blast filling the damage radius — an expanding orange
-// wave, a bright fireball, a white-hot core flash, and debris sparks flung
-// outward, all fading as the burst ages `t` (0..1). Built from soft solid discs
-// (SHAPE.ring is a bracketed HUD reticle, not a clean circle), fire palette.
-function drawAoeBlast(
+function drawBlast(
   push: PushFn,
-  cx: number,
-  cy: number,
+  burst: Burst,
   cellPx: number,
   cellPy: number,
-  t: number,
+  now: number,
 ) {
-  const disc = (radCells: number, a: number, rgb: [number, number, number]) =>
-    push(cx, cy, radCells * cellPx, radCells * cellPy, 0, SHAPE.solid, [
-      rgb[0],
-      rgb[1],
-      rgb[2],
-      Math.max(0, a),
-    ]);
-  const fade = 1 - t;
-  const ease = 1 - (1 - t) * (1 - t); // fast-out expansion
-
-  // Expanding blast wave: translucent orange disc reaching the damage radius.
-  disc(EMP_RADIUS * ease, 0.4 * fade, [1.0, 0.5, 0.15]);
-  // Fireball: brighter, grows faster, dies sooner.
-  const fb = Math.min(1, t * 1.5);
-  disc(
-    EMP_RADIUS * 0.5 * (1 - (1 - fb) * (1 - fb)),
-    0.8 * (1 - t * 1.6),
-    [1.0, 0.72, 0.25],
+  const look = BLAST_LOOK[burst.kind] ?? FIRE;
+  const t = (now - burst.start) / look.life;
+  if (t < 0 || t >= 1) return;
+  const [r, g, b] = burst.rgb ?? STONE;
+  push(
+    (burst.x + 0.5) * cellPx,
+    (burst.y + 0.5) * cellPy,
+    look.reach * cellPx,
+    look.reach * cellPy,
+    burst.rot ?? 0, // muzzle flash points along the shot
+    SHAPE.blast,
+    look.tint ?? [r, g, b, 1],
+    look.blast * BLAST_SEEDS + (burst.id % BLAST_SEEDS) + t * 0.98,
   );
-  // White-hot core flash, gone by ~35% of the life.
-  disc(4 + 8 * t, 1 - t * 3, [1.0, 0.96, 0.85]);
-
-  // Debris sparks flung radially outward, shrinking as they fade.
-  const N = 7;
-  for (let i = 0; i < N; i++) {
-    const ang = (i * Math.PI * 2) / N + i;
-    const d = EMP_RADIUS * 0.8 * ease;
-    push(
-      cx + Math.cos(ang) * d * cellPx,
-      cy + Math.sin(ang) * d * cellPy,
-      2.4 * fade * cellPx,
-      2.4 * fade * cellPy,
-      0,
-      SHAPE.solid,
-      [1.0, 0.6, 0.2, fade],
-    );
-  }
-}
-
-// Shield deflection when a ship rams a base: a bright ring shell snaps outward
-// from the strike — a white leading edge trailed by the team tint — over a quick
-// point flash. Reads as the base's shield soaking the hit, not an explosion.
-function drawShieldDeflect(
-  push: PushFn,
-  cx: number,
-  cy: number,
-  cellPx: number,
-  cellPy: number,
-  t: number,
-  rgb: readonly [number, number, number],
-) {
-  const fade = 1 - t;
-  const ease = 1 - (1 - t) * (1 - t); // fast-out expansion
-  const R = 15; // reach in cells, just past the base's force field
-  const ring = (
-    radCells: number,
-    a: number,
-    col: readonly [number, number, number],
-  ) =>
-    push(cx, cy, radCells * cellPx, radCells * cellPy, 0, SHAPE.ring, [
-      col[0],
-      col[1],
-      col[2],
-      Math.max(0, a),
-    ]);
-  ring(R * ease, 0.7 * fade, [1, 1, 1]);
-  ring(R * 0.82 * ease, 0.55 * fade, rgb);
-  // Bright point flash at the impact, gone within the first third of the life.
-  push(cx, cy, (3 + 5 * t) * cellPx, (3 + 5 * t) * cellPy, 0, SHAPE.solid, [
-    1,
-    1,
-    1,
-    Math.max(0, 1 - t * 3),
-  ]);
 }
 
 // Chain-lightning arc, drawn as a proper bolt: a fractal-jagged path from
@@ -614,75 +526,6 @@ export const drawCastSigns = (
 
 const FLOOR_BURSTS: readonly number[] = [BURST_SIGN, BURST_RITE];
 
-// Time-based vector bursts (EMP fire blast, base shield deflection, arcs) —
-// drawn procedurally over their life `t` rather than as a sprite clip. Returns
-// true when it owns `burst`, so the caller skips the clip path.
-function drawFieldBurst(
-  push: PushFn,
-  burst: Burst,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-): boolean {
-  if (burst.kind === BURST_ARC) {
-    drawArc(push, burst, cellPx, cellPy, now);
-    return true;
-  }
-  // drawCastSigns and drawRites own these.
-  if (FLOOR_BURSTS.includes(burst.kind)) return true;
-  if (burst.kind !== BURST_EMP && burst.kind !== BURST_SHIELD) return false;
-  const t = (now - burst.start) / EXPLOSION_DURATION;
-  if (t >= 0 && t <= 1) {
-    const cx = (burst.x + 0.5) * cellPx;
-    const cy = (burst.y + 0.5) * cellPy;
-    if (burst.kind === BURST_EMP) drawAoeBlast(push, cx, cy, cellPx, cellPy, t);
-    else {
-      drawShieldDeflect(
-        push,
-        cx,
-        cy,
-        cellPx,
-        cellPy,
-        t,
-        burst.rgb ?? [0.6, 0.8, 1],
-      );
-    }
-  }
-  return true;
-}
-
-// A white-hot core on ship/rock deaths that expands and fades over the blast's
-// first third. Bright enough to trip the bloom pass, so kills punch instead of
-// just cycling an explosion sprite. Drawn over the sprite, tinted from the blast.
-function drawKillFlash(
-  push: PushFn,
-  burst: Burst,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-) {
-  if (burst.kind !== BURST_EXPLOSION) return;
-  const t = (now - burst.start) / EXPLOSION_DURATION;
-  if (t < 0 || t >= 0.35) return;
-  const k = 1 - t / 0.35; // 1 at ignition → 0 as it settles
-  const size = 4 + 11 * (1 - k); // tight core → wide flash
-  const c = burst.rgb ?? [1, 0.85, 0.5];
-  push(
-    (burst.x + 0.5) * cellPx,
-    (burst.y + 0.5) * cellPy,
-    size * cellPx,
-    size * cellPy,
-    0,
-    SHAPE.solid,
-    [
-      Math.min(1, c[0] * 0.4 + 0.75),
-      Math.min(1, c[1] * 0.4 + 0.65),
-      Math.min(1, c[2] * 0.4 + 0.45),
-      k * 0.85,
-    ],
-  );
-}
-
 const ICHOR: Rgba = [0.62, 1.0, 0.2, 1];
 
 // A horror does not explode, it bursts: a splash that spreads and rots (`ichor`
@@ -722,24 +565,11 @@ export function drawBursts(
   world: World,
 ) {
   for (const burst of world.bursts.items) {
-    if (drawFieldBurst(push, burst, cellPx, cellPy, now)) continue;
-    if (burst.gore !== undefined) {
+    // drawCastSigns and drawRites own these.
+    if (FLOOR_BURSTS.includes(burst.kind)) continue;
+    if (burst.kind === BURST_ARC) drawArc(push, burst, cellPx, cellPy, now);
+    else if (burst.gore !== undefined)
       drawGore(push, burst, burst.gore, cellPx, cellPy, now);
-      continue;
-    }
-    const style = burstStyle(burst);
-    const layer = clipLayer(style.clip, burst.start, now);
-    if (layer < 0) continue;
-    push(
-      (burst.x + 0.5) * cellPx,
-      (burst.y + 0.5) * cellPy,
-      style.bsize * cellPx,
-      style.bsize * cellPy,
-      burst.rot ?? 0, // muzzle flash points along the shot
-      style.shape,
-      style.tint,
-      layer,
-    );
-    drawKillFlash(push, burst, cellPx, cellPy, now);
+    else drawBlast(push, burst, cellPx, cellPy, now);
   }
 }

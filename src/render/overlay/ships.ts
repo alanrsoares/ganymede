@@ -16,13 +16,14 @@ import {
 import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { either } from "~/render/palette";
-import { SHAPE, silhouetteLayer } from "~/render/sprites";
+import { BLAST, BLAST_SEEDS, SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
 import {
   BOSS_BURST_GENS,
+  BOSS_CLEAR_GENS,
   hitRadius,
   MOULT_GENS,
   MUSTER_DRONE_SIZE_MULT,
@@ -348,6 +349,9 @@ function drawShipShield(
 interface Around {
   readonly pilot: LightCycle | undefined;
   readonly pulls: readonly Pull[];
+  /** The boss in its death throes, and how far it has come apart. */
+  readonly corpse: LightCycle | null;
+  readonly rend: number;
 }
 
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
@@ -359,7 +363,7 @@ function packShipHull(
   v: ShipVisual,
   cellPx: number,
   now: number,
-  { pilot, pulls }: Around,
+  { pilot, pulls, corpse, rend }: Around,
 ) {
   const cls = hullOf(cycle);
   const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
@@ -378,7 +382,8 @@ function packShipHull(
     data[o + S.clench] = pose.clench;
     data[o + S.gaze] = pose.gaze;
     data[o + S.moult] = pose.moult;
-    data[o + S.heat] = pose.heat;
+    data[o + S.heat] = cycle === corpse ? deathHeat(rend) : pose.heat;
+    data[o + S.rend] = cycle === corpse ? rend : 0;
     data[o + S.limbRow] = ships.limbs.bend({
       hull: cls,
       tier,
@@ -789,7 +794,8 @@ function drawShip(
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
   if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(push, cycle, v, cellPx, cellPy);
-  else drawShipShadow(push, v, cellPx, cellPy);
+  // A dying boss is the light, so it throws no shadow on it.
+  else if (cycle !== around.corpse) drawShipShadow(push, v, cellPx, cellPy);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);
   const nextShieldCount = drawShipShield(
@@ -814,14 +820,37 @@ function drawShip(
 
 // Every ship flies its class hull (team tint + controlled ring carry the
 // hero-vs-foe read that sprite-era role remapping used to fake).
-/** A boss in its death throes: it writhes and swells until it bursts. Slow, as
- * something that size must be. */
+/** The `rend` at which the body bursts: BURST_AT in ship.wgsl. */
+const REND_BURST = 0.63;
+
+/** How far a dead boss has come apart: 0 whole, 1 all of it torn off and burnt. */
+export const rendOf = (dying: number): number =>
+  dying < BOSS_BURST_GENS
+    ? (REND_BURST * dying) / BOSS_BURST_GENS
+    : REND_BURST +
+      (1 - REND_BURST) *
+        clamp01(
+          (dying - BOSS_BURST_GENS) / (BOSS_CLEAR_GENS - BOSS_BURST_GENS),
+        );
+
+const DEATH_HEAT = 0.8; // past this a limb turns to one white bar
+/** The light breaks out of it in four steps, and dies with the pieces. */
+const deathHeat = (rend: number): number => {
+  const k = (rend / REND_BURST) * 4;
+  if (k >= 4)
+    return DEATH_HEAT * (1 - 0.6 * ((rend - REND_BURST) / (1 - REND_BURST)));
+  const f = clamp01((k % 1) * 3);
+  return (DEATH_HEAT * (Math.floor(k) + f * f * (3 - 2 * f))) / 4;
+};
+
+/** A boss in its death throes: it writhes and swells until it bursts, slow as
+ * something that size must be, then its pieces drift where they were thrown. */
 export const dyingBody = (world: World): LightCycle | null => {
   const boss = world.boss;
-  if (boss?.dying === undefined || boss.dying >= BOSS_BURST_GENS) return null;
+  if (boss?.dying === undefined) return null;
   const { body, dying } = boss;
-  const k = dying / BOSS_BURST_GENS;
-  const shake = 0.3 + 1.5 * k;
+  const k = clamp01(dying / BOSS_BURST_GENS);
+  const shake = dying < BOSS_BURST_GENS ? 0.3 + 1.5 * k : 0;
   return {
     ...body,
     x: body.x + Math.sin(dying * 0.95) * shake,
@@ -838,6 +867,31 @@ export const dyingBody = (world: World): LightCycle | null => {
 
 const SIGIL_REACH = 1.5; // page radius, in drawn half-lengths
 
+const DEATH_LIGHT: Rgba = [1, 0.8, 0.46, 1];
+const DEATH_REACH = 3.4; // how far the shock runs, in drawn half-lengths
+
+/** What was shut in the body: it shines out between the limbs as they go, then
+ * leaves in one shock. One slow light, never a strobe. */
+const drawDeathLight = (
+  push: PushFn,
+  body: LightCycle,
+  dying: number,
+  cellPx: number,
+  cellPy: number,
+): void => {
+  const reach = drawnSize(body) * DEATH_REACH;
+  push(
+    (body.x + 0.5) * cellPx,
+    (body.y + 0.5) * cellPy,
+    reach * cellPx,
+    reach * cellPy,
+    0,
+    SHAPE.blast,
+    DEATH_LIGHT,
+    BLAST.death * BLAST_SEEDS + rendOf(dying) * 0.98,
+  );
+};
+
 /** The lit page a boss stands against; it goes out with the body. */
 export const drawBossPage = (
   push: PushFn,
@@ -847,23 +901,25 @@ export const drawBossPage = (
 ): void => {
   const boss = world.boss;
   if (!boss) return;
-  const k = (boss.dying ?? 0) / BOSS_BURST_GENS;
-  if (k >= 1) return;
   // The page flares while the body on it changes.
   const { moult } = boss.body;
   const flare =
     moult === undefined ? 0 : moultPose(clamp01(moult / MOULT_GENS)).heat;
   const reach = drawnSize(boss.body) * SIGIL_REACH * (1 + 0.16 * flare);
-  push(
-    (boss.body.x + 0.5) * cellPx,
-    (boss.body.y + 0.5) * cellPy,
-    reach * cellPx,
-    reach * cellPy,
-    0,
-    SHAPE.sigil,
-    [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, 1 - k * k],
-    Math.min(0.95, boss.phase * 0.24),
-  );
+  const k = clamp01((boss.dying ?? 0) / BOSS_BURST_GENS);
+  if (k < 1)
+    push(
+      (boss.body.x + 0.5) * cellPx,
+      (boss.body.y + 0.5) * cellPy,
+      reach * cellPx,
+      reach * cellPy,
+      0,
+      SHAPE.sigil,
+      [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, 1 - k * k],
+      Math.min(0.95, boss.phase * 0.24),
+    );
+  if (boss.dying !== undefined)
+    drawDeathLight(push, boss.body, boss.dying, cellPx, cellPy);
 };
 
 export function drawShips(
@@ -878,7 +934,6 @@ export function drawShips(
 ): number {
   let shieldCount = 0;
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
-  const around = { pilot, pulls: pullsOf(world, pilot) };
   for (const cls of HULL_IDS) {
     for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
@@ -887,6 +942,12 @@ export function drawShips(
   ships.pilotClass = null;
   const focusHeld = Boolean(world.controlKeys.focus);
   const corpse = dyingBody(world);
+  const around = {
+    pilot,
+    pulls: pullsOf(world, pilot),
+    corpse,
+    rend: rendOf(world.boss?.dying ?? 0),
+  };
   const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;
   for (const cycle of bodies) {
     if (cycle.guards) {

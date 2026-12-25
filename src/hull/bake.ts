@@ -530,20 +530,21 @@ const expandSeg = <P extends PartDef>(def: P): P[] => {
 };
 
 const RIG_KIND = { limb: 0, eye: 1, jaw: 2, throat: 3 } as const;
-const UNRIGGED = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Added to a vertex's rig kind; ship.wgsl `vsRigged` divides it back out. */
 const MOULT_AGE = { sprout: 8, shed: 16 } as const;
 
-/** A rig row for a part that comes or goes. One with no rig of its own turns
- * about its centre, at a moment picked by where it sits. */
-const moultRow = (def: FormPart, row: number[], centre: V3): number[] => {
-  if (!def.moult) return row;
-  const own = def.rig
-    ? [...row]
-    : [centre[0], centre[1], 0, 0, Math.abs(centre[1]) * 5 + 1, 0, 0, 0];
-  own[3] += MOULT_AGE[def.moult];
-  return own;
-};
+/** A part with no rig of its own turns about its centre when it comes, goes or
+ * is torn off. */
+const unrigged = (centre: V3): number[] => [
+  centre[0],
+  centre[1],
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+];
 
 /** What one vertex carries for the entry point that will read it. */
 type RowOf<P extends PartDef> = (
@@ -571,9 +572,13 @@ const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
 const formRow = (limbs: readonly LimbRest[] = []): RowOf<FormPart> => {
   const at = new Map(limbs.map((l, i) => [l.key, i]));
   return (def, mx, v, reach, centre) => {
-    const row = rigRow(def.rig, mx, v, reach);
+    const row = def.rig ? rigRow(def.rig, mx, v, reach) : unrigged(centre);
     if (def.rig?.kind === "limb") row[11] = at.get(limbKey(def.rig, mx)) ?? 0;
-    return moultRow(def, row, centre);
+    if (def.moult) row[3] += MOULT_AGE[def.moult];
+    // Where it sits picks its moment. Only here: base.wgsl reads a phase of 1 or
+    // more as a plate that breaks off.
+    if (def.moult && !def.rig) row[4] = Math.abs(centre[1]) * 5 + 1;
+    return row;
   };
 };
 
@@ -588,12 +593,11 @@ const finishOf = ({ lag = 0, arm }: RigDef): number =>
 
 /** The floats ship.wgsl `vsRigged` reads: see RigIn there. */
 const rigRow = (
-  rig: RigDef | undefined,
+  rig: RigDef,
   mx: number,
   v: V3,
   reach: number | undefined,
 ): number[] => {
-  if (!rig) return UNRIGGED;
   const px = rig.pivot[0] * mx;
   const far = Math.hypot(v[0] - px, v[1] - rig.pivot[1]) / rig.length;
   return [

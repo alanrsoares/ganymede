@@ -82,7 +82,7 @@ export const SHIP_LAYOUT = instanceLayout([
   "moult", // changing form: 1 as it begins, 0 once the body has settled
   "heat", // light leaking through the skin while it does
   "limbRow", // where its limbs start in ShipBuckets.limbs, or -1
-  "_",
+  "rend", // a dead boss coming apart: 0 whole, 1 all of it torn off and burnt
 ]);
 // The pilot's own hull (hull/gear.ts): the same row, then what it has grown.
 // Each vec4 is one row of GearIn in ship.wgsl; keep the order of GEAR_CHANNELS.

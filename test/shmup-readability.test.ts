@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
 import { createOverlay } from "~/render/overlay";
-import { drawBolts } from "~/render/overlay/projectiles";
+import { drawBolts, drawBursts } from "~/render/overlay/projectiles";
 import type { PushFn } from "~/render/overlay/push";
+import { rendOf } from "~/render/overlay/ships";
 import { SHAPE } from "~/render/sprites";
 import {
   detectImpactEvents,
@@ -12,6 +13,13 @@ import {
 import {
   BOLT_EYE,
   BOLT_SPIT,
+  BURST_COUNTER,
+  BURST_DETONATION,
+  BURST_EMP,
+  BURST_EXPLOSION,
+  BURST_IMPACT,
+  BURST_MUZZLE,
+  BURST_SHIELD,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
@@ -22,7 +30,12 @@ import {
   update,
   type World,
 } from "~/world";
-import { BOSS_BURST_GENS, DEFAULT_CONFIG } from "~/world/tuning";
+import {
+  BOSS_BURST_GENS,
+  BOSS_CLEAR_GENS,
+  burstLife,
+  DEFAULT_CONFIG,
+} from "~/world/tuning";
 
 afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
 
@@ -201,4 +214,41 @@ test("Break Special and Boss phase transitions trigger hitstop and flash, pausin
   detectImpactEvents({ ...dying(1), run: w0.run }, both, 4000);
   detectImpactEvents(dying(BOSS_BURST_GENS), both, 4016);
   expect(both.hitstopUntil).toBe(4016 + 90);
+});
+
+test("a dead boss comes apart in the shader's time: the limbs, the burst, the rest", async () => {
+  const wgsl = await Bun.file("src/shaders/ship.wgsl").text();
+  const burst = Number(/const BURST_AT = ([\d.]+);/.exec(wgsl)?.[1]);
+  expect(rendOf(0)).toBe(0);
+  expect(rendOf(BOSS_BURST_GENS - 1)).toBeLessThan(burst);
+  expect(rendOf(BOSS_BURST_GENS)).toBe(burst);
+  expect(rendOf(BOSS_CLEAR_GENS)).toBe(1);
+});
+
+test("every blast is one drawing, gone before the sim drops it", () => {
+  const w = scrollWorld();
+  for (const kind of [
+    BURST_EXPLOSION,
+    BURST_DETONATION,
+    BURST_MUZZLE,
+    BURST_IMPACT,
+    BURST_EMP,
+    BURST_SHIELD,
+    BURST_COUNTER,
+  ]) {
+    const burst = { id: 40, x: 0, y: 0, start: 1000, variant: 0, kind };
+    const drawnAt = (now: number): number[] => {
+      const shapes: number[] = [];
+      const push: PushFn = (_x, _y, _w, _h, _r, shape) => {
+        shapes.push(shape);
+      };
+      drawBursts(push, 4, 4, now, {
+        ...w,
+        bursts: { items: [burst], nextId: 41 },
+      });
+      return shapes;
+    };
+    expect(drawnAt(1050)).toEqual([SHAPE.blast]);
+    expect(drawnAt(1000 + burstLife(burst))).toEqual([]);
+  }
 });

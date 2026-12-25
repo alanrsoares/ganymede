@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { BASE_PARTS, BASE_PLATES } from "~/hull/stations";
+import { assembleShipMesh } from "~/hull/bake";
+import { BASE_PARTS, BASE_PLATES, PAD_PARTS } from "~/hull/stations";
 import { padForm, phaseLeft } from "~/render/overlay/field";
 import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
 import { CENTER_PAD_PHASE_GENS, CENTER_PAD_PHASES } from "~/world/tuning";
@@ -13,6 +14,19 @@ test("every share of a base's health has its own plate", () => {
     Array.from({ length: BASE_PLATES }, (_, i) => i + 1),
   );
   expect(baseWGSL).toContain(`const PLATES = ${BASE_PLATES}.0;`);
+});
+
+test("only the armor breaks off a base, never its eye or the pad's heart", () => {
+  for (const parts of [BASE_PARTS, PAD_PARTS]) {
+    const { data, vertexCount } = assembleShipMesh(parts);
+    const floats = data.length / vertexCount;
+    const breaking = Array.from({ length: vertexCount }, (_, i) =>
+      data.slice(i * floats, (i + 1) * floats),
+    ).filter((v) => v[13] >= 1 && v[14] === 0);
+    // The armor turns about a ring; the eye and the heart, about the middle.
+    for (const v of breaking)
+      expect(Math.hypot(v[9], v[10])).toBeGreaterThan(0.3);
+  }
 });
 
 test("the center pad's clock runs down once per phase", () => {

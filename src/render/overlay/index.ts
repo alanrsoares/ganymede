@@ -6,6 +6,7 @@ import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { sceneOf } from "~/render/scenery";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type World } from "~/world";
+import { BOSS_BURST_GENS } from "~/world/tuning";
 import {
   drawBases,
   drawCenterPad,
@@ -110,6 +111,9 @@ const drawDynamicEntities = (
     world,
     detail,
   );
+  // A boss flies apart over its own ichor, or the splash would hide the pieces.
+  const flung = (world.boss?.dying ?? 0) >= BOSS_BURST_GENS;
+  if (flung) drawBursts(push, cellPx, cellPy, now, world);
   const exhaustL = clipLayer(CLIP.exhaust, 0, now);
   drawMissiles(push, cellPx, cellPy, now, world, exhaustL);
   const shieldCount = drawShips(
@@ -128,7 +132,7 @@ const drawDynamicEntities = (
   const topStart = getCount();
   drawPickups(push, cellPx, cellPy, now, world);
   drawBolts(push, cellPx, cellPy, now, world);
-  drawBursts(push, cellPx, cellPy, now, world);
+  if (!flung) drawBursts(push, cellPx, cellPy, now, world);
 
   return { rockCount, shieldCount, topStart };
 };

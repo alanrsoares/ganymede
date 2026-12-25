@@ -179,6 +179,164 @@ fn ichor(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, smoothstep(0.0, 0.02, f) * (1.0 - smoothstep(0.75, 1.0, t)));
 }
 
+// --- blasts ----------------------------------------------------------------
+// What a hit throws out. `t` is the age, 0..1. Every one opens fast, and its
+// middle empties first, so a shot behind it is lost for a moment only.
+
+/** Colour of burning gas: x = heat, 0 smoke .. 1 white. `cold` is proton fire. */
+fn burning(heat: f32, cold: f32) -> vec3f {
+    let ember = mix(vec3f(0.42, 0.045, 0.015), vec3f(0.02, 0.16, 0.24), cold);
+    let flame = mix(vec3f(1.0, 0.36, 0.05), vec3f(0.12, 0.62, 0.80), cold);
+    let core = mix(vec3f(1.0, 0.90, 0.62), vec3f(0.84, 0.98, 1.0), cold);
+    var c = mix(vec3f(0.030, 0.024, 0.028), ember, smoothstep(0.0, 0.30, heat));
+    c = mix(c, flame, smoothstep(0.22, 0.58, heat));
+    return mix(c, core, smoothstep(0.55, 0.95, heat));
+}
+
+// Puffs of fire that roll out and burn from the middle, and pieces of the hull
+// that outrun them, each with a tail of sparks. `tint` is the hull's colour.
+fn fireball(p: vec2f, seed: f32, t: f32, tint: vec3f, cold: f32, px: f32) -> vec4f {
+    let grow = 1.0 - 0.8 * pow(1.0 - t, 3.5);
+    let r = length(p);
+    // The gas rolls: the noise that tears it also carries it.
+    if r > 1.0 { return vec4f(0.0); }
+    let roll = vec2f(valueNoise2(p * 5.0 + seed * 1.7), valueNoise2(p * 5.0 + vec2f(5.2, 1.3) - seed)) - 0.5;
+    let w = p + roll * 0.36 * grow;
+    var gas = 0.0;
+    var chip = vec4f(0.0);
+    for (var i = 0; i < 9; i++) {
+        let f = f32(i);
+        let h = fract(sin(vec3f(127.1, 269.5, 419.2) * f + vec3f(311.7, 183.3, 371.9) * seed) * 43758.5453);
+        let turn = (f + h.x * 0.9) * 0.6981 + seed;
+        let dir = vec2f(cos(turn), sin(turn));
+        let q = (w - dir * (0.06 + 0.50 * h.y) * grow) / ((0.13 + 0.17 * h.z) * (0.45 + 0.85 * grow));
+        gas += exp(-dot(q, q) * 1.8) * (0.55 + 0.45 * h.z);
+
+        // A shard: a sliver with a broken end, tumbling, lit from the upper left.
+        let far = (0.30 + 0.64 * h.z) * grow;
+        let spin = seed * 3.0 + f * 2.1 + (h.x - 0.5) * 11.0 * grow;
+        let c = cos(spin); let s = sin(spin);
+        let to = p - dir * far;
+        let long = (0.030 + 0.085 * h.x * h.y) * (1.0 - 0.4 * t);
+        let k = vec2f(c * to.x + s * to.y, c * to.y - s * to.x) / long;
+        let d = max(abs(k.x + 0.25 * k.y) - 0.42 * (1.0 - 0.55 * k.y), abs(k.y + 0.5 * k.x) - 0.85);
+        let solid = 1.0 - smoothstep(-0.5 * px / long, 0.5 * px / long, d);
+        let lit = 0.25 + 0.95 * max(0.0, dot(vec2f(c, s) * sign(k.x + 0.001), vec2f(-0.63, -0.78)));
+        let hot = smoothstep(0.55, 0.10, t);
+        let skin = mix(mix(tint, vec3f(0.62, 0.58, 0.50), 0.5) * lit, burning(0.55 + 0.3 * h.y, cold), hot * 0.75);
+        chip = mix(chip, vec4f(skin, 1.0), solid * smoothstep(0.02, 0.10, t));
+        // Its tail burns out behind it.
+        let along = clamp(dot(p, dir) / max(far, 0.001), 0.0, 2.0);
+        let wide = abs(dot(p, vec2f(-dir.y, dir.x))) / (0.004 + 0.018 * along);
+        gas += smoothstep(0.30, 1.0, along) * step(along, 1.0) * exp(-wide * wide) * (1.0 - t) * 0.8 * smoothstep(0.02, 0.10, t);
+    }
+    let boil = fbm2(w * 7.5 * (1.25 - 0.5 * grow) + seed * 5.3);
+    // Dark folds run through it, and the middle goes out first.
+    let fold = 1.0 - 2.0 * abs(roll.x + roll.y);
+    let hole = smoothstep(0.12, 0.70, t) * exp(-r * r * 8.0) * 0.9;
+    let heat = min(gas, 1.0) * (0.15 + 1.25 * boil + 0.35 * fold) - 0.80 * t * t - 0.42 * t - hole;
+    var a = smoothstep(0.02, 0.30, heat) * (1.0 - smoothstep(0.55, 0.88, t));
+    // Smoke stays where the fire was, too thin to hide a shot.
+    let smoke = min(gas, 1.0) * boil * smoothstep(0.15, 0.40, t) * pow(1.0 - t, 1.5) * 0.55;
+    var rgb = mix(burning(0.05, cold), burning(heat, cold), a / max(a + smoke, 0.001));
+    a = max(a, smoke);
+    // The first light comes out in tongues and falls away smoothly: it has no edge
+    // to read as a disc.
+    let tongue = 0.35 + 1.5 * valueNoise2(p / max(r, 0.001) * 3.1 + seed * 1.9);
+    let flash = exp(-r * r * tongue * mix(30.0, 10.0, grow)) * pow(max(0.0, 1.0 - t * 4.5), 1.5);
+    rgb = mix(rgb, burning(1.0, cold), flash);
+    a = max(a, flash);
+    let burnt = 1.0 - smoothstep(0.60, 1.0, t);
+    return vec4f(mix(rgb, chip.rgb, chip.a), max(a, chip.a * burnt));
+}
+
+// The front of a blast: a thin bright edge that runs out to the rim of the quad.
+// `burn` > 0 lets fire roll behind it; without it a cold ripple follows.
+fn shockwave(p: vec2f, seed: f32, t: f32, tint: vec3f, burn: f32, px: f32) -> vec4f {
+    let at = 0.94 * (1.0 - pow(1.0 - t, 2.4));
+    let r = length(p);
+    let dir = p / max(r, 0.001);
+    let rag = fbm2(dir * 2.6 + seed * 3.7);
+    let behind = at - r + (rag - 0.45) * 0.07;
+    let fade = pow(1.0 - t, 1.3);
+    let thin = (0.010 + 0.022 * (1.0 - t)) * mix(1.7, 1.0, burn);
+    let front = exp(-pow(behind / (thin + px), 2.0)) * (0.45 + 0.9 * rag);
+    let wake = step(0.0, behind) * exp(-behind * mix(16.0, 6.0, burn));
+    let boil = fbm2(dir * 5.0 + vec2f(r * 5.0 - t * 3.0, seed));
+    let heat = wake * (0.35 + 1.3 * boil) * burn * (1.1 - t) + 0.9 * exp(-r * r * 60.0 / (0.15 + t)) * max(0.0, 1.0 - 3.0 * t) * burn;
+    let ripple = wake * pow(0.5 + 0.5 * cos(behind * 90.0), 3.0) * (0.25 + 0.75 * rag) * (1.0 - burn) * 0.9;
+    var rgb = mix(tint, vec3f(1.0), 0.65);
+    let glow = max(front, ripple) * fade;
+    let gas = smoothstep(0.12, 0.60, heat) * fade * 0.85;
+    rgb = mix(burning(heat, 0.0), mix(rgb, vec3f(1.0, 0.86, 0.60), burn * 0.6), clamp(glow, 0.0, 1.0));
+    let flash = exp(-r * r * 70.0) * max(0.0, 1.0 - t * 5.0);
+    rgb = mix(rgb, vec3f(1.0), flash);
+    return vec4f(rgb, clamp(max(max(glow, gas), flash), 0.0, 1.0));
+}
+
+// Splinters of light off a hit. They fly along +y; `spread` is the half-angle.
+fn sparks(p: vec2f, seed: f32, t: f32, tint: vec3f, spread: f32, px: f32) -> vec4f {
+    let r = length(p);
+    let grow = 1.0 - (1.0 - t) * (1.0 - t);
+    var lum = 0.0;
+    for (var i = 0; i < 7; i++) {
+        let f = f32(i);
+        let h = vec2f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)));
+        let turn = (f / 3.0 - 1.0 + (h.x - 0.5) * 0.55) * spread;
+        let dir = vec2f(sin(turn), cos(turn));
+        let far = (0.25 + 0.70 * h.y) * (0.45 + 0.55 * grow);
+        let along = clamp(dot(p, dir), 0.0, far);
+        let s = along / far;
+        let wide = mix(0.060 + 0.050 * h.x, 0.010, s) * (1.0 - 0.75 * t);
+        lum = max(lum, (1.0 - smoothstep(wide * 0.35, wide + px, length(p - dir * along))) * smoothstep(t * 0.95 - 0.25, t * 0.95, s));
+    }
+    let heart = exp(-r * r * 40.0) * pow(1.0 - t, 4.0);
+    let halo = exp(-r * r * 12.0) * 0.40 * pow(1.0 - t, 2.0);
+    let a = max(max(lum, heart), halo) * (1.0 - t * t);
+    return vec4f(mix(tint, vec3f(1.0), clamp(lum * 0.55 + heart, 0.0, 1.0)), a);
+}
+
+// The light that was shut in a boss. It leaks out in shafts between the limbs,
+// one step brighter with each part of the death; at BURST_AT the body bursts and
+// the light leaves as one shock. `rend` is the clock of ship.wgsl.
+const BURST_AT = 0.63 * 0.98;
+fn deathLight(p: vec2f, rend: f32, clock: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let dir = p / max(r, 0.001);
+    let ray = valueNoise2(dir * 4.5 + vec2f(clock * 0.10, 3.0)) * valueNoise2(dir * 9.0 - vec2f(clock * 0.16, 1.0));
+    let k = min(rend / BURST_AT, 1.0) * 4.0;
+    let level = (floor(k) + smoothstep(0.0, 0.34, fract(k))) * 0.25;
+    let gone = max(rend - BURST_AT, 0.0) / (0.98 - BURST_AT);
+    let dim = pow(1.0 - gone, 2.2);
+    let shaft = exp(-r * mix(11.0, 3.2, level) * (1.0 + gone)) * (0.25 + 3.2 * ray) * level * dim * (1.0 - smoothstep(0.45, 1.0, r));
+    let well = exp(-r * r * mix(90.0, 26.0, level)) * level * dim;
+
+    let at = 0.96 * (1.0 - pow(1.0 - gone, 2.6));
+    let rag = fbm2(dir * 2.4 + 5.0);
+    let behind = at - r + (rag - 0.45) * 0.022;
+    let front = exp(-pow(behind / (0.004 + 0.012 * (1.0 - gone) + px), 2.0)) * (0.55 + 1.2 * rag);
+    let wake = step(0.0, behind) * exp(-behind * 9.0) * (0.25 + 1.2 * ray) * 0.5;
+    let shock = step(BURST_AT, rend) * max(front, wake) * pow(1.0 - gone, 1.4);
+
+    let lum = max(max(shaft, well), shock);
+    let rgb = mix(tint * vec3f(1.0, 0.62, 0.36), mix(tint, vec3f(1.0), 0.55), clamp(max(lum, front), 0.0, 1.0));
+    return vec4f(rgb, clamp(lum, 0.0, 1.0) * 0.9 * (1.0 - smoothstep(0.96, 1.0, r)));
+}
+
+/** One blast: `kind` is BLAST in sprites.ts. */
+fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    switch kind {
+        case 1: { return fireball(p, seed, t, tint, 1.0, px); }
+        case 2: { return shockwave(p, seed, t, tint, 1.0, px); }
+        case 3: { return shockwave(p, seed, t, tint, 0.0, px); }
+        case 4: { return sparks(p, seed, t, tint, 0.55, px); }
+        case 5: { return sparks(p, seed, t, tint, 1.25, px); }
+        case 6: { return sparks(p, seed, t, tint, 2.70, px); }
+        case 7: { return deathLight(p, t, u.time, tint, px); }
+        default: { return fireball(p, seed, t, tint, 0.0, px); }
+    }
+}
+
 fn sdBox(p: vec2f, b: vec2f) -> f32 {
     let q = abs(p) - b;
     return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
@@ -741,7 +899,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 20.5 {
+    if in.shape > 21.5 {
+        let hit = blast(i32(in.layer / 32.0), in.local, floor(in.layer) % 32.0, fract(in.layer), in.color.rgb, px);
+        if hit.a < 0.01 { discard; }
+        return vec4f(hit.rgb, hit.a * in.color.a);
+    } else if in.shape > 20.5 {
         let bar = gauge(in.local, in.layer, in.color.rgb, pixel);
         return vec4f(bar.rgb, bar.a * in.color.a);
     } else if in.shape > 19.5 {
@@ -872,18 +1034,6 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if abs(in.local.x) > 0.18 { discard; }
         alpha *= (1.0 - smoothstep(0.0, 0.18, abs(in.local.x))) * (1.0 - abs(in.local.y));
         return vec4f(in.color.rgb, alpha);
-    } else if in.shape > 4.5 {
-        // FX sprite (explosions, mine detonations): textured like a plain sprite,
-        // but with a soft radial edge fade so a glow that reaches the frame border
-        // dissolves instead of hard-cutting into a square.
-        if texColor.a < 0.12 { discard; }
-        let fade = 1.0 - smoothstep(0.82, 1.0, d);
-        return vec4f(texColor.rgb * 1.35, texColor.a * in.color.a * fade);
-    } else if in.shape > 3.5 {
-        // Tinted sprite: texture multiplied by the instance color (team-colored
-        // bases). Transparent pixels discard like the plain sprite branch.
-        if texColor.a < 0.15 { discard; }
-        return vec4f(texColor.rgb * in.color.rgb * 1.5, texColor.a * in.color.a);
     } else if in.shape > 2.5 {
         // SpaceRage Sprite texture sample! Transparent sprite pixels discard so no
         // colored disc bleeds out from behind the ship/explosion/exhaust art.
