@@ -429,7 +429,9 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   const reinforceRate =
     c.loopState.deployRemaining > 0 ? 0 : c.sim.reinforceRate;
   stepSimulation(c.advanceSim, c.dispatch, dt, now, reinforceRate, c.loopState);
-  c.ui.hint.val = c.coach(c.sim.world, hands());
+  // On a phone a feat takes the place of the hint, which waits for it.
+  c.ui.hint.val =
+    hands() === "touch" && c.ui.feat.val ? "" : c.coach(c.sim.world, hands());
   if (c.sim.world.run)
     handleArcadeEnd(
       c.sim.world,
