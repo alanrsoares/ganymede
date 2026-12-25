@@ -17,8 +17,8 @@ struct Uniforms {
     // The same camera in drawing-buffer pixels (see render/gpu.ts). Zero for
     // all-range play, where the field origin never moves.
     camera: vec2f,
-    // Stage scenery: x = place (SCENERY order in render/scenery.ts, 0 = open
-    // space), y = how far through the stage the pilot is, 0..1.
+    // Stage scenery: x = place (SCENERY order in render/scenery.ts, 0 = the open
+    // field), y = how far through the stage the pilot is, 0..1.
     scene: vec2f,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -563,6 +563,76 @@ fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   return mix(col, near.rgb, near.a);
 }
 
+// --- the open field ---------------------------------------------------------------
+// Ganymede from low orbit, asleep: old dark ground, pale lanes of furrows, and a
+// shut lid as wide as a sea. What it dreams shines out along the seam.
+fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
+  let room = min(1.0, aspect / 1.1); // a tall window gets a smaller moon
+  let size = mix(0.62, 0.98, room);
+  let q = (auv + par * PAR_FLOOR - vec2f(aspect * 0.5 + 0.10 * room, mix(0.24, 0.10, room) + size)) / size;
+  let r2 = dot(q, q);
+  let sun = normalize(vec3f(-0.62, -0.60, 0.50));
+  if (r2 >= 1.0) {
+    let day = clamp(dot(normalize(q), sun.xy) * 0.8 + 0.35, 0.0, 1.0);
+    return sky(auv, par, airOf(0.0)) + vec3f(0.050, 0.090, 0.095) * exp((1.0 - sqrt(r2)) * 26.0) * day;
+  }
+  let z = sqrt(1.0 - r2);
+  // The ground crowds together toward the limb, as it does on a ball.
+  let g = q / (0.45 + 0.55 * z);
+
+  // `e.x` runs along the seam, which sags like the lashes of a sleeper; `bow` is
+  // how far a point lies below it.
+  let e = (g - vec2f(-0.08, mix(-0.50, -0.60, room))) / (0.30 + 0.25 * room);
+  let bow = e.y - 0.34 * (1.0 - e.x * e.x);
+  let up = step(bow, 0.0);
+  let far = length(vec2f(e.x * 0.80, bow * mix(1.75, 0.86, up)));
+  let lid = 1.0 - smoothstep(0.80, 1.04, far);
+
+  let broad = fbmd(g * 1.9 + vec2f(3.7, 9.1), 2);
+  let fine = fbmd(g * 13.0 + broad.yz * 0.30, 2);
+  // A lane keeps to one level line of the broad noise, and its furrows run with it.
+  let uphill = broad.yz / max(length(broad.yz), 0.05);
+  let off = (broad.x - 0.40) / max(length(broad.yz), 0.35);
+  let lane = (1.0 - smoothstep(0.045, 0.058, abs(off + 0.03 * (fine.x - 0.41)))) * (1.0 - lid);
+
+  // One crater to a cell, and not in every cell.
+  let c = g * 4.6 + 20.0;
+  let rnd = hash21(floor(c));
+  let hole = fract(c) - 0.5 - 0.3 * (vec2f(rnd, hash21(floor(c) + 7.0)) - 0.5);
+  let k = length(hole) / (0.05 + 0.30 * rnd * rnd * rnd) + 0.5 * (fine.x - 0.41);
+  let pit = step(0.35, rnd) * (1.0 - lid);
+  let rim = pit * exp(-(k - 1.05) * (k - 1.05) * 40.0);
+
+  var slope = fine.yz * 0.15 + broad.yz * 0.10;
+  slope += uphill * cos(off * 420.0) * 0.55 * lane * smoothstep(0.15, 0.45, z);
+  slope += normalize(hole + vec2f(0.0001)) * (step(k, 1.0) * smoothstep(0.35, 0.9, k) - 0.8 * step(1.0, k) * smoothstep(1.6, 1.0, k)) * pit * 0.9;
+  // The lid swells over what it covers, and folds along the seam.
+  let away = vec2f(e.x * 0.64, bow * mix(1.75, 0.86, up)) / max(far, 0.05);
+  let swell = away * smoothstep(0.0, 0.8, far);
+  slope -= swell * 0.55 * lid;
+  slope += away * cos(far * far * 40.0 + fine.x * 1.8) * 0.85 * lid * smoothstep(0.40, 0.72, far);
+  // Something rolls to and fro under it.
+  let roll = (e - vec2f(0.30 * sin(u.time * 0.31) + 0.10 * sin(u.time * 0.83), -0.02)) * vec2f(1.0, 1.2);
+  slope -= roll * exp(-dot(roll, roll) * 8.0) * 3.0 * lid * up;
+
+  let n = normalize(vec3f(q - slope * 0.7, z + 0.10));
+  let key = max(dot(n, sun), 0.0);
+  let old = mix(vec3f(0.078, 0.062, 0.058), vec3f(0.032, 0.041, 0.060), smoothstep(0.30, 0.62, broad.x));
+  let ground = mix(old, vec3f(0.122, 0.166, 0.192), max(lane * 0.9, max(rim * 0.55, lid * 0.55)));
+  let edge = smoothstep(0.0, 0.10, z); // soft, or the limb is a stair of pixels
+  var col = vec3f(0.005, 0.008, 0.013) + edge * ground * (0.39 + 1.5 * fine.x) * key * key * 1.5;
+  col += vec3f(0.030, 0.060, 0.064) * pow(1.0 - z, 3.0) * key * edge;
+
+  let ends = smoothstep(1.05, 0.50, abs(e.x));
+  let breath = 0.75 + 0.25 * sin(u.time * 0.45);
+  let seam = abs(bow + 0.05 * (fine.x - 0.41));
+  // It stirs: the light gathers and runs along the seam.
+  let run = 0.5 + 0.25 * sin(e.x * 5.0 - u.time * 0.6) + 0.25 * sin(e.x * 8.3 + u.time * 0.37);
+  let leak = ends * breath * (0.30 + 1.1 * run);
+  col *= 1.0 - 0.8 * exp(-seam * 20.0) * ends;
+  return col + vec3f(0.095, 0.340, 0.235) * leak * (exp(-seam * 70.0) + 0.30 * exp(-seam * mix(9.0, 6.0, up)));
+}
+
 @fragment
 fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   let uv = fragCoord.xy / u.resolution;
@@ -578,6 +648,7 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   else if (place == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
   else if (place == 4.0) { col = court(auv, par, aspect, u.scene.y); }
   else if (place == 1.0) { col = boneyard(auv, par, aspect, u.scene.y); }
+  else if (place == 0.0) { col = orbit(auv, par, aspect); }
   else { col = sky(auv, par, airOf(0.0)); }
 
   // Vignette to focus the play area.
