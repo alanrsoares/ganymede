@@ -1,54 +1,29 @@
 // Audio edge: the game's sound, driven entirely off the pure sim. Every combat
-// event the sim already emits as a `Burst` becomes a sound — the loud, rare
-// hits (explosion, EMP, …) play pre-baked OGG samples for body; the dense cheap
-// ones (muzzle, impact) are synthesised live so a firefight never thrashes the
-// sample voices. The soundtrack underneath is in music.ts.
+// event the sim already emits as a `Burst` becomes a baked sound (crowd.ts), and
+// rewards.ts asks for the rest. The soundtrack underneath is in music.ts.
+//
+// The mix has an order: danger to the pilot, then CONTROL, then the great events,
+// then the crowd of shots, hits and kills, which gives way to all of them.
 //
 // Everything hangs off one AudioContext, suspended until the first user gesture
 // (autoplay policy). The mixer UI drives per-bus levels + mute (also `M`); every
 // choice persists to localStorage.
 
 import type { Order } from "~/ui/orders";
+import type { Burst, World } from "~/world";
 import {
-  BURST_ARC,
-  BURST_COUNTER,
-  BURST_DETONATION,
-  BURST_EMP,
-  BURST_EXPLOSION,
-  BURST_IMPACT,
-  BURST_MUZZLE,
-  BURST_RITE,
-  BURST_SHIELD,
-  BURST_SIGN,
-  type World,
-} from "~/world";
+  admit,
+  BATTLE,
+  type BattleSound,
+  type Heard,
+  heft,
+  type Noise,
+} from "./crowd";
 import { createMusic, fetchDecode, type Scene } from "./music";
 import { createVoice } from "./voice";
 
 const MUTE_KEY = "ganymede.muted";
 const SFX_DIR = "assets/audio/sfx";
-// The great events first. A big fight fills a frame from the top, so the shots
-// and pings give way, and never the Break that caused them.
-const RANKED = [
-  BURST_SIGN,
-  BURST_RITE,
-  BURST_DETONATION,
-  BURST_EXPLOSION,
-  BURST_EMP,
-  BURST_COUNTER,
-  BURST_ARC,
-  BURST_SHIELD,
-  BURST_IMPACT,
-  BURST_MUZZLE,
-];
-const PER_KIND = 2;
-const PER_FRAME = 8;
-
-/** Which of the bursts of one frame sound, by kind. */
-export const audible = (kinds: readonly number[]): number[] =>
-  RANKED.flatMap((kind) =>
-    kinds.filter((k) => k === kind).slice(0, PER_KIND),
-  ).slice(0, PER_FRAME);
 
 export type Bus = "master" | "music" | "sfx" | "voice";
 
@@ -108,34 +83,36 @@ interface Chime {
   readonly dur: number;
   readonly gain: number;
   readonly type: OscillatorType;
+  /** Danger: the crowd gives way to it for this many seconds. */
+  readonly over?: number;
 }
 
 const CHIMES = {
-  kill: { notes: [], gap: 0, dur: 0.22, gain: 0.09, type: "triangle" },
-  graze: { notes: [43], gap: 0, dur: 0.06, gain: 0.035, type: "triangle" },
+  kill: { notes: [], gap: 0, dur: 0.22, gain: 0.3, type: "triangle" },
+  graze: { notes: [43], gap: 0, dur: 0.06, gain: 0.16, type: "triangle" },
   tier: {
     notes: [12, 19, 24],
     gap: 0.06,
     dur: 0.35,
-    gain: 0.1,
+    gain: 0.13,
     type: "square",
   },
-  chainLost: { notes: [10, 3], gap: 0.1, dur: 0.3, gain: 0.05, type: "sine" },
+  chainLost: { notes: [10, 3], gap: 0.1, dur: 0.3, gain: 0.11, type: "sine" },
   wave: {
     notes: [0, 7, 12, 15, 19, 24],
     gap: 0.075,
     dur: 0.6,
-    gain: 0.1,
+    gain: 0.16,
     type: "triangle",
   },
   rank: {
     notes: [12, 15, 19, 24],
     gap: 0.055,
     dur: 0.45,
-    gain: 0.09,
+    gain: 0.14,
     type: "triangle",
   },
-  pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.07, type: "sine" },
+  pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.13, type: "sine" },
   // One note called up through three octaves.
   ready: {
     notes: [7, 19, 31],
@@ -150,25 +127,27 @@ const CHIMES = {
     gap: 0.13,
     dur: 0.2,
     gain: 0.25,
+    over: 0.7,
     type: "square",
   },
   life: {
     notes: [0, -5, -12],
     gap: 0.15,
     dur: 0.7,
-    gain: 0.08,
+    gain: 0.5,
+    over: 1.2,
     type: "sawtooth",
   },
   best: {
     notes: [12, 15, 19, 24, 27, 31],
     gap: 0.08,
     dur: 0.7,
-    gain: 0.09,
+    gain: 0.15,
     type: "triangle",
   },
-  feat: { notes: [7, 12, 19], gap: 0.12, dur: 0.8, gain: 0.08, type: "sine" },
-  focus: { notes: [31], gap: 0, dur: 0.04, gain: 0.02, type: "sine" },
-  confirm: { notes: [19, 26], gap: 0.03, dur: 0.1, gain: 0.04, type: "sine" },
+  feat: { notes: [7, 12, 19], gap: 0.12, dur: 0.8, gain: 0.12, type: "sine" },
+  focus: { notes: [31], gap: 0, dur: 0.04, gain: 0.08, type: "sine" },
+  confirm: { notes: [19, 26], gap: 0.03, dur: 0.1, gain: 0.12, type: "sine" },
 } satisfies Record<string, Chime>;
 
 export type ChimeId = keyof typeof CHIMES;
@@ -186,25 +165,19 @@ export const chainNote = (chain: number): number => {
   );
 };
 
-// Which burst kinds play a baked sample, and its relative mix level.
-const SAMPLE: Record<number, { file: string; gain: number }> = {
-  [BURST_EXPLOSION]: { file: "explosion", gain: 0.9 },
-  [BURST_DETONATION]: { file: "detonation", gain: 1 },
-  [BURST_EMP]: { file: "emp", gain: 0.75 },
-  [BURST_SHIELD]: { file: "shield", gain: 0.6 },
-  [BURST_ARC]: { file: "arc", gain: 0.6 },
-  [BURST_COUNTER]: { file: "counter", gain: 0.6 },
-  [BURST_SIGN]: { file: "detonation", gain: 0.9 },
-  [BURST_RITE]: { file: "detonation", gain: 0.8 },
-};
-
 /** Bosses with a cry of their own, by skin: `sfx/cry-<skin>.ogg`. */
 export const CRIES = ["seraph", "dreamer", "elder", "chaos"] as const;
 export type CryId = (typeof CRIES)[number];
 /** How fast the one clip plays at each moment of the fight. */
 const CRY_RATE = { arrive: 0.9, change: 1.12, death: 0.68 };
 export type CryMoment = keyof typeof CRY_RATE;
-const CRY_GAIN = 0.8;
+/** The elder is all depth, which a small speaker does not have. */
+const CRY_GAIN: Record<CryId, number> = {
+  seraph: 0.8,
+  dreamer: 0.8,
+  elder: 1.1,
+  chaos: 0.8,
+};
 
 export type HurtPart = "shield" | "hull";
 /** `sfx/hurt-<part>.ogg`, and how loud. */
@@ -213,7 +186,7 @@ const HURT_GAIN: Record<HurtPart, number> = { shield: 0.75, hull: 1 };
 /** Every baked clip, by file name in `sfx/`. */
 type Clips = Map<string, AudioBuffer>;
 const CLIPS = new Set([
-  ...Object.values(SAMPLE).map((s) => s.file),
+  ...Object.values(BATTLE).flatMap((s) => s.takes),
   ...CRIES.map((id) => `cry-${id}`),
   ...Object.keys(HURT_GAIN).map((part) => `hurt-${part}`),
 ]);
@@ -221,32 +194,21 @@ const CLIPS = new Set([
 interface Kit {
   ctx: AudioContext;
   bus: GainNode;
+  /** Shots, hits and kills go in here. It gives way to what matters more. */
+  crowd: GainNode;
+  /** When each chime last began. */
+  rung: Map<ChimeId, number>;
 }
 
-// A one-shot filtered noise burst — the live-synth body for muzzle/impact and
-// the fallback for a marquee hit whose sample hasn't finished loading.
-const noiseHit = (
-  k: Kit,
-  dur: number,
-  gain: number,
-  cutoff: number,
-  type: BiquadFilterType,
-) => {
-  const t = k.ctx.currentTime;
-  const n = Math.floor(dur * k.ctx.sampleRate);
-  const buf = k.ctx.createBuffer(1, n, k.ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-  const src = k.ctx.createBufferSource();
-  const bq = k.ctx.createBiquadFilter();
-  const g = k.ctx.createGain();
-  src.buffer = buf;
-  bq.type = type;
-  bq.frequency.value = cutoff * (0.9 + Math.random() * 0.2);
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(bq).connect(g).connect(k.bus);
-  src.start(t);
+/** A Break pours its orbs into the pilot at once, and that is one chime. */
+const SAME_CHIME = 0.04;
+
+/** Hold the crowd down for so many seconds. */
+const hush = ({ ctx, crowd }: Kit, seconds: number) => {
+  const t = ctx.currentTime;
+  crowd.gain.cancelScheduledValues(t);
+  crowd.gain.setTargetAtTime(0.45, t, 0.015);
+  crowd.gain.setTargetAtTime(1, t + seconds, 0.2);
 };
 
 // One plucked note: a sharp start and a soft tail, never a click.
@@ -265,48 +227,69 @@ const pluck = (k: Kit, semitone: number, at: number, c: Chime) => {
 
 const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
   if (k?.ctx.state !== "running") return;
+  const t = k.ctx.currentTime;
+  if (t - (k.rung.get(id) ?? -1) < SAME_CHIME) return;
+  k.rung.set(id, t);
   const c: Chime = CHIMES[id];
   const notes = id === "kill" ? [chainNote(chain)] : c.notes;
-  const t = k.ctx.currentTime;
   for (const [i, n] of notes.entries()) pluck(k, n, t + i * c.gap, c);
+  if (c.over) hush(k, c.over);
 };
 
-// Fire a baked sample one-shot. Pitched down (with jitter) so the marquee hits
-// land heavy and doom-slow rather than tinny; the bus reverb does the rest.
+interface Shot {
+  readonly gain: number;
+  readonly rate?: number;
+  readonly out?: AudioNode;
+}
+
 const playSample = (
   k: Kit,
   buf: AudioBuffer,
-  gain: number,
-  rate = 0.8 + Math.random() * 0.08,
+  { gain, rate = 1, out = k.bus }: Shot,
 ) => {
   const src = k.ctx.createBufferSource();
   const g = k.ctx.createGain();
   src.buffer = buf;
   src.playbackRate.value = rate;
   g.gain.value = gain;
-  src.connect(g).connect(k.bus);
-  src.start(k.ctx.currentTime);
+  src.connect(g).connect(out);
+  src.start();
 };
 
-// Play the right voice for one burst kind: live synth for the dense cheap hits,
-// a baked sample (or a synth stand-in until it loads) for the marquee ones.
-const voice = (k: Kit, kind: number, clips: Clips) => {
-  if (kind === BURST_MUZZLE) return noiseHit(k, 0.05, 0.05, 1300, "highpass");
-  if (kind === BURST_IMPACT) return noiseHit(k, 0.09, 0.09, 550, "bandpass");
-  const s = SAMPLE[kind];
-  if (!s) return;
-  const buf = clips.get(s.file);
-  if (buf) playSample(k, buf, s.gain);
-  else noiseHit(k, 0.3, 0.3, 1000, "lowpass"); // sample still loading
+/** The share of a clip that keeps its place. The rest is tail. */
+const BUSY = 0.5;
+
+const createBattle = (k: Kit, clips: Clips) => {
+  let busy: { sound: BattleSound; until: number }[] = [];
+  let turn = 0;
+  const play = ({ sound, burst, among }: Heard) => {
+    const { takes, gain, over }: Noise = BATTLE[sound];
+    const buf = clips.get(takes[turn++ % takes.length]);
+    if (!buf) return;
+    const body = heft(burst.gore);
+    const rate = body.rate * (0.96 + Math.random() * 0.08);
+    playSample(k, buf, {
+      gain: (gain * body.gain) / Math.sqrt(1 + among),
+      rate,
+      out: over ? k.bus : k.crowd,
+    });
+    if (over) hush(k, over);
+    const until = k.ctx.currentTime + (buf.duration * BUSY) / rate;
+    busy.push({ sound, until });
+  };
+  return (fresh: readonly Burst[], pilot?: { x: number; y: number }) => {
+    busy = busy.filter((b) => b.until > k.ctx.currentTime);
+    const playing = (sound: BattleSound) =>
+      busy.filter((b) => b.sound === sound).length;
+    for (const heard of admit(fresh, pilot, playing)) play(heard);
+  };
 };
 
-// Diff the burst list against the last-sounded id and sound the fresh ones.
-// Returns the new high-water id.
-const soundBursts = (k: Kit, world: World, clips: Clips, cursor: number) => {
-  const fresh = world.bursts.items.filter((b) => b.id > cursor);
-  for (const kind of audible(fresh.map((b) => b.kind))) voice(k, kind, clips);
-  return maxBurstId(world, cursor);
-};
+const freshBursts = (world: World, cursor: number) =>
+  world.bursts.items.filter((b) => b.id > cursor);
+
+const pilotOf = (world: World) =>
+  world.ships.items.find((s) => s.id === world.controlledShipId);
 
 // Highest live burst id — fast-forwards the cursor while muted so unmuting
 // doesn't dump a backlog of stale bursts.
@@ -318,6 +301,7 @@ const maxBurstId = (world: World, cursor: number) => {
 
 interface Engine {
   kit: Kit;
+  battle: ReturnType<typeof createBattle>;
   master: GainNode;
   musicBus: GainNode;
   music: ReturnType<typeof createMusic>;
@@ -379,6 +363,10 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   master.connect(limiter).connect(ctx.destination);
   const bus = ctx.createGain();
   bus.gain.value = levels.sfx;
+  // One gain for the great events to hold the crowd down, and one for CONTROL.
+  const crowd = ctx.createGain();
+  const spoken = ctx.createGain();
+  crowd.connect(spoken).connect(bus);
   bus.connect(master); // dry
   bus.connect(buildSfxSend(ctx, master)); // wet — cosmic-doom reverb space
   const musicBus = ctx.createGain();
@@ -396,10 +384,15 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   const voiceBus = ctx.createGain();
   voiceBus.gain.value = levels.voice;
   voiceBus.connect(master);
-  const voice = createVoice(ctx, voiceBus, duck);
+  const voice = createVoice(ctx, voiceBus, [
+    { node: duck, share: 0.45 },
+    { node: spoken, share: 0.6 },
+  ]);
   music.setScene(scene);
+  const kit: Kit = { ctx, bus, crowd, rung: new Map() };
   return {
-    kit: { ctx, bus },
+    kit,
+    battle: createBattle(kit, clips),
     master,
     musicBus,
     music,
@@ -409,16 +402,33 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   };
 };
 
+/** A clip that the crowd gives way to, for so many seconds. */
 const playClip = (
   eng: Engine | null,
   file: string,
-  gain: number,
-  rate?: number,
+  shot: Shot,
+  over: number,
 ) => {
   const buf = eng?.clips.get(file);
   if (!eng || !buf || eng.kit.ctx.state !== "running") return;
-  playSample(eng.kit, buf, gain, rate);
+  playSample(eng.kit, buf, shot);
+  hush(eng.kit, over);
 };
+
+/** What rewards.ts asks for by name. */
+const cuesOf = (
+  engine: () => Engine | null,
+): Pick<Audio, "chime" | "cry" | "hurt"> => ({
+  chime: (id, chain = 1) => playChime(engine()?.kit, id, chain),
+  cry: (boss, when) => {
+    const shot = { gain: CRY_GAIN[boss], rate: CRY_RATE[when] };
+    playClip(engine(), `cry-${boss}`, shot, 1.2);
+  },
+  hurt: (part) => {
+    const shot = { gain: HURT_GAIN[part], rate: 0.8 + Math.random() * 0.08 };
+    playClip(engine(), `hurt-${part}`, shot, 0.25);
+  },
+});
 
 const speak = (eng: Engine | null, order: Order | null) => {
   if (eng?.kit.ctx.state === "running") eng.voice.hear(order);
@@ -484,9 +494,10 @@ export const createAudio = (): Audio => {
     e.music.pump();
     if (world.age < prevAge) cursor = 0; // a match reset rewound the sim
     prevAge = world.age;
-    cursor = muted
-      ? maxBurstId(world, cursor)
-      : soundBursts(e.kit, world, e.clips, cursor);
+    // The battle behind the menus is a picture.
+    if (!muted && scene !== "menu")
+      e.battle(freshBursts(world, cursor), pilotOf(world));
+    cursor = maxBurstId(world, cursor);
   };
 
   return {
@@ -498,9 +509,7 @@ export const createAudio = (): Audio => {
     setLevel,
     getLevels,
     skip: () => eng?.music.skip(),
-    chime: (id, chain = 1) => playChime(eng?.kit, id, chain),
-    cry: (boss, when) => playClip(eng, `cry-${boss}`, CRY_GAIN, CRY_RATE[when]),
-    hurt: (part) => playClip(eng, `hurt-${part}`, HURT_GAIN[part]),
+    ...cuesOf(() => eng),
     order: (o) => speak(muted ? null : eng, o),
   };
 };

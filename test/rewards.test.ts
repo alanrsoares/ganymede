@@ -2,7 +2,7 @@
 // and what each one is allowed to do to time and to the screen.
 import { beforeEach, expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
-import { audible, chainNote } from "~/runtime/audio";
+import { chainNote } from "~/runtime/audio";
 import { initLoopState, stepSimulation } from "~/runtime/frame";
 import { calloutFor, createJuice, WAVE_BEAT_MS } from "~/runtime/juice";
 import { type Cue, readCues } from "~/runtime/rewards";
@@ -19,10 +19,6 @@ import {
 import { signal } from "~/ui/signal";
 import {
   BURST_EXPLOSION,
-  BURST_MUZZLE,
-  BURST_RITE,
-  BURST_SHIELD,
-  BURST_SIGN,
   initArcadeWorld,
   initWorld,
   STAGES,
@@ -226,21 +222,6 @@ test("Nova calls once, as the tank can pay for it again", () => {
   expect(calls(1, [0.5, 1, 0.2, 1.4])).toBe(2);
   expect(calls(1, [1.9, 0.9, 1])).toBe(1); // a blast that ends near the line
   expect(calls(1, [3.9, 4])).toBe(0);
-});
-
-test("a Break is heard over the bullets it cancels", () => {
-  const heard = audible([
-    ...new Array(39).fill(BURST_SHIELD),
-    BURST_SIGN,
-    ...new Array(5).fill(BURST_EXPLOSION),
-  ]);
-  expect(heard[0]).toBe(BURST_SIGN);
-  expect(heard.filter((k) => k === BURST_EXPLOSION)).toHaveLength(2);
-  expect(heard.filter((k) => k === BURST_SHIELD)).toHaveLength(2);
-  // No kind is left out of the ranking, from the first to the last.
-  for (let kind = BURST_EXPLOSION; kind <= BURST_RITE; kind++)
-    expect(audible([kind])).toEqual([kind]);
-  expect(audible(new Array(30).fill(BURST_MUZZLE))).toHaveLength(2);
 });
 
 test("a lighter line never cuts a heavier one", () => {

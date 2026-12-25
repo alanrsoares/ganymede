@@ -91,11 +91,9 @@ test("a line is spoken once, never over another, and the music gives way", async
   };
   const duck = { gain: { setTargetAtTime: (v: number) => ducks.push(v) } };
   try {
-    const voice = createVoice(
-      ctx as unknown as AudioContext,
-      {} as GainNode,
-      duck as unknown as GainNode,
-    );
+    const voice = createVoice(ctx as unknown as AudioContext, {} as GainNode, [
+      { node: duck as unknown as GainNode, share: 0.45 },
+    ]);
     const say = (at: number, id?: OrderId) => {
       ctx.currentTime = at;
       voice.hear(id ? { id, text: "" } : null);

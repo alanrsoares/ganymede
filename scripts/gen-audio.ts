@@ -1,18 +1,26 @@
-// Offline SFX baker: synthesises the marquee combat hits (the loud, rare ones)
-// into src/assets/audio/sfx/*.ogg. Pure procedural DSP → 16-bit WAV → ffmpeg
-// (libopus). Committed + portable: `bun run scripts/gen-audio.ts` regenerates
-// them anywhere ffmpeg is on PATH. The dense/cheap sounds (muzzle, impact) stay
-// synthesised live in the runtime; only these are baked for extra body.
+// Offline SFX baker: synthesises every effect into src/assets/audio/sfx/*.ogg.
+// Pure procedural DSP → 16-bit WAV → ffmpeg (libopus). Committed + portable:
+// `bun run scripts/gen-audio.ts` regenerates them anywhere ffmpeg is on PATH.
 //
-// Name voices to bake only those: `bun run gen-audio cry-elder`. The noise is
-// random, so baking all of them changes every file.
+// Name voices to bake only those: `bun run gen-audio cry-elder`. Each voice has
+// its own noise, the same each time. Clips from before that change when baked.
+// `bun run scripts/loudness.ts` says what a change did to the mix.
 //
 // Music loops are NOT baked here — they're trimmed from external source tracks;
 // see README (Audio) for that one-off recipe.
 import { $ } from "bun";
+import { nextFloat } from "~/engine/rng";
+import { SR, toWav } from "./lib/wav";
 
-const SR = 48000;
 const OUT = "src/assets/audio/sfx";
+
+let seed = 0;
+/** 0..1, from the seed that the voice being baked got from its name. */
+const roll = (): number => {
+  const [value, next] = nextFloat(seed);
+  seed = next;
+  return value;
+};
 
 // A mono render buffer with tiny DSP helpers layered onto it.
 class Clip {
@@ -32,15 +40,53 @@ class Clip {
       this.buf[i] += osc(type, phase) * env * gain;
     }
   }
-  // Filtered noise burst: one-pole lowpass on white noise, exp-decayed.
-  noise(dur: number, gain: number, cutoff: number) {
-    const n = Math.min(this.buf.length, Math.ceil(dur * SR));
-    const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR);
-    let lp = 0;
+  // Filtered noise burst: one-pole lowpass on white noise, exp-decayed. It can
+  // start late, slide its cutoff `to` another, take a share of its length to
+  // `rise`, and break into `grains` a second, as wet things do when they tear.
+  noise(
+    dur: number,
+    gain: number,
+    cutoff: number,
+    { at = 0, to = cutoff, rise = 0, grains = 0 } = {},
+  ) {
+    const from = Math.floor(at * SR);
+    const n = Math.min(this.buf.length - from, Math.ceil(dur * SR));
+    const grain = grains ? Math.ceil(SR / grains) : n;
+    let [lp, now, next] = [0, 1, grains ? roll() : 1];
     for (let i = 0; i < n; i++) {
-      lp += a * (Math.random() * 2 - 1 - lp);
-      this.buf[i] += lp * (1 - i / n) ** 2 * gain;
+      const t = i / n;
+      if (grains && i % grain === 0) [now, next] = [next, roll() ** 3];
+      const a = 1 - Math.exp((-2 * Math.PI * cutoff * (to / cutoff) ** t) / SR);
+      lp += a * (roll() * 2 - 1 - lp);
+      const env = t < rise ? t / rise : ((1 - t) / (1 - rise)) ** 2;
+      const wet = now + ((next - now) * (i % grain)) / grain;
+      this.buf[from + i] += lp * env * wet * gain;
     }
+  }
+  // Something hard is struck: each partial is [Hz, seconds to fade, gain].
+  strike(at: number, partials: readonly (readonly [number, number, number])[]) {
+    const from = Math.floor(at * SR);
+    for (const [hz, fade, gain] of partials) {
+      const n = Math.min(this.buf.length - from, Math.ceil(fade * 6 * SR));
+      for (let i = 0; i < n; i++) {
+        const s = i / SR;
+        const env = Math.min(1, s / 0.001) * Math.exp(-s / fade);
+        this.buf[from + i] += Math.sin(2 * Math.PI * hz * s) * env * gain;
+      }
+    }
+  }
+  // Bone or shell breaks: a dry knock with no true note, larger as `hz` falls.
+  crack(at: number, hz: number, gain: number) {
+    const size = 420 / hz;
+    this.noise(0.03 * size, gain * 1.6, hz * 5, { at });
+    this.strike(
+      at,
+      [1, 1.63, 2.41, 3.67].map((ratio, i) => [
+        hz * ratio * (0.92 + roll() * 0.16),
+        (0.035 * size) / (1 + i * 0.6),
+        gain / (1 + i * 0.5),
+      ]),
+    );
   }
   // Something with a throat: a glide through `path` (Hz), a wavering pitch, and a
   // flutter `rasp` times a second that roughens it.
@@ -69,6 +115,13 @@ class Clip {
       this.buf[i] += lp * env * flutter * gain;
     }
   }
+  // Push it into a soft ceiling. The overtones carry the weight to a speaker too
+  // small for the weight itself.
+  drive(amount: number) {
+    const peak = this.buf.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
+    for (let i = 0; i < this.buf.length; i++)
+      this.buf[i] = Math.tanh((this.buf[i] * amount) / (peak || 1));
+  }
   // Cheap feedback-delay tail so hits ring out instead of clicking off.
   tail(delayS: number, feedback: number) {
     const d = Math.floor(delayS * SR);
@@ -89,15 +142,62 @@ const osc = (type: string, phase: number): number => {
   return Math.sin(phase);
 };
 
-// The marquee voices. Each returns a rendered Clip.
+/** The same thing `count` times, a little apart: `<name>-1` and on. */
+const takes = (
+  name: string,
+  count: number,
+  make: (pitch: number) => Clip,
+): Record<string, () => Clip> =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [
+      `${name}-${i + 1}`,
+      () => make(0.9 + (0.2 * i) / (count - 1)),
+    ]),
+  );
+
+// The voices. Each returns a rendered Clip.
 const VOICES: Record<string, () => Clip> = {
-  explosion() {
-    const c = new Clip(0.7);
-    c.tone(170, 42, 0.5, 0.55);
-    c.noise(0.45, 1.1, 1200);
-    c.tail(0.06, 0.28);
+  // The pilot's gun: a dull thump with a short breath, never a click.
+  ...takes("gun", 3, (pitch) => {
+    const c = new Clip(0.2);
+    c.tone(230 * pitch, 90 * pitch, 0.15, 0.55);
+    c.tone(640 * pitch, 330 * pitch, 0.11, 0.6, "triangle");
+    c.noise(0.07, 1.4, 1500);
+    c.drive(2);
     return c;
-  },
+  }),
+  // A foe spits: lower, slower to start and wet.
+  ...takes("spit", 3, (pitch) => {
+    const c = new Clip(0.26);
+    c.throat([150 * pitch, 330 * pitch, 120 * pitch], 0.7, { rasp: 34 });
+    c.noise(0.2, 0.9, 700, { rise: 0.15, grains: 60 });
+    return c;
+  }),
+  // A shot lands in shell: a knock with meat behind it.
+  ...takes("impact", 4, (pitch) => {
+    const c = new Clip(0.22);
+    c.tone(230 * pitch, 100 * pitch, 0.14, 0.45);
+    c.crack(0, 430 * pitch, 0.7);
+    c.noise(0.14, 1.6, 1300, { at: 0.012, grains: 90 });
+    c.drive(2.5);
+    return c;
+  }),
+  // A living thing bursts: it breaks, it tears, and it has time for half a cry.
+  ...takes("kill", 4, (pitch) => {
+    const c = new Clip(0.85);
+    c.tone(135 * pitch, 40 * pitch, 0.42, 0.6);
+    c.crack(0, 330 * pitch, 0.7);
+    c.crack(0.05 + roll() * 0.03, 510 * pitch, 0.5);
+    c.crack(0.12 + roll() * 0.05, 270 * pitch, 0.6);
+    c.noise(0.5, 2.6, 1500, { to: 500, grains: 40 });
+    c.throat([430 * pitch, 610 * pitch, 240 * pitch, 110 * pitch], 0.5, {
+      rasp: 31,
+      waver: 0.03,
+    });
+    c.drive(2.5);
+    c.tail(0.07, 0.3);
+    return c;
+  }),
   detonation() {
     const c = new Clip(0.9);
     c.tone(120, 32, 0.75, 0.6);
@@ -196,45 +296,20 @@ const VOICES: Record<string, () => Clip> = {
   },
 };
 
-// Peak-normalise to -1 dBFS, then quantise to a 16-bit PCM mono WAV buffer.
-const toWav = (f32: Float32Array): Uint8Array => {
-  let peak = 0;
-  for (const s of f32) peak = Math.max(peak, Math.abs(s));
-  const g = peak > 0 ? 0.89 / peak : 1;
-  const bytes = new Uint8Array(44 + f32.length * 2);
-  const dv = new DataView(bytes.buffer);
-  const tag = (o: number, s: string) => {
-    for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i));
-  };
-  tag(0, "RIFF");
-  dv.setUint32(4, 36 + f32.length * 2, true);
-  tag(8, "WAVE");
-  tag(12, "fmt ");
-  dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true);
-  dv.setUint16(22, 1, true);
-  dv.setUint32(24, SR, true);
-  dv.setUint32(28, SR * 2, true);
-  dv.setUint16(32, 2, true);
-  dv.setUint16(34, 16, true);
-  tag(36, "data");
-  dv.setUint32(40, f32.length * 2, true);
-  for (let i = 0; i < f32.length; i++)
-    dv.setInt16(
-      44 + i * 2,
-      Math.max(-1, Math.min(1, f32[i] * g)) * 32767,
-      true,
-    );
-  return bytes;
+/** As loud as it goes, 1 dB under full. */
+const normal = (buf: Float32Array): Float32Array => {
+  const peak = buf.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
+  return buf.map((s) => (s * 0.89) / (peak || 1));
 };
 
 await $`mkdir -p ${OUT}`;
 const asked = process.argv.slice(2);
 for (const [name, make] of Object.entries(VOICES)) {
   if (asked.length && !asked.includes(name)) continue;
+  seed = Bun.hash.crc32(name);
   const wav = `${OUT}/${name}.wav`;
-  await Bun.write(wav, toWav(make().buf));
-  await $`ffmpeg -y -v error -i ${wav} -c:a libopus -b:a 96k ${OUT}/${name}.ogg`;
+  await Bun.write(wav, toWav([normal(make().buf)]));
+  await $`ffmpeg -y -v error -i ${wav} -fflags +bitexact -c:a libopus -b:a 96k ${OUT}/${name}.ogg`;
   await $`rm ${wav}`;
   console.log("baked ->", `${OUT}/${name}.ogg`);
 }
