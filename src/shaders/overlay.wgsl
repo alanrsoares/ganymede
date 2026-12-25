@@ -678,7 +678,7 @@ fn halo(p: vec2f, t: f32, mask: f32) -> vec4f {
     let rings = pow(0.5 + 0.5 * sin(r * 30.0 - t * 2.2 + smoke * 4.0), 3.0);
     let cry = away * (0.30 + 0.62 * rings * smoothstep(0.12, 0.40, r));
     let shine = mix(mix(ember, rays, king), cry, howl);
-    let hue = mix(mix(vec3f(0.58, 0.17, 0.07), vec3f(0.74, 0.44, 0.16), king), vec3f(0.62, 0.045, 0.05), howl);
+    let hue = mix(mix(vec3f(0.58, 0.17, 0.07), vec3f(0.74, 0.44, 0.16), king), vec3f(0.27, 0.075, 0.155), howl);
     return vec4f(hue, clamp(shine, 0.0, 1.0) * 0.66);
 }
 

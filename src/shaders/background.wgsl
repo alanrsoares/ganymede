@@ -497,7 +497,7 @@ const MIST = vec3f(0.056, 0.024, 0.042);
 struct Rite {
   king: f32, // the Pharaoh: every light is lit, and burns in step
   dark: f32, // the Haunter: every light is out
-  howl: f32, // the Howler: the sky runs red and the stones come apart
+  howl: f32, // the Howler: the sky winds tight and the stones come apart
 }
 
 struct Aisle {
@@ -522,6 +522,25 @@ fn glyph(g: vec2f, pick: f32) -> f32 {
   else if (pick > 0.44) { d = max(abs(r - 0.66), -g.y - 0.1); } // horns
   else if (pick > 0.28) { d = min(abs(length(g + vec2f(0.0, 0.46)) - 0.32), max(min(abs(g.x), abs(g.y - 0.10)), -g.y - 0.14)); } // a life
   return smoothstep(0.24, 0.10, d) * step(max(abs(g.x), abs(g.y)), 0.92);
+}
+
+// The aisle side of an obelisk: old stone that rain has run down. Small things
+// have bored it, in two patches. `f` runs across the face.
+fn weathered(f: f32, v: f32, z: f32, id: f32) -> f32 {
+  let rain = noised(vec2f(f * 6.0 + id * 5.0, v * 4.0)).x;
+  if (z > 2.4) { return 0.72 + 0.56 * rain; }
+  let rub = noised(vec2f(f * 16.0 + id, v * 90.0 + f * 9.0)).x;
+  let tone = 0.62 + 0.40 * rain + 0.34 * rub;
+  let lot = hash21(vec2f(id, 8.1));
+  let off = min(abs(v - 0.16 - 0.16 * lot), abs(v - 0.56 - 0.20 * lot));
+  let patch_ = 1.0 - off * 13.0 - abs(f - 0.30 - 0.45 * lot) * 1.3;
+  if (patch_ < 0.0) { return tone; }
+  let c = vec2f(f * 8.0, v * 72.0);
+  let pick = hash21(floor(c) + id * 13.0);
+  let r = length(fract(c) - 0.36 - 0.28 * vec2f(pick, fract(pick * 9.0)));
+  let wide = 0.10 + 0.24 * fract(pick * 5.0);
+  let bored = step(pick, 0.30 + 0.75 * patch_) * smoothstep(0.0, 0.25, patch_);
+  return tone * (1.0 + bored * (0.55 * smoothstep(0.14, 0.02, abs(r - wide)) - 0.62 * smoothstep(wide, wide - 0.10, r)));
 }
 
 // One obelisk. `ax` runs out from the middle line, `y` down from the eye.
@@ -561,10 +580,7 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
   // Two faces: the aisle side looks at the light, the front carries the signs.
   let aisleSide = 1.0 - smoothstep(-px * 0.5, px * 0.5, x - edge);
   let across = (x - a.mid * s) / (a.half * s);
-  // One octave does for a stone that the haze has half of.
-  let rough = vec2f(across * 1.6 + id * 7.0, v * 15.0);
-  var grain = 0.0;
-  if (z < 2.4) { grain = fbmd(rough, 2).x * 1.17; } else { grain = noised(rough).x * 0.6 + 0.14; }
+  let grain = noised(vec2f(across * 2.2 + id * 7.0, v * 24.0)).x * 0.6 + 0.14;
   let lamp = 0.45 + 0.75 * v;
   let capped = v > CAP || abs(v - CAP + 0.018) < 0.006;
   var stone: vec3f;
@@ -573,15 +589,9 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
     let shine = 0.55 + 1.35 * w.king - 0.42 * w.dark;
     stone = mix(vec3f(0.30, 0.165, 0.045), vec3f(0.62, 0.37, 0.115), aisleSide) * (0.62 + 0.62 * grain) * shine;
   } else {
-    stone = mix(vec3f(0.038, 0.026, 0.040), vec3f(0.215, 0.128, 0.108) * lamp, aisleSide) * (0.45 + 1.1 * grain);
+    stone = mix(vec3f(0.038, 0.026, 0.040) * (0.45 + 1.1 * grain), vec3f(0.168, 0.112, 0.104) * lamp, aisleSide);
     if (aisleSide > 0.0) {
-      // The weather, or something that lived here, has eaten the aisle side.
-      var eaten = mix(0.62, 1.20, smoothstep(0.30, 0.62, grain));
-      if (z < 3.0) {
-        let hole = noised(vec2f(x * 0.8 + y * 0.6, y * 0.8 - x * 0.6) * z / a.half * 6.0 + id + grain * 3.0).x;
-        eaten *= 1.0 - 0.55 * smoothstep(0.46, 0.60, grain) * smoothstep(0.50, 0.34, hole);
-      }
-      stone *= mix(1.0, eaten, aisleSide);
+      stone *= mix(1.0, weathered((x - inner) / max(edge - inner, 0.001), v, z, id), aisleSide);
     }
     // An edge that is not quite sharp any more catches the light all the way up.
     stone += mix(vec3f(0.17, 0.095, 0.07), vec3f(0.24, 0.17, 0.52), w.dark) * exp(-abs(x - edge) * z * 210.0) * lamp;
@@ -603,7 +613,7 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
 
   // Distance is haze.
   let far = 1.0 - exp(-max(z - 0.7, 0.0) * 0.20);
-  let air = mix(MIST, vec3f(0.020, 0.013, 0.036), w.dark) + vec3f(0.05, -0.008, -0.012) * w.howl;
+  let air = mix(MIST, vec3f(0.020, 0.013, 0.036), w.dark);
   return vec4f(mix(stone * (1.0 - 0.45 * w.dark), air, far), cover);
 }
 
@@ -647,7 +657,7 @@ fn stairs(p: vec2f, travel: f32, a: Aisle, w: Rite) -> vec4f {
   step_ += vec3f(0.42, 0.235, 0.060) * (line + 0.55 * onKerb * slabs) * w.king * chase * (0.5 + 0.5 * tread);
 
   let far = 1.0 - exp(-max(z - 1.2, 0.0) * 0.13);
-  let air = mix(MIST * 1.15, vec3f(0.022, 0.015, 0.040), w.dark) + vec3f(0.06, -0.008, -0.012) * w.howl;
+  let air = mix(MIST * 1.15, vec3f(0.022, 0.015, 0.040), w.dark);
   return vec4f(mix(step_ * (1.0 - 0.5 * w.dark), air, far), smoothstep(0.0, px * 1.5, edge));
 }
 
@@ -696,18 +706,18 @@ fn drain(q: vec2f, w: Rite) -> vec3f {
   // The Howler winds it tight; the king all but stops it.
   let wind = mix(0.62, 1.55, w.howl) / (r + 0.20);
   let swirl = atan2(q.y, q.x) + wind + u.time * 0.010;
-  let cloud = fbmd(vec2f(cos(swirl), sin(swirl)) * (1.2 + r * 2.5) + r * 1.5, 4) * 1.03;
+  let cloud = fbmd(vec2f(cos(swirl), sin(swirl)) * (1.2 + r * 2.5) + r * 1.5, 3) * 1.10;
   let thick = cloud.x * cloud.x;
   var low = mix(vec3f(0.013, 0.007, 0.024), vec3f(0.004, 0.003, 0.014), w.dark);
-  low = mix(low, vec3f(0.030, 0.003, 0.010), w.howl);
+  low = mix(low, vec3f(0.012, 0.004, 0.014), w.howl);
   var lit = mix(vec3f(0.265, 0.092, 0.155), vec3f(0.300, 0.112, 0.118), w.king);
   lit = mix(lit, vec3f(0.108, 0.064, 0.215), w.dark);
-  lit = mix(lit, vec3f(0.370, 0.030, 0.046), w.howl);
+  lit = mix(lit, vec3f(0.225, 0.062, 0.122), w.howl);
   var col = low + lit * thick;
   // Light on the side of each cloud that looks down the drain.
   col += lit * 0.30 * clamp(-dot(cloud.yz, normalize(q + 0.0001)), 0.0, 1.0) * cloud.x;
   let throat = mix(vec3f(0.215, 0.074, 0.034), vec3f(0.060, 0.022, 0.070), w.dark);
-  col += mix(throat, vec3f(0.38, 0.030, 0.022), w.howl) * exp(-r * 4.2) * (0.35 + cloud.x);
+  col += mix(throat, vec3f(0.170, 0.050, 0.075), w.howl) * exp(-r * 4.2) * (0.35 + cloud.x);
   return col;
 }
 
