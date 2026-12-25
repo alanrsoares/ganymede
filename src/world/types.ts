@@ -367,10 +367,11 @@ export interface RunState {
   // Scroll-stage Break Special gauge (0..100). Starts full on a scroll stage
   // and refills on enemy kills; triggers screen-wide bullet cancel + shockwave.
   readonly breakCharge?: number;
-  // Scroll-stage kill chain & grace timer (Blue Revolver–style score multiplier).
+  // Kill chain & grace timer (Blue Revolver–style score multiplier).
   readonly chain?: number;
   readonly chainTimer?: number;
   readonly maxChain?: number;
+  readonly grazes?: number; // enemy bolts that passed close by (tick/graze.ts)
   readonly startAge: number; // world.age when the run began (for elapsed time)
   readonly over: boolean; // latched once lives hit 0 → game over
   // Last-known pilot rank, stashed while alive so a respawn keeps it (dying
@@ -480,6 +481,7 @@ export interface Bullet extends Entity {
   readonly owner: number; // shooter ship id (credits base-raid hits back to it)
   readonly bounces: number; // ricochets left off asteroids (0 = spent on contact)
   readonly kind: number; // projectile skin (BOLT_*), chosen by shooter archetype
+  readonly grazed?: boolean; // already paid the pilot for a near miss
 }
 
 // Projectile skins, picked by shooter archetype so each class fires a visually
@@ -527,6 +529,8 @@ export interface Burst extends Entity {
   readonly y2?: number;
   // Radius (cells) of the living body that burst: draws ichor, not fire.
   readonly gore?: number;
+  // What the player's team banked for this kill, for the number that pops there.
+  readonly points?: number;
 }
 
 // A proximity mine dropped by an L3+ ship. Stationary; arms after a delay, then

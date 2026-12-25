@@ -6,6 +6,7 @@ import type { World } from "~/world/types";
 import { arcadeStep } from "./arcade";
 import { createTickCtx } from "./context";
 import { finalizeTick } from "./finalize";
+import { resolveGrazes } from "./graze";
 import {
   createHazardState,
   resolveHazardCollisions,
@@ -44,6 +45,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   resolveInteractions(ctx, motion, interactions);
   resolveFieldEffects(ctx, motion, interactions, hazards);
   resolveProjectiles(ctx, motion, hazards, projectiles);
+  resolveGrazes(ctx, motion, projectiles);
   eliminateBaselessTeams(ctx);
 
   const next = finalizeTick(ctx, motion, hazards, interactions, projectiles);

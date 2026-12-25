@@ -49,6 +49,8 @@ export type BurstSpec = {
   x2?: number; // arc far endpoint (BURST_ARC)
   y2?: number;
   gore?: number; // radius of a living body that burst
+  bounty?: boolean; // an enemy of the run died here
+  points?: number;
 };
 
 /** Mutable scratch state for one simulation tick; phases read/write this in order. */
@@ -77,6 +79,7 @@ export interface TickCtx {
   // ship that leaves the field any other way — culled off a scroll stage, lost
   // to the field cap — is not a kill.
   kills: number;
+  grazes: number; // enemy bolts that just missed the pilot (see graze.ts)
 }
 
 export const createTickCtx = (
@@ -102,6 +105,7 @@ export const createTickCtx = (
   burstAt: [],
   removed: new Set<number>(),
   kills: 0,
+  grazes: 0,
 });
 
 export function replace(ctx: TickCtx) {
@@ -123,13 +127,15 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
   // which a scroll stage has no version of — its enemies fly off the bottom of
   // the window as often as they blow up, and nothing there counts waves.
   const team = ctx.world.config.run?.playerTeam;
-  if (team !== undefined && s.colorName !== team) ctx.kills += 1;
+  const bounty = team !== undefined && s.colorName !== team;
+  if (bounty) ctx.kills += 1;
   if (!diesOnStage(s))
     ctx.burstAt.push({
       x: Math.floor(s.x),
       y: Math.floor(s.y),
       kind: BURST_EXPLOSION,
       gore: goreOf(s),
+      bounty,
     });
   ctx.removed.add(s.id);
   replace(ctx);
