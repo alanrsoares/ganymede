@@ -1,4 +1,4 @@
-// Fly every stage with every hull and difficulty, and count the clears.
+// Fly every stage with every hull, path and difficulty, and count the clears.
 //
 //   bun run sweep
 //   bun run sweep --window=210x400    # any flag of playtest-stage.ts
@@ -7,12 +7,20 @@
 // "center-hold" holds fire and never steers, so it should not come far.
 
 import { availableParallelism } from "node:os";
-import { ARCHETYPES, STAGES } from "~/world";
+import { ARCHETYPES, PATHS, pathsOf, STAGES } from "~/world";
 
 const flags = process.argv.slice(2);
-const jobs = STAGES.flatMap((_, i) =>
+// A stage before the choice is the same flight on both paths.
+const jobs = STAGES.flatMap(({ choice }, i) =>
   ARCHETYPES.flatMap((hull) =>
-    ["easy", "normal", "hard"].map((tier) => ({ stage: i + 1, hull, tier })),
+    (choice === undefined ? [null] : pathsOf(hull)).flatMap((path) =>
+      ["easy", "normal", "hard"].map((tier) => ({
+        stage: i + 1,
+        hull,
+        path,
+        tier,
+      })),
+    ),
   ),
 );
 
@@ -34,6 +42,8 @@ interface Pace {
   fights: number[];
 }
 const tallies = new Map<string, Tally>();
+/** Clears of the bots that steer, by stage and by gun. */
+const guns = new Map<string, { flown: number; clears: number }>();
 const paces = STAGES.map(
   (): Pace => ({
     blind: 0,
@@ -69,10 +79,16 @@ const mean = (all: readonly number[]): string =>
   (all.reduce((a, b) => a + b, 0) / all.length).toFixed(1);
 
 /** The two lines of one scorecard: `casual | CLEAR | 176.2s | …` and its pace. */
-const count = (stage: number, line: string, pacing: string) => {
+const count = (stage: number, gun: string, line: string, pacing: string) => {
   const [, bot, outcome, secs] =
     line.match(/^(\S+)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
   pace(stage, pacing);
+  const cleared = outcome === "CLEAR" ? 1 : 0;
+  if (bot !== "center-hold") {
+    const row = `stage ${stage} ${gun}`;
+    const g = guns.get(row) ?? { flown: 0, clears: 0 };
+    guns.set(row, { flown: g.flown + 1, clears: g.clears + cleared });
+  }
   const key = `stage ${stage} ${bot}`;
   const t = tallies.get(key) ?? {
     flown: 0,
@@ -86,7 +102,7 @@ const count = (stage: number, line: string, pacing: string) => {
   ];
   tallies.set(key, {
     flown: t.flown + 1,
-    clears: t.clears + (outcome === "CLEAR" ? 1 : 0),
+    clears: t.clears + cleared,
     secs: t.secs + Number(secs),
     kills: t.kills + Number(line.match(/kills:\s*(\d+)/)?.[1]),
     lost: t.lost.map((n, i) => n + Number(lost[i]?.[1])),
@@ -96,13 +112,14 @@ const count = (stage: number, line: string, pacing: string) => {
 await Promise.all(
   Array.from({ length: Math.max(1, availableParallelism() - 2) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { stage, hull, tier } = job;
+      const { stage, hull, path, tier } = job;
+      const side = path ? PATHS[path].side : "a";
       const out =
-        await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --difficulty=${tier}`.text();
+        await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --path=${side} --difficulty=${tier}`.text();
       for (const [, line, pacing] of out.matchAll(
         /^(\S.*)\n( {2}pacing:.*)$/gm,
       ))
-        count(stage, line, pacing);
+        count(stage, path ?? hull, line, pacing);
     }
   }),
 );
@@ -112,6 +129,13 @@ for (const [key, t] of [...tallies].sort(([a], [b]) => a.localeCompare(b)))
   console.log(
     `${key.padEnd(20)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}  lives lost ${t.lost.map((n) => (n / t.flown).toFixed(1)).join(" ")}`,
   );
+STAGES.forEach((_, i) => {
+  const rows = [...guns].filter(([key]) => key.startsWith(`stage ${i + 1} `));
+  const cells = rows
+    .map(([key, g]) => `${key.split(" ")[2]} ${g.clears}/${g.flown}`)
+    .sort();
+  console.log(`stage ${i + 1} by gun  ${cells.join("  ")}`);
+});
 paces.forEach(({ gaps, phases, fights, blind, shots }, i) => {
   const holes = [...gaps]
     .sort(([a], [b]) => a - b)

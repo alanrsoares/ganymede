@@ -3,6 +3,7 @@
 // compact telemetry scorecard (~250 tokens) to guide pacing & balance tuning.
 //
 // Usage: bun run scripts/playtest-stage.ts [--difficulty=normal] [--hull=fighter]
+// Add --path=b for the second path of the hull. The bots take the first.
 // Add --window=210x400 for the stage window of a phone held upright.
 // Add --campaign to fly all stages as one run, on the lobby's own config, with
 // each carried stage printed next to the same stage flown fresh.
@@ -13,11 +14,14 @@ import {
   ARENA,
   type ArcadeDifficulty,
   type Archetype,
+  CORE_KIND,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
+  isPath,
   type LightCycle,
   type MatchConfig,
+  PATHS,
   SCROLL_FIELD_W,
   STAGES,
   type StageScript,
@@ -167,6 +171,9 @@ interface Tracker {
   prevLives: number;
   deathsByAct: Record<ActKey, number>;
   bossPhaseGens: number[];
+  cores: Set<number>;
+  /** Gens of this stage at which each rank and weapon level came. */
+  growth: { what: string; at: number }[];
 }
 
 const makeTracker = (lives: number): Tracker => ({
@@ -188,6 +195,8 @@ const makeTracker = (lives: number): Tracker => ({
   prevLives: lives,
   deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
   bossPhaseGens: [],
+  cores: new Set(),
+  growth: [],
 });
 
 const actOf = (w: World, sawFlip: boolean): ActKey => {
@@ -220,6 +229,16 @@ const recordShots = (t: Tracker, w: World): void => {
   t.blindShots += fresh.filter((b) => b.y > back).length;
 };
 
+const recordGrowth = (t: Tracker, was: World, is: World, gens: number) => {
+  for (const p of is.pickups.items) if (p.kind === CORE_KIND) t.cores.add(p.id);
+  const [a, b] = [was.run, is.run];
+  if (!a || !b) return;
+  if (b.playerLevel > a.playerLevel)
+    t.growth.push({ what: `L${b.playerLevel}`, at: gens });
+  if ((b.weapon ?? 1) > (a.weapon ?? 1))
+    t.growth.push({ what: `W${b.weapon}`, at: gens });
+};
+
 const recordTick = (t: Tracker, w: World): void => {
   recordShots(t, w);
   if (w.flip) t.sawFlip = true;
@@ -241,11 +260,17 @@ const recordTick = (t: Tracker, w: World): void => {
   }
 };
 
+const side = parseArg("--path=", "a");
+
+const chooseGrowth = (w: World): World => {
+  const offer = w.run?.offer;
+  if (!offer?.length) return w;
+  const path = offer.find((id) => isPath(id) && PATHS[id].side === side);
+  return update({ kind: "pickAugment", id: path ?? offer[0] }, w);
+};
+
 const stepBot = (bot: BotKind, w0: World, t: Tracker, gens: number): World => {
-  let w = w0;
-  if (w.run?.offer && w.run.offer.length > 0) {
-    w = update({ kind: "pickAugment", id: w.run.offer[0] }, w);
-  }
+  let w = chooseGrowth(w0);
   const p = findPilot(w);
   if (p) {
     t.peakLevel = Math.max(t.peakLevel, p.level);
@@ -271,6 +296,7 @@ const stepBot = (bot: BotKind, w0: World, t: Tracker, gens: number): World => {
   }
   const next = tick(w, 1, gens * 16);
   recordTick(t, next);
+  recordGrowth(t, w, next, gens);
   return next;
 };
 
@@ -296,6 +322,9 @@ interface RunMetrics {
   fightSecs: number;
   deathsByAct: Record<ActKey, number>;
   bossPhaseSecs: number[];
+  /** Cores that formations left, of all that the stage can pay. */
+  cores: string;
+  growth: Tracker["growth"];
 }
 
 const resolveOutcome = (w: World): RunMetrics["outcome"] =>
@@ -336,6 +365,8 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     fightSecs: +(t.fightGens / TEMPO).toFixed(1),
     deathsByAct: t.deathsByAct,
     bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
+    cores: `${t.cores.size}/${start.config.run?.stage?.entries.filter((e) => e.drop === CORE_KIND).length}`,
+    growth: t.growth,
   };
 };
 
@@ -379,11 +410,17 @@ const flyCampaign = (bot: BotKind, seed: number): void => {
       buildRunConfig(hull, difficulty, "stage", stage),
     );
   let w = fresh(STAGES[0]);
+  let flown = 0;
   for (const stage of STAGES) {
     const carried = runBot(bot, w);
     const alone = stage === STAGES[0] ? null : runBot(bot, fresh(stage));
+    const { run } = carried.end;
+    const grown = carried.growth
+      .map(({ what, at }) => `${what}@${Math.round(flown + at / TEMPO)}s`)
+      .join(" ");
+    flown += carried.secs;
     console.log(
-      `${bot} seed=${seed} ${stage.name.padEnd(14)} | ${campaignLine(carried)}${alone ? ` | fresh: ${campaignLine(alone)}` : ""} | augments ${JSON.stringify(carried.end.run?.augments)}`,
+      `${bot} seed=${seed} ${stage.name.padEnd(14)} | ${campaignLine(carried)}${alone ? ` | fresh: ${campaignLine(alone)}` : ""} | ${run?.path ?? hull} W${run?.weapon} cores ${carried.cores} ${grown} | augments ${JSON.stringify(run?.augments)}`,
     );
     if (carried.outcome !== "CLEAR") return;
     w = update({ kind: "nextStage" }, carried.end);
@@ -414,7 +451,7 @@ for (const stage of selectedStages) {
   );
   const elapsedMs = Math.round(performance.now() - t0);
   console.log(
-    `STAGE (${stage.name}) | diff=${difficulty} | hull=${hull} | sim=${elapsedMs}ms`,
+    `STAGE (${stage.name}) | diff=${difficulty} | hull=${hull} | path=${side} | sim=${elapsedMs}ms`,
   );
   console.log("-".repeat(78));
   for (const m of results) {
@@ -424,7 +461,7 @@ for (const stage of selectedStages) {
       : "none";
     const flags = flagsFor(m);
     console.log(
-      `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks} | forts:${m.forts}`,
+      `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | W${m.end.run?.weapon} | cores:${m.cores} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
       `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
