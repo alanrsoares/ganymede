@@ -1,6 +1,6 @@
 # feature ideas:
 
-- powerup balloons look subpar, we can do better by combining mine sprite and healing pad, perhaps also use the shield orb effect
+- [done] powerup balloons look subpar, we can do better by combining mine sprite and healing pad, perhaps also use the shield orb effect
   bun
 - [done] commander rally: right-click / shift-click places a short-lived team beacon; ships prioritize it before base raids unless low on fuel.
 - [done] clearer active-state reads: boost, overcharge, cloak, low-fuel warning, and rally beacon overlays.

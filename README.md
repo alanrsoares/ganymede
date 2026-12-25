@@ -89,6 +89,9 @@ A standard gamepad works everywhere, menus included, and vibrates in menus and o
 hits; the settings can turn that off. The prompts on screen change to match the
 last device you used.
 
+On a phone the left stick steers, and the ship fires while your thumb is on it. Let
+go to stop. Focus, Break and the abilities lie under the right thumb.
+
 The settings have a colour-blind palette. One set serves all kinds of colour
 blindness: it moves the four teams, the enemy's shots and the bars over a ship far
 apart (`src/render/palette.ts`). The text size setting scales the whole UI, so sizes
@@ -136,8 +139,9 @@ countered ship deals less damage and keeps its distance.
 
 Audio follows the deterministic sim. Combat events such as muzzle flashes,
 explosions, and EMP blasts become sounds without a separate gameplay state.
-Larger hits use pre-rendered OGG samples; frequent effects such as gunfire and
-impacts are synthesized to avoid exhausting audio voices. The menu, the arena,
+All combat sounds are baked OGG clips. Shots, hits and kills give way to danger, to
+CONTROL and to great events, and each one sounds from its place on the screen. The
+short chimes are made in the browser. The menu, the arena,
 each stage, the bosses, the last boss, a win and a loss have their own music, and
 the tracks crossfade with the game state. The pause menu and the title screen
 control master, music, SFX, and voice levels, plus mute; settings persist. Each kill of a
@@ -148,7 +152,8 @@ chain sounds one note higher than the last.
   Name some to bake only those: `bun run gen-audio cry-elder`. Each boss has one
   cry, played at a different speed as it arrives, changes and dies.
   A hit on the pilot sounds different on the shield and on the hull. A low hull
-  and a full Break each have their own call.
+  and a full Break each have their own call. Each pilot ability has its own sound.
+  `bun run loudness` measures each sound through the real mix, and plays nothing aloud.
 - **Voice** is CONTROL on the radio, on stage 1 so far. `src/ui/orders.ts` holds
   the lines, and the HUD shows each one. `bun run gen-voice` records them with
   yappr over ssh and adds the radio sound. The voice model, Breeze TTS 2, is for
@@ -197,13 +202,14 @@ Requires [Bun](https://bun.com) (≥ 1.3).
 bun install
 bun run dev        # dev server with HMR at http://localhost:3000
 bun test           # sim characterization tests
-bun run check      # biome lint + tsc typecheck
+bun run check      # lint, types, shaders and tests
 bun run shots      # draw every asset and boss fight, compare with test/shots/ (--update accepts)
-bun run look 1:boss elder    # photograph a stage moment or an exhibit on the real GPU → dist/look/
+bun run look 1:boss elder    # photograph a stage moment, an exhibit or the title on the real GPU → dist/look/
 bun run replay f   # fly a run again, from the file that Pause → "Save this run" gives a player
 bun run pad D D A  # walk the menus with a pretend controller, and print what has focus
 bun run cost main~3  # ms for one frame now against an older commit, on this machine's GPU
 bun run sweep      # bots fly every stage, hull and difficulty: count the clears
+bun run loudness   # how loud each sound is, measured without a speaker
 bun run hero       # recapture docs/hero.png from a live Autobattle (needs the dev server)
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)
 ```

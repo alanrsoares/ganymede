@@ -1,5 +1,8 @@
 # Portal VFX — Rick & Morty Portal Gun Style
 
+Replaced on 2026-12-26: a portal is now a dark throat with bone teeth in a stone
+ring (`portal` in `overlay.wgsl`).
+
 Goal: restyle the procedural portal vortex from a cyan/magenta accretion disk
 into a **lime-green swirling void** reminiscent of the Rick & Morty portal gun —
 acid green energy spiralling into a dark center, both gates sharing the same

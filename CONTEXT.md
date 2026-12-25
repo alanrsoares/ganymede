@@ -23,8 +23,11 @@ superseded; that lineage has been removed. All live code lives under `src`.)
 - **Bolt** (`Bullet`): an auto-aimed weapon projectile. **Mine**: an L3+ dropped
   proximity charge. **Shrapnel** (`Projectile`): fragments from a shattered rock.
 - **Asteroid**: a drifting 3D hazard with hp; shatters into shrapnel.
-- **Pickup**: a power-up bubble (heal / shield / speed). **Heal pad**, **Portal**,
-  **Team base**: fixed field furniture.
+- **Pickup**: a power-up, an icon in a dark drop that three bone talons hold
+  (heal / shield / speed). **Heal pad**, **Portal**, **Team base**: fixed field
+  furniture of the arena. A corridor draws none of it, so there it touches nothing.
+- **Cockpit line** (`cockpitLine`): the lower end of the field in a corridor. The
+  pilot stays above it, and an enemy below it holds its fire.
 - **Rally beacon**: a short-lived player command. Right-click / shift-click
   places a team-tinted beacon for the nearest living team; ships with enough
   fuel prioritize it before ordinary base-raid objectives.
