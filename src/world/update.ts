@@ -683,7 +683,8 @@ export function update(msg: Msg, world: World): World {
     case "tick":
       return tick(world, msg.steps, msg.now);
     case "launch":
-      return launchShip(world, msg.dir);
+      // An arcade run has one pilot and its own waves: no free ships.
+      return world.run ? world : launchShip(world, msg.dir);
     case "drop":
       return spawnShip(world, msg.x, msg.y);
     case "rally":

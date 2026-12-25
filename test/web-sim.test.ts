@@ -2,6 +2,7 @@
 // tick's observable behavior — determinism + invariants — so the per-system tick
 // phases (src/world/tick/*) can be refactored safely.
 import { expect, test } from "bun:test";
+import { buildRunConfig } from "~/ui/arcade-lobby";
 import type { LightCycle } from "~/world";
 import {
   ARENA,
@@ -114,6 +115,14 @@ test("launch adds a ship of the requested team", () => {
   const w1 = update({ kind: "launch", dir: "a" }, w0);
   expect(w1.ships.items.length).toBe(before + 1);
   expect(w1.ships.items.at(-1)?.colorName).toBe("cyan");
+});
+
+test("a launch key gives no free ship in an arcade run", () => {
+  for (const mode of ["arena", "stage"] as const) {
+    const run = initArcadeWorld(5, buildRunConfig("fighter", "normal", mode));
+    for (const dir of ["a", "b"] as const)
+      expect(update({ kind: "launch", dir }, run).ships).toBe(run.ships);
+  }
 });
 
 test("rally creates a short-lived command for the nearest living team", () => {
