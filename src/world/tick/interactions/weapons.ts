@@ -6,7 +6,7 @@ import {
   spawnEmpMissile,
   spawnMissile,
 } from "~/world/factory";
-import { hasBaseObjective } from "~/world/field";
+import { cockpitLine, hasBaseObjective } from "~/world/field";
 import { holdsFire } from "~/world/forts";
 import { deltaX, deltaY, distSq, wrapX, wrapY } from "~/world/math";
 import { hit, killShip, type TickCtx } from "~/world/tick/context";
@@ -74,6 +74,7 @@ import {
   weaponFor,
 } from "~/world/tuning";
 import {
+  ARENA,
   BURST_ARC,
   BURST_MUZZLE,
   type Bullet,
@@ -469,6 +470,19 @@ const aiCooldown = (
   return wp.pattern === "burst" && s.burstCount > 0 ? rawCd : rawCd * cdMul;
 };
 
+/** An enemy that a corridor pilot cannot watch: under the cockpit, or behind.
+ * It holds its fire, because nobody can dodge what they do not see. A pilot who
+ * climbs past the middle has flown over them, so there they still shoot. */
+const isBehind = ({ world, moved }: TickCtx, s: LightCycle): boolean => {
+  if (!inScrollCorridor(world) || s.colorName === world.config.run?.playerTeam)
+    return false;
+  const pilot = moved.find((p) => p.id === world.controlledShipId);
+  const line = cockpitLine(world);
+  const low = pilot && pilot.y > ARENA.y0 + ARENA.h / 2;
+  // A bolt leaves from the rim.
+  return s.y + hitRadius(s) + 1 > (low ? Math.min(pilot.y, line) : line);
+};
+
 export const fireWeapon = (
   ctx: TickCtx,
   s: Mutable<LightCycle>,
@@ -489,7 +503,8 @@ export const fireWeapon = (
     return bulletId;
   }
   const { moved, removed } = ctx;
-  if (!(s.fuel > 0 && s.fireCooldown <= 0) || holdsFire(s)) return bulletId;
+  if (!(s.fuel > 0 && s.fireCooldown <= 0)) return bulletId;
+  if (holdsFire(s) || isBehind(ctx, s)) return bulletId;
 
   const range = aiFireRange(s);
   const target = acquireTarget(s, moved, range, removed);
@@ -518,7 +533,8 @@ export const fireMissile = (
       s.fuel > 0 &&
       carriesMissiles(s.archetype) &&
       s.level >= MISSILE_MIN_LEVEL
-    )
+    ) ||
+    isBehind(ctx, s)
   ) {
     return [missileId, seed];
   }

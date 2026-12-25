@@ -1,18 +1,11 @@
 import { angleTo, easeAngle, elastic, lerp, normalize } from "~/engine/physics";
 import type { PilotMods } from "~/world/augments";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
-import { hasBaseObjective } from "~/world/field";
+import { hasBaseObjective, inView } from "~/world/field";
 import { isMoored } from "~/world/forts";
 import { growGear } from "~/world/gear";
 import { isHunter } from "~/world/hunter";
-import {
-  clampFieldX,
-  clampFieldY,
-  deltaX,
-  deltaY,
-  wrapX,
-  wrapY,
-} from "~/world/math";
+import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
 import { scrollSpeed } from "~/world/scroll";
 import { stagePathVelocity } from "~/world/stage";
 import { flockSteer, fuelCarriers } from "~/world/steering";
@@ -144,8 +137,7 @@ const nextPosition = (
   const x = wrapX(s.x + dx);
   const y = wrapY(s.y + dy);
   if (world.controlledShipId !== s.id) return { x, y };
-  const r = shipRadius(s.level);
-  return { x: clampFieldX(x, r), y: clampFieldY(y, r) };
+  return inView(world, { x, y }, shipRadius(s.level));
 };
 
 // Where a ship is going this step: velocity plus the heading the hull points

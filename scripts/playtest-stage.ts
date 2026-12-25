@@ -28,7 +28,11 @@ import {
 } from "~/world";
 import { isTarget } from "~/world/forts";
 import { tick } from "~/world/tick";
-import { BREAK_MAX_CHARGE, DEFAULT_CONFIG } from "~/world/tuning";
+import {
+  BREAK_MAX_CHARGE,
+  COCKPIT_SHARE,
+  DEFAULT_CONFIG,
+} from "~/world/tuning";
 
 type BotKind = "center-hold" | "casual" | "skilled";
 type ActKey = "act1" | "flip" | "act3" | "boss";
@@ -150,6 +154,10 @@ interface Tracker {
   gaps: { at: number; gens: number }[];
   peakShips: number;
   peakEnemyBullets: number;
+  /** Enemy shots, and those that started where the pilot could not look. */
+  shots: number;
+  blindShots: number;
+  lastBullet: number;
   peakLevel: number;
   breaks: number;
   forts: number;
@@ -167,6 +175,9 @@ const makeTracker = (lives: number): Tracker => ({
   gaps: [],
   peakShips: 0,
   peakEnemyBullets: 0,
+  shots: 0,
+  blindShots: 0,
+  lastBullet: 0,
   peakLevel: 2,
   breaks: 0,
   forts: 0,
@@ -192,7 +203,22 @@ const recordCorridor = (t: Tracker, hostiles: number, at: number): void => {
   if (open && t.currentGap >= 2 * TEMPO) open.gens = t.currentGap;
 };
 
+/** Behind a pilot in the lower half, or under the cockpit. */
+const recordShots = (t: Tracker, w: World): void => {
+  const fresh = w.bullets.items.filter(
+    (b) => b.team !== "cyan" && b.id >= t.lastBullet,
+  );
+  t.lastBullet = w.bullets.nextId;
+  if (w.flip) return;
+  const y = findPilot(w)?.y ?? 0;
+  const line = ARENA.y0 + ARENA.h * (1 - COCKPIT_SHARE);
+  const back = y > ARENA.y0 + ARENA.h / 2 ? Math.min(y + 10, line) : line;
+  t.shots += fresh.length;
+  t.blindShots += fresh.filter((b) => b.y > back).length;
+};
+
 const recordTick = (t: Tracker, w: World): void => {
+  recordShots(t, w);
   if (w.flip) t.sawFlip = true;
   const lives = w.run?.lives ?? 0;
   if (lives < t.prevLives) {
@@ -261,6 +287,8 @@ interface RunMetrics {
   gaps: string[];
   peakShips: number;
   peakEnemyBullets: number;
+  shots: number;
+  blindShots: number;
   deathsByAct: Record<ActKey, number>;
   bossPhaseSecs: number[];
 }
@@ -298,6 +326,8 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     gaps: t.gaps.map((g) => `${g.at}:${(g.gens / TEMPO).toFixed(1)}s`),
     peakShips: t.peakShips,
     peakEnemyBullets: t.peakEnemyBullets,
+    shots: t.shots,
+    blindShots: t.blindShots,
     deathsByAct: t.deathsByAct,
     bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
   };
@@ -391,7 +421,7 @@ for (const stage of selectedStages) {
       `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
-      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
     );
   }
 }

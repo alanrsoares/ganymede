@@ -4,8 +4,8 @@
 // burn every ship they sweep, whichever side it is on.
 
 import { angleTo } from "~/engine/physics";
+import { inView } from "~/world/field";
 import { isMoored } from "~/world/forts";
-import { clampFieldX, clampFieldY } from "~/world/math";
 import {
   inBeam,
   STAR_CORE,
@@ -49,10 +49,8 @@ const fall = (ctx: TickCtx, s: Mutable<LightCycle>, star: Standing): void => {
   const by = Math.min(d, STAR_PULL * k * ctx.steps);
   s.x += ux * by;
   s.y += uy * by;
-  if (s.id === ctx.world.controlledShipId) {
-    s.x = clampFieldX(s.x, shipRadius(s.level));
-    s.y = clampFieldY(s.y, shipRadius(s.level));
-  }
+  if (s.id === ctx.world.controlledShipId)
+    Object.assign(s, inView(ctx.world, s, shipRadius(s.level)));
   if (d <= STAR_CORE) burn(ctx, s, HIT_COOLDOWN);
 };
 

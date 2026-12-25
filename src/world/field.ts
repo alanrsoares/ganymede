@@ -20,7 +20,9 @@
 // its side there: the corridor's walls close in as it brakes, and all of the
 // torus is on screen. They close in for a boss as well.
 
+import { clampFieldX, clampFieldY } from "./math";
 import { SCROLL_FIELD_W, scrollFactor } from "./scroll";
+import { COCKPIT_SHARE } from "./tuning";
 import {
   ARENA,
   DEFAULT_GRID_H,
@@ -111,6 +113,25 @@ const openness = ({ config, scrollY, flip }: FieldInputs): number => {
 /** True while the flip's torus is up: the fight phase, and nothing either side. */
 const inArena = (world: { flip?: World["flip"] }): boolean =>
   world.flip?.phase === "fight";
+
+/**
+ * The y of the line above the cockpit, where a stage ends for the pilot. It
+ * sinks away as the corridor brakes, because a field that wraps has no floor.
+ */
+export const cockpitLine = (world: Pick<World, "flip">): number =>
+  ARENA.wrapY
+    ? Number.POSITIVE_INFINITY
+    : ARENA.y0 + ARENA.h * (1 - COCKPIT_SHARE * scrollFactor(world.flip));
+
+/** The place nearest `at` where a pilot of radius `r` is in full view. */
+export const inView = (
+  world: Pick<World, "flip">,
+  at: { readonly x: number; readonly y: number },
+  r: number,
+): { x: number; y: number } => ({
+  x: clampFieldX(at.x, r),
+  y: Math.min(clampFieldY(at.y, r), cockpitLine(world) - r),
+});
 
 /**
  * True while the arena's ring of furniture — team bases, the centre pad,

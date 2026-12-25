@@ -311,6 +311,9 @@ export const BULLET_CANCEL_ORB_CAP = 12;
 export const BULLET_CANCEL_ORB_LIFE = 240;
 export const BULLET_CANCEL_ORB_SPEED = 0.25;
 
+/** Share of the stage window, from the bottom, that lies under the cockpit. */
+export const COCKPIT_SHARE = 0.11;
+
 // Shmup player kit (scroll corridor): Focus mode, Break Special, and pickup
 // magnetism / top-of-screen vacuum.
 export const FOCUS_SPEED_MULT = 0.45;
