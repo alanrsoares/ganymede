@@ -6,6 +6,7 @@ import { createAccumulator, createLoop } from "~/engine/loop";
 import { startApp, takeShortcut } from "~/pwa/app";
 import { createRenderer, loadCycleTextures, type Renderer } from "~/render/gpu";
 import { acquireGpu } from "~/render/gpu-context";
+import { createLastingRenderer, type LastingRenderer } from "~/render/lasting";
 import { createOverlay, type Overlay } from "~/render/overlay";
 import {
   createQualityStore,
@@ -84,24 +85,25 @@ const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
 const sceneFor = (world: World, inMatch: boolean): Scene =>
   !inMatch ? "menu" : world.flip ? "battle" : world.run ? "arcade" : "battle";
 
-// Acquire the GPU device/context, wire up the "device lost" surface, and build
-// the renderer. Split out of `main` purely to keep that function short.
-const initGpu = async (
+// Acquire the GPU device/context and build the renderer, again if the device is
+// ever lost (driver crash, tab backgrounded too long).
+const initGpu = (
   canvas: HTMLCanvasElement,
   ui: Ui,
   quality: QualityStore,
-): Promise<Renderer> => {
-  const gpu = await acquireGpu(canvas);
-  // Surface a GPU reset (driver crash, tab backgrounded too long) instead of
-  // silently freezing the canvas.
-  gpu.device.lost.then((info) => {
-    if (info.reason !== "destroyed") {
-      ui.showError(`GPU device lost: ${info.message || info.reason}`);
-    }
+): Promise<LastingRenderer> =>
+  createLastingRenderer({
+    build: async () => {
+      const gpu = await acquireGpu(canvas);
+      const { textureView, sampler } = await loadCycleTextures(gpu.device);
+      return {
+        renderer: createRenderer(gpu, canvas, textureView, sampler, quality),
+        lost: gpu.device.lost,
+      };
+    },
+    onFail: () =>
+      ui.showError("The graphics driver stopped. Reload the game to go on."),
   });
-  const { textureView, sampler } = await loadCycleTextures(gpu.device);
-  return createRenderer(gpu, canvas, textureView, sampler, quality);
-};
 
 // Reveal the pre-game screen for the chosen mode.
 const revealForMode = (
@@ -124,7 +126,7 @@ const wireTouchControls = (dispatch: (msg: Msg) => void, ui: Ui) =>
 /** What the wires below share. */
 interface Core {
   controls: ControlsMenu;
-  renderer: Renderer;
+  renderer: LastingRenderer;
   overlay: Overlay;
   ui: Ui;
   sim: Sim;
@@ -284,7 +286,11 @@ const wireFreeze = (rt: Runtime, flow: PreGameFlow) => {
   );
   return {
     augmentOffer,
-    isPaused: () => flow.codex.isOpen() || flow.pause.isOpen() || rt.offerUp(),
+    isPaused: () =>
+      rt.renderer.isDown() ||
+      flow.codex.isOpen() ||
+      flow.pause.isOpen() ||
+      rt.offerUp(),
   };
 };
 
@@ -451,6 +457,7 @@ const startRuntime = (core: Core, welcome: Welcome) => {
   const pauseMatch = () => {
     if (flow.inMatch() && !isPaused()) flow.pause.open();
   };
+  core.renderer.onLost(pauseMatch);
   const session = createSession({ audio, onHide: pauseMatch });
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);

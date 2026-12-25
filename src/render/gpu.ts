@@ -108,6 +108,8 @@ export interface Renderer {
   /** The view-projection the last frame drew with — input un-projects through
    * it, so a moving camera and the pointer can never disagree. */
   view(): ViewProj;
+  /** Stop listening for quality changes. The device frees the rest. */
+  dispose(): void;
 }
 
 interface BackgroundPipeline {
@@ -677,17 +679,17 @@ export const createRenderer = (
   );
 
   const view = createView(canvas);
-  const { setCamera } = view;
 
   const resize = createResize(canvas, settings, view, bloomPass);
   resize();
   // A tier change resizes the backing store and the blur chain; the client box
   // is unchanged, so the loop's own resize sync would never notice.
-  quality.subscribe(resize);
+  const dispose = quality.subscribe(resize);
 
   return {
     resize,
-    setCamera,
+    dispose,
+    setCamera: view.setCamera,
     view: view.get,
     render: createRenderFn({
       getView: view.get,
