@@ -46,4 +46,11 @@ export const TargetIcon = icon(
   </>,
 );
 
+export const FocusIcon = icon(
+  <>
+    <circle cx="8" cy="8" r="1.5" />
+    <path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3" />
+  </>,
+);
+
 export const PauseIcon = icon(<path d="M5.5 3.5v9M10.5 3.5v9" />);

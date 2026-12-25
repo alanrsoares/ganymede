@@ -1,40 +1,31 @@
-// On-screen touch controls: a left virtual stick that drives the ship's
-// direction vector, a right fire button, and an ability pad — the touch
-// equivalent of WASD / Space / keys 1-7. Mounted only on touch-primary devices
-// and shown only while a ship is under control (arcade always, autobattle when
-// a hull is tapped). Pure view: it emits the same `controlKeys`/`action` intent
-// the keyboard path does, so the sim stays oblivious to the input source.
+// On-screen touch controls. The left stick steers, and the ship fires for as long
+// as a thumb is on it: to lift the thumb is to stop, which on a stage also pulls
+// the pickups in. The right thumb has the two big buttons with the abilities
+// above them. Mounted only on touch-primary devices and shown only while a ship
+// is under control (arcade always, autobattle when a hull is tapped). Pure view:
+// it emits the same `controlKeys`/`action` intent as a controller, so the sim
+// stays oblivious to the input source.
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ACTION_ID } from "~/runtime/bindings";
-import { type Signal, signal, useSignal } from "~/ui/signal";
+import { applyDeadzone } from "~/runtime/gamepad";
+import { type Signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
-import { TargetIcon } from "./gameIcons";
-import type { CockpitHud } from "./hudState";
+import { BreakIcon, FocusIcon, TargetIcon } from "./gameIcons";
+import type { CockpitHud, SpecialHud } from "./hudState";
 
-// Live boolean set the stick + fire button write into; mirrors World.controlKeys.
+/** What the thumbs ask for; the stick part of World.controlKeys. */
 export interface Keys {
-  up: boolean;
-  down: boolean;
-  left: boolean;
-  right: boolean;
+  sx: number;
+  sy: number;
   space: boolean;
   focus: boolean;
 }
 
-// Structural `.val` read cell: satisfied by both a legacy vanjs `State<T>`
-// (today's `ui.ts`, which hasn't been ported off vanjs yet) and our own
-// `Signal<T>` (from `~/ui/signal`, once `ui.ts` migrates). A plain vanjs
-// `State` exposes no `subscribe`, so visibility below is polled once per
-// frame rather than pushed — see the rAF loop in `MobileControls`.
-export interface ValCell<T> {
-  readonly val: T;
-}
-
 export interface MobileControlsOpts {
-  controlledShip: ValCell<LightCycle | null>;
+  controlledShip: Signal<LightCycle | null>;
   cockpit: Signal<CockpitHud | null>;
   onKeys: (k: Keys) => void;
   onAction: (id: number) => void;
@@ -49,122 +40,67 @@ export const isTouchPrimary = (): boolean =>
 
 const STICK = 132; // base diameter (px)
 const KNOB = 58; // knob diameter (px)
-const MAX_R = (STICK - KNOB) / 2; // knob travel radius
-const DIR_T = 0.36; // fraction of travel before a direction latches
+/** Travel of the thumb to full speed (px). */
+export const STICK_REACH = 40;
+const STICK_REST = 0.12; // a thumb never lies still, so the middle is quiet
 
-// Resolve a clamped stick offset into the 4 direction booleans. Screen y grows
-// downward, which already matches the sim's `iy = down - up`.
-const dirsFor = (nx: number, ny: number) => ({
-  up: ny < -DIR_T,
-  down: ny > DIR_T,
-  left: nx < -DIR_T,
-  right: nx > DIR_T,
-});
+/** Where the knob sits and how the ship flies, for a thumb this far (px) off. */
+export const pullStick = (dx: number, dy: number) => {
+  const k = Math.min(1, STICK_REACH / (Math.hypot(dx, dy) || 1));
+  const knob = [dx * k, dy * k] as const;
+  const [sx, sy] = applyDeadzone(
+    knob[0] / STICK_REACH,
+    knob[1] / STICK_REACH,
+    STICK_REST,
+  );
+  return { knob, sx, sy };
+};
 
-// Owns pointer capture on the stick base and rewrites the shared `keys` on
-// every move, emitting only when the latched directions change. The knob's
-// transform is written directly to the DOM (not through React state) so
-// dragging never triggers a re-render, matching the original's imperative
-// `knob.style.transform` writes.
-const useStickDrag = (keys: Keys, emit: () => void) => {
+// The knob moves by direct writes, not through React state, so a drag never
+// renders.
+const Stick = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
 
-  const setDirs = (nx: number, ny: number) => {
-    const d = dirsFor(nx, ny);
-    const changed =
-      d.up !== keys.up ||
-      d.down !== keys.down ||
-      d.left !== keys.left ||
-      d.right !== keys.right;
-    keys.up = d.up;
-    keys.down = d.down;
-    keys.left = d.left;
-    keys.right = d.right;
-    if (changed) emit();
+  const drive = (dx: number, dy: number, space: boolean) => {
+    const { knob, sx, sy } = pullStick(dx, dy);
+    if (knobRef.current)
+      knobRef.current.style.translate = `${knob[0]}px ${knob[1]}px`;
+    if (sx === keys.sx && sy === keys.sy && space === keys.space) return;
+    Object.assign(keys, { sx, sy, space });
+    baseRef.current?.toggleAttribute("data-held", space);
+    emit();
   };
-
   const move = (e: { clientX: number; clientY: number }) => {
-    const base = baseRef.current;
-    const knob = knobRef.current;
-    if (!base || !knob) return;
-    const r = base.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const len = Math.hypot(dx, dy) || 1;
-    if (len > MAX_R) {
-      dx = (dx / len) * MAX_R;
-      dy = (dy / len) * MAX_R;
-    }
-    knob.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
-    setDirs(dx / MAX_R, dy / MAX_R);
+    const r = baseRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    drive(e.clientX - x, e.clientY - y, true);
   };
+  const release = () => drive(0, 0, false);
 
-  const release = () => {
-    if (knobRef.current) {
-      knobRef.current.style.transform = "translate(-50%,-50%)";
-    }
-    setDirs(0, 0);
-  };
-
-  return { baseRef, knobRef, move, release };
-};
-
-const Stick = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
-  const { baseRef, knobRef, move, release } = useStickDrag(keys, emit);
   return (
-    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: preserved verbatim from the original vanilla `aria-label`
     <div
       ref={baseRef}
-      aria-label="Movement stick"
-      className="pointer-events-auto relative shrink-0 rounded-full border border-signal/25 bg-deep/55 backdrop-blur-[3px] [touch-action:none]"
+      role="img"
+      aria-label="Stick: steer and fire"
+      className="group pointer-events-auto relative grid shrink-0 place-items-center rounded-full border border-signal/25 bg-deep/45 [touch-action:none]"
       style={{ width: STICK, height: STICK }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         move(e);
       }}
       onPointerMove={(e) => {
-        if (e.buttons || e.pointerType === "touch") move(e);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e);
       }}
-      onPointerUp={release}
-      onPointerCancel={release}
+      onLostPointerCapture={release}
     >
       <div
         ref={knobRef}
-        className="absolute rounded-full border border-signal/70 bg-signal/25 shadow-[0_0_12px_#3fd8ff55]"
-        style={{
-          width: KNOB,
-          height: KNOB,
-          left: "50%",
-          top: "50%",
-          transform: "translate(-50%,-50%)",
-          transition: "transform .05s linear",
-        }}
+        className="rounded-full border border-signal/70 bg-signal/25 shadow-[0_0_12px_#3fd8ff55] group-data-held:border-gold group-data-held:bg-gold/30 group-data-held:shadow-[0_0_14px_#ffb83f66]"
+        style={{ width: KNOB, height: KNOB }}
       />
     </div>
-  );
-};
-
-// Hold-to-fire button; sets `space` for the duration of the press.
-const Fire = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
-  const press = (down: boolean) => {
-    keys.space = down;
-    emit();
-  };
-  return (
-    <button
-      type="button"
-      aria-label="Fire"
-      className="pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border border-[#ffd866]/70 bg-gold/20 text-[0.8125rem] font-bold uppercase tracking-[0.14em] text-gold-ink shadow-[0_0_16px_#ffb83f44] [touch-action:none] active:bg-gold/40"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        press(true);
-      }}
-      onPointerUp={() => press(false)}
-      onPointerCancel={() => press(false)}
-    >
-      Fire
-    </button>
   );
 };
 
@@ -174,8 +110,8 @@ const ABILITY_LOOK = {
   locked: "border-dashed border-white/15 bg-deep/45 text-frost/25",
 } satisfies Record<AbilityState, string>;
 
-// One tap = one ability trigger (the sim gates cooldown/fuel itself). The height
-// stops short of the largest text: a small phone has none to spare.
+// One tap = one ability trigger (the sim gates cooldown/fuel itself). No target is
+// under 44 px, and none grows far with the text: a small phone has none to spare.
 const AbilityButton = ({
   ability,
   state,
@@ -188,7 +124,7 @@ const AbilityButton = ({
   <button
     type="button"
     aria-disabled={state !== "ready"}
-    className={`pointer-events-auto flex h-[min(3rem,52px)] w-full flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
+    className={`pointer-events-auto flex h-[min(2.75rem,48px)] w-full flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
     onClick={() => onAction(ACTION_ID[ability.name])}
   >
     <ability.Icon className="size-5" />
@@ -207,7 +143,7 @@ const AbilityPad = ({
 }) => {
   const c = useSignal(cockpit);
   return (
-    <div className="grid grid-cols-[repeat(3,minmax(0,3rem))] gap-1.5 [@media(max-height:500px)_and_(min-width:474px)]:grid-cols-[repeat(6,minmax(0,3rem))]">
+    <div className="grid grid-cols-[repeat(3,minmax(0,3rem))] gap-1.5">
       {ABILITIES.map((a, i) => (
         <AbilityButton
           key={a.name}
@@ -219,6 +155,9 @@ const AbilityPad = ({
     </div>
   );
 };
+
+const BIG =
+  "pointer-events-auto relative flex h-[min(4rem,68px)] min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border text-2xs font-bold";
 
 // Hold for Focus. Releases on unmount too: a stage that ends under the thumb
 // takes the button away before any pointerup can arrive.
@@ -237,106 +176,104 @@ const FocusButton = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
   return (
     <button
       type="button"
-      aria-label="Focus"
-      className="pointer-events-auto h-[min(2.75rem,48px)] rounded-lg border border-signal/35 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
+      className={`${BIG} border-signal/45 bg-deep/70 text-mint [touch-action:none] active:bg-signal/25`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         press(true);
       }}
-      onPointerUp={() => press(false)}
-      onPointerCancel={() => press(false)}
+      onLostPointerCapture={() => press(false)}
     >
+      <FocusIcon className="size-5" />
       Focus
     </button>
   );
 };
 
-// The R / Y blast, and Focus (Shift / LB) where the format has it.
-const SpecialButtons = ({
+/** The next enemy in range to fire at. A stage aims by itself. */
+const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
+  <button
+    type="button"
+    aria-label="Change target"
+    className={`${BIG} border-[#ff6b6b]/45 bg-deep/70 text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20`}
+    onClick={() => onCycle(1)}
+  >
+    <TargetIcon className="size-5" />
+    Target
+  </button>
+);
+
+/** The Break of a stage, or the Nova of the arena. */
+const SpecialButton = ({
+  special: { name, charge },
+  onAction,
+}: {
+  special: SpecialHud;
+  onAction: (id: number) => void;
+}) => (
+  <button
+    type="button"
+    disabled={charge < 100}
+    className={`${BIG} border-gold/70 bg-deep/70 text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55`}
+    onClick={() => onAction(ACTION_ID.special)}
+  >
+    <span
+      className="absolute inset-0 origin-bottom bg-gold/30"
+      style={{ transform: `scaleY(${charge / 100})` }}
+    />
+    <BreakIcon className="relative size-5" />
+    <span className="relative">{name}</span>
+  </button>
+);
+
+const BigButtons = ({
   cockpit,
   keys,
   emit,
   onAction,
-}: {
-  cockpit: Signal<CockpitHud | null>;
+  onCycle,
+}: Pick<MobileControlsOpts, "cockpit" | "onAction" | "onCycle"> & {
   keys: Keys;
   emit: () => void;
-  onAction: (id: number) => void;
 }) => {
   const special = useSignal(cockpit)?.special;
-  if (!special) return null;
-  const { name, charge } = special;
   return (
-    <>
-      {name === "Break" && <FocusButton keys={keys} emit={emit} />}
-      <button
-        type="button"
-        disabled={charge < 100}
-        className="pointer-events-auto relative h-[min(2.75rem,48px)] overflow-hidden rounded-lg border border-gold/70 px-3 text-xs font-bold text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55"
-        onClick={() => onAction(9)}
-      >
-        <span
-          className="absolute inset-0 origin-left bg-gold/30"
-          style={{ transform: `scaleX(${charge / 100})` }}
-        />
-        <span className="relative">{name}</span>
-      </button>
-    </>
+    <div className="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-1.5">
+      {special?.name === "Break" ? (
+        <FocusButton keys={keys} emit={emit} />
+      ) : (
+        <CycleButton onCycle={onCycle} />
+      )}
+      {special && <SpecialButton special={special} onAction={onAction} />}
+    </div>
   );
 };
 
-// Cycle the fire lock to the next in-range enemy.
-const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
-  <button
-    type="button"
-    aria-label="Cycle target"
-    className="pointer-events-auto flex h-[min(2.75rem,48px)] items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
-    onClick={() => onCycle(1)}
-  >
-    <TargetIcon className="size-4" />
-    <span>Target</span>
-  </button>
-);
+const REST: Keys = { sx: 0, sy: 0, space: false, focus: false };
 
-// Shows the controls while there is a ship to fly, and
-// guarantees keys don't stick when control is dropped mid-press. Polled on a
-// rAF loop rather than pushed: `controlledShip` is only a structural `.val`
-// cell (see `ValCell`), since pre-T4 `ui.ts` still hands in a plain vanjs
-// `State` with no `subscribe` hook. `frame.ts` writes it at most once per
-// game frame, so a rAF poll is never more than a frame behind a true push.
-const useVisibility = (
-  controlledShip: ValCell<LightCycle | null>,
+// Shows the controls while there is a ship to fly. A hidden stick feels no thumb,
+// so its keys go with the ship. A new ship starts with none, so a thumb that is
+// still down speaks up for it.
+const useFlying = (
+  controlledShip: Signal<LightCycle | null>,
   keys: Keys,
   emit: () => void,
-) => {
-  const visibleRef = useRef<Signal<boolean> | null>(null);
-  if (!visibleRef.current) visibleRef.current = signal(false);
-  const visible = visibleRef.current;
-
+): boolean => {
+  const [flying, setFlying] = useState(false);
   useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      const on = controlledShip.val !== null;
-      visible.val = on;
-      const anyKeyDown =
-        keys.up ||
-        keys.down ||
-        keys.left ||
-        keys.right ||
-        keys.space ||
-        keys.focus;
-      if (!on && anyKeyDown) {
-        keys.up = keys.down = keys.left = keys.right = keys.space = false;
-        keys.focus = false;
-        emit();
-      }
-      raf = requestAnimationFrame(tick);
+    let last: number | undefined;
+    const sync = () => {
+      const id = controlledShip.val?.id;
+      if (id === last) return;
+      last = id;
+      setFlying(id !== undefined);
+      if (!keys.space && !keys.focus) return;
+      if (id === undefined) Object.assign(keys, REST);
+      emit();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [controlledShip, keys, emit, visible]);
-
-  return useSignal(visible);
+    sync();
+    return controlledShip.subscribe(sync);
+  }, [controlledShip, keys, emit]);
+  return flying;
 };
 
 const MobileControls = ({
@@ -346,37 +283,26 @@ const MobileControls = ({
   onAction,
   onCycle,
 }: MobileControlsOpts) => {
-  const keysRef = useRef<Keys>({
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    space: false,
-    focus: false,
-  });
-  const keys = keysRef.current;
-  const emit = () => onKeys({ ...keys });
-  const on = useVisibility(controlledShip, keys, emit);
+  const [keys] = useState<Keys>(() => ({ ...REST }));
+  const emit = useCallback(() => onKeys({ ...keys }), [onKeys, keys]);
+  const flying = useFlying(controlledShip, keys, emit);
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 z-40 flex items-end justify-between gap-2 px-4 ${on ? "flex" : "hidden"}`}
-      style={{ bottom: 0 }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end justify-between gap-2"
+      hidden={!flying}
       data-mobile-controls="1"
     >
       <Stick keys={keys} emit={emit} />
-      <div className="flex flex-col items-end gap-2 [@media(max-height:380px)_and_(min-width:474px)]:gap-1">
-        <div className="flex flex-wrap justify-end gap-1.5">
-          <SpecialButtons
-            cockpit={cockpit}
-            keys={keys}
-            emit={emit}
-            onAction={onAction}
-          />
-          <CycleButton onCycle={onCycle} />
-        </div>
+      <div className="flex min-w-0 flex-col gap-2">
         <AbilityPad cockpit={cockpit} onAction={onAction} />
-        <Fire keys={keys} emit={emit} />
+        <BigButtons
+          cockpit={cockpit}
+          keys={keys}
+          emit={emit}
+          onAction={onAction}
+          onCycle={onCycle}
+        />
       </div>
     </div>
   );

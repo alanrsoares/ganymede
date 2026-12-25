@@ -113,7 +113,15 @@ const wireTouchControls = (dispatch: (msg: Msg) => void, ui: Ui) =>
   mountMobileControls({
     controlledShip: ui.controlledShip,
     cockpit: ui.cockpit,
-    onKeys: (k) => dispatch({ kind: "controlKeys", ...k }),
+    onKeys: (k) =>
+      dispatch({
+        kind: "controlKeys",
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        ...k,
+      }),
     onAction: (id) => dispatch({ kind: "action", actionId: id }),
     onCycle: (dir) => dispatch({ kind: "cycleTarget", dir }),
   });
@@ -501,7 +509,7 @@ const wireJuice = ({ renderer, ui, audio, loopState }: Runtime) =>
     state: loopState,
     pops: mountPops(fieldToScreen(renderer)),
     announce: createAnnouncer(ui.callout),
-    onFeat: createFeatQueue(ui.feat),
+    onFeat: createFeatQueue(ui.feat, ui.banner),
   });
 
 const createRuntime = (core: Core): Runtime => {

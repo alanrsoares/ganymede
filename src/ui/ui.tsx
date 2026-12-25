@@ -148,13 +148,13 @@ const Banner = memo(function Banner({ banner }: { banner: Signal<string> }) {
   if (!val) return null;
   const [title, ...story] = val.split("\n");
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1/3 z-40 px-4 text-center font-mono">
-      <div className="banner inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[clamp(1.125rem,3vw,1.75rem)] font-bold tracking-[0.12em] text-mint uppercase backdrop-blur-[4px]">
+    <div className="pointer-events-none hud-banner fixed inset-x-0 top-1/3 z-40 px-4 text-center font-mono">
+      <div className="banner inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[clamp(1.125rem,3vw,1.75rem)] font-bold tracking-[0.12em] text-mint uppercase backdrop-blur-[4px] [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:py-2">
         {title}
         {story.map((line) => (
           <span
             key={line}
-            className="mt-2 block text-sm font-normal tracking-[0.02em] normal-case"
+            className="banner-story mt-2 block text-sm font-normal tracking-[0.02em] normal-case"
           >
             {line}
           </span>

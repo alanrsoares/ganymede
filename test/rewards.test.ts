@@ -8,8 +8,8 @@ import { calloutFor, createJuice, WAVE_BEAT_MS } from "~/runtime/juice";
 import { type Cue, readCues } from "~/runtime/rewards";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { createCoach } from "~/ui/coach";
-import { type Callout, createAnnouncer } from "~/ui/events";
-import { createFeatLog, earnedFeats, FEATS } from "~/ui/feats";
+import { type Callout, createAnnouncer, createFeatQueue } from "~/ui/events";
+import { createFeatLog, earnedFeats, FEATS, type Feat } from "~/ui/feats";
 import {
   readCockpit,
   readObjective,
@@ -287,6 +287,19 @@ test("a feat is earned once and outlives the session", () => {
   storage.setItem("ganymede.feats.v1", "{broken");
   expect(earnedFeats(storage).size).toBe(0);
   expect(new Set(FEATS.map((f) => f.id)).size).toBe(FEATS.length);
+});
+
+test("a feat waits for the plate, and starts again after it", () => {
+  const slot = signal<Feat | null>(null);
+  const plate = signal("");
+  const earn = createFeatQueue(slot, plate);
+  earn(FEATS[0]);
+  expect(slot.val).toBe(FEATS[0]);
+  plate.val = "THE HOLLOW WING";
+  earn(FEATS[1]);
+  expect(slot.val).toBeNull();
+  plate.val = "";
+  expect(slot.val).toBe(FEATS[0]);
 });
 
 test("the coach waits for the pilot, then never comes back", () => {

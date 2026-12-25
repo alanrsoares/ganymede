@@ -46,11 +46,11 @@ const STEPS: readonly Step[] = [
   {
     text: byHands(
       () => `Hold ${keyNames(keyBinds.val, "fire")} to fire`,
-      "Press and hold the Fire button",
+      "The ship fires while you hold the stick",
       (m) => `Hold ${bindName(m, padBinds.val, "fire")} to fire`,
     ),
     doing: ({ controlKeys: k }) => k.space,
-    frames: 30,
+    frames: 120, // a thumb on the stick fires at once, and the line must be read
   },
   {
     text: () =>
@@ -96,6 +96,15 @@ const STAGE_STEPS: readonly Step[] = [
       "When the sign is full, tap Break. It puts out every shot",
       (m) =>
         `When the sign is full, press ${bindName(m, padBinds.val, "special")}. It puts out every shot`,
+    ),
+    doing: null,
+    frames: READ_FRAMES,
+  },
+  {
+    text: byHands(
+      () => "Stop firing, and the pickups come to you",
+      "Let go of the stick, and the pickups come to you",
+      () => "Stop firing, and the pickups come to you",
     ),
     doing: null,
     frames: READ_FRAMES,
