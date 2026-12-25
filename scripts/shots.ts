@@ -28,6 +28,7 @@ const SHARE = 0.004;
 const ROUGH: Record<string, number> = {
   "blast-ichor-0": 0.03,
   "portal-0": 0.06,
+  "pulsar-0": 0.01,
 };
 
 const SOFTWARE = [
