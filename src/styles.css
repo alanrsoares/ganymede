@@ -296,6 +296,11 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
   }
 }
 
+/* A boss fills the upper half, so a line goes under it. */
+body .hud-boss ~ .hud-callout {
+  top: 54%;
+}
+
 /* An order can take two lines on a phone, so the hint hangs from the panel. */
 @supports (anchor-name: --a) {
   @media (hover: none) and (pointer: coarse) {

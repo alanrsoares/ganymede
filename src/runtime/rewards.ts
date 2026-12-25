@@ -3,6 +3,7 @@
 // motion, callouts and feats all come from this one list (see juice.ts).
 
 import type { HurtPart } from "~/runtime/audio";
+import { readBossHud } from "~/ui/hudState";
 import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
 import {
@@ -45,8 +46,12 @@ export type Cue =
   | { readonly kind: "best" }
   | {
       readonly kind: "boss";
-      readonly when: "arrive" | "change" | "death";
-    };
+      readonly when: "arrive" | "change";
+      readonly name: string;
+      /** The body it changes into. */
+      readonly form?: string;
+    }
+  | { readonly kind: "boss"; readonly when: "death" };
 
 export const pilotOf = (world: World): LightCycle | undefined =>
   world.ships.items.find((s) => s.id === world.controlledShipId);
@@ -133,14 +138,17 @@ const isMoulting = (world: World): boolean =>
 
 const bossCues = (prev: World, next: World): Cue[] => {
   if (!next.boss) return [];
-  if (!prev.boss) return [{ kind: "boss", when: "arrive" }];
   if (next.boss.dying !== undefined)
-    return prev.boss.dying === undefined
+    return prev.boss?.dying === undefined
       ? [{ kind: "boss", when: "death" }]
       : [];
-  return isMoulting(next) && !isMoulting(prev)
-    ? [{ kind: "boss", when: "change" }]
-    : [];
+  const when = !prev.boss
+    ? "arrive"
+    : isMoulting(next) && !isMoulting(prev)
+      ? "change"
+      : null;
+  const hud = when && readBossHud(next); // the bar and the callout name one thing
+  return hud ? [{ kind: "boss", when, name: hud.name, form: hud.form }] : [];
 };
 
 const pointCues = (prev: World, next: World, run: RunState): Cue[] =>

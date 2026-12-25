@@ -77,6 +77,10 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
         tone: "cyan",
         weight: 5,
       };
+    case "boss":
+      return cue.when === "death"
+        ? null
+        : { text: cue.name, note: cue.form ?? "", tone: "blood", weight: 5 };
     case "best":
       return { text: "New best", note: "", tone: "gold", weight: 3 };
     case "tier":

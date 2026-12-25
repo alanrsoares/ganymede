@@ -25,6 +25,7 @@ import {
   BURST_SIGN,
   initArcadeWorld,
   initWorld,
+  STAGES,
   type World,
 } from "~/world";
 import {
@@ -233,6 +234,39 @@ test("each kill of a chain sounds higher, and the climb stops", () => {
   const notes = Array.from({ length: 20 }, (_, i) => chainNote(i + 1));
   for (let i = 1; i < 15; i++) expect(notes[i]).toBeGreaterThan(notes[i - 1]);
   expect(notes[19]).toBe(notes[14]);
+});
+
+test("a boss is named as it comes, by what it is as it changes, never dead", () => {
+  const lines = STAGES.map((stage) => {
+    const start = initArcadeWorld(
+      5,
+      buildRunConfig("fighter", "normal", "stage", stage),
+    );
+    const [ship] = start.ships.items;
+    const boss = { shipId: ship.id, name: stage.boss?.name };
+    const at = (patch: Partial<LightCycle>, dying?: number): World => ({
+      ...start,
+      boss: { ...boss, dying } as World["boss"],
+      ships: { ...start.ships, items: [{ ...ship, ...patch }] },
+    });
+    const line = (from: World, to: World) => {
+      const cue = readCues(from, later(to), 0).find((c) => c.kind === "boss");
+      if (!cue) throw new Error("no cue");
+      return calloutFor(cue)?.text;
+    };
+    return [
+      line(start, at({ form: 0 })),
+      line(at({ form: 0 }), at({ form: 1, moult: 0 })),
+      line(at({ form: 1 }), at({ form: 2, moult: 0 })),
+      line(at({ form: 2 }), at({ form: 2 }, 0)),
+    ];
+  });
+  expect(lines).toEqual([
+    ["VALKYRIE-01", "The Seraph", "The Seraph", undefined],
+    ["HYPERION-02", "The Dreamer", "The Dreamer", undefined],
+    ["NEMESIS-03", "The Elder", "The Elder", undefined],
+    ["CONTROL", "Nyarlathotep", "Nyarlathotep", undefined],
+  ]);
 });
 
 test("a feat is earned once and outlives the session", () => {

@@ -59,18 +59,20 @@ test("the files, the orders and the bosses agree", () => {
 
 test("a boss cries as it comes, as it changes and as it dies", () => {
   const cries = (a: World, b: World) =>
-    readCues(a, { ...b, age: a.age + 1 }, 0).filter((c) => c.kind === "boss");
+    readCues(a, { ...b, age: a.age + 1 }, 0).flatMap((c) =>
+      c.kind === "boss" ? [c.when] : [],
+    );
   const ship = one.ships.items[0];
   const fight: World = { ...one, boss: { shipId: ship.id } as World["boss"] };
   const moult: World = {
     ...fight,
     ships: { ...one.ships, items: [{ ...ship, moult: 1 }] },
   };
-  expect(cries(one, fight)).toEqual([{ kind: "boss", when: "arrive" }]);
+  expect(cries(one, fight)).toEqual(["arrive"]);
   expect(cries(fight, fight)).toEqual([]);
-  expect(cries(fight, moult)).toEqual([{ kind: "boss", when: "change" }]);
+  expect(cries(fight, moult)).toEqual(["change"]);
   expect(cries(moult, moult)).toEqual([]);
-  expect(cries(fight, boss(one, 0))).toEqual([{ kind: "boss", when: "death" }]);
+  expect(cries(fight, boss(one, 0))).toEqual(["death"]);
   expect(cries(boss(one, 0), boss(one, 1))).toEqual([]);
 });
 
