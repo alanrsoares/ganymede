@@ -301,6 +301,11 @@ function drawShipDistressSmoke(
   }
 }
 
+// How hard the last hit burns, 0..1. Below zero, the bubble burns without the
+// elder sign (shield.wgsl).
+const shieldFlash = ({ hitFlash, skin }: LightCycle): number =>
+  Math.min(1, hitFlash / SHIELD_FLASH) * (skin ? -1 : 1);
+
 // Shield bubble: a translucent 3D sphere drawn by the shield mesh pass. A
 // force field builds on the same orb — bigger, angrier (violet-white), and
 // always shown while active even with no shield.
@@ -327,9 +332,9 @@ function drawShipShield(
   shieldInstances[o + S.r] = forceField ? 0.85 : 0.4;
   shieldInstances[o + S.g] = forceField ? 0.5 : 0.78;
   shieldInstances[o + S.b] = 1.0;
-  // Impact flare 0..1 (decays over SHIELD_FLASH gens) → shader brightens +
-  // expands + ripples the bubble when a hit lands.
-  shieldInstances[o + S.flash] = Math.min(1, cycle.hitFlash / SHIELD_FLASH);
+  // Decays over SHIELD_FLASH gens; the shader brightens, expands and ripples the
+  // bubble when a hit lands.
+  shieldInstances[o + S.flash] = shieldFlash(cycle);
   return shieldCount + 1;
 }
 

@@ -54,6 +54,7 @@ export interface MeshPassSpec<T extends string> {
   layout: InstanceLayout<T>;
   maxInstances: number;
   blend?: GPUBlendState; // omit for opaque
+  resources?: readonly GPUBindingResource[]; // bindings 1, 2, … after the uniforms
   depthFormat: GPUTextureFormat;
   depthWrite: boolean;
   depthCompare: GPUCompareFunction;
@@ -145,7 +146,13 @@ export const createMeshPass = <T extends string>(
   const pipeline = createPipeline(device, spec);
   const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: spec.uniformBuffer } }],
+    entries: [
+      { binding: 0, resource: { buffer: spec.uniformBuffer } },
+      ...(spec.resources ?? []).map((resource, i) => ({
+        binding: i + 1,
+        resource,
+      })),
+    ],
   });
 
   return {

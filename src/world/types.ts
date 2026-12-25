@@ -516,6 +516,7 @@ export const BURST_EMP = 4;
 export const BURST_SHIELD = 5; // base shield deflection: expanding ring + flash
 export const BURST_ARC = 6; // chain-lightning bolt drawn from (x,y)→(x2,y2)
 export const BURST_COUNTER = 7; // super-effective hit: bright spark on a counter-web pierce hit
+export const BURST_SIGN = 8; // the elder sign Break casts, as wide as its blast
 
 export interface Burst extends Entity {
   readonly x: number;

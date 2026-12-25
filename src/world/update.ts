@@ -48,6 +48,7 @@ import {
   BURST_EXPLOSION,
   BURST_MUZZLE,
   BURST_SHIELD,
+  BURST_SIGN,
   type Bullet,
   type Burst,
   baseByName,
@@ -554,8 +555,8 @@ const breakShockwave = (
   return { survivors, dead };
 };
 
-// Break Special (scroll mode, actionId 9): kill-charged screen-wide bullet
-// cancel + close-range shockwave + brief safety invulnerability.
+// Break Special (scroll mode, actionId 9): the pilot casts the elder sign. A
+// kill-charged screen-wide bullet cancel + close-range shockwave + brief safety invulnerability.
 function handleBreakSpecial(world: World, s: LightCycle): World {
   const run = world.run;
   if (!run || (run.breakCharge ?? 0) < BREAK_MAX_CHARGE) return world;
@@ -567,6 +568,15 @@ function handleBreakSpecial(world: World, s: LightCycle): World {
     world.bursts.nextId,
   );
   let idBursts = cancelled.idBursts;
+  bursts.push({
+    id: idBursts++,
+    x: s.x,
+    y: s.y,
+    kind: BURST_SIGN,
+    rgb: BREAK_GOLD,
+    start: performance.now(),
+    variant: 0,
+  });
   const { survivors, dead } = breakShockwave(s, world.ships.items);
   for (const e of dead) bursts.push(novaBurst(idBursts++, e));
   return {

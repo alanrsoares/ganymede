@@ -18,6 +18,7 @@ import {
   CENTER_PAD_PHASES,
   type CenterPadPhase,
   centerPadPhase,
+  WARD_REACH,
 } from "~/world/tuning";
 import { MAX_BASES, ROCK_LAYOUT } from "./frame";
 import type { PushFn, Rgba } from "./push";
@@ -26,9 +27,16 @@ type Rgb = readonly [number, number, number];
 
 // The circle each structure stands in (overlay.wgsl `ward`). These go in the
 // leading sprites, so the structures and the ships are drawn over them.
-const WARD = { base: 0, heal: 1, hp: 2, fuel: 3, shield: 4 } as const;
+export const WARD = {
+  base: 0,
+  heal: 1,
+  hp: 2,
+  fuel: 3,
+  shield: 4,
+  cast: 5,
+} as const;
 // The sprite quad is a tenth wider than its size (overlay.wgsl `vs`).
-const wardSize = (r: number, cell: number) => (r * cell) / 1.1;
+export const wardSize = (r: number, cell: number) => (r * cell) / 1.1;
 
 const drawWard = (
   push: PushFn,
@@ -83,8 +91,6 @@ const baseHealth = (world: World, name: string): number =>
   clamp01((world.baseHp[name] ?? 0) / BASE_MAX_HP);
 
 // How far the ward reaches past the walls: about the reach of the base's pull.
-const BASE_WARD = BASE_RADIUS * 1.75;
-
 const drawBaseWards = (
   push: PushFn,
   cellPx: number,
@@ -94,8 +100,18 @@ const drawBaseWards = (
   for (const base of TEAM_BASES) {
     const hp = baseHealth(world, base.name);
     if (hp <= 0) continue;
-    const alpha = 0.3 + 0.45 * hp;
-    drawWard(push, base, BASE_WARD, cellPx, cellPy, base.rgb, alpha, WARD.base);
+    const alpha = 0.5 + 0.25 * hp;
+    drawWard(
+      push,
+      base,
+      WARD_REACH,
+      cellPx,
+      cellPy,
+      base.rgb,
+      alpha,
+      // Below 1, or a whole base would read as the next kind.
+      WARD.base + Math.min(0.999, hp),
+    );
   }
 };
 

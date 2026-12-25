@@ -17,6 +17,7 @@ import {
   BURST_IMPACT,
   BURST_MUZZLE,
   BURST_SHIELD,
+  BURST_SIGN,
   type World,
 } from "~/world";
 
@@ -145,6 +146,7 @@ const SAMPLE: Record<number, { file: string; gain: number }> = {
   [BURST_SHIELD]: { file: "shield", gain: 0.6 },
   [BURST_ARC]: { file: "arc", gain: 0.6 },
   [BURST_COUNTER]: { file: "counter", gain: 0.6 },
+  [BURST_SIGN]: { file: "detonation", gain: 0.9 },
 };
 
 const fetchDecode = async (

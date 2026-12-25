@@ -16,11 +16,9 @@ import {
   ARCADE_DOCK_HEAL_MULT,
   ARCADE_REPAIR_PING_GENS,
   BASE_HEAL_RATE,
-  BASE_HORIZON,
   BASE_MAX_HP,
   BASE_PULL,
   BASE_PUSH,
-  BASE_RADIUS,
   CENTER_HORIZON,
   CENTER_PULL,
   centerPadPhase,
@@ -38,6 +36,7 @@ import {
   PORTAL_PULL,
   SHIELD_BASE_REGEN,
   shipRadius,
+  WARD_REACH,
 } from "~/world/tuning";
 import {
   type Asteroid,
@@ -86,10 +85,9 @@ export const pullTowardPortalHorizon = (
 };
 
 /**
- * Base gravity well: an intact base draws its own ships inward and repels
- * intruders, the physical counterpart of the base's inward force-field visual.
- * Reach and strength both scale with the base's remaining integrity, so a
- * crumbling base loses its grip.
+ * The ward: an intact base draws its own ships inward and repels intruders as
+ * far as its elder sign is drawn. Its strength scales with the base's remaining
+ * integrity, so a crumbling base loses its grip.
  */
 export const applyBaseGravity = (
   ctx: TickCtx,
@@ -102,10 +100,9 @@ export const applyBaseGravity = (
     const gx = deltaX(s.x, b.x);
     const gy = deltaY(s.y, b.y);
     const d2 = gx * gx + gy * gy;
-    const horizon = BASE_RADIUS * BASE_HORIZON;
-    if (d2 >= horizon * horizon || d2 < 1e-3) continue;
+    if (d2 >= WARD_REACH * WARD_REACH || d2 < 1e-3) continue;
     const d = Math.sqrt(d2);
-    const falloff = (1 - d / horizon) * frac * steps;
+    const falloff = (1 - d / WARD_REACH) * frac * steps;
     // gx/gy point toward the base: allies pull in (+), intruders shove out (−).
     const accel =
       s.colorName === b.name ? BASE_PULL * falloff : -BASE_PUSH * falloff;
@@ -222,12 +219,12 @@ export const dockAtHomeBase = (
 ): void => {
   const home = baseByName.get(s.colorName);
   if (!home) return;
-  if (!within(s.x, s.y, home.x, home.y, HOME_RADIUS)) return;
-
+  if (!within(s.x, s.y, home.x, home.y, WARD_REACH)) return;
   s.shield = Math.min(
     s.maxShield,
     s.shield + s.maxShield * SHIELD_BASE_REGEN * steps,
   );
+  if (!within(s.x, s.y, home.x, home.y, HOME_RADIUS)) return;
   s.mines = s.maxMines;
   s.fuel = Math.min(s.maxFuel, s.fuel + FUEL_REFILL * steps);
   repairHomeBase(ctx, s, home, steps);

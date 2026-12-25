@@ -19,15 +19,18 @@ import {
   BURST_IMPACT,
   BURST_MUZZLE,
   BURST_SHIELD,
+  BURST_SIGN,
   type Burst,
   type World,
 } from "~/world";
 import {
+  BREAK_RADIUS,
   burstLife,
   DRONE_RADIUS,
   EMP_RADIUS,
   EXPLOSION_DURATION,
 } from "~/world/tuning";
+import { WARD, wardSize } from "./field";
 import type { PushFn, Rgba } from "./push";
 
 // Rim colours of the living shots, by BOLT_* from BOLT_SPIT up. All stay in the
@@ -579,6 +582,32 @@ function drawArc(
   arcImpact(push, b[0], b[1], cellPx, cellPy, rgb, fade);
 }
 
+// Break: the elder sign opens from the ship to the edge of its blast. It is
+// drawn with the floor, so it never hides a hull or a shot.
+export const drawCastSigns = (
+  push: PushFn,
+  cellPx: number,
+  cellPy: number,
+  now: number,
+  world: World,
+): void => {
+  for (const burst of world.bursts.items) {
+    const t = (now - burst.start) / burstLife(burst);
+    if (burst.kind !== BURST_SIGN || t < 0 || t >= 1) continue;
+    const [r, g, b] = burst.rgb ?? [1, 0.8, 0.3];
+    push(
+      (burst.x + 0.5) * cellPx,
+      (burst.y + 0.5) * cellPy,
+      wardSize(BREAK_RADIUS, cellPx),
+      wardSize(BREAK_RADIUS, cellPy),
+      0,
+      SHAPE.ward,
+      [r, g, b, 1],
+      WARD.cast + t,
+    );
+  }
+};
+
 // Time-based vector bursts (EMP fire blast, base shield deflection, arcs) —
 // drawn procedurally over their life `t` rather than as a sprite clip. Returns
 // true when it owns `burst`, so the caller skips the clip path.
@@ -593,6 +622,7 @@ function drawFieldBurst(
     drawArc(push, burst, cellPx, cellPy, now);
     return true;
   }
+  if (burst.kind === BURST_SIGN) return true; // drawCastSigns
   if (burst.kind !== BURST_EMP && burst.kind !== BURST_SHIELD) return false;
   const t = (now - burst.start) / EXPLOSION_DURATION;
   if (t >= 0 && t <= 1) {

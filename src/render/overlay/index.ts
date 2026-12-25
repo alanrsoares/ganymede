@@ -31,7 +31,13 @@ import {
   type ShipBuckets,
 } from "./frame";
 import { drawMines, drawPickups, drawRocks, drawShrapnel } from "./hazards";
-import { drawBolts, drawBursts, drawDrones, drawMissiles } from "./projectiles";
+import {
+  drawBolts,
+  drawBursts,
+  drawCastSigns,
+  drawDrones,
+  drawMissiles,
+} from "./projectiles";
 import { createPusher, type PushFn } from "./push";
 import { drawBossPage, drawShips } from "./ships";
 
@@ -175,6 +181,7 @@ export const createOverlay = (): Overlay => {
         drawWards(push, cellPx, cellPy, world);
         drawPortals(push, cellPx, cellPy);
       }
+      drawCastSigns(push, cellPx, cellPy, now, world);
       const portalCount = getCount();
 
       const { baseCount, centerPadCount } = arena

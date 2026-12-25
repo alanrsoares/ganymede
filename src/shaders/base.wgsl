@@ -154,9 +154,17 @@ fn eyeCore(q: vec2f, facing: f32, tint: vec3f, damage: f32) -> vec3f {
     let iris = exp(-r * r * 1.7) * (0.75 + 0.7 * fibre);
     let hot = mix(tint, vec3f(1.0), 0.7);
     var col = tint * (0.22 + 1.05 * iris) + hot * exp(-r * r * 7.0) * 0.9;
-    let gape = 0.13 + 0.05 * sin(u.time * 0.9) - 0.06 * damage;
-    let slit = abs(p.x) - gape * (1.0 - p.y * p.y * 1.9);
-    col = mix(vec3f(0.01, 0.008, 0.02), col, smoothstep(0.0, 0.09, slit));
+    // The pupil is a black flame: this is the eye of the elder sign that the
+    // base stands on (overlay.wgsl `ward`).
+    let up = clamp(0.5 - p.y * 0.66, 0.0, 1.0);
+    let lick = (noise3(vec3f(p.y * 3.0 + u.time * 2.6, 5.0, u.time * 0.6)) - 0.5) * 0.7 * up * up;
+    let gape = 0.27 * smoothstep(0.0, 0.16, up) * pow(1.0 - up, 1.3) * 1.5 * (1.0 - 0.4 * damage);
+    let slit = abs(p.x + lick) - gape;
+    col = mix(vec3f(0.01, 0.008, 0.02), col, smoothstep(0.0, 0.07, slit));
+    // Lids, so it is an eye at any size and not a lamp.
+    let lid = abs(q.y) - 0.74 * (1.0 - q.x * q.x * 0.92);
+    let skin = vec3f(0.07, 0.05, 0.09) * (0.5 + 0.9 * facing) + tint * 0.10;
+    col = mix(col * (1.0 - 0.55 * smoothstep(-0.22, 0.0, lid)), skin, smoothstep(-0.02, 0.04, lid));
     // A wet edge, and a flicker once the base is nearly gone.
     col += hot * pow(1.0 - facing, 2.0) * 0.5;
     return col * mix(1.0, 0.55 + 0.45 * sin(u.time * 21.0), damage * damage);

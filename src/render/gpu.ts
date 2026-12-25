@@ -22,6 +22,7 @@ import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
 import shieldWGSL from "~/shaders/shield.wgsl" with { type: "text" };
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
+import { createSignTexture } from "./elder-sign";
 import type { GpuContext } from "./gpu-context";
 import { type Mesh, makeAsteroidMesh, makeSphereMesh } from "./mesh";
 import {
@@ -140,6 +141,11 @@ const createBackgroundPipeline = (
   return { bgPipeline, bgBindGroup };
 };
 
+interface SignTexture {
+  readonly view: GPUTextureView;
+  readonly sampler: GPUSampler;
+}
+
 interface SpritePipeline {
   instanceBuffer: GPUBuffer;
   spritePipeline: GPURenderPipeline;
@@ -153,7 +159,7 @@ const createSpritePipeline = (
   root: GpuContext["root"],
   uniformBuffer: GPUBuffer,
   textureView: GPUTextureView,
-  sampler: GPUSampler,
+  sign: SignTexture,
 ): SpritePipeline => {
   const instanceBuffer = root.unwrap(
     root.createBuffer(InstanceArray).$usage("vertex"),
@@ -206,7 +212,8 @@ const createSpritePipeline = (
     entries: [
       { binding: 0, resource: { buffer: uniformBuffer } },
       { binding: 1, resource: textureView },
-      { binding: 2, resource: sampler },
+      { binding: 2, resource: sign.sampler },
+      { binding: 3, resource: sign.view },
     ],
   });
   return { instanceBuffer, spritePipeline, spriteBindGroup };
@@ -247,32 +254,6 @@ const createHelperMeshPass = (
     blend,
   });
 
-const createAdditivePass = (
-  device: GPUDevice,
-  format: GPUTextureFormat,
-  ub: GPUBuffer,
-  subdiv: number,
-  shader: string,
-  max: number,
-  srcCol: GPUBlendFactor,
-  dstCol: GPUBlendFactor,
-) =>
-  createHelperMeshPass(
-    device,
-    format,
-    ub,
-    makeSphereMesh(subdiv),
-    shader,
-    SHIELD_LAYOUT,
-    max,
-    false,
-    "always",
-    {
-      color: { srcFactor: srcCol, dstFactor: dstCol },
-      alpha: { srcFactor: "one", dstFactor: dstCol },
-    },
-  );
-
 const createOpaquePasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -307,22 +288,28 @@ const createOpaquePasses = (
   ),
 });
 
-const createTransparentPasses = (
+const createShieldPass = (
   device: GPUDevice,
   format: GPUTextureFormat,
-  ub: GPUBuffer,
-) => ({
-  shieldPass: createAdditivePass(
-    device,
+  uniformBuffer: GPUBuffer,
+  sign: SignTexture,
+): MeshPass =>
+  createMeshPass(device, {
     format,
-    ub,
-    3,
-    shieldWGSL,
-    MAX_SHIELDS,
-    "src-alpha",
-    "one",
-  ),
-});
+    uniformBuffer,
+    mesh: makeSphereMesh(3),
+    shader: shieldWGSL,
+    layout: SHIELD_LAYOUT,
+    maxInstances: MAX_SHIELDS,
+    depthFormat: DEPTH_FORMAT,
+    depthWrite: false,
+    depthCompare: "always",
+    blend: {
+      color: { srcFactor: "src-alpha", dstFactor: "one" },
+      alpha: { srcFactor: "one", dstFactor: "one" },
+    },
+    resources: [sign.sampler, sign.view],
+  });
 
 // --- 3D mesh passes: opaque tumbling rocks + additive translucent shields.
 // All are adapters of createMeshPass; they differ
@@ -392,9 +379,10 @@ const createMeshPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
+  sign: SignTexture,
 ): MeshPasses => ({
   ...createOpaquePasses(device, format, ub),
-  ...createTransparentPasses(device, format, ub),
+  shieldPass: createShieldPass(device, format, ub, sign),
   shipPasses: createShipPasses(device, format, ub),
   pilotPasses: createPilotPasses(device, format, ub),
   // Additive engine jets: no depth write (glow), still occluded by
@@ -668,6 +656,7 @@ export const createRenderer = (
     format,
     uniformBuffer,
   );
+  const sign = { view: createSignTexture(device), sampler };
   const { instanceBuffer, spritePipeline, spriteBindGroup } =
     createSpritePipeline(
       device,
@@ -675,9 +664,9 @@ export const createRenderer = (
       root,
       uniformBuffer,
       textureView,
-      sampler,
+      sign,
     );
-  const meshPasses = createMeshPasses(device, format, uniformBuffer);
+  const meshPasses = createMeshPasses(device, format, uniformBuffer, sign);
   const settings = () => quality.settings();
   const bloomPass = createBloomPassManager(
     vgpu,

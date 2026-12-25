@@ -6,6 +6,9 @@ import type { HorrorId } from "~/hull/horrors";
 export const PREMISE =
   "Ganymede is not a moon. It is a thing asleep, and the light in its core is its dream. Four fleets came to fight over that light. The ones that stayed too long were grown over. Your own hull is already bone.";
 
+export const ELDER_SIGN_NOTE =
+  "It keeps them out. Your base stands on one: inside it your shields mend and intruders are pushed away. Break casts one from your ship. Where it burns, you are safe.";
+
 export interface Creature {
   readonly name: string;
   readonly note: string;

@@ -8,6 +8,7 @@ struct Uniforms {
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var t_array: texture_2d_array<f32>;
 @group(0) @binding(2) var s_sampler: sampler;
+@group(0) @binding(3) var t_sign: texture_2d<f32>;
 
 // Highest valid sprite-atlas layer index. Injected at pipeline creation from
 // SPRITE_LAYER_COUNT - 1 (see gpu.ts `constants`); the default keeps this file
@@ -183,26 +184,10 @@ fn sdBox(p: vec2f, b: vec2f) -> f32 {
     return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
 }
 
-// Signed distance to a five-pointed star, one point up, `R` to the points.
-fn starFive(q: vec2f, R: f32, waist: f32) -> f32 {
-    let k1 = vec2f(0.809017, -0.587785);
-    let k2 = vec2f(-0.809017, -0.587785);
-    var p = vec2f(abs(q.x), q.y);
-    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
-    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
-    p = vec2f(abs(p.x), p.y - R);
-    let arm = waist * vec2f(0.587785, 0.809017) - vec2f(0.0, 1.0);
-    let h = clamp(dot(p, arm) / dot(arm, arm), 0.0, R);
-    return length(p - arm * h) * sign(p.y * arm.x - p.x * arm.y);
-}
-
-// The elder sign: a star drawn by a shaking hand. Its eye is left to whoever
-// uses it. Distance to the stroke, y up.
+// The elder sign (render/elder-sign.ts): signed distance to its ink, y down, `R`
+// from its flame to the farthest point.
 fn elderSign(q: vec2f, R: f32) -> f32 {
-    let r = length(q);
-    let turn = 0.10 * sin(r * 7.0 / R) + 0.05 * sin(q.y * 9.0 / R + 1.0);
-    let c = cos(turn); let s = sin(turn);
-    return abs(starFive(mat2x2f(c, s, -s, c) * q, R, 0.42));
+    return (0.25 - 0.31 * textureSampleLevel(t_sign, s_sampler, q / R * 0.5 + 0.5, 0.0).r) * R;
 }
 
 // The organ held in a pickup, one per PickupKind. Signed distance, y up.
@@ -210,10 +195,10 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
     let r = length(q);
     switch kind {
         case 0: { return min(sdBox(q, vec2f(0.24, 0.78)), sdBox(q, vec2f(0.78, 0.24))) - 0.04; } // heal: cross
-        case 1: { // shield: a plate that bears the elder star
+        case 1: { // shield: a plate that bears the elder sign
             let w = 0.70 * sqrt(max(0.0, 1.0 - pow(max(0.0, -q.y + 0.15) / 1.05, 2.0)));
             let d = max(max(abs(q.x) - w, q.y - 0.72), -0.88 - q.y);
-            return min(max(d, -(d + 0.17)), max(starFive(q + vec2f(0.0, 0.03), 0.44, 0.42), -0.3));
+            return min(max(d, -(d + 0.17)), elderSign(vec2f(q.x, -q.y), 0.62) - 0.01);
         }
         case 2: { // speed: two chevrons
             let y = q.y + abs(q.x) * 0.9;
@@ -316,16 +301,26 @@ fn sdSeg(p: vec2f, a: vec2f, b: vec2f) -> f32 {
     return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
 }
 
-// One invented letter in a [-1, 1] box: a stem, then strokes picked by `h`.
+// An arc round `c`: only the side that `keep` points to.
+fn sickle(q: vec2f, c: vec2f, r: f32, keep: vec2f) -> f32 {
+    let d = q - c;
+    let ends = vec2f(-keep.y, keep.x) * r;
+    return select(min(length(d - ends), length(d + ends)), abs(length(d) - r), dot(d, keep) > 0.0);
+}
+
+// One invented letter in a [-1, 1] box: a crescent turned any of four ways,
+// then a stem, a foot and dots picked by `h`. No straight staves, which read as
+// Norse, and no closed loops, which read as our own letters.
 fn rune(q: vec2f, h: f32) -> f32 {
     let bits = i32(h * 255.0);
-    let x = select(-0.45, 0.0, (bits & 1) == 1);
-    var d = sdSeg(q, vec2f(x, -0.8), vec2f(x, 0.8));
-    if (bits & 2) != 0 { d = min(d, sdSeg(q, vec2f(x, -0.8), vec2f(0.55, -0.2))); }
-    if (bits & 4) != 0 { d = min(d, sdSeg(q, vec2f(0.55, -0.2), vec2f(x, 0.3))); }
-    if (bits & 8) != 0 { d = min(d, sdSeg(q, vec2f(-0.55, 0.1), vec2f(0.55, 0.75))); }
-    if (bits & 16) != 0 { d = min(d, sdSeg(q, vec2f(0.55, -0.8), vec2f(0.55, 0.8))); }
-    if (bits & 32) != 0 { d = min(d, sdSeg(q, vec2f(-0.55, -0.1), vec2f(0.55, -0.1))); }
+    var p = select(q, vec2f(q.y, q.x), (bits & 1) == 1);
+    p.y *= select(-1.0, 1.0, (bits & 2) == 2);
+    var d = sickle(p, vec2f(0.0, 0.22), 0.62, vec2f(0.0, -1.0));
+    if (bits & 4) != 0 { d = min(d, sdSeg(p, vec2f(0.0, -0.40), vec2f(0.0, -0.95))); }
+    if (bits & 8) != 0 { d = min(d, sdSeg(p, vec2f(-0.42, -0.95), vec2f(0.42, -0.80))); }
+    if (bits & 16) != 0 { d = min(d, sdSeg(p, vec2f(0.0, -0.40), vec2f(0.0, 0.30))); }
+    if (bits & 48) != 16 { d = min(d, max(length(p - vec2f(0.0, 0.42)) - 0.13, 0.0)); }
+    if (bits & 64) != 0 { d = min(d, max(length(p - vec2f(0.62, -0.55)) - 0.11, 0.0)); }
     return d;
 }
 
@@ -401,10 +396,22 @@ fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     return vec4f(col, page * (0.72 + 0.22 * etch * worn));
 }
 
+// The elder sign as Break throws it: it snaps open, burns, and is gone. `k` is
+// its age, 0 to 1.
+fn castSign(p: vec2f, k: f32, tint: vec3f, px: f32) -> vec4f {
+    let open = 0.30 + 0.70 * (1.0 - pow(1.0 - min(k * 2.6, 1.0), 3.0));
+    let d = elderSign(p, open);
+    let ink = 1.0 - smoothstep(-px, px, d);
+    let hot = mix(tint, vec3f(1.0), 0.75 * pow(1.0 - k, 4.0));
+    let glow = exp(-max(d, 0.0) * 18.0) * 0.40 * (1.0 - smoothstep(0.96, 1.0, length(p)));
+    return vec4f(hot, (ink * 0.85 + glow) * pow(1.0 - k, 1.4));
+}
+
 // The circle a structure stands in: a ring of letters, and light that flows
 // along the floor to the middle of a base and out of a pad. A pad also shows
 // what it gives, and an outer arc that runs down until that changes. `kind`:
-// 0 base, 1 heal pad, 2 center pad on health, 3 on fuel, 4 on shield.
+// 0 base, 1 heal pad, 2 center pad on health, 3 on fuel, 4 on shield. `left`:
+// how much of the clock is left on a center pad, and of its health on a base.
 fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
@@ -429,13 +436,21 @@ fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     var a_out = floor_ + stroke * (0.30 + 0.70 * chase) + line * 0.34;
     var white = stroke * chase * 0.5;
     if kind == 0 {
-        // A base stands on the elder sign, and its own eye fills the middle.
-        let sign_ = elderSign(vec2f(p.x, -p.y), 0.955);
-        let lit = 1.0 - smoothstep(0.013, 0.013 + px, sign_);
-        let live = 0.62 + 0.25 * sin(t * 1.4 - r * 5.0);
-        a_out = max(a_out * smoothstep(0.02, 0.09, sign_), lit * live);
-        a_out += exp(-sign_ * 26.0) * 0.16;
-        white = max(white * smoothstep(0.02, 0.09, sign_), lit * 0.3);
+        // A base stands on the elder sign and nothing else: letters round it
+        // hid the star. The base's own eye is the eye of the sign. The points go
+        // dark one by one as the base fails.
+        var tips = array<vec2f, 5>(vec2f(-0.13, -0.99), vec2f(0.98, -0.20),
+            vec2f(0.72, 0.70), vec2f(-0.45, 0.89), vec2f(-0.83, -0.56));
+        var point = 0;
+        for (var i = 1; i < 5; i++) {
+            if dot(p, tips[i]) > dot(p, tips[point]) { point = i; }
+        }
+        let d = elderSign(p, 1.0);
+        let ink = 1.0 - smoothstep(-px, px, d);
+        let burns = smoothstep(0.0, 0.05, left - f32(point) * 0.2);
+        let live = (0.80 + 0.20 * sin(t * 1.4 - r * 5.0)) * burns;
+        a_out = max(floor_ * 0.8, ink * max(live, 0.16)) + exp(-max(d, 0.0) * 20.0) * 0.30 * burns;
+        white = ink * 0.35 * burns;
     }
     if hub {
         let clock = fract(atan2(p.x, -p.y) / 6.2832 + 1.0);
@@ -502,7 +517,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
     if in.shape > 15.5 {
-        let lit = ward(i32(floor(in.layer)), fract(in.layer), in.local, u.time, in.color.rgb, px);
+        let kind = i32(floor(in.layer));
+        var lit: vec4f;
+        if kind == 5 { lit = castSign(in.local, fract(in.layer), in.color.rgb, px); }
+        else { lit = ward(kind, fract(in.layer), in.local, u.time, in.color.rgb, px); }
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);
     } else if in.shape > 14.5 {

@@ -4,6 +4,8 @@
 
 **A deterministic WebGPU space autobattler.**
 Four AI fleets fight around a central gravity well, raiding each other's bases.
+The elder sign means safe: a base stands on one that mends its own ships' shields
+and pushes intruders out, and Break casts one from your ship.
 Or pilot one ship through escalating enemy waves.
 
 [![Play](https://img.shields.io/badge/▶%20play-live-3fd8ff?style=for-the-badge)](https://alanrsoares.github.io/ganymede/)
@@ -37,25 +39,25 @@ Or pilot one ship through escalating enemy waves.
 
 ## Controls
 
-| Input                     | Action                                |
-| ------------------------- | ------------------------------------- |
-| Click a ship              | Take manual control                   |
-| `W` `A` `S` `D` / arrows  | Steer the controlled ship             |
-| `Space`                   | Fire                                  |
-| `2`–`7`                   | Abilities                             |
-| `E` / `Tab`               | Change target (`Shift` goes back)     |
-| Right-click / Shift-click | Set a team rally point (autobattle)   |
-| Click empty space         | Release control, or drop a ship       |
-| `Z` / `X`                 | Launch reinforcements                 |
-| `H`                       | Toggle HP bars                        |
-| `M`                       | Mute / unmute audio                   |
-| `.`                       | Skip to the next soundtrack variation |
-| `Esc`                     | Pause menu; back in menus             |
-| `C`                       | Codex (pauses the game)               |
-| `Shift` (hold)            | Focus: slow, tight fire (stages)      |
-| `R`                       | Break: cancel enemy bullets (stages)  |
-| `I`                       | Toggle direct / inertial stick        |
-| `F`                       | Full screen                           |
+| Input                     | Action                                                         |
+| ------------------------- | -------------------------------------------------------------- |
+| Click a ship              | Take manual control                                            |
+| `W` `A` `S` `D` / arrows  | Steer the controlled ship                                      |
+| `Space`                   | Fire                                                           |
+| `2`–`7`                   | Abilities                                                      |
+| `E` / `Tab`               | Change target (`Shift` goes back)                              |
+| Right-click / Shift-click | Set a team rally point (autobattle)                            |
+| Click empty space         | Release control, or drop a ship                                |
+| `Z` / `X`                 | Launch reinforcements                                          |
+| `H`                       | Toggle HP bars                                                 |
+| `M`                       | Mute / unmute audio                                            |
+| `.`                       | Skip to the next soundtrack variation                          |
+| `Esc`                     | Pause menu; back in menus                                      |
+| `C`                       | Codex (pauses the game)                                        |
+| `Shift` (hold)            | Focus: slow, tight fire (stages)                               |
+| `R`                       | Break: cast the elder sign, which wipes enemy bullets (stages) |
+| `I`                       | Toggle direct / inertial stick                                 |
+| `F`                       | Full screen                                                    |
 
 Change any key or pad button under **Change controls**, in the pause menu or the
 settings corner of the title screen. Keys go by their place on the keyboard, so

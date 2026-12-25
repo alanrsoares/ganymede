@@ -14,10 +14,12 @@ struct Uniforms {
     viewProj: mat4x4f,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var s_sampler: sampler;
+@group(0) @binding(2) var t_sign: texture_2d<f32>;
 
 struct VSIn {
     @location(0) inst_loc: vec4f,  // [cx, cy, radius(px), strength 0..1]
-    @location(1) inst_col: vec4f,  // [r, g, b, flash 0..1]
+    @location(1) inst_col: vec4f,  // [r, g, b, flash 0..1; below 0 on a horror]
     @location(6) pos: vec3f,       // mesh vertex (fixed loc, see mesh-pass.ts)
     @location(7) nrm: vec3f,       // smooth normal (= vertex dir)
 }
@@ -27,11 +29,12 @@ struct VSOut {
     @location(0) normal: vec3f,
     @location(1) color: vec4f,     // rgb + strength in .a
     @location(2) flash: f32,       // impact flare 0..1
+    @location(3) @interpolate(flat) warded: f32, // 1 under the elder sign
 }
 
 @vertex
 fn vs(in: VSIn) -> VSOut {
-    let flash = in.inst_col.a;
+    let flash = abs(in.inst_col.a);
     // A hit pops the bubble outward briefly.
     let radius = in.inst_loc.z * (1.0 + flash * 0.12);
     let p = in.pos * radius;
@@ -50,6 +53,7 @@ fn vs(in: VSIn) -> VSOut {
     out.normal = in.nrm;
     out.color = vec4f(in.inst_col.rgb, in.inst_loc.w);
     out.flash = flash;
+    out.warded = step(0.0, in.inst_col.a);
     return out;
 }
 
@@ -91,25 +95,10 @@ fn fbm(p: vec3f) -> f32 {
     return v;
 }
 
-// Signed distance to a five-pointed star, one point up, `R` to the points.
-fn starFive(q: vec2f, R: f32, waist: f32) -> f32 {
-    let k1 = vec2f(0.809017, -0.587785);
-    let k2 = vec2f(-0.809017, -0.587785);
-    var p = vec2f(abs(q.x), q.y);
-    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
-    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
-    p = vec2f(abs(p.x), p.y - R);
-    let arm = waist * vec2f(0.587785, 0.809017) - vec2f(0.0, 1.0);
-    let h = clamp(dot(p, arm) / dot(arm, arm), 0.0, R);
-    return length(p - arm * h) * sign(p.y * arm.x - p.x * arm.y);
-}
-
-// Mirror of overlay.wgsl `elderSign`.
+// The elder sign (render/elder-sign.ts): signed distance to its ink, y down, `R`
+// from its flame to the farthest point.
 fn elderSign(q: vec2f, R: f32) -> f32 {
-    let r = length(q);
-    let turn = 0.10 * sin(r * 7.0 / R) + 0.05 * sin(q.y * 9.0 / R + 1.0);
-    let c = cos(turn); let s = sin(turn);
-    return abs(starFive(mat2x2f(c, s, -s, c) * q, R, 0.42));
+    return (0.25 - 0.31 * textureSampleLevel(t_sign, s_sampler, q / R * 0.5 + 0.5, 0.0).r) * R;
 }
 
 @fragment
@@ -144,8 +133,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let ripple = pow(1.0 - abs((1.0 - facing) - (1.0 - flash)), 8.0) * flash;
 
     // What stops the shot is the elder sign: it burns on the bubble for a moment.
-    let mark = elderSign(vec2f(N.x, -N.y), 0.86);
-    let front = step(0.0, N.z) * flash;
+    // No horror stands under it.
+    let mark = max(elderSign(N.xy, 0.94), 0.0);
+    let front = step(0.0, N.z) * flash * in.warded;
     let sign_ = ((1.0 - smoothstep(0.02, 0.06, mark)) + 0.35 * exp(-mark * 16.0)) * front;
 
     // Cyan/blue body; arcs only lightly tinted toward white so they don't blow out.

@@ -1,6 +1,7 @@
 import {
   type ArcadeDifficulty,
   type Archetype,
+  BURST_SIGN,
   type DamageType,
   type LightCycle,
   MAX_LEVEL,
@@ -179,7 +180,7 @@ export const levelUpScale = (
   const steps = Math.floor(Math.max(0, age) / LEVELUP_RAMP_GENS);
   return Math.min(LEVELUP_RAMP_MAX, 1 + steps * LEVELUP_RAMP_STEP);
 };
-export const HOME_RADIUS = 12; // over own base -> chance to promote
+export const HOME_RADIUS = 12; // over own base: refuel, rearm, repair it
 export const BASE_MAX_HP = 24; // base integrity; 0 = team eliminated
 export const BASE_RADIUS = 11; // solid collision radius of a base
 export const BASE_HEAL_RATE = 0.05; // base HP/gen while an ally sits on it
@@ -190,17 +191,17 @@ export const ARCADE_DOCK_HEAL_MULT = 4; // dock repair rate multiplier in arcade
 export const ARCADE_BASE_HP_FLOOR = 1; // arcade player base never drops below this
 export const ARCADE_REPAIR_PING_GENS = 26; // gens between repair-pulse FX pings
 export const BASE_RAM_DAMAGE = 1; // base HP lost per enemy ram (behind i-frames)
-// Base gravity well: an intact base pulls its own ships home and repels
-// intruders. Reach tracks the inward force-field visual; both scale with the
-// base's remaining integrity, so a crumbling base loses its grip.
-export const BASE_PULL = 0.02; // ally inward accel inside the field
-export const BASE_PUSH = 0.028; // enemy outward accel (repelled from the base)
-export const BASE_HORIZON = 1.4; // field reach as a multiple of BASE_RADIUS
+// The elder sign under a base is a ward: inside it, own ships are drawn home and
+// their shields mend, and intruders are pushed out. The sign is drawn at exactly
+// this reach. The pull and push fade with the base's integrity.
+export const WARD_REACH = BASE_RADIUS * 2.35; // cells
+export const BASE_PULL = 0.008; // ally inward accel inside the ward
+export const BASE_PUSH = 0.012; // enemy outward accel
 export const SHRAPNEL_LIFE = 130; // gens a shrapnel fragment lives
 export const SHRAPNEL_RADIUS = 5; // fragment hit radius vs ships
 export const HIT_COOLDOWN = 20; // gens a ship is immune after trading a hit
 export const SHIELD_FLASH = 12; // gens the shield flare lasts after a hit (impact flash/ripple)
-export const SHIELD_BASE_REGEN = 0.012; // fraction of max shield healed/gen home
+export const SHIELD_BASE_REGEN = 0.012; // fraction of max shield mended/gen in the ward
 export const MINE_ARM = 25; // gens before a dropped mine goes live
 export const MINE_LIFE = 900; // gens a mine persists
 export const MINE_RADIUS = 10; // detonation trigger distance
@@ -848,10 +849,16 @@ export const goreOf = (s: {
  * the blow that kills it must not add an ordinary death burst. */
 export const diesOnStage = (s: { readonly form?: number }): boolean =>
   s.form !== undefined;
-export const burstLife = (b: { readonly gore?: number }): number =>
-  b.gore === undefined
+const SIGN_DURATION = 900; // ms — the elder sign that Break casts
+export const burstLife = (b: {
+  readonly kind?: number;
+  readonly gore?: number;
+}): number => {
+  if (b.kind === BURST_SIGN) return SIGN_DURATION;
+  return b.gore === undefined
     ? EXPLOSION_DURATION
     : GORE_DURATION * Math.min(2, Math.max(1, b.gore / GORE_FULL));
+};
 export const regenForLevel = (level: number): number =>
   REGEN_BY_LEVEL[level - 1] ?? REGEN_BY_LEVEL[0];
 export const shieldForLevel = (level: number): number =>
