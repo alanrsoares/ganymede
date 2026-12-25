@@ -102,16 +102,16 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
   }
 };
 
-const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
+export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   kill: "kill",
   graze: "graze",
   tier: "tier",
   chainLost: "chainLost",
   wave: "wave",
-  fort: "wave",
-  gate: "wave",
-  called: "life",
-  ally: "wave",
+  fort: "fort",
+  gate: "gate",
+  called: "called",
+  ally: "ally",
   rank: "rank",
   pickup: "pickup",
   ready: "ready",

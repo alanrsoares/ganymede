@@ -88,7 +88,7 @@ interface Chime {
   readonly over?: number;
 }
 
-const CHIMES = {
+export const CHIMES = {
   kill: { notes: [], gap: 0, dur: 0.22, gain: 0.3, type: "triangle" },
   graze: { notes: [43], gap: 0, dur: 0.06, gain: 0.16, type: "triangle" },
   tier: {
@@ -114,6 +114,39 @@ const CHIMES = {
     type: "triangle",
   },
   pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.13, type: "sine" },
+  // A base falls: hammer blows, then the way up.
+  fort: {
+    notes: [0, 0, 7, 12, 19],
+    gap: 0.11,
+    dur: 0.5,
+    gain: 0.2,
+    type: "sawtooth",
+  },
+  // An elder gate mends: slow, and higher than anything that hurts.
+  gate: {
+    notes: [12, 15, 22, 27],
+    gap: 0.15,
+    dur: 1,
+    gain: 0.16,
+    type: "sine",
+  },
+  // Something else has answered: the one interval of the scale with no rest in it.
+  called: {
+    notes: [-10, -4, -10, -4],
+    gap: 0.2,
+    dur: 0.8,
+    gain: 0.45,
+    over: 1.2,
+    type: "sawtooth",
+  },
+  // The night-gaunt answers the pilot, from below.
+  ally: {
+    notes: [-5, 0, 3, 10, 12],
+    gap: 0.09,
+    dur: 0.7,
+    gain: 0.16,
+    type: "triangle",
+  },
   // One note called up through three octaves.
   ready: {
     notes: [7, 19, 31],
@@ -127,7 +160,7 @@ const CHIMES = {
     notes: [15, 14, 15, 14],
     gap: 0.13,
     dur: 0.2,
-    gain: 0.25,
+    gain: 0.32,
     over: 0.7,
     type: "square",
   },
@@ -148,7 +181,13 @@ const CHIMES = {
   },
   feat: { notes: [7, 12, 19], gap: 0.12, dur: 0.8, gain: 0.12, type: "sine" },
   focus: { notes: [31], gap: 0, dur: 0.04, gain: 0.08, type: "sine" },
-  confirm: { notes: [19, 26], gap: 0.03, dur: 0.1, gain: 0.12, type: "sine" },
+  confirm: {
+    notes: [7, 12],
+    gap: 0.04,
+    dur: 0.1,
+    gain: 0.12,
+    type: "triangle",
+  },
 } satisfies Record<string, Chime>;
 
 export type ChimeId = keyof typeof CHIMES;
