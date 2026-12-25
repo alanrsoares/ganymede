@@ -9,7 +9,12 @@ import {
   type HurtPart,
 } from "~/runtime/audio";
 import type { LoopState } from "~/runtime/frame";
-import { type Cue, pilotOf, readCues } from "~/runtime/rewards";
+import {
+  type Cue,
+  createNovaWatch,
+  pilotOf,
+  readCues,
+} from "~/runtime/rewards";
 import type { Callout } from "~/ui/events";
 import { createFeatLog, type Feat } from "~/ui/feats";
 import type { Pops } from "~/ui/pops";
@@ -181,6 +186,7 @@ export const createJuice = (deps: JuiceDeps): Juice => {
   let prev: World | null = null;
   let earned: Feat[] = [];
   const hurt = createHurt(deps.audio);
+  const novaCues = createNovaWatch();
 
   const sound = (cue: Cue, world: World, now: number) => {
     const chime = CHIME_FOR[cue.kind];
@@ -204,7 +210,8 @@ export const createJuice = (deps: JuiceDeps): Juice => {
       if (!last || last === world) return;
       // A fresh run, but not the next stage of the same one.
       if (world.age < last.age && !world.run?.kills) earned = [];
-      for (const cue of readCues(last, world, best)) play(cue, world, now);
+      const cues = [...readCues(last, world, best), ...novaCues(last, world)];
+      for (const cue of cues) play(cue, world, now);
       for (const feat of log.check(world)) {
         earned.push(feat);
         deps.audio.chime("feat");

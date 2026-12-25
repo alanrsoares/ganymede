@@ -11,6 +11,7 @@ import {
   chainMultiplier,
   FORT_CLEAR_BONUS,
   LOW_HULL,
+  NOVA_FUEL_COST,
   PICKUP_RADIUS,
   shipRadius,
   waveClearScore,
@@ -98,6 +99,33 @@ const hurtCues = (prev: World, next: World): Cue[] => {
 
 const isReady = (run: RunState): boolean =>
   (run.breakCharge ?? 0) >= BREAK_MAX_CHARGE;
+
+/** How far the fuel must fall before a new call: thrust and grazes move it to
+ * and fro over the cost of a Nova many times in a minute. */
+const NOVA_SPENT = NOVA_FUEL_COST * 0.8;
+
+/** A blast can end just under the cost, so there a big drop counts as well. */
+const isSpent = (was: LightCycle | undefined, is: LightCycle): boolean => {
+  const blast = was?.id === is.id && was.fuel - is.fuel > NOVA_SPENT;
+  return is.fuel < (blast ? NOVA_FUEL_COST : NOVA_SPENT);
+};
+
+/** The Break fills once for each use, but Nova is paid from the tank, so its
+ * call needs a memory between the frames. */
+export const createNovaWatch = () => {
+  let spent: number | null = null; // the ship that could not pay for one
+  return (prev: World, next: World): Cue[] => {
+    const pilot = pilotOf(next);
+    if (!next.run?.augments.nova || !pilot || next.age < prev.age) {
+      spent = null;
+      return [];
+    }
+    if (isSpent(pilotOf(prev), pilot)) spent = pilot.id;
+    if (spent !== pilot.id || pilot.fuel < NOVA_FUEL_COST) return [];
+    spent = null;
+    return [{ kind: "ready" }];
+  };
+};
 
 const chainCues = (a: RunState, b: RunState): Cue[] => {
   const [was, is] = [a.chain ?? 0, b.chain ?? 0];

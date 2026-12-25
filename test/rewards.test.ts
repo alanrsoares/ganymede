@@ -202,6 +202,32 @@ test("Break calls once, as it fills", () => {
   expect(readCues(full, later(at(0)), 0)).toEqual([]);
 });
 
+test("Nova calls once, as the tank can pay for it again", () => {
+  /** The calls of a run whose full tank falls to these shares of the cost. */
+  const calls = (nova: number, shares: readonly number[]) => {
+    const chimes: string[] = [];
+    const juice = createJuice({
+      audio: { chime: (id) => chimes.push(id), cry: () => {}, hurt: () => {} },
+      pops: { show: () => {} },
+      state: initLoopState(),
+      announce: () => {},
+      onFeat: () => {},
+    });
+    [4, ...shares].forEach((share, i) => {
+      const fuel = NOVA_FUEL_COST * share;
+      const armed = patchRun(w, { augments: nova ? { nova } : {} });
+      juice.frame({ ...pilotWith(armed, { fuel }), age: i }, i * 16, 0);
+    });
+    return chimes.filter((id) => id === "ready").length;
+  };
+  expect(calls(1, [0.5, 0.9, 1])).toBe(1);
+  expect(calls(0, [0.5, 0.9, 1])).toBe(0);
+  expect(calls(1, [0.5, 1, 0.98, 1.02, 0.9, 1.1, 0.98, 1])).toBe(1);
+  expect(calls(1, [0.5, 1, 0.2, 1.4])).toBe(2);
+  expect(calls(1, [1.9, 0.9, 1])).toBe(1); // a blast that ends near the line
+  expect(calls(1, [3.9, 4])).toBe(0);
+});
+
 test("a Break is heard over the bullets it cancels", () => {
   const heard = audible([
     ...new Array(39).fill(BURST_SHIELD),
