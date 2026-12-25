@@ -426,7 +426,6 @@ const bulletsVsCenterPad = (
   motion: MotionState,
   projectiles: ProjectileState,
 ): void => {
-  if (!hasArenaFurniture(ctx.world)) return;
   const rad = CENTER_PAD_RADIUS + BULLET_RADIUS;
   for (const bt of motion.bullets) {
     if (projectiles.removedBullets.has(bt.id)) continue;
@@ -454,13 +453,19 @@ export const resolveProjectiles = (
   hazards: HazardState,
   projectiles: ProjectileState,
 ) => {
+  // The ring is not drawn in a corridor, so there it must not touch a shot.
+  const furnished = hasArenaFurniture(ctx.world);
   // Portal hop first, so a bolt that jumps can still hit on the far side.
-  hopMunitionsThroughPortals(motion.bullets, projectiles.removedBullets);
-  hopMunitionsThroughPortals(motion.missiles, projectiles.removedMissiles);
+  if (furnished) {
+    hopMunitionsThroughPortals(motion.bullets, projectiles.removedBullets);
+    hopMunitionsThroughPortals(motion.missiles, projectiles.removedMissiles);
+  }
   bulletsVsShips(ctx, motion, projectiles, bulletShipPairs(ctx, motion));
   bulletsVsRocks(ctx, motion, hazards, projectiles);
-  bulletsVsBases(ctx, motion, projectiles);
-  bulletsVsCenterPad(ctx, motion, projectiles);
+  if (furnished) {
+    bulletsVsBases(ctx, motion, projectiles);
+    bulletsVsCenterPad(ctx, motion, projectiles);
+  }
   missilesVsShips(ctx, motion, projectiles, missileShipPairs(ctx, motion));
-  missilesVsBases(ctx, motion, projectiles);
+  if (furnished) missilesVsBases(ctx, motion, projectiles);
 };

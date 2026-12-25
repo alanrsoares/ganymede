@@ -1,5 +1,5 @@
 // What a corridor pilot cannot see must not hurt: no shot from behind or from
-// under the cockpit, and no ship down there.
+// under the cockpit, no ship down there, and no shot out of an undrawn portal.
 
 import { afterEach, expect, test } from "bun:test";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -10,13 +10,14 @@ import {
   type FlipState,
   initArcadeWorld,
   type LightCycle,
+  PORTALS,
   type StageBossState,
   type StageScript,
   setGridBounds,
   syncField,
   type World,
 } from "~/world";
-import { placeShip } from "~/world/factory";
+import { placeShip, spawnBullet } from "~/world/factory";
 import { tick } from "~/world/tick";
 import { COCKPIT_SHARE, shipRadius } from "~/world/tuning";
 
@@ -114,4 +115,18 @@ test("a field that wraps has no floor", () => {
     const { y } = pilotOf(pressDown(w, 6));
     expect(y - w.scrollY).toBeLessThan(20); // out at the bottom, in at the top
   }
+});
+
+test("only a portal that is drawn throws a shot across the field", () => {
+  const jumps = (w: World): boolean => {
+    syncField(w);
+    const { x, y } = PORTALS[0];
+    const bolt = { ...spawnBullet(1, pilotOf(w), x, y), x, y };
+    const next = tick({ ...w, bullets: { items: [bolt], nextId: 2 } }, 1, 16);
+    const b = next.bullets.items.find((it) => it.id === 1);
+    return Math.hypot((b?.x ?? x) - x, (b?.y ?? y) - y) > 40;
+  };
+  expect(jumps(corridor())).toBe(false);
+  expect(jumps(brawl())).toBe(true);
+  expect(jumps(arena())).toBe(true);
 });
