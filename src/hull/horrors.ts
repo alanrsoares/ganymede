@@ -210,9 +210,10 @@ const tooth = (
   width: number,
   bite: number,
   phase: number,
+  mouth: readonly [number, number] = [0, 0],
 ): PartDef => {
-  const x = Math.sin(h * RAD) * r;
-  const y = Math.cos(h * RAD) * r;
+  const x = mouth[0] + Math.sin(h * RAD) * r;
+  const y = mouth[1] + Math.cos(h * RAD) * r;
   // Uneven on purpose: a perfect ring of teeth looks machined.
   const grown = 0.75 + ((h * 0.37) % 0.5);
   return {
@@ -361,45 +362,35 @@ const GAUNT: PartDef[] = [
 
 /** Fanshell: a scalloped shield with five breathing siphons, one per bolt. */
 const FANSHELL: PartDef[] = [
-  // Two overlapping rows of petals; the beat runs round the fan.
-  ...radial(9, 0, (_, i) =>
-    limb({
-      at: [0, 0.12, i % 2 ? -0.06 : 0],
-      heading: 100 + i * 20,
-      curl: (i - 4) * 2.2,
-      joints: 4,
-      length: i % 2 ? 1.16 : 1.0,
-      width: i % 2 ? 0.4 : 0.52,
-      flat: 0.36,
-      color: i % 2 ? "carapace" : "bone",
-      tip: i % 2 ? "ichor" : "flesh",
-      swing: 0.12,
-      phase: 0 - i * 0.5,
-    }),
-  ),
-  orb([0, 0.12, 0.08], [0.85, 0.6, 0.5], "flesh"),
-  ...[-64, -32, 0, 32, 64].flatMap((h, i) =>
-    limb({
-      at: [Math.sin(h * RAD) * 0.24, 0.2 + Math.cos(h * RAD) * 0.2, 0.06],
-      heading: h,
-      curl: h / 11,
-      joints: 5,
-      length: 0.78,
-      width: 0.25,
-      color: "flesh",
-      tip: "ichor",
-      swing: 0.3,
-      phase: i * 0.8,
-    }),
-  ),
-  ...eye(0, 0.16, 0.34, 0.24),
+  // The shell: round ribs from one hinge, so its edge is scalloped, not spiked.
+  ...radial(9, 0, (_, i) => [
+    spoke(
+      ORB,
+      [i % 2 ? 0.4 : 0.46, i % 2 ? 1.0 : 1.12, 0.26],
+      92 + i * 22,
+      0.06,
+      i % 2 ? "carapace" : "bone",
+      { cy: 0.14, z: i % 2 ? -0.08 : 0, beat: 0.07, phase: 0 - i * 0.5 },
+    ),
+  ]),
+  orb([0, 0.16, 0.06], [0.9, 0.5, 0.46], "flesh"),
+  // Five throats along the open edge, one for each bolt it breathes.
+  ...[-70, -35, 0, 35, 70].flatMap((h) => {
+    const x = Math.sin(h * RAD) * 0.6;
+    const y = 0.14 + Math.cos(h * RAD) * 0.6;
+    return [
+      spoke(ORB, [0.34, 0.62, 0.34], h, 0.1, "flesh", { cy: 0.14, z: 0.04 }),
+      orb([x, y, 0.1], [0.38, 0.38, 0.34], "sinew"),
+      throat(x, y, 0.24, 0.15),
+    ];
+  }),
   ...limb({
-    at: [0.22, -0.35, 0],
-    heading: 165,
-    curl: 10,
+    at: [0.12, -0.3, -0.1],
+    heading: 172,
+    curl: 8,
     joints: 5,
-    length: 0.75,
-    width: 0.14,
+    length: 0.85,
+    width: 0.13,
     color: "sinew",
     mirror: true,
   }),
@@ -464,7 +455,7 @@ const MANTLE: PartDef[] = [
   }),
 ];
 
-/** Bloom: ten petals round a throat of teeth. Each petal aims one ring bolt. */
+/** Bloom: ten petals round a throat of teeth, and no eye. Each petal aims one ring bolt. */
 const BLOOM: PartDef[] = [
   ...radial(10, 18, (h, i) =>
     limb({
@@ -487,11 +478,8 @@ const BLOOM: PartDef[] = [
       phase: i * 0.63,
     }),
   ]),
-  throat(0, 0, 0.1, 0.42),
-  ...radial(12, 15, (h) => [
-    tooth(h, 0.2 + 0.24, 0.28, 0.24, 0.1, 0.45, h * RAD * 2),
-  ]),
-  ...eye(0, 0, 0.32, 0.3, { pupil: "round" }),
+  throat(0, 0, 0.16, 0.46),
+  ...radial(12, 15, (h) => [tooth(h, 0.48, 0.3, 0.3, 0.12, 0.45, h * RAD * 2)]),
 ];
 
 /** Whorl: a chiral pinwheel. The only body with no mirror plane. */
@@ -517,81 +505,79 @@ const WHORL: PartDef[] = [
   ),
 ];
 
-/** Cairn: four fused skulls, four mouths, one cross of fire. */
+/** Cairn: four faces on one skull, four mouths, one cross of fire. */
 const CAIRN: PartDef[] = [
-  orb([0, 0, 0], [1.02, 1.02, 0.7], "carapace"),
-  // Four mouths on stalks, one for each arm of the cross it fires.
+  orb([0, 0, 0], [1.0, 1.0, 0.66], "bone"),
+  // Four faces that share one skull, one for each arm of the cross it fires.
   ...radial(4, 0, (h) => {
-    const at = (d: number) => [Math.sin(h * RAD) * d, Math.cos(h * RAD) * d];
-    const [nx, ny] = at(0.5);
-    const [mx, my] = at(0.84);
+    const at = (out: number, side = 0) =>
+      [
+        Math.sin(h * RAD) * out + Math.cos(h * RAD) * side,
+        Math.cos(h * RAD) * out - Math.sin(h * RAD) * side,
+      ] as const;
+    const mouth = at(0.88);
     return [
-      orb([nx, ny, 0], [0.5, 0.5, 0.5], "bone"),
-      orb([mx, my, 0.02], [0.62, 0.62, 0.5], "flesh"),
-      throat(mx, my, 0.2, 0.22),
-      ...[-72, -26, 26, 72].flatMap((d) =>
-        limb({
-          at: [
-            mx + Math.sin((h + d) * RAD) * 0.24,
-            my + Math.cos((h + d) * RAD) * 0.24,
-            0.16,
-          ],
-          heading: h + d * 0.7,
-          curl: d > 0 ? -14 : 14,
-          joints: 3,
-          length: 0.36,
-          width: 0.11,
-          color: "bone",
-          tip: "fang",
-          swing: 0.16,
-        }),
+      spoke(ORB, [0.66, 0.74, 0.6], h, 0.24, "bone", { z: 0.04 }),
+      spoke(ORB, [0.46, 0.5, 0.42], h, 0.62, "bone", { z: 0.02 }),
+      ...[-1, 1].map((side) => throat(...at(0.56, side * 0.15), 0.27, 0.11)),
+      throat(...mouth, 0.16, 0.17),
+      ...[-60, -20, 20, 60, 180].map((d) =>
+        tooth(h + d, 0.2, 0.2, 0.17, 0.09, 0.4, (h + d) * RAD, mouth),
       ),
     ];
   }),
   ...radial(4, 45, (h) =>
     limb({
-      at: [Math.sin(h * RAD) * 0.4, Math.cos(h * RAD) * 0.4, 0],
+      at: [Math.sin(h * RAD) * 0.36, Math.cos(h * RAD) * 0.36, -0.08],
       heading: h - 25,
       curl: 18,
       joints: 4,
-      length: 0.62,
+      length: 0.72,
       width: 0.22,
       color: "flesh",
+      tip: "ichor",
     }),
   ),
-  ...eye(0, 0, 0.36, 0.34),
 ];
 
 /** Gullet: a mouth that learned to fly. Buckshot leaves between the teeth. */
 const GULLET: PartDef[] = [
-  orb([0, 0.02, -0.04], [1.12, 1.2, 0.62], "flesh"),
-  throat(0, 0.34, 0.2, 0.4),
-  ...[-75, -50, -25, 0, 25, 50, 75].map((h, i) =>
-    spoke(SLAB(0.04, 0.04), [0.17, 0.52, 0.17], h, 0.36, "fang", {
-      cy: 0.26,
-      z: 0.14,
-      beat: 0.3,
-      phase: i * 0.7,
-    }),
-  ),
+  orb([0, -0.06, -0.06], [1.02, 1.24, 0.56], "carapace"),
+  orb([0, 0.28, 0.02], [1.3, 1.18, 0.5], "flesh"),
+  throat(0, 0.3, 0.2, 0.5),
+  // The teeth hook in over the hole, so the whole front is one mouth.
+  ...radial(14, 0, (h, i) => [
+    tooth(h, 0.53, 0.3, i % 2 ? 0.26 : 0.4, 0.15, 0.5, i * 0.45, [0, 0.3]),
+  ]),
   ...[0, 1, 2].flatMap((i) =>
-    eye(0.2 + i * 0.13, -0.12 - i * 0.14, 0.27 - i * 0.05, 0.16 - i * 0.025, {
+    eye(0.2 + i * 0.12, -0.42 + i * 0.09, 0.2 - i * 0.03, 0.1 - i * 0.015, {
       mirror: true,
     }),
   ),
-  ...[0, 1].flatMap((i) =>
-    limb({
-      at: [0.15 + i * 0.24, -0.4, 0],
-      heading: 172 - i * 25,
-      curl: 9 + i * 8,
-      joints: 5,
-      length: 0.8,
-      width: 0.2,
-      color: "flesh",
-      tip: "carapace",
-      mirror: true,
-    }),
-  ),
+  // Fins, not arms: it has nothing to it but the mouth and the way it swims.
+  ...limb({
+    at: [0.44, -0.1, -0.06],
+    heading: 128,
+    curl: 14,
+    joints: 4,
+    length: 0.85,
+    width: 0.5,
+    flat: 0.3,
+    color: "carapace",
+    tip: "flesh",
+    mirror: true,
+    paired: true,
+  }),
+  ...limb({
+    at: [0, -0.5, -0.04],
+    heading: 180,
+    curl: 0,
+    joints: 5,
+    length: 0.8,
+    width: 0.3,
+    color: "flesh",
+    tip: "carapace",
+  }),
 ];
 
 /** Leech: a segmented serpent that dives mouth first. */
@@ -640,22 +626,27 @@ const SEER: PartDef[] = [
   },
   ...[20, 62].flatMap((h, i) => {
     const a = h * RAD;
+    const root = [Math.sin(a) * 0.38, 0.12 + Math.cos(a) * 0.38] as const;
+    // Where a stalk of this length and curl ends.
+    const end = (h + 9) * RAD;
     return [
       ...limb({
-        at: [Math.sin(a) * 0.38, 0.12 + Math.cos(a) * 0.38, 0.05],
+        at: [root[0], root[1], 0.05],
         heading: h,
         curl: 6,
         joints: 3,
         length: 0.45,
-        width: 0.17,
-        color: "sinew",
+        width: 0.26,
+        barbs: 0,
+        color: "flesh",
         mirror: true,
-      }),
+        // Rigid: an eye cannot follow a stalk that swings.
+      }).map(({ rig, ...stalk }) => stalk),
       ...eye(
-        Math.sin(a) * 0.86 + i * 0.06,
-        0.1 + Math.cos(a) * 0.84,
+        root[0] + Math.sin(end) * 0.46,
+        root[1] + Math.cos(end) * 0.46,
         0.1,
-        0.19,
+        0.19 - i * 0.02,
         { mirror: true },
       ),
     ];

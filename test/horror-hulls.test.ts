@@ -46,3 +46,12 @@ test("the body follows the emitter, whatever class flies it", () => {
   expect(skinFor("scout")).toBe("mite");
   expect(skinFor("fighter", "aimed")).toBe("leech");
 });
+
+test("a small horror shows the mouths that its attack and the codex promise", () => {
+  const mouths = (id: "fanshell" | "bloom" | "gullet") =>
+    HORRORS[id].filter((p) => p.rig?.kind === "throat").length;
+  expect(mouths("fanshell")).toBe(5);
+  expect(mouths("bloom")).toBe(1);
+  expect(mouths("gullet")).toBe(1);
+  expect(HORRORS.bloom.some((p) => p.rig?.kind === "eye")).toBe(false);
+});
