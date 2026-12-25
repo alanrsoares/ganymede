@@ -64,10 +64,10 @@ const targetFor = (
   const reach = ARENA.w / 2 - WALL;
   const ease = Math.min(1, age / EASE_IN_GENS);
   switch (kind) {
-    case "prowl": // a wide figure of eight
+    case "prowl": // a figure of eight, slow enough to lead with a shot
       return [
-        mid + Math.sin(age * 0.021) * reach * 0.8 * ease,
-        hold + Math.sin(age * 0.042) * 20 * ease,
+        mid + Math.sin(age * 0.015) * reach * 0.6 * ease,
+        hold + Math.sin(age * 0.03) * 20 * ease,
         STIFFNESS,
       ];
     case "orbit": // a slow circle that comes low through the middle

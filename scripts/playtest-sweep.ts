@@ -21,12 +21,37 @@ interface Tally {
   secs: number;
   kills: number;
 }
+/** Every empty stretch and boss phase of one stage, over all flights. */
+interface Pace {
+  gaps: Map<number, number[]>;
+  phases: number[][];
+}
 const tallies = new Map<string, Tally>();
+const paces = STAGES.map((): Pace => ({ gaps: new Map(), phases: [] }));
+const NEAR = 60; // cells: gaps this close are one hole in the script
+
+/** The second line of a scorecard: `… | boss[P1:7.2s …] | gaps[1174:4.9s]`. */
+const pace = (stage: number, line: string) => {
+  const { gaps, phases } = paces[stage - 1];
+  for (const [, n, secs] of line.matchAll(/P(\d):([\d.]+)s/g)) {
+    phases[Number(n) - 1] ??= [];
+    phases[Number(n) - 1].push(Number(secs));
+  }
+  for (const [, at, secs] of line.matchAll(/(\d+):([\d.]+)s(?=[ \]])/g)) {
+    if (line.includes(`P${at}:${secs}s`)) continue;
+    const place = Math.round(Number(at) / NEAR) * NEAR;
+    gaps.set(place, [...(gaps.get(place) ?? []), Number(secs)]);
+  }
+};
+
+const mean = (all: readonly number[]): string =>
+  (all.reduce((a, b) => a + b, 0) / all.length).toFixed(1);
 
 /** One scorecard line of playtest-stage.ts: `casual | CLEAR | 176.2s | …`. */
 const count = (stage: number, line: string) => {
   const [, bot, outcome, secs] =
     line.match(/^(casual|skilled)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
+  if (line.startsWith("  pacing:")) pace(stage, line);
   if (!bot) return;
   const key = `stage ${stage} ${bot}`;
   const t = tallies.get(key) ?? { flown: 0, clears: 0, secs: 0, kills: 0 };
@@ -54,3 +79,10 @@ for (const [key, t] of [...tallies].sort(([a], [b]) => a.localeCompare(b)))
   console.log(
     `${key.padEnd(16)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}`,
   );
+paces.forEach(({ gaps, phases }, i) => {
+  const holes = [...gaps]
+    .sort(([a], [b]) => a - b)
+    .map(([at, secs]) => `${at}: ${secs.length}x ${mean(secs)}s`);
+  console.log(`stage ${i + 1} boss  ${phases.map(mean).join("s  ")}s`);
+  console.log(`stage ${i + 1} empty ${holes.join(" | ") || "nowhere"}`);
+});

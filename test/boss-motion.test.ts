@@ -74,6 +74,9 @@ test("lunge plunges and returns, and never leaves the field", () => {
 });
 
 test("the boss turns its face toward the pilot", () => {
-  const t = fly("prowl", 60);
-  expect(span(t.map((q) => q.angle))).toBeGreaterThan(0.2);
+  const facing = (pilotX: number): number => {
+    const t = fly("prowl", pilotX);
+    return t.reduce((sum, q) => sum + q.angle, 0) / t.length;
+  };
+  expect(Math.abs(facing(60) - facing(420))).toBeGreaterThan(0.4);
 });

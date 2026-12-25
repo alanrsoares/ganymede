@@ -610,14 +610,16 @@ export const STAGE_THREE: StageScript = {
     wave(910, 150, ENEMY_LOTUS),
     wave(910, 330, ENEMY_LOTUS, { drop: MUSTER_KIND }),
     wave(1020, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+    wave(1090, 100, ENEMY_WASP, { path: "swoop-right", level: 2 }),
+    wave(1120, 380, ENEMY_WASP, { path: "swoop-left", level: 2 }),
 
     // --- Act 3 (post-flip): Layered fortress gauntlet ------------------------
-    wave(1240, 100, ENEMY_WASP, {
+    wave(1200, 100, ENEMY_WASP, {
       path: "swoop-right",
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1290, 380, ENEMY_WASP, {
+    wave(1265, 380, ENEMY_WASP, {
       path: "swoop-left",
       level: 2,
       emitter: "aimed-fan",
@@ -630,10 +632,10 @@ export const STAGE_THREE: StageScript = {
     wave(1780, 240, ENEMY_VEIL),
 
     // --- Act 3 Finale: Dual Cyclones + Weavers into NEMESIS-03 ---------------
-    wave(1920, 145, ENEMY_CYCLONE),
-    wave(1920, 335, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(2050, 90, ENEMY_SEER),
-    wave(2090, 390, ENEMY_SEER),
+    wave(1880, 145, ENEMY_CYCLONE),
+    wave(1880, 335, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(2010, 90, ENEMY_SEER),
+    wave(2070, 390, ENEMY_SEER),
     wave(2220, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
   ],
   // Each stands in the middle, so the beams sweep the wings of the next wave.

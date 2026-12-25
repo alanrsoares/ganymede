@@ -146,6 +146,8 @@ interface Tracker {
   activeCorridorGens: number;
   currentGap: number;
   maxGap: number;
+  /** Empty stretches over two seconds: where each began, and its length. */
+  gaps: { at: number; gens: number }[];
   peakShips: number;
   peakEnemyBullets: number;
   peakLevel: number;
@@ -162,6 +164,7 @@ const makeTracker = (lives: number): Tracker => ({
   activeCorridorGens: 0,
   currentGap: 0,
   maxGap: 0,
+  gaps: [],
   peakShips: 0,
   peakEnemyBullets: 0,
   peakLevel: 2,
@@ -179,11 +182,14 @@ const actOf = (w: World, sawFlip: boolean): ActKey => {
   return sawFlip ? "act3" : "act1";
 };
 
-const recordCorridor = (t: Tracker, hostiles: number): void => {
+const recordCorridor = (t: Tracker, hostiles: number, at: number): void => {
   t.corridorGens += 1;
   t.activeCorridorGens += hostiles > 0 ? 1 : 0;
   t.currentGap = hostiles > 0 ? 0 : t.currentGap + 1;
   t.maxGap = Math.max(t.maxGap, t.currentGap);
+  if (t.currentGap === 2 * TEMPO) t.gaps.push({ at, gens: 0 });
+  const open = t.gaps.at(-1);
+  if (open && t.currentGap >= 2 * TEMPO) open.gens = t.currentGap;
 };
 
 const recordTick = (t: Tracker, w: World): void => {
@@ -198,7 +204,8 @@ const recordTick = (t: Tracker, w: World): void => {
   t.forts = w.run?.forts ?? 0;
   t.peakShips = Math.max(t.peakShips, w.ships.items.length);
   t.peakEnemyBullets = Math.max(t.peakEnemyBullets, enemyBullets);
-  if (!w.flip && !w.boss) recordCorridor(t, hostiles);
+  if (!w.flip && !w.boss)
+    recordCorridor(t, hostiles, Math.round(0 - w.scrollY));
   if (w.boss) {
     t.bossPhaseGens[w.boss.phase] = (t.bossPhaseGens[w.boss.phase] ?? 0) + 1;
   }
@@ -251,6 +258,7 @@ interface RunMetrics {
   forts: number;
   activePct: number;
   maxGapSecs: number;
+  gaps: string[];
   peakShips: number;
   peakEnemyBullets: number;
   deathsByAct: Record<ActKey, number>;
@@ -287,6 +295,7 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     forts: t.forts,
     activePct,
     maxGapSecs: +(t.maxGap / TEMPO).toFixed(1),
+    gaps: t.gaps.map((g) => `${g.at}:${(g.gens / TEMPO).toFixed(1)}s`),
     peakShips: t.peakShips,
     peakEnemyBullets: t.peakEnemyBullets,
     deathsByAct: t.deathsByAct,
@@ -382,7 +391,7 @@ for (const stage of selectedStages) {
       `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
-      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
     );
   }
 }
