@@ -173,7 +173,12 @@ bun run desktop:pack     # stand-alone app for this computer → dist/desktop/
 bun run desktop:pack --platform=win32 --arch=x64    # … or for another one
 ```
 
+The app also keeps the progress (scores, feats, the saved run) in one file,
+`saves/progress.json` in its own folder, so that it can move to another computer.
+Graphics, sound and keys stay with each computer.
+
 The packed app is not signed, so macOS and Windows warn before the first start.
+[What is left for a Steam release](docs/steam-release.md).
 
 ## Develop
 

@@ -4,7 +4,8 @@
 
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { app, BrowserWindow, Menu, net, protocol } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, net, protocol } from "electron";
+import { readSaves, writeSaves } from "./saves.mjs";
 
 const ROOT = path.join(import.meta.dirname, "dist");
 const HOME = "app://ganymede/";
@@ -53,6 +54,7 @@ const openWindow = () => {
     minHeight: 360,
     backgroundColor: "#04070a",
     show: false,
+    webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs") },
   });
   win.once("ready-to-show", () => win.show());
   win.webContents.once("did-finish-load", () =>
@@ -66,7 +68,23 @@ const openWindow = () => {
   return win;
 };
 
+const keepSaves = () => {
+  const file = path.join(app.getPath("userData"), "saves", "progress.json");
+  ipcMain.on("saves:read", (e) => {
+    e.returnValue = readSaves(file);
+  });
+  ipcMain.on("saves:write", (e, kept) => {
+    try {
+      writeSaves(file, kept);
+    } catch (error) {
+      console.error("could not write the save file:", error);
+    }
+    e.returnValue = null; // the page waits for this, also after a failure
+  });
+};
+
 const start = async () => {
+  keepSaves();
   await app.whenReady();
   protocol.handle("app", serve);
   // The stock menu has a reload key, and a reload would end a run.
