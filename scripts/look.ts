@@ -89,7 +89,8 @@ const look = async (
   const page = await open(browser, at);
   const inPlay = isMoment(name) || name.endsWith(".json");
   await (inPlay ? resume : exhibit)(page, url, name);
-  const label = basename(name, ".json").replaceAll(":", "-");
+  const path = name.endsWith(".json") ? basename(name, ".json") : name;
+  const label = path.replace(/[:/]/g, "-");
   const taken: Picture[] = [];
   for (const wait of waits) {
     await page.waitForTimeout(wait);
