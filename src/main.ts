@@ -251,7 +251,7 @@ const adaptQuality = (
   governor: Governor,
   dt: number,
 ) => {
-  const verdict = governor.sample(dt * 1000);
+  const verdict = governor.sample(dt * 1000, quality.belowStart());
   if (verdict === "hold") return;
   quality.setAutoTier(stepTier(quality.tier(), verdict === "up" ? 1 : -1));
 };

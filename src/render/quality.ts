@@ -81,6 +81,10 @@ export const stepTier = (tier: QualityTier, dir: 1 | -1): QualityTier => {
   return TIERS[Math.min(TIERS.length - 1, Math.max(0, i + dir))];
 };
 
+/** Is `tier` cheaper than `than`? */
+export const isBelow = (tier: QualityTier, than: QualityTier): boolean =>
+  TIERS.indexOf(tier) < TIERS.indexOf(than);
+
 // --- Persistence -------------------------------------------------------------
 
 const MODE_KEY = "ganymede.gfx.mode";
@@ -138,6 +142,8 @@ export interface QualityStore {
   /** The tier actually in force right now. */
   tier(): QualityTier;
   settings(): QualitySettings;
+  /** True when "auto" has fallen under the tier it opened on. */
+  belowStart(): boolean;
   /** Player-facing. Persists; leaving "auto" freezes the governor. */
   setMode(mode: QualityMode): void;
   /** Governor-only. Ignored unless the mode is "auto"; never persisted. */
@@ -163,6 +169,7 @@ export const createQualityStore = (
   return {
     mode: () => mode,
     tier,
+    belowStart: () => mode === "auto" && isBelow(autoTier, initialAuto),
     settings: () => {
       const s = settingsFor(tier());
       return reduceMotion ? { ...s, shake: 0 } : s;
