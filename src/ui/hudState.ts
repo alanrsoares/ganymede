@@ -229,7 +229,7 @@ const battleObjective = (world: World): ObjectiveHud | null =>
 export const readObjective = (world: World): ObjectiveHud | null => {
   const run = world.run;
   if (!run) return battleObjective(world);
-  if (run.over) return null;
+  if (run.over && !orderFor(world)) return null;
   return waveObjective(run) ?? stageObjective(world);
 };
 

@@ -31,7 +31,7 @@ export const ORDERS = {
   },
   "approach-clear": {
     text: "CONTROL: Good. One is open. Go down.",
-    dying: 70,
+    dying: 150, // the body bursts at 120, and would bury the line
   },
 } satisfies Record<string, Line>;
 export type OrderId = keyof typeof ORDERS;
@@ -44,15 +44,22 @@ export interface Order {
 
 const LINES = Object.entries(ORDERS) as [OrderId, Line][];
 
-/** The order on the radio now. */
+const isLost = ({ run, winner, config }: World): boolean =>
+  !!run?.over && winner !== config.run?.playerTeam;
+
+/** Gens since the boss took its killing blow. A cleared stage is past them all. */
+const dyingFor = ({ run, boss }: World): number =>
+  run?.over ? Infinity : (boss?.dying ?? -1);
+
+/** The order on the radio now. The last one stays up over a cleared stage. */
 export const orderFor = (world: World): Order | null => {
   const stage = world.config.run?.stage;
-  if (!stage || world.run?.over) return null;
+  if (!stage || isLost(world)) return null;
   const flown = Math.max(0, -world.scrollY);
   const isOn = (from: number) => flown >= from && flown < from + UP_CELLS;
   if (stage.name !== STAGE_ONE.name)
     return stage.radio && isOn(0) ? { text: stage.radio } : null;
-  const dying = world.boss?.dying ?? -1;
+  const dying = dyingFor(world);
   const line = LINES.find(([, l]) =>
     l.dying === undefined ? !world.boss && isOn(l.at ?? 0) : dying >= l.dying,
   );

@@ -35,7 +35,7 @@ test("each order comes on, and the HUD shows what is said", () => {
     seen.add(order.id);
     expect(readObjective(world)?.note).toBe(order.text);
   }
-  const end = orderFor(boss(flown(one, 2290), 80));
+  const end = orderFor(boss(flown(one, 2290), 150));
   seen.add(end?.id);
   expect([...seen].sort()).toEqual((Object.keys(ORDERS) as OrderId[]).sort());
 });
@@ -43,6 +43,21 @@ test("each order comes on, and the HUD shows what is said", () => {
 test("CONTROL is silent while a boss fights, and on a stage nobody recorded", () => {
   expect(orderFor(boss(flown(one, 2200)))).toBeNull();
   expect(orderFor(start(STAGE_TWO))).toEqual({ text: STAGE_TWO.radio ?? "" });
+});
+
+test("the last order waits for the burst, and stays over a cleared stage", () => {
+  const end = flown(one, 2290);
+  const over = (winner: string): World => ({
+    ...end,
+    winner,
+    run: end.run && { ...end.run, over: true },
+  });
+  expect(orderFor(boss(end, 100))).toBeNull();
+  expect(orderFor(boss(end, 150))?.id).toBe("approach-clear");
+  expect(orderFor(over("cyan"))?.id).toBe("approach-clear");
+  expect(readObjective(over("cyan"))?.note).toBe(ORDERS["approach-clear"].text);
+  expect(orderFor(over("orange"))).toBeNull();
+  expect(readObjective(over("orange"))).toBeNull();
 });
 
 test("the files, the orders and the bosses agree", () => {

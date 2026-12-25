@@ -252,6 +252,8 @@ interface Kit {
   bus: GainNode;
   /** Shots, hits and kills go in here. It gives way to what matters more. */
   crowd: GainNode;
+  /** The great events go in here. They give way to CONTROL only. */
+  great: GainNode;
   hushedTo: number;
   clips: Clips;
   /** When each chime last began. */
@@ -351,7 +353,7 @@ const createCrowd = (k: Kit) => {
       gain: (gain * body.gain) / Math.sqrt(1 + among),
       rate,
       pan,
-      out: over ? k.bus : k.crowd,
+      out: over ? k.great : k.crowd,
     });
     if (over) hush(k, over);
     const until = k.ctx.currentTime + (buf.duration * BUSY) / rate;
@@ -383,7 +385,7 @@ const createBattle = (k: Kit) => {
     cursor = fresh.reduce((max, b) => Math.max(max, b.id), cursor);
     if (silent) return;
     for (const deed of readDeeds(prev, world))
-      playClip(k, deed, DEEDS[deed], DEEDS[deed].over);
+      playClip(k, deed, { ...DEEDS[deed], out: k.great }, DEEDS[deed].over);
     crowd(fresh, pilotOf(world));
   };
 };
@@ -433,6 +435,19 @@ const buildSfxSend = (ctx: AudioContext, master: GainNode): GainNode => {
   return send;
 };
 
+const buildEffects = (ctx: AudioContext, master: GainNode) => {
+  const bus = ctx.createGain();
+  // One gain for the great events to hold the crowd down, and one for CONTROL.
+  const crowd = ctx.createGain();
+  const spoken = ctx.createGain();
+  const great = ctx.createGain();
+  crowd.connect(spoken).connect(bus);
+  great.connect(bus);
+  bus.connect(master); // dry
+  bus.connect(buildSfxSend(ctx, master)); // wet — cosmic-doom reverb space
+  return { bus, crowd, spoken, great };
+};
+
 const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   const ctx = new AudioContext();
   const master = ctx.createGain();
@@ -449,14 +464,8 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   limiter.attack.value = 0.001;
   limiter.release.value = 0.1;
   master.connect(limiter).connect(ctx.destination);
-  const bus = ctx.createGain();
+  const { bus, crowd, spoken, great } = buildEffects(ctx, master);
   bus.gain.value = levels.sfx;
-  // One gain for the great events to hold the crowd down, and one for CONTROL.
-  const crowd = ctx.createGain();
-  const spoken = ctx.createGain();
-  crowd.connect(spoken).connect(bus);
-  bus.connect(master); // dry
-  bus.connect(buildSfxSend(ctx, master)); // wet — cosmic-doom reverb space
   const musicBus = ctx.createGain();
   musicBus.gain.value = levels.music;
   musicBus.connect(master);
@@ -475,9 +484,18 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   const voice = createVoice(ctx, voiceBus, [
     { node: duck, share: 0.45 },
     { node: spoken, share: 0.6 },
+    { node: great, share: 0.6 },
   ]);
   music.setScene(scene);
-  const kit: Kit = { ctx, bus, crowd, hushedTo: 0, clips, rung: new Map() };
+  const kit: Kit = {
+    ctx,
+    bus,
+    crowd,
+    great,
+    hushedTo: 0,
+    clips,
+    rung: new Map(),
+  };
   return {
     kit,
     battle: createBattle(kit),
@@ -495,8 +513,9 @@ const cuesOf = (
 ): Pick<Audio, "chime" | "cry" | "hurt"> => ({
   chime: (id, chain = 1) => playChime(engine()?.kit, id, chain),
   cry: (boss, when) => {
+    const kit = engine()?.kit;
     const shot = { gain: CRY_GAIN[boss], rate: CRY_RATE[when] };
-    playClip(engine()?.kit, `cry-${boss}`, shot, 1.2);
+    playClip(kit, `cry-${boss}`, { ...shot, out: kit?.great }, 1.2);
   },
   hurt: (part) => {
     const shot = { gain: HURT_GAIN[part], rate: 0.8 + Math.random() * 0.08 };
