@@ -137,17 +137,19 @@ countered ship deals less damage and keeps its distance.
 Audio follows the deterministic sim. Combat events such as muzzle flashes,
 explosions, and EMP blasts become sounds without a separate gameplay state.
 Larger hits use pre-rendered OGG samples; frequent effects such as gunfire and
-impacts are synthesized to avoid exhausting audio voices. Menu, battle, and
-arcade tracks crossfade with the game state and loop without a gap. The pause
+impacts are synthesized to avoid exhausting audio voices. Menu, battle, arcade,
+and boss tracks crossfade with the game state and loop without a gap. The pause
 menu and the title screen control master, music, and SFX levels, plus mute;
 settings persist. Each kill of a chain sounds one note higher than the last.
 
 - **SFX** are procedural. Regenerate them with `bun run scripts/gen-audio.ts`
   (needs `ffmpeg`).
-- **Music** tracks are instrumental synthwave rendered offline with
-  [ACE-Step](https://github.com/ace-step/ACE-Step), then trimmed to
-  `src/assets/audio/music/*.ogg`. `scripts/gen-music.ts` is a dependency-free
-  procedural fallback.
+- **Music** is in `src/assets/audio/music/*.ogg`. The menu, arcade and boss tracks
+  come from the free plan of [Suno](https://suno.com), which is for
+  non-commercial use: check the licence before the game is sold. The battle
+  tracks are synthwave from [ACE-Step](https://github.com/ace-step/ACE-Step).
+  `bun run cut-music <song> <scene>-<n>` trims a new track and sets its loudness;
+  `scripts/gen-music.ts` is a dependency-free procedural fallback.
 
 ## Install
 

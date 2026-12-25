@@ -82,12 +82,15 @@ const ATTRACT_CONFIG: MatchConfig = {
 const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
 
 // Soundtrack scene from game state: pre-game screens → menu bed, a live match →
-// battle or arcade. The flip beat (#31) takes the battle bed regardless of the
+// battle or arcade, and a boss has its own until it dies. The flip beat (#31) takes the battle bed regardless of the
 // run it is inside: act two *is* the all-range game, and the crossfade
 // `setScene` already does is the audio half of the gear change — the corridor's
 // bed pulls back as the scroll brakes and comes back when it resumes.
-const sceneFor = (world: World, inMatch: boolean): Scene =>
-  !inMatch ? "menu" : world.flip ? "battle" : world.run ? "arcade" : "battle";
+const sceneFor = (world: World, inMatch: boolean): Scene => {
+  if (!inMatch) return "menu";
+  if (world.flip || !world.run) return "battle";
+  return world.boss && world.boss.dying === undefined ? "boss" : "arcade";
+};
 
 // Acquire the GPU device/context and build the renderer, again if the device is
 // ever lost (driver crash, tab backgrounded too long).

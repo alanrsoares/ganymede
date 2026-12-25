@@ -2,8 +2,8 @@
 // event the sim already emits as a `Burst` becomes a sound — the loud, rare
 // hits (explosion, EMP, …) play pre-baked OGG samples for body; the dense cheap
 // ones (muzzle, impact) are synthesised live so a firefight never thrashes the
-// sample voices. Underneath, a three-scene synthwave soundtrack crossfades
-// between menu / battle / arcade and seam-crossfades its own loop.
+// sample voices. Underneath, a soundtrack of four scenes crossfades between
+// menu / battle / arcade / boss and seam-crossfades its own loop.
 //
 // Everything hangs off one AudioContext, suspended until the first user gesture
 // (autoplay policy). The mixer UI drives per-bus levels + mute (also `M`); every
@@ -30,7 +30,7 @@ const MUSIC_DIR = "assets/audio/music";
 const MUZZLE_PER_FRAME = 2;
 const OTHER_PER_FRAME = 6;
 
-export type Scene = "menu" | "battle" | "arcade";
+export type Scene = "menu" | "battle" | "arcade" | "boss";
 export type Bus = "master" | "music" | "sfx";
 
 // User-facing 0..1 fader per bus. `master` doubles as the pre-limiter ceiling;
@@ -224,13 +224,18 @@ const playSample = (k: Kit, buf: AudioBuffer, gain: number) => {
   src.start(k.ctx.currentTime);
 };
 
-const SCENES: Scene[] = ["menu", "battle", "arcade"];
+const SCENES: Scene[] = ["menu", "battle", "arcade", "boss"];
 const SCENE_XFADE = 1.4; // seconds to crossfade between scenes
 const LOOP_XFADE = 2.5; // seconds to crossfade one track into the next
 const LOOKAHEAD = 0.4; // schedule the seam this far ahead of the playhead
 // How many variations each scene ships (`<scene>-<n>.ogg`, n = 1..count). The
 // runtime round-robins through them so a long stay in one scene keeps evolving.
-const VARIATIONS: Record<Scene, number> = { menu: 3, battle: 3, arcade: 3 };
+const VARIATIONS: Record<Scene, number> = {
+  menu: 1,
+  battle: 3,
+  arcade: 3,
+  boss: 1,
+};
 
 // Equal-power fade curves (cos/sin): summed across a crossfade they hold power
 // constant, so two decorrelated tracks meet with no dip — unlike a linear ramp.
@@ -285,22 +290,15 @@ const makeSceneGain = (ctx: AudioContext, out: GainNode): GainNode => {
   return g;
 };
 
-// The soundtrack: one persistent gain per scene (scene crossfade) feeding the
-// music bus. Each scene round-robins its variations, crossfading (equal-power)
-// at every loop seam — or on demand via `skip`.
-const createMusic = (ctx: AudioContext, out: GainNode) => {
-  const gains = {} as Record<Scene, GainNode>;
-  const bufs = { menu: [], battle: [], arcade: [] } as Record<
-    Scene,
-    AudioBuffer[]
-  >;
-  const idx = { menu: 0, battle: 0, arcade: 0 } as Record<Scene, number>;
-  const voices = {} as Record<Scene, Voice | null>;
-  let active: Scene | null = null;
-  for (const s of SCENES) gains[s] = makeSceneGain(ctx, out);
-
-  // Fetch a scene's variations on first use — most sessions never touch every
-  // scene, so eager-loading all three (now ~120s tracks) wastes bandwidth.
+// Fetch a scene's variations on first use — most sessions never touch every
+// scene, so eager-loading them all (~120s tracks) wastes bandwidth.
+const createTracks = (ctx: AudioContext) => {
+  const bufs: Record<Scene, AudioBuffer[]> = {
+    menu: [],
+    battle: [],
+    arcade: [],
+    boss: [],
+  };
   const loaded = new Set<Scene>();
   const load = (s: Scene) => {
     if (loaded.has(s)) return;
@@ -310,6 +308,23 @@ const createMusic = (ctx: AudioContext, out: GainNode) => {
         .then((b) => bufs[s].push(b))
         .catch(() => {}); // tolerate a missing variation
   };
+  return { bufs, load };
+};
+
+// The soundtrack: one persistent gain per scene (scene crossfade) feeding the
+// music bus. Each scene round-robins its variations, crossfading (equal-power)
+// at every loop seam — or on demand via `skip`.
+export const createMusic = (ctx: AudioContext, out: GainNode) => {
+  const gains = {} as Record<Scene, GainNode>;
+  const { bufs, load } = createTracks(ctx);
+  const idx = { menu: 0, battle: 0, arcade: 0, boss: 0 } as Record<
+    Scene,
+    number
+  >;
+  const voices = {} as Record<Scene, Voice | null>;
+  let active: Scene | null = null;
+  let waiting = false; // `active` is chosen, but the old scene still plays
+  for (const s of SCENES) gains[s] = makeSceneGain(ctx, out);
 
   // Crossfade the active scene's current variation into the next one at `at`.
   const advance = (s: Scene, at: number) => {
@@ -325,15 +340,23 @@ const createMusic = (ctx: AudioContext, out: GainNode) => {
     load(s); // fetch this scene's tracks the first time we enter it
     if (active === s) return;
     active = s;
+    waiting = true;
+  };
+
+  // The old scene plays on until the new one has a track, or a boss would
+  // begin in silence.
+  const enter = (s: Scene) => {
+    if (!bufs[s].length) return;
+    waiting = false;
     const t = ctx.currentTime;
     for (const x of SCENES)
       gains[x].gain.setTargetAtTime(x === s ? 1 : 0, t, SCENE_XFADE / 3);
+    // Each boss opens on the first bar, not where the last one left the track.
+    if (s === "boss") advance(s, t + 0.05);
   };
 
   // Kick off the first voice, then schedule each seam crossfade a bit early.
-  const pump = () => {
-    const s = active;
-    if (!s) return;
+  const play = (s: Scene) => {
     const now = ctx.currentTime;
     let v = voices[s];
     if (v && now >= v.startedAt + v.dur) v = voices[s] = null; // ran out while away
@@ -343,6 +366,10 @@ const createMusic = (ctx: AudioContext, out: GainNode) => {
       v.seamPassed = true;
       advance(s, Math.max(seam, now + 0.02));
     }
+  };
+
+  const pump = () => {
+    if (active) (waiting ? enter : play)(active);
   };
 
   // Jump to the next variation now (button / hotkey), crossfaded not cut.
