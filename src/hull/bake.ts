@@ -868,16 +868,15 @@ export const makeHullMesh = (id: HullId, level = 1): Mesh => {
 export const makePilotMesh = (
   cls: ShipClass,
 ): Mesh & { readonly spans: readonly Span[] } => {
-  const parts = pilotParts(cls).map((p) => bakeTris(p, gearRow));
-  let first = 0;
-  const spans = parts.map((tris): Span => {
-    const { vertexCount } = assemble(tris, true);
-    first += vertexCount;
-    return [first - vertexCount, vertexCount];
+  const spans: Span[] = [];
+  const baked = pilotParts(cls).flatMap((part) => {
+    // `assemble` leaves out a triangle that has no normal.
+    const tris = bakeTris(part, gearRow).filter((b) =>
+      outwardNormal(b.tri, b.centre),
+    );
+    const [first, count] = spans.at(-1) ?? [0, 0];
+    spans.push([first + count, tris.length * 3]);
+    return tris;
   });
-  return {
-    ...inHide(cls, assemble(parts.flat(), true)),
-    entry: "vsPilot",
-    spans,
-  };
+  return { ...inHide(cls, assemble(baked, true)), entry: "vsPilot", spans };
 };
