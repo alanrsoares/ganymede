@@ -60,7 +60,7 @@ const BOSS_DRAG = 0.05; // limbs trail behind a sideways move
 // hitbox: only the core takes hits.
 const HORROR_SIZE_MULT = 1.5;
 // A great horror fills the window: the pilot fights at the feet of it.
-const GREAT_SIZE_MULT = 4;
+const GREAT_SIZE_MULT = 2.4;
 
 /** Hull mesh for a ship: archetype = class, unknown archetypes fly the scout. */
 const hullClass = (archetype: string): ShipClass =>
