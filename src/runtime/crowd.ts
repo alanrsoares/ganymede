@@ -1,6 +1,7 @@
 // The sounds of the battle: what each burst sounds like, and which of them give
 // way when a screen of them comes at once.
 import {
+  ARENA,
   BURST_ARC,
   BURST_COUNTER,
   BURST_DETONATION,
@@ -80,6 +81,18 @@ export const heft = (gore = USUAL_GORE) => ({
   rate: limit((gore / USUAL_GORE) ** -0.3, 0.62, 1.12),
   gain: limit((gore / USUAL_GORE) ** 0.45, 0.8, 1.8),
 });
+
+/** How far to a side a sound may go. Further, and one speaker loses it. */
+export const WIDEST = 0.55;
+
+/** Where in the seen window `x` is, from left to right. A phone shows a part of
+ * the field, which goes with the pilot (see panTo in frame.ts). */
+export const panOf = (x: number, pilot: At | undefined): number => {
+  const { x0, w, seen } = ARENA;
+  const share = pilot ? limit((pilot.x - x0) / w, 0, 1) : 0.5;
+  const middle = x0 + (w - seen) * share + seen / 2;
+  return limit((x - middle) / (seen / 2), -1, 1) * WIDEST;
+};
 
 export interface Heard {
   readonly sound: BattleSound;

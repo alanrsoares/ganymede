@@ -1,8 +1,16 @@
 // Which sounds of a battle are heard, and as what.
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { admit, BATTLE, type BattleSound, heft } from "~/runtime/crowd";
 import {
+  admit,
+  BATTLE,
+  type BattleSound,
+  heft,
+  panOf,
+  WIDEST,
+} from "~/runtime/crowd";
+import {
+  ARENA,
   BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_MUZZLE,
@@ -69,4 +77,27 @@ test("each take is a file", () => {
   for (const { takes } of Object.values(BATTLE))
     for (const take of takes)
       expect(existsSync(`src/assets/audio/sfx/${take}.ogg`)).toBe(true);
+});
+
+test("a sound comes from its place on the screen", () => {
+  const whole = { ...ARENA };
+  try {
+    Object.assign(ARENA, { x0: 40, w: 200, seen: 200 });
+    expect(panOf(140, PILOT)).toBe(0);
+    expect(panOf(40, PILOT)).toBe(-WIDEST);
+    expect(panOf(190, PILOT)).toBeCloseTo(WIDEST / 2);
+    expect(panOf(9999, undefined)).toBe(WIDEST);
+    // A phone shows half of the field, and the half goes with the pilot.
+    Object.assign(ARENA, { seen: 100 });
+    expect(panOf(90, { x: 40, y: 0 })).toBe(0);
+    expect(panOf(190, { x: 240, y: 0 })).toBe(0);
+  } finally {
+    Object.assign(ARENA, whole);
+  }
+});
+
+test("one speaker loses less than 1 dB of a sound at the side", () => {
+  const angle = ((WIDEST + 1) * Math.PI) / 4;
+  const mono = (Math.cos(angle) + Math.sin(angle)) / Math.SQRT2;
+  expect(20 * Math.log10(mono)).toBeGreaterThan(-1);
 });

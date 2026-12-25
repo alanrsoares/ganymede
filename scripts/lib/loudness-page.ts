@@ -225,6 +225,8 @@ const SCENES: Record<string, () => Scene> = {
   ward: () => bursts({ kind: BURST_SHIELD }),
   sign: () => bursts({ kind: BURST_SIGN }),
   rite: () => bursts({ kind: BURST_RITE }),
+  // As far to a side as it goes: compare it with the one in the middle.
+  "kill-left": () => bursts({ kind: BURST_EXPLOSION, gore: 9, x: -1e4 }),
   "eight-kills": () =>
     bursts(
       ...Array.from({ length: 8 }, () => ({ kind: BURST_EXPLOSION, gore: 9 })),

@@ -18,6 +18,7 @@ import {
   type Heard,
   heft,
   type Noise,
+  panOf,
 } from "./crowd";
 import { type Deed, readDeeds } from "./deeds";
 import { createMusic, fetchDecode, type Scene } from "./music";
@@ -298,20 +299,24 @@ const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
 interface Shot {
   readonly gain: number;
   readonly rate?: number;
+  readonly pan?: number;
   readonly out?: AudioNode;
 }
 
 const playSample = (
   k: Kit,
   buf: AudioBuffer,
-  { gain, rate = 1, out = k.bus }: Shot,
+  { gain, rate = 1, pan = 0, out = k.bus }: Shot,
 ) => {
   const src = k.ctx.createBufferSource();
   const g = k.ctx.createGain();
+  const side = k.ctx.createStereoPanner();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  g.gain.value = gain;
-  src.connect(g).connect(out);
+  // The panner takes 3 dB from each side of a sound in the middle.
+  g.gain.value = gain * Math.SQRT2;
+  side.pan.value = pan;
+  src.connect(g).connect(side).connect(out);
   src.start();
 };
 
@@ -336,7 +341,7 @@ const BUSY = 0.5;
 const createCrowd = (k: Kit) => {
   let busy: { sound: BattleSound; until: number }[] = [];
   let turn = 0;
-  const play = ({ sound, burst, among }: Heard) => {
+  const play = ({ sound, burst, among }: Heard, pan: number) => {
     const { takes, gain, over }: Noise = BATTLE[sound];
     const buf = k.clips.get(takes[turn++ % takes.length]);
     if (!buf) return;
@@ -345,6 +350,7 @@ const createCrowd = (k: Kit) => {
     playSample(k, buf, {
       gain: (gain * body.gain) / Math.sqrt(1 + among),
       rate,
+      pan,
       out: over ? k.bus : k.crowd,
     });
     if (over) hush(k, over);
@@ -355,7 +361,8 @@ const createCrowd = (k: Kit) => {
     busy = busy.filter((b) => b.until > k.ctx.currentTime);
     const playing = (sound: BattleSound) =>
       busy.filter((b) => b.sound === sound).length;
-    for (const heard of admit(fresh, pilot, playing)) play(heard);
+    for (const heard of admit(fresh, pilot, playing))
+      play(heard, panOf(heard.burst.x, pilot));
   };
 };
 
