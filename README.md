@@ -181,15 +181,15 @@ The simulation is a pure, seeded, Elm-style state machine. `update(msg, world)`
 returns a new immutable `World`; it never calls `Date.now()` or `Math.random()`,
 so runs are fully deterministic and testable.
 
-| Path                  | Responsibility                                                                  |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory |
-| `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation      |
-| `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                         |
+| Path                  | Responsibility                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory                                    |
+| `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation                                         |
+| `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                                                            |
 | `src/gallery/`        | Viewer for every asset: run `bun run dev`, then open `/gallery`. Drag turns, Shift+drag moves, double-click resets |
-| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                        |
-| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)       |
-| `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                         |
+| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                                                           |
+| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)                                          |
+| `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                            |
 
 UI chrome is React and Tailwind v4. The shared components are in `packages/ui`:
 shadcn/ui conventions on Base UI, written with styled-cva.
