@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Kv } from "~/drydock/env";
+import { buildRunConfig, stageBlurb } from "~/ui/arcade-lobby";
+import { createCoach } from "~/ui/coach";
+import { CREATURES, creatureEntry } from "~/ui/creatures";
+import { FEATS, featName } from "~/ui/feats";
+import { readObjective } from "~/ui/hudState";
+import { metControl, stageReached } from "~/ui/progress";
+import { CardBody } from "~/ui/shipCard";
+import {
+  initArcadeWorld,
+  initWorld,
+  STAGE_THREE,
+  STAGES,
+  type World,
+} from "~/world";
+import { DEFAULT_CONFIG } from "~/world/tuning";
+
+const memory = (entries: Record<string, unknown> = {}): Kv => {
+  const map = new Map(
+    Object.entries(entries).map(([k, v]) => [k, JSON.stringify(v)]),
+  );
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => void map.set(k, v),
+  };
+};
+
+const feats = (...ids: string[]) => memory({ "ganymede.feats.v1": ids });
+
+const run = (wave: number) =>
+  memory({
+    "ganymede.arcade.scores.v1": {
+      "stage-normal": [
+        { score: 1, wave, kills: 0, archetype: "fighter", at: 0 },
+      ],
+    },
+  });
+
+describe("story gates", () => {
+  test("a new pilot has reached the first stage and not met CONTROL", () => {
+    expect(stageReached(memory())).toBe(1);
+    expect(metControl(memory())).toBe(false);
+    expect(creatureEntry("chaos", false)).toBeNull();
+    expect(creatureEntry("chaos", true)).toBe(CREATURES.chaos);
+  });
+
+  test("feats and finished runs both open later stages", () => {
+    expect(stageReached(feats("lullaby"))).toBe(3);
+    expect(stageReached(run(3))).toBe(3);
+    // Clearing the third lock is not yet meeting what is behind it.
+    expect(metControl(feats("last-lock"))).toBe(false);
+    expect(metControl(run(STAGES.length))).toBe(true);
+    expect(metControl(feats("radio-silence"))).toBe(true);
+  });
+
+  test("the lobby and the codex hold their spoilers back", () => {
+    const boss = STAGE_THREE.boss?.name ?? "";
+    expect(stageBlurb(STAGE_THREE, 2)).toStartWith("The light is close now.");
+    expect(stageBlurb(STAGE_THREE, 3)).toBe(
+      `${STAGE_THREE.subtitle} · ${boss}`,
+    );
+    const lock = FEATS.find((f) => f.id === "last-lock");
+    if (!lock) throw new Error("no last-lock feat");
+    expect(featName(lock, false)).toBe("No record");
+    expect(featName(lock, true)).toBe(lock.name);
+  });
+});
+
+test("a ship with a skin reads as its creature, with no fleet class", () => {
+  const world = initArcadeWorld(7, buildRunConfig("fighter", "normal"));
+  const [ship] = world.ships.items;
+  if (!ship) throw new Error("no ship");
+  const card = renderToStaticMarkup(
+    <CardBody ship={{ ...ship, skin: "bloom" }} />,
+  );
+  expect(card).toContain(CREATURES.bloom.name);
+  expect(card).not.toContain(ship.archetype);
+  expect(card).not.toContain("Rank");
+});
+
+test("stage hints follow the basics, only on a stage", () => {
+  const coach = createCoach(memory({}));
+  const seen = new Set<string>();
+  const done = createCoach({
+    ...memory(),
+    getItem: (k) => (k === "ganymede.coach.v1" ? "done" : null),
+  });
+  const world = initArcadeWorld(7, buildRunConfig("fighter", "normal"));
+  const stage: World = {
+    ...world,
+    config: { ...world.config, format: "scroll" },
+    controlKeys: { ...world.controlKeys, focus: true },
+  };
+  for (let i = 0; i < 2000; i += 1) seen.add(done(stage, "keys"));
+  expect([...seen].join()).toContain("fire tight");
+  expect([...seen].join()).toContain("puts out every shot");
+  // The basics still come first for a new pilot.
+  expect(coach(stage, "keys")).not.toContain("fire tight");
+});
+
+test("a stage opens on the radio order, then drops it", () => {
+  const [stage] = STAGES;
+  const world = initArcadeWorld(
+    7,
+    buildRunConfig("fighter", "normal", "stage", stage),
+  );
+  expect(readObjective(world)?.note).toBe(stage?.radio);
+  expect(readObjective({ ...world, scrollY: -500 })?.note).not.toBe(
+    stage?.radio,
+  );
+});
+
+test("the battle sliders learn each new match", () => {
+  const config = { ...DEFAULT_CONFIG, tempo: 72, reinforceRate: 8 };
+  const first = readObjective(initWorld(7, config))?.knobs;
+  expect(first).toMatchObject({ tempo: 72, reinforce: 8 });
+  const again = readObjective(initWorld(7, { ...config }))?.knobs;
+  expect(again?.match).not.toBe(first?.match);
+});

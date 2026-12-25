@@ -252,12 +252,12 @@ export const keyGuide = (binds: KeyBinds): GuideRow[] => {
   return [
     { keys: steerKeys(binds), action: "Steer" },
     { keys: n("fire"), action: "Fire" },
-    { keys: n("focus"), action: "Focus (slow + laser)" },
+    { keys: n("focus"), action: "Focus (slow; tight fire on stages)" },
     { keys: n("target"), action: "Change target" },
     { keys: n(...FUEL_ABILITIES), action: "Abilities" },
     { keys: n("special"), action: "Break / Nova special" },
-    { keys: n("direct"), action: "Inertial / direct stick" },
-    { keys: n("hp"), action: "Health bars" },
+    { keys: n("direct"), action: "Ship drifts / ship stops" },
+    { keys: n("hp"), action: "Hull bars" },
     { keys: n("mute"), action: "Mute" },
     { keys: n("codex"), action: "Codex" },
     { keys: "Click a ship", action: "Take control (autobattle)" },
@@ -279,7 +279,10 @@ export const padGuide = (family: PadFamily, binds: PadBinds): GuideRow[] => {
   return [
     { keys: "Left stick / D-pad", action: "Steer" },
     { keys: `${n("fire")} / ${n("fire2")}`, action: "Fire" },
-    { keys: `${n("focus")} (hold)`, action: "Focus (slow + laser)" },
+    {
+      keys: `${n("focus")} (hold)`,
+      action: "Focus (slow; tight fire on stages)",
+    },
     { keys: `${n("focus")} / ${n("target")}`, action: "Change target" },
     { keys: n("boost"), action: "Boost" },
     { keys: n("missile"), action: "Missile" },
@@ -288,7 +291,7 @@ export const padGuide = (family: PadFamily, binds: PadBinds): GuideRow[] => {
     { keys: n("shield"), action: "Shield" },
     { keys: n("cloak"), action: "Cloak" },
     { keys: n("field"), action: "Force field" },
-    { keys: n("direct"), action: "Inertial / direct stick" },
+    { keys: n("direct"), action: "Ship drifts / ship stops" },
     {
       keys: `${n("target")} / ${n("release")}`,
       action: "Take / release a ship (autobattle)",

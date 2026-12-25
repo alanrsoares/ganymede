@@ -55,6 +55,15 @@ export interface ObjectiveHud {
   readonly note: string;
   /** Percent of the stage flown, where there is a length to fly. */
   readonly progress: number | null;
+  /** What an autobattle started with, for its sliders. */
+  readonly knobs?: BattleStart;
+}
+
+export interface BattleStart {
+  /** Changes with each new match, also one with the same settings. */
+  readonly match: number;
+  readonly tempo: number;
+  readonly reinforce: number;
 }
 
 export interface TeamHud {
@@ -150,12 +159,13 @@ const fortNote = (world: World): string => {
   if (!core || !name?.fort) return "";
   return isWarded(core)
     ? `${name.fort}: break the guns`
-    : `${name.fort}: core open`;
+    : `${name.fort}: the core lies open`;
 };
 
 const riteNote = (world: World): string => {
   const { items } = world.ships;
-  if (items.some((s) => s.calls)) return "Cantor: kill it before 7 lights";
+  if (items.some((s) => s.calls))
+    return "Cantor: kill it before the last light";
   const it = items.find((s) => s.called && !isHunter(s));
   return it ? `${it.called}: it came through` : "";
 };
@@ -171,33 +181,52 @@ const structureNote = (world: World): string => {
   return near ? STRUCTURE_NOTES[near.kind] : "";
 };
 
+/** Cells of a stage the opening order stays up for: about six seconds. */
+const RADIO_CELLS = 120;
+
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
+  const flown = Math.max(0, -world.scrollY);
   return {
     title: stage.name,
     note:
       world.flip?.phase === "fight"
         ? world.flip.banner.toLowerCase()
-        : riteNote(world) || fortNote(world) || structureNote(world),
-    progress: stage.length
-      ? percent(Math.max(0, -world.scrollY), stage.length)
-      : null,
+        : (flown < RADIO_CELLS && stage.radio) ||
+          riteNote(world) ||
+          fortNote(world) ||
+          structureNote(world),
+    progress: stage.length ? percent(flown, stage.length) : null,
   };
 };
 
-const battleObjective = (world: World): ObjectiveHud | null => {
-  if (world.winner) return null;
-  const { format, reinforceGens, tempo } = world.config;
-  if (format === "endless")
-    return { title: "", note: "Endless", progress: null };
-  const left = Math.ceil((reinforceGens - world.age) / tempo);
-  return {
-    title: "",
-    note: left > 0 ? `Reinforcements stop in ${left} s` : "No reinforcements",
-    progress: null,
-  };
+// The config object is new for each match and stays for its whole length.
+const matches = new WeakMap<World["config"], number>();
+let lastMatch = 0;
+
+const battleStart = ({ config }: World): BattleStart => {
+  const match = matches.get(config) ?? ++lastMatch;
+  matches.set(config, match);
+  return { match, tempo: config.tempo, reinforce: config.reinforceRate };
 };
+
+const battleNote = (world: World): string => {
+  const { format, reinforceGens, tempo } = world.config;
+  if (format === "endless") return "Endless";
+  const left = Math.ceil((reinforceGens - world.age) / tempo);
+  return left > 0 ? `Reinforcements stop in ${left} s` : "No reinforcements";
+};
+
+const battleObjective = (world: World): ObjectiveHud | null =>
+  world.winner
+    ? null
+    : {
+        title: "",
+        note: battleNote(world),
+        progress: null,
+        knobs: battleStart(world),
+      };
 
 export const readObjective = (world: World): ObjectiveHud | null => {
   const run = world.run;
@@ -231,7 +260,8 @@ export const readBossHud = (world: World): BossHudState | null => {
     maxHp: boss.maxHp,
     phase: boss.phase,
     phases: spec.phases.length,
-    form: spec.forms?.[form],
+    // The first form's name says who it is, so the first change shows it.
+    form: form > 0 ? spec.forms?.[form] : undefined,
     marks: formMarks(spec),
     moulting,
     omen: moulting && form > 0 ? spec.omens?.[form - 1] : undefined,

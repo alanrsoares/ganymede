@@ -117,7 +117,7 @@ test("the core opens when the last gun falls, and pays when it dies", () => {
     5016,
   );
   expect(isWarded(coreOf(open))).toBe(false);
-  expect(readObjective(open)?.note).toBe("Fort: core open");
+  expect(readObjective(open)?.note).toBe("Fort: the core lies open");
 
   const team = open.config.run?.playerTeam ?? "";
   const won = tick(

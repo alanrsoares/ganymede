@@ -58,7 +58,7 @@ const PRESETS: readonly Preset[] = [
   },
   {
     name: "Chaos",
-    blurb: "4 teams · crowded skies",
+    blurb: "4 teams · no room to turn",
     config: {
       teams: 4,
       initialShips: 10,
@@ -128,7 +128,7 @@ interface SliderSpec {
   min: number;
   max: number;
   step: number;
-  fmt: (v: number) => string;
+  fmt: (v: number, f: Fields) => string;
   get: (f: Fields) => number;
   set: (v: number) => Partial<Fields>;
 }
@@ -153,29 +153,30 @@ const SLIDERS: readonly SliderSpec[] = [
     set: (v) => ({ ships: v }),
   },
   {
-    label: "Tempo",
+    label: "Speed",
     min: 10,
     max: 90,
     step: 1,
-    fmt: (v) => `${v} gen/s`,
+    fmt: (v) => `${Math.round((v / SIM_NOMINAL_FPS) * 100)}%`,
     get: (f) => f.tempo,
     set: (v) => ({ tempo: v }),
   },
   {
-    label: "Spawn rate",
+    label: "Reinforcements",
     min: 0,
     max: 10,
     step: 1,
-    fmt: (v) => (v === 0 ? "off" : `${v} per cycle`),
+    fmt: (v) => (v === 0 ? "off" : String(v)),
     get: (f) => f.reinforce,
     set: (v) => ({ reinforce: v }),
   },
   {
-    label: "Spawn window",
+    label: "Reinforcements stop after",
     min: 15,
     max: 180,
     step: 5,
-    fmt: (v) => `${v} s`,
+    // The window is a count of generations, so a faster match closes it sooner.
+    fmt: (v, f) => `${Math.ceil((v * SIM_NOMINAL_FPS) / f.tempo)} s`,
     get: (f) => f.lengthSec,
     set: (v) => ({ lengthSec: v }),
   },
@@ -194,7 +195,7 @@ const MatchControls = ({ fields, patch }: { fields: Fields; patch: Patch }) => (
         step={s.step}
         value={s.get(fields)}
         onValueChange={(v) => patch(s.set(v))}
-        format={s.fmt}
+        format={(v) => s.fmt(v, fields)}
       />
     ))}
     <SwitchLabel>

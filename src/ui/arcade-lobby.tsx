@@ -10,7 +10,9 @@ import {
   type ArcadeDifficulty,
   type Archetype,
   type MatchConfig,
+  STAGE_FOUR,
   STAGE_ONE,
+  STAGE_THREE,
   STAGES,
   type StageScript,
 } from "~/world";
@@ -26,6 +28,7 @@ import {
   useDialogOpen,
 } from "./dialog";
 import { type Board, type HighScore, topScores } from "./highscores";
+import { stageReached } from "./progress";
 import { CLASS_TINT } from "./shipStats";
 
 // The hull's top-down silhouette in its class tint — the arcade picker's glyph.
@@ -108,8 +111,8 @@ export interface LobbyOpts {
 }
 
 const SHAPES: readonly Choice<RunFormat>[] = [
-  { value: "arena", title: "Arena", blurb: "All-range · rising waves" },
-  { value: "stage", title: "Stage", blurb: "Scrolling run · fly forward" },
+  { value: "arena", title: "Arena", blurb: "Open field · rising waves" },
+  { value: "stage", title: "Stage", blurb: "One way · down into the moon" },
 ];
 
 const HULL_BLURB: Record<Archetype, string> = {
@@ -187,16 +190,26 @@ const ScoreBoard = ({
     </MenuSection>
   );
 
-const stageBlurb = (st: StageScript): string => {
-  const boss = st.boss?.name ?? `${st.entries.length} waves`;
-  return st.subtitle ? `${st.subtitle} ${boss}` : boss;
+// The late subtitles give the story away, so until the pilot has been that far
+// the lobby says less. The last boss goes unnamed too.
+const UNFLOWN: Readonly<Record<string, string>> = {
+  [STAGE_THREE.name]: `The light is close now. It moves when you do. · ${STAGE_THREE.boss?.name}`,
+  [STAGE_FOUR.name]: "No chart shows this place. You have orders for it.",
 };
 
-const STAGE_CHOICES: readonly Choice<string>[] = STAGES.map((st, i) => ({
-  value: st.name,
-  title: `${i + 1}. ${st.name}`,
-  blurb: stageBlurb(st),
-}));
+export const stageBlurb = (st: StageScript, reached: number): string => {
+  const unflown = STAGES.indexOf(st) >= reached ? UNFLOWN[st.name] : undefined;
+  if (unflown) return unflown;
+  const boss = st.boss?.name ?? `${st.entries.length} waves`;
+  return st.subtitle ? `${st.subtitle} · ${boss}` : boss;
+};
+
+const stageChoices = (reached: number): readonly Choice<string>[] =>
+  STAGES.map((st, i) => ({
+    value: st.name,
+    title: `${i + 1}. ${st.name}`,
+    blurb: stageBlurb(st, reached),
+  }));
 
 const stageNamed = (name: string): StageScript =>
   STAGES.find((st) => st.name === name) ?? STAGE_ONE;
@@ -212,7 +225,7 @@ const StagePicker = ({
     <ChoiceGroup
       label="Starting stage"
       value={stage.name}
-      choices={STAGE_CHOICES}
+      choices={stageChoices(stageReached())}
       onSelect={(name) => onSelect(stageNamed(name))}
       className="grid-cols-1"
     />
@@ -284,9 +297,9 @@ const LobbyView = ({
         />
       </MenuSection>
       {shape === "stage" && <StagePicker stage={stage} onSelect={setStage} />}
-      <MenuSection title="Hull">
+      <MenuSection title="Ship">
         <ChoiceGroup
-          label="Hull"
+          label="Ship"
           value={selected}
           choices={HULLS}
           onSelect={setSelected}

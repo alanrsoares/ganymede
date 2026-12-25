@@ -6,6 +6,7 @@ import { ARCHETYPES, MAX_LEVEL } from "~/world";
 import {
   carriesMissiles,
   cruiseFor,
+  DEFAULT_CONFIG,
   fireCooldownFor,
   MISSILE_MIN_LEVEL,
   maxFuelFor,
@@ -22,15 +23,17 @@ describe("ship-stats read model", () => {
           statsFor(a, lvl).rows.map((r) => [r.key, r.text]),
         );
         expect(byKey.hull).toBe(String(maxHpFor(a, lvl)));
-        expect(byKey.spd).toBe(cruiseFor(a, lvl).toFixed(2));
-        expect(byKey.fire).toBe(`${Math.round(fireCooldownFor(a, lvl))}g`);
+        expect(byKey.speed).toBe(cruiseFor(a, lvl).toFixed(2));
+        expect(byKey.fire).toBe(
+          `${(DEFAULT_CONFIG.tempo / fireCooldownFor(a, lvl)).toFixed(1)}/s`,
+        );
         expect(byKey.fuel).toBe(String(maxFuelFor(a, lvl)));
       }
     }
   });
 
   test("meter fractions compare against the strongest class on each axis", () => {
-    const keys = ["hull", "spd", "fire", "fuel"] as const;
+    const keys = ["hull", "speed", "fire", "fuel"] as const;
     for (const key of keys) {
       const norms = ARCHETYPES.map(
         (a) => statsFor(a, 3).rows.find((r) => r.key === key)?.norm ?? 0,
@@ -43,10 +46,10 @@ describe("ship-stats read model", () => {
     }
   });
 
-  test("trait chips flip from '@ L' teaser to unlocked at the gate rank", () => {
+  test("trait chips flip from 'from rank' teaser to unlocked at the gate rank", () => {
     for (const a of ARCHETYPES.filter(carriesMissiles)) {
       expect(statsFor(a, MISSILE_MIN_LEVEL - 1).traits).toContain(
-        `missiles @ L${MISSILE_MIN_LEVEL}`,
+        `auto missiles from rank ${MISSILE_MIN_LEVEL}`,
       );
       expect(statsFor(a, MISSILE_MIN_LEVEL).traits).toContain("missiles");
     }

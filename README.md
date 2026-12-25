@@ -2,11 +2,8 @@
 
 # Ganymede!
 
-**A deterministic WebGPU space autobattler.**
-Four AI fleets fight around a central gravity well, raiding each other's bases.
-The elder sign means safe: a base stands on one that mends its own ships' shields
-and pushes intruders out, and Break casts one from your ship.
-Or pilot one ship through escalating enemy waves.
+**Cosmic horror arcade shooter.** Fly down into a moon that is alive, asleep and
+dreaming. Or set four fleets on each other, and watch.
 
 [![Play](https://img.shields.io/badge/▶%20play-live-3fd8ff?style=for-the-badge)](https://alanrsoares.github.io/ganymede/)
 &nbsp;
@@ -18,30 +15,34 @@ Or pilot one ship through escalating enemy waves.
 
 </div>
 
-> Needs a WebGPU browser: Chrome/Edge 113+, or Safari 18+.
+> Needs a WebGPU browser: Chrome/Edge 113+, or Safari 18+ with WebGPU enabled.
+
+A deterministic WebGPU space autobattler, with an arcade mode.
 
 ## Modes
 
-- **Autobattle**: 2–4 AI teams fight until one team remains. Adjust tempo and
-  reinforcements, take control of a ship, or set a rally point.
+- **Autobattle**: 2–4 AI teams fight around a central gravity well, raiding each
+  other's bases, until one team remains. The elder sign means safe: a base stands
+  on one that mends its own ships' shields and pushes intruders out. Adjust speed
+  and reinforcements, take control of a ship, or set a rally point.
 - **Arcade**: pilot one ship through escalating enemy waves and set a high score.
   Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
-  Destroy ships fast, one after another, to build a chain: it multiplies your
-  score up to ×5. Let an enemy bolt pass close to your hull and the graze gives
+  Kill fast, one after another, to build a chain: it multiplies your
+  score up to ×5. Let an enemy shot pass close to your hull and the graze gives
   you fuel. Feats are goals that last between runs; the codex lists them.
   Leave whenever you like: the run is kept, and **Resume** on the title screen flies it
   on. It is one slot, and an update that changes the battle rules empties it.
 - **Arcade stages**: a descent into the moon, which is alive and asleep. A vertical
   shmup run through four authored stages, each with
-  a boss at the end. The first three have an all-range brawl halfway; the last is
-  short and belongs to Nyarlathotep, which changes its whole body with every mask. Score, lives, pilot
-  level and augments carry from stage to stage. Pick any stage to start from. Stage runs
+  a boss at the end. The first three have an open-field brawl halfway; the last is
+  short, and what waits there does not keep one shape. Score, lives, pilot
+  level and growths carry from stage to stage. Pick any stage to start from. Stage runs
   keep their own best-run board.
 - **Enemy bases**: two stand on the floor of each of the first three stages. A ward
   covers the core while any of its guns live. Break the guns, then the core, before the
-  scroll carries it past: that clears every enemy bullet, mends your shield and pays.
+  scroll carries it past: that clears every enemy shot, mends your shield and pays.
 - **Dead stars**: two drift in the Orbital Trench. A dead star draws in every ship and
   bends every shot, yours too. Its black core burns, but no shot crosses it: hide behind it.
 - **Elder gates**: two stand in Approach, and one before the last boss. Fly between the
@@ -57,25 +58,25 @@ Or pilot one ship through escalating enemy waves.
 
 ## Controls
 
-| Input                     | Action                                                         |
-| ------------------------- | -------------------------------------------------------------- |
-| Click a ship              | Take manual control                                            |
-| `W` `A` `S` `D` / arrows  | Steer the controlled ship                                      |
-| `Space`                   | Fire                                                           |
-| `2`–`7`                   | Abilities                                                      |
-| `E` / `Tab`               | Change target (`Shift` goes back)                              |
-| Right-click / Shift-click | Set a team rally point (autobattle)                            |
-| Click empty space         | Release control, or drop a ship                                |
-| `Z` / `X`                 | Launch reinforcements                                          |
-| `H`                       | Toggle HP bars                                                 |
-| `M`                       | Mute / unmute audio                                            |
-| `.`                       | Skip to the next soundtrack variation                          |
-| `Esc`                     | Pause menu; back in menus                                      |
-| `C`                       | Codex (pauses the game)                                        |
-| `Shift` (hold)            | Focus: slow, tight fire (stages)                               |
-| `R`                       | Break: cast the elder sign, which wipes enemy bullets (stages) |
-| `I`                       | Toggle direct / inertial stick                                 |
-| `F`                       | Full screen                                                    |
+| Input                     | Action                                                       |
+| ------------------------- | ------------------------------------------------------------ |
+| Click a ship              | Take manual control (autobattle)                             |
+| `W` `A` `S` `D` / arrows  | Steer the controlled ship                                    |
+| `Space`                   | Fire                                                         |
+| `2`–`7`                   | Abilities                                                    |
+| `E` / `Tab`               | Change target (`Shift` goes back)                            |
+| Right-click / Shift-click | Set a team rally point (autobattle)                          |
+| Click empty space         | Release control, or drop a ship (autobattle)                 |
+| `Z` / `X`                 | Launch reinforcements                                        |
+| `H`                       | Toggle hull bars                                             |
+| `M`                       | Mute / unmute audio                                          |
+| `.`                       | Skip to the next soundtrack variation                        |
+| `Esc`                     | Pause menu; back in menus                                    |
+| `C`                       | Codex (pauses the game)                                      |
+| `Shift` (hold)            | Focus: slow, tight fire (stages)                             |
+| `R`                       | Break: cast the elder sign, which wipes enemy shots (stages) |
+| `I`                       | Ship drifts / ship stops                                     |
+| `F`                       | Full screen                                                  |
 
 Change any key or pad button under **Change controls**, in the pause menu or the
 settings corner of the title screen. Keys go by their place on the keyboard, so
@@ -96,20 +97,20 @@ last device you used.
 | `X` / `□`                      | Missile                                 |
 | `Y` / `△`                      | Break or nova special                   |
 | `LT` / `L2` + a face button    | Mine, shield, cloak, force field        |
-| View / Create                  | Toggle direct / inertial stick          |
+| View / Create                  | Ship drifts / ship stops                |
 | Menu / Options                 | Pause; the main action in menus         |
 | `RB` / `R1`, right stick click | Take, release a ship (autobattle)       |
 
 ## Ship classes
 
-Four hulls, each on its own stat, weapon, and visual evolution path (L1 stock → L3 veteran → L5 ace):
+Four ships, each on its own stat, weapon, and visual evolution path (L1 stock → L3 veteran → L5 ace):
 
-|                                                                                                       Hull (L1 → L3 → L5)                                                                                                        | Class           | Role                                                                   | Weapon   |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- | -------- |
-|                   <img src="docs/hulls/scout.png" alt="Scout L1" width="40" /> <img src="docs/hulls/scout-l3.png" alt="Scout L3" width="44" /> <img src="docs/hulls/scout-l5.png" alt="Scout L5" width="48" />                   | **Scout**       | Fastest and most fragile; shares base-raid progress with nearby allies | `vulcan` |
-|             <img src="docs/hulls/fighter.png" alt="Fighter L1" width="40" /> <img src="docs/hulls/fighter-l3.png" alt="Fighter L3" width="44" /> <img src="docs/hulls/fighter-l5.png" alt="Fighter L5" width="48" />             | **Fighter**     | Balanced gunner; extra barrel at max level                             | `vulcan` |
-|                   <img src="docs/hulls/heavy.png" alt="Heavy L1" width="40" /> <img src="docs/hulls/heavy-l3.png" alt="Heavy L3" width="44" /> <img src="docs/hulls/heavy-l5.png" alt="Heavy L5" width="48" />                   | **Heavy**       | Armored; lays mines and refuels allies                                 | `proton` |
-| <img src="docs/hulls/interceptor.png" alt="Interceptor L1" width="40" /> <img src="docs/hulls/interceptor-l3.png" alt="Interceptor L3" width="44" /> <img src="docs/hulls/interceptor-l5.png" alt="Interceptor L5" width="48" /> | **Interceptor** | Nimble; fires seeking missiles                                         | `plasma` |
+|                                                                                                       Ship (L1 → L3 → L5)                                                                                                        | Class           | Role                                                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- |
+|                   <img src="docs/hulls/scout.png" alt="Scout L1" width="40" /> <img src="docs/hulls/scout-l3.png" alt="Scout L3" width="44" /> <img src="docs/hulls/scout-l5.png" alt="Scout L5" width="48" />                   | **Scout**       | Fastest and most fragile; shares base-raid progress with nearby allies |
+|             <img src="docs/hulls/fighter.png" alt="Fighter L1" width="40" /> <img src="docs/hulls/fighter-l3.png" alt="Fighter L3" width="44" /> <img src="docs/hulls/fighter-l5.png" alt="Fighter L5" width="48" />             | **Fighter**     | Balanced gunner; extra barrel at max level                             |
+|                   <img src="docs/hulls/heavy.png" alt="Heavy L1" width="40" /> <img src="docs/hulls/heavy-l3.png" alt="Heavy L3" width="44" /> <img src="docs/hulls/heavy-l5.png" alt="Heavy L5" width="48" />                   | **Heavy**       | Armored; lays mines and refuels allies                                 |
+| <img src="docs/hulls/interceptor.png" alt="Interceptor L1" width="40" /> <img src="docs/hulls/interceptor-l3.png" alt="Interceptor L3" width="44" /> <img src="docs/hulls/interceptor-l5.png" alt="Interceptor L5" width="48" /> | **Interceptor** | Nimble; fires seeking missiles                                         |
 
 Classes counter one another in a four-way cycle:
 

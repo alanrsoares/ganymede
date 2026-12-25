@@ -59,6 +59,8 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   true name (`trueName`) and an omen (`omens`).
 - The three bosses are locks that keep Ganymede asleep. The pilot learns this
   too late: the last kill wakes it. The codex must not reveal this.
+- CONTROL gives the orders. It is Nyarlathotep, and it wants the locks broken. It
+  waits in the Black Court behind the third lock.
 
 ## Conventions
 

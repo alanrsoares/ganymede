@@ -122,6 +122,7 @@ export const STAGE_ONE: StageScript = {
   name: "Approach",
   scenery: "boneyard",
   subtitle: "The first fleets died here. Their bones still drift.",
+  radio: "CONTROL: Go down. Break what you find.",
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
@@ -390,7 +391,7 @@ export const STAGE_ONE: StageScript = {
   flips: [
     {
       at: 1200,
-      banner: "LOST PATROL · ALL RANGE",
+      banner: "THE LOST PATROL",
       maxGens: 2640,
       offer: true,
       spawns: [
@@ -458,6 +459,7 @@ export const STAGE_TWO: StageScript = {
   name: "Orbital Trench",
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
+  radio: "CONTROL: Do not listen to it. Go down.",
   length: 2360,
   structures: [
     { at: 120, x: 330, kind: "star" },
@@ -532,8 +534,8 @@ export const STAGE_TWO: StageScript = {
     forms: ["Sleeper", "Waker", "Crowned"],
     trueName: "The Dreamer",
     omens: [
-      "The runes said: do not wake it.",
-      "It dreams so that the moon will not.",
+      "The first crew wrote it in the ice: do not wake it.",
+      "It dreams so that the moon will not wake.",
     ],
     hull: "heavy",
     level: 5,
@@ -572,6 +574,7 @@ export const STAGE_THREE: StageScript = {
   name: "Ganymede Core",
   scenery: "womb",
   subtitle: "There is no core. Only an eye, half asleep.",
+  radio: "CONTROL: One more.",
   length: 2310,
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------

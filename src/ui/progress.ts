@@ -1,0 +1,35 @@
+// How far the pilot has flown, read from what the game already keeps: the stage
+// clears among the feats and the stage boards among the high scores. Story
+// lines that would give a late turn away wait for it.
+
+import { type Kv, kv } from "~/drydock/env";
+import { STAGES } from "~/world/stages";
+import { earnedFeats } from "./feats";
+import { loadScores } from "./highscores";
+
+/** The feat for a clear of each stage, in stage order. */
+const CLEAR_FEATS = ["callsign", "lullaby", "last-lock", "radio-silence"];
+
+/** The deepest stage a finished run ended on; 0 before the first one. */
+const deepestRun = (storage: Kv): number =>
+  Math.max(
+    0,
+    ...Object.entries(loadScores(storage))
+      .filter(([board]) => board.startsWith("stage-"))
+      .flatMap(([, runs]) => runs.map((run) => run.wave)),
+  );
+
+/** The number of the furthest stage the pilot has been in. Stage 1 is open. */
+export const stageReached = (storage: Kv = kv): number => {
+  const earned = earnedFeats(storage);
+  const cleared = CLEAR_FEATS.findLastIndex((id) => earned.has(id)) + 1;
+  return Math.min(STAGES.length, Math.max(cleared + 1, deepestRun(storage)));
+};
+
+/**
+ * Whether the pilot has met the last boss. The clear before it does not count:
+ * that opens the stage, not the boss.
+ */
+export const metControl = (storage: Kv = kv): boolean =>
+  earnedFeats(storage).has("radio-silence") ||
+  deepestRun(storage) >= STAGES.length;

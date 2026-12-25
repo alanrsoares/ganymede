@@ -957,7 +957,7 @@ export const ARCADE_TIERS: Record<ArcadeDifficulty, ArcadeTier> = {
   endless: {
     key: "endless",
     label: "Endless",
-    blurb: "3 lives · no final wave",
+    blurb: "3 lives · the waves grow fastest",
     lives: 3,
     intermissionGens: 2 * 45,
     spawn: (w) => ({

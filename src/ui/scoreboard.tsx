@@ -75,7 +75,9 @@ const TeamChips = ({ teams }: { teams: readonly TeamHud[] }) => {
             {t.score.toLocaleString()}
           </span>
           <span className="relative text-[11px] tabular-nums opacity-80">
-            {t.ships === 0 ? "out" : `${t.ships} up`}
+            {t.ships === 0
+              ? "out"
+              : `${t.ships} ${t.ships === 1 ? "ship" : "ships"}`}
           </span>
         </li>
       ))}
@@ -105,7 +107,8 @@ export const Objective = memo(function Objective({
   return (
     <HudPanel className="hud-objective pointer-events-none px-3 py-1.5 text-center">
       {teams && <TeamChips teams={teams} />}
-      <p className="flex items-baseline justify-center gap-2.5 whitespace-nowrap">
+      {/* A radio order is too long to sit beside the title on a phone. */}
+      <p className="flex flex-wrap items-baseline justify-center gap-x-2.5 whitespace-nowrap">
         {o.title && (
           <span className="truncate text-sm font-bold text-mint">
             {o.title}

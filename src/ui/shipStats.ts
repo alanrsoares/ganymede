@@ -12,6 +12,7 @@ import {
   carriesArc,
   carriesMissiles,
   cruiseFor,
+  DEFAULT_CONFIG,
   fireCooldownFor,
   isCarrier,
   isRecon,
@@ -44,7 +45,7 @@ export const CLASS_TINT: Record<Archetype, string> = {
 export const ARCHETYPE_INFO: Record<Archetype, ArchetypeInfo> = {
   scout: {
     label: "Scout",
-    tagline: "fast · fragile · scout",
+    tagline: "fast · fragile · recon",
     blurb:
       "Fastest cruise and the lightest hull. No heavy weapons. Nearby allies share its base-raid progress.",
   },
@@ -52,19 +53,19 @@ export const ARCHETYPE_INFO: Record<Archetype, ArchetypeInfo> = {
     label: "Fighter",
     tagline: "balanced · rapid fire · frontline",
     blurb:
-      "The all-rounder. Average speed and hull, with the quickest guns among the base classes. Dependable firepower with no special trick.",
+      "Average speed, average hull, two quick guns. At the last rank it grows a third.",
   },
   heavy: {
     label: "Heavy",
     tagline: "armored · mines · fuel support",
     blurb:
-      "Slow, heavily armored support ship. Carries 1.5× hull, lays proximity mines from L3, and refuels nearby allies.",
+      "Slow, heavily armored support ship. Carries 1.5× hull, lays proximity mines from rank 3, and refuels nearby allies.",
   },
   interceptor: {
     label: "Interceptor",
     tagline: "nimble · guided missiles",
     blurb:
-      "Hit-and-run hunter. Above-average speed and guided missiles from L3. Keeps its distance while it wears down enemy aces.",
+      "Hit-and-run hunter. Above-average speed. It carries missiles before the others do. Keeps its distance while it wears down enemy aces.",
   },
 };
 
@@ -81,24 +82,36 @@ export interface Tier {
 }
 
 export const TIERS: readonly Tier[] = [
-  { level: 1, title: "Rookie", note: "flies solo · no squad tactics" },
+  {
+    level: 1,
+    title: "Bare",
+    note: "stays near the others, shoots at what is near",
+  },
   {
     level: 2,
-    title: "Regular",
-    note: "raid every base, then hit the center pad to rank up",
-    gated: [{ archetype: "fighter", note: "chain lightning hits a cluster" }],
+    title: "Bitten",
+    note: "kills and raids make it grow",
+    gated: [
+      {
+        archetype: "fighter",
+        note: "chain lightning, when nobody is at the stick",
+      },
+    ],
   },
   {
     level: 3,
-    title: "Veteran",
-    note: "squad focus fire",
+    title: "Grown over",
+    note: "squad focus fire · at the stick, any hull can throw a missile",
     gated: [
       { archetype: "heavy", note: "proximity mines unlocked" },
-      { archetype: "interceptor", note: "guided missiles unlocked" },
+      {
+        archetype: "interceptor",
+        note: "missiles, when nobody is at the stick",
+      },
     ],
   },
-  { level: 4, title: "Elite", note: "holds standoff range" },
-  { level: 5, title: "Ace", note: "maximum coordination and fire rate" },
+  { level: 4, title: "Hollow", note: "keeps its distance" },
+  { level: 5, title: "Full grown", note: "nothing left to learn" },
 ];
 
 // --- Counter relations ------------------------------------------------------
@@ -137,7 +150,7 @@ const PEAK = {
 // One HUD gauge row: `norm` (0..1, relative to the strongest class on the
 // axis) drives the meter fill; `text` is the sim-accurate formatted readout.
 export interface StatRow {
-  key: "hull" | "spd" | "fire" | "fuel";
+  key: "hull" | "speed" | "fire" | "fuel";
   norm: number;
   text: string;
 }
@@ -156,19 +169,26 @@ export const statsFor = (a: Archetype, lvl: number): ShipStats => {
   const mod = ARCHETYPE_MODS[a];
   const mines = minesFor(a, lvl);
   const pct = (v: number) => Math.round(v * 100);
-  const at = (unlocked: boolean, label: string, level: number) =>
-    unlocked ? label : `${label} @ L${level}`;
+  const at = (unlocked: boolean, label: string, level: number, soon = label) =>
+    unlocked ? label : `${soon} from rank ${level}`;
   // [predicate, label] pairs — filtered to what applies, so this reads as data
   // rather than a branch pile (keeps cognitive complexity in check).
   const candidates: readonly [boolean, string][] = [
     [mines > 0, `${mines} mines`],
-    [mines === 0 && mod.mines, "mines @ L3"],
+    [mines === 0 && mod.mines, "mines from rank 3"],
     [
       carriesMissiles(a),
-      at(lvl >= MISSILE_MIN_LEVEL, "missiles", MISSILE_MIN_LEVEL),
+      // At the stick it has them from the first rank; only alone does it wait.
+      at(
+        lvl >= MISSILE_MIN_LEVEL,
+        "missiles",
+        MISSILE_MIN_LEVEL,
+        "auto missiles",
+      ),
     ],
-    [mod.rammer, "rams + base slam"],
-    [carriesArc(a), at(lvl >= ARC_MIN_LEVEL, "chain arc", ARC_MIN_LEVEL)],
+    [mod.rammer, "rams ships and bases"],
+    // The piloted ship never fires it.
+    [carriesArc(a), at(lvl >= ARC_MIN_LEVEL, "auto chain arc", ARC_MIN_LEVEL)],
     [isCarrier(a), "refuels allies"],
     [isRecon(a), "shares raid intel"],
     [mod.meleeResist > 0, `${pct(mod.meleeResist)}% melee armor`],
@@ -178,15 +198,16 @@ export const statsFor = (a: Archetype, lvl: number): ShipStats => {
     rows: [
       { key: "hull", norm: mod.hp / PEAK.hp, text: String(maxHpFor(a, lvl)) },
       {
-        key: "spd",
+        key: "speed",
         norm: mod.speed / PEAK.speed,
         text: cruiseFor(a, lvl).toFixed(2),
       },
-      // Faster fire = shorter cooldown; inverted so a fuller bar means quicker.
+      // Volleys a second at 100% speed. A fuller bar and a higher number both
+      // mean quicker.
       {
         key: "fire",
         norm: 1 / mod.fire / PEAK.fire,
-        text: `${Math.round(fireCooldownFor(a, lvl))}g`,
+        text: `${(DEFAULT_CONFIG.tempo / fireCooldownFor(a, lvl)).toFixed(1)}/s`,
       },
       {
         key: "fuel",

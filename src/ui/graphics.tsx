@@ -22,10 +22,10 @@ const LABELS: Record<QualityMode, string> = {
 /** What each tier actually buys, so the choice isn't a guess. */
 const BLURB: Record<QualityMode, string> = {
   auto: "Follows the frame rate.",
-  low: "Half-res, no bloom.",
-  medium: "Reduced res, cheap bloom.",
-  high: "Full res, full bloom.",
-  ultra: "Full res, wide bloom, 3x DPR.",
+  low: "Lower resolution, no glow.",
+  medium: "Lower resolution, soft glow.",
+  high: "Full resolution, full glow.",
+  ultra: "Sharpest picture, widest glow.",
 };
 
 export interface GraphicsPanelProps {

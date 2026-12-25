@@ -140,7 +140,7 @@ const PauseView = ({
           Codex
         </Button>
         <Button $variant="outline" $size="lg" onClick={leaveTo(onRestart)}>
-          Restart game
+          {open && keepsRun() ? "Restart run" : "Restart match"}
         </Button>
         <Button $variant="outline" $size="lg" onClick={leaveTo(onQuit)}>
           {open && keepsRun() ? "Save and quit" : "Quit to title"}

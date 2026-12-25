@@ -341,6 +341,8 @@ export interface StageScript {
   readonly scenery?: Scenery;
   /** One line of story about the place, shown in the lobby stage picker. */
   readonly subtitle?: string;
+  /** The order on the pilot's radio as the stage opens. */
+  readonly radio?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;
   readonly entries: readonly StageEntry[];

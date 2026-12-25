@@ -43,12 +43,12 @@ const Score = ({ report }: { report: RunReport }) => {
             ? "New best"
             : report.best > 0
               ? `Best ${report.best.toLocaleString()}`
-              : "First flight on this board"}
+              : "Nothing to beat yet"}
         </p>
       </div>
       {report.grade && (
         <p className="text-right">
-          <span className="block text-xs text-muted-foreground">Rank</span>
+          <span className="block text-xs text-muted-foreground">Grade</span>
           <span className="text-5xl leading-none font-bold text-gold">
             {report.grade}
           </span>

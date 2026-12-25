@@ -64,10 +64,10 @@ export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
   <>
     {canFullscreen && <FullscreenToggle />}
     <Toggle label="Score and objective" on={hud.statusOn} />
-    <Toggle label="Health bars on ships" on={hud.hpOn} />
+    <Toggle label="Hull bars on ships" on={hud.hpOn} />
     <Toggle label="Screen shake" on={hud.shakeOn} />
     <Toggle label="Vibration" on={hud.vibrateOn} />
-    {hud.directOn && <Toggle label="Direct stick" on={hud.directOn} />}
+    {hud.directOn && <Toggle label="Ship stops, no drift" on={hud.directOn} />}
   </>
 );
 

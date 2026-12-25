@@ -7,17 +7,27 @@ export const PREMISE =
   "Ganymede is not a moon. It is a thing asleep, and the light in its core is its dream. Four fleets came to fight over that light. The ones that stayed too long were grown over. Your own hull is already bone.";
 
 export const ELDER_SIGN_NOTE =
-  "It keeps them out. Your base stands on one: inside it your shields mend and intruders are pushed away. Break casts one from your ship. Where it burns, you are safe.";
+  "It keeps them out. Your base stands on one: inside it your shields mend and intruders are pushed away. Break casts one from your ship, and their shots go out.";
 
 export interface Creature {
   readonly name: string;
   readonly note: string;
 }
 
+/** Why there are stars and doors inside a moon. */
+export const PLACES: readonly Creature[] = [
+  { name: "Dead star", note: "It went out in the dream and still pulls." },
+  { name: "Pulsar", note: "It turns in its sleep. Keep out of its look." },
+  {
+    name: "Elder gate",
+    note: "Someone built these to keep the way shut. One still opens for you.",
+  },
+];
+
 export const CREATURES: Record<HorrorId, Creature> = {
   mite: { name: "Mite", note: "An eye that grew a tail. It comes in swarms." },
   gaunt: {
-    name: "Gaunt",
+    name: "Jawbone",
     note: "A jaw on a spine. It stops, spits three times, then dives.",
   },
   fanshell: {
@@ -44,14 +54,17 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Gullet",
     note: "A mouth that learned to fly. Do not let it come close.",
   },
-  leech: { name: "Leech", note: "It swims down the lane, mouth first." },
+  leech: {
+    name: "Leech",
+    note: "It swims down the lane, mouth first. Some still fly in formation.",
+  },
   seer: {
     name: "Seer",
     note: "A brain under a crown of eyes. It aims where you are.",
   },
   cantor: {
     name: "Cantor",
-    note: "It has no eyes and no weapon. It sings until something hears.",
+    note: "It has no eyes and no weapon. It sings until something hears. What answers is a body you know, grown great.",
   },
   shoggoth: {
     name: "Shoggoth",
@@ -86,3 +99,9 @@ export const CREATURES: Record<HorrorId, Creature> = {
     note: "The voice that gave you your orders. Nobody remembers its face.",
   },
 };
+
+/** The codex entry, or null for the commander before the pilot has met it. */
+export const creatureEntry = (
+  id: HorrorId,
+  metControl: boolean,
+): Creature | null => (id === "chaos" && !metControl ? null : CREATURES[id]);

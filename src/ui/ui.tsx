@@ -4,14 +4,16 @@
 
 import { HudButton, HudPanel } from "@ganymede/ui/components/hud";
 import { Slider } from "@ganymede/ui/components/slider";
-import { memo, type ReactNode, useState } from "react";
+import { memo, type ReactNode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { LightCycle } from "~/world";
+import { DEFAULT_CONFIG } from "~/world/tuning";
 import { Cockpit } from "./cockpit";
 import { type Callout, CalloutLine, CoachLine, FeatToast } from "./events";
 import type { Feat } from "./feats";
 import { createHudPref } from "./hud";
 import type {
+  BattleStart,
   BossHudState,
   CockpitHud,
   ObjectiveHud,
@@ -56,22 +58,58 @@ export type Ui = Omit<ReturnType<typeof createUiSignals>, "error"> & {
   showError: (message: string) => void;
 };
 
-const TEMPO = 45;
-const REINFORCE = 3;
+/** The sliders of one match, opened on the values it started with. */
+const Knobs = ({ cfg, start }: { cfg: UiConfig; start: BattleStart }) => {
+  const [tempo, setTempo] = useState(start.tempo);
+  const [rate, setRate] = useState(start.reinforce);
+  return (
+    <div id="battle-knobs" className="flex flex-col gap-1 px-1">
+      <Slider
+        label="Speed"
+        value={tempo}
+        min={10}
+        max={90}
+        step={1}
+        format={(v) => `${Math.round((v / DEFAULT_CONFIG.tempo) * 100)}%`}
+        onValueChange={(v) => {
+          setTempo(v);
+          cfg.onTempo(v);
+        }}
+      />
+      <Slider
+        label="Reinforcements"
+        value={rate}
+        min={0}
+        max={10}
+        step={1}
+        format={(v) => (v === 0 ? "off" : String(v))}
+        onValueChange={(v) => {
+          setRate(v);
+          cfg.onReinforce(v);
+        }}
+      />
+    </div>
+  );
+};
 
 /** Live rates of an autobattle. A run sets its own, so it does not show them. */
 const BattleKnobs = memo(function BattleKnobs({
   cfg,
   teams,
+  objective,
 }: {
   cfg: UiConfig;
   teams: Signal<readonly TeamHud[] | null>;
+  objective: Signal<ObjectiveHud | null>;
 }) {
   const shown = useSignal(teams) !== null;
   const [open, setOpen] = useState(false);
-  const [tempo, setTempo] = useState(TEMPO);
-  const [rate, setRate] = useState(REINFORCE);
-  if (!shown) return null;
+  // A decided match has no objective, so hold on to what the last one said.
+  const live = useSignal(objective)?.knobs;
+  const last = useRef(live);
+  last.current = live ?? last.current;
+  const start = last.current;
+  if (!shown || !start) return null;
   return (
     <HudPanel className="hud-controls flex w-56 flex-col gap-3 p-2">
       <HudButton
@@ -80,36 +118,12 @@ const BattleKnobs = memo(function BattleKnobs({
         className="px-2 py-1.5 text-[11px]"
         onClick={() => setOpen((o) => !o)}
       >
-        Battle speed
+        Battle
       </HudButton>
-      {open && (
-        <div id="battle-knobs" className="flex flex-col gap-1 px-1">
-          <Slider
-            label="Speed"
-            value={tempo}
-            min={10}
-            max={90}
-            step={1}
-            format={(v) => `${Math.round((v / TEMPO) * 100)}%`}
-            onValueChange={(v) => {
-              setTempo(v);
-              cfg.onTempo(v);
-            }}
-          />
-          <Slider
-            label="Reinforcements"
-            value={rate}
-            min={0}
-            max={10}
-            step={1}
-            format={(v) => (v === 0 ? "off" : String(v))}
-            onValueChange={(v) => {
-              setRate(v);
-              cfg.onReinforce(v);
-            }}
-          />
-        </div>
-      )}
+      {/* Kept while closed, so a moved slider stays where it was left. */}
+      <div hidden={!open}>
+        <Knobs key={start.match} cfg={cfg} start={start} />
+      </div>
     </HudPanel>
   );
 });
@@ -174,7 +188,7 @@ const Hud = ({
       </Gate>
       <BossBar bossHud={s.bossHud} />
       <Cockpit cockpit={s.cockpit} />
-      <BattleKnobs cfg={cfg} teams={s.teams} />
+      <BattleKnobs cfg={cfg} teams={s.teams} objective={s.objective} />
       <CoachLine hint={s.hint} />
       <CalloutLine callout={s.callout} />
       <FeatToast feat={s.feat} />

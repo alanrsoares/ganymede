@@ -159,7 +159,7 @@ const LiveBadge = () => (
         boxShadow: `0 0 10px ${CYAN}`,
       }}
     />
-    live simulation
+    they are still fighting
   </div>
 );
 
@@ -424,7 +424,7 @@ const BottomGroup = ({
   >
     <Hairline />
     <Label
-      text="Arcade: fly one ship against what the moon sends. Autobattle: tune the match and watch it fight."
+      text="Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
       style={{
         fontSize: "clamp(11px,1.6vw,14px)",
         letterSpacing: ".14em",

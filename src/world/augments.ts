@@ -56,61 +56,62 @@ export const AUGMENTS: Record<AugmentId, AugmentSpec> = {
     id: "hull",
     stat: "hp",
     mul: 1.18,
-    label: "Hull",
-    blurb: "+18% max HP",
+    label: "Thick bone",
+    blurb: "+18% hull",
   },
   plating: {
     id: "plating",
     stat: "shield",
     mul: 1.15,
-    label: "Plating",
+    label: "Shell",
     blurb: "+15% shield",
   },
   overclock: {
     id: "overclock",
     stat: "cooldown",
     mul: 0.92,
-    label: "Overclock",
-    blurb: "−8% fire cooldown",
+    label: "Fast pulse",
+    blurb: "8% less time between shots",
   },
   caliber: {
     id: "caliber",
     stat: "damage",
     mul: 1.15,
-    label: "Caliber",
-    blurb: "+15% bolt damage",
+    label: "Teeth",
+    blurb: "+15% shot damage",
   },
   nanofoam: {
     id: "nanofoam",
     stat: "regen",
     mul: 1.5,
-    label: "Nanofoam",
-    blurb: "+50% hull regen",
+    label: "Scar tissue",
+    blurb: "The hull mends 50% faster",
   },
   thrusters: {
     id: "thrusters",
     stat: "speed",
     mul: 1.08,
-    label: "Thrusters",
+    label: "Fins",
     blurb: "+8% speed",
   },
   spread: {
     id: "spread",
     kind: "unlock",
-    label: "Spread",
-    blurb: "wider cone fire · +1 barrel",
+    label: "New mouth",
+    blurb: "+1 barrel, wider fire",
   },
   nova: {
     id: "nova",
     kind: "unlock",
     label: "Nova",
-    blurb: "your special: a cone blast · wider with each stack",
+    // A stage's special is always Break, so say where this one works.
+    blurb: "Your special in the arena: a cone of fire. Each growth widens it.",
   },
   wing: {
     id: "wing",
     kind: "summon",
-    label: "Wing",
-    blurb: "+1 escort drone",
+    label: "Brood",
+    blurb: "+1 escort, up to four. Then they return grown.",
   },
   // Capstones: build-defining, only offered once the run is deep (minTier).
   aegis: {
@@ -119,8 +120,8 @@ export const AUGMENTS: Record<AugmentId, AugmentSpec> = {
     stat: "shield",
     mul: 2,
     minTier: 6,
-    label: "Aegis",
-    blurb: "late run · 2× shield",
+    label: "Second skin",
+    blurb: "2× shield",
   },
   overdrive: {
     id: "overdrive",
@@ -128,8 +129,8 @@ export const AUGMENTS: Record<AugmentId, AugmentSpec> = {
     stat: "damage",
     mul: 1.5,
     minTier: 6,
-    label: "Overdrive",
-    blurb: "late run · 1.5× damage",
+    label: "Hunger",
+    blurb: "1.5× damage",
   },
 };
 
@@ -205,7 +206,7 @@ export const bakeCaps = (
   maxShield: Math.round(caps.maxShield * mods.shieldMul),
 });
 
-/** Total stacks owned — the prestige "Mk N" readout on the HUD. */
+/** Total stacks owned — the "N growths" readout on the HUD. */
 export const augmentTier = (stacks: AugmentStacks): number => {
   let t = 0;
   for (const id of AUGMENT_IDS) t += stacks[id] ?? 0;

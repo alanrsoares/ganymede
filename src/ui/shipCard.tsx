@@ -8,9 +8,12 @@ import type { CSSProperties, ReactNode } from "react";
 import { Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { clamp01 } from "~/engine/physics";
+import type { HorrorId } from "~/hull/horrors";
+import { type HullId, isHorror } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { type Signal, signal, useSignal } from "~/ui/signal";
 import { type LightCycle, MAX_LEVEL } from "~/world";
+import { CREATURES } from "./creatures";
 import {
   ARCHETYPE_INFO,
   type ArchetypeInfo,
@@ -190,8 +193,8 @@ const CORNERS = [
   "bottom-0 right-0 border-b border-r",
 ];
 
-const Badge = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
-  const hull = hullSilhouettePath(ship.archetype);
+const Badge = ({ id, tint }: { id: HullId; tint: string }) => {
+  const hull = hullSilhouettePath(id);
   return (
     <div className="relative grid h-12 w-12 shrink-0 place-items-center rounded bg-white/[0.03]">
       {CORNERS.map((edges) => (
@@ -203,7 +206,8 @@ const Badge = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
       ))}
       <svg
         viewBox="0 0 24 24"
-        className="h-8 w-8"
+        // Creatures come at the pilot nose down.
+        className={`h-8 w-8 ${isHorror(id) ? "rotate-180" : ""}`}
         fill="none"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -245,17 +249,17 @@ const CardHeader = ({
   tint: string;
 }) => (
   <div className="flex items-start gap-3">
-    <Badge ship={ship} tint={tint} />
+    <Badge id={ship.archetype} tint={tint} />
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center justify-between gap-2">
         <span
           className="text-[8px] font-semibold uppercase tracking-[0.3em]"
           style={{ color: tint }}
         >
-          ◈ contact
+          {ship.colorName}
         </span>
         <span className="text-[9px] tabular-nums opacity-55">
-          L{ship.level}/{MAX_LEVEL}
+          Rank {ship.level}/{MAX_LEVEL}
         </span>
       </div>
       <span
@@ -271,22 +275,48 @@ const CardHeader = ({
   </div>
 );
 
-const CardBody = ({ ship }: { ship: LightCycle }) => {
+const FleetBody = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
   const info = ARCHETYPE_INFO[ship.archetype];
-  const tint = rgbCss(ship.color);
   return (
-    <div className="relative flex flex-col gap-2.5 overflow-hidden">
-      <Scanline tint={tint} />
+    <>
       <CardHeader ship={ship} info={info} tint={tint} />
-      <div className="flex items-center justify-between text-[8px] uppercase tracking-[0.2em] opacity-40">
-        <span>{ship.colorName}</span>
-        <span>{ship.archetype}</span>
-      </div>
       <Hairline tint={tint} />
       <span className="text-[10px] leading-snug opacity-75">{info.blurb}</span>
       <StatBars ship={ship} tint={tint} />
       <Traits ship={ship} />
       <RankTrack ship={ship} tint={tint} />
+    </>
+  );
+};
+
+// A thing with a skin is not a fleet ship: the codex's name and note, no class.
+const CreatureBody = ({ skin, tint }: { skin: HorrorId; tint: string }) => (
+  <div className="flex items-start gap-3">
+    <Badge id={skin} tint={tint} />
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <span
+        className="text-[14px] font-bold uppercase leading-tight tracking-[0.06em]"
+        style={{ color: tint }}
+      >
+        {CREATURES[skin].name}
+      </span>
+      <span className="text-[10px] leading-snug opacity-75">
+        {CREATURES[skin].note}
+      </span>
+    </div>
+  </div>
+);
+
+export const CardBody = ({ ship }: { ship: LightCycle }) => {
+  const tint = rgbCss(ship.color);
+  return (
+    <div className="relative flex flex-col gap-2.5 overflow-hidden">
+      <Scanline tint={tint} />
+      {ship.skin ? (
+        <CreatureBody skin={ship.skin} tint={tint} />
+      ) : (
+        <FleetBody ship={ship} tint={tint} />
+      )}
     </div>
   );
 };

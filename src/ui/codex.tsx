@@ -34,15 +34,16 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import { ELDER_SIGN } from "~/render/elder-sign";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL } from "~/world";
-import { CREATURES, ELDER_SIGN_NOTE, PREMISE } from "./creatures";
+import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
 import {
   createDialogStore,
   type DialogStore,
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
-import { earnedFeats, FEATS } from "./feats";
+import { earnedFeats, FEATS, featName } from "./feats";
 import { PadHints, usePrompt } from "./padPrompts";
+import { metControl } from "./progress";
 import {
   ARCHETYPE_INFO,
   CLASS_TINT,
@@ -340,7 +341,7 @@ const TierRow = ({ t, lvl }: { t: (typeof TIERS)[number]; lvl: number }) => {
       </div>
       <div className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 pb-3">
         <TierName $state={state}>
-          L{t.level} · {t.title}
+          Rank {t.level} · {t.title}
         </TierName>
         <Note>{t.note}</Note>
         {(t.gated ?? []).map((g) => (
@@ -388,47 +389,70 @@ const RankControl = ({
 const CREATURE_TINT = "#b79cff";
 const BOSS_TINT = "#ffb545";
 
-const CreatureRow = ({ id }: { id: HorrorId }) => {
+const CreatureRow = ({ id, met }: { id: HorrorId; met: boolean }) => {
   const color = GREAT_HORRORS.includes(id) ? BOSS_TINT : CREATURE_TINT;
+  const entry = creatureEntry(id, met);
+  // Not even its shape, until it has been met.
+  if (!entry)
+    return (
+      <li className="flex items-center gap-3">
+        <span className="size-11 shrink-0 rounded bg-white/[0.03]" />
+        <Note>No record.</Note>
+      </li>
+    );
   return (
     <li className="flex items-center gap-3">
       {/* Creatures come at the pilot nose down. */}
       <GlyphBadge a={id} tint={color} facing="down" />
       <div>
         <h3 className="text-sm font-bold" style={{ color }}>
-          {CREATURES[id].name}
+          {entry.name}
         </h3>
-        <Note>{CREATURES[id].note}</Note>
+        <Note>{entry.note}</Note>
       </div>
     </li>
   );
 };
 
-const CreaturePage = () => (
-  <>
-    <p className="text-sm leading-relaxed">{PREMISE}</p>
-    <section className="flex items-center gap-4 text-gold">
-      <svg
-        viewBox="-880 -720 1760 1520"
-        className="h-16 w-18 shrink-0"
-        fill="currentColor"
-        fillRule="evenodd"
-        aria-hidden="true"
-      >
-        <path d={ELDER_SIGN} />
-      </svg>
-      <div>
-        <h3 className="text-sm font-bold">The elder sign</h3>
-        <Note>{ELDER_SIGN_NOTE}</Note>
-      </div>
-    </section>
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {HORROR_IDS.map((id) => (
-        <CreatureRow key={id} id={id} />
-      ))}
-    </ul>
-  </>
-);
+const CreaturePage = () => {
+  const met = useMemo(() => metControl(), []);
+  return (
+    <>
+      <p className="text-sm leading-relaxed">{PREMISE}</p>
+      <section className="flex items-center gap-4 text-gold">
+        <svg
+          viewBox="-880 -720 1760 1520"
+          className="h-16 w-18 shrink-0"
+          fill="currentColor"
+          fillRule="evenodd"
+          aria-hidden="true"
+        >
+          <path d={ELDER_SIGN} />
+        </svg>
+        <div>
+          <h3 className="text-sm font-bold">The elder sign</h3>
+          <Note>{ELDER_SIGN_NOTE}</Note>
+        </div>
+      </section>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {HORROR_IDS.map((id) => (
+          <CreatureRow key={id} id={id} met={met} />
+        ))}
+      </ul>
+      <section className="flex flex-col gap-3">
+        <Eyebrow>Places</Eyebrow>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {PLACES.map((p) => (
+            <li key={p.name}>
+              <h3 className="text-sm font-bold">{p.name}</h3>
+              <Note>{p.note}</Note>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+};
 
 const FeatPage = () => {
   const earned = useMemo(() => earnedFeats(), []);
@@ -451,7 +475,7 @@ const FeatPage = () => {
                 <h3
                   className={`text-sm font-bold ${has ? "text-gold" : "text-muted-foreground"}`}
                 >
-                  {f.name}
+                  {featName(f, has)}
                   {has && <span className="sr-only"> (earned)</span>}
                 </h3>
                 <Note>{f.note}</Note>
@@ -467,8 +491,8 @@ const FeatPage = () => {
 type Page = "ships" | "creatures" | "feats";
 
 const PAGE_NOTE = {
-  ships: "Four classes, each beats one other.",
-  creatures: "What lives in the moon.",
+  ships: "Four classes. Each beats one and fears one.",
+  creatures: "What grew here.",
   feats: "Goals that outlive a run.",
 } satisfies Record<Page, string>;
 

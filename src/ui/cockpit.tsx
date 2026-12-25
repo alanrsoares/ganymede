@@ -139,8 +139,10 @@ const Special = ({ special }: { special: SpecialHud }) => {
   );
 };
 
-const rankText = (c: CockpitHud): string =>
-  `Rank ${c.level}${c.mk > 0 ? ` · Mk ${c.mk}` : ""}`;
+const growths = (n: number): string =>
+  n > 0 ? ` · ${n} ${n === 1 ? "growth" : "growths"}` : "";
+
+const rankText = (c: CockpitHud): string => `Rank ${c.level}${growths(c.mk)}`;
 
 export const Cockpit = memo(function Cockpit({
   cockpit,

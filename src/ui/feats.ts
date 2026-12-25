@@ -12,6 +12,8 @@ export interface Feat {
   readonly id: string;
   readonly name: string;
   readonly note: string;
+  /** The name gives the story away, so the codex holds it until it is earned. */
+  readonly secret?: boolean;
   readonly done: (world: World) => boolean;
 }
 
@@ -34,31 +36,31 @@ export const FEATS: readonly Feat[] = [
   {
     id: "offering",
     name: "First offering",
-    note: "Destroy a ship.",
+    note: "Kill something.",
     done: (w) => (w.run?.kills ?? 0) >= 1,
   },
   {
     id: "waking",
-    name: "It stirs",
-    note: "Reach a x3 chain.",
+    name: "It wakes",
+    note: "Reach a ×3 chain.",
     done: (w) => maxMult(w) >= 3,
   },
   {
     id: "unbound",
     name: "Unbound",
-    note: "Reach a x5 chain.",
+    note: "Reach a ×5 chain.",
     done: (w) => maxMult(w) >= 5,
   },
   {
     id: "wrong-angles",
     name: "Wrong angles",
-    note: "Graze 25 bolts in one run.",
+    note: "Graze 25 shots in one run.",
     done: (w) => (w.run?.grazes ?? 0) >= 25,
   },
   {
     id: "between-spaces",
     name: "The spaces between",
-    note: "Graze 100 bolts in one run.",
+    note: "Graze 100 shots in one run.",
     done: (w) => (w.run?.grazes ?? 0) >= 100,
   },
   {
@@ -107,6 +109,7 @@ export const FEATS: readonly Feat[] = [
     id: "last-lock",
     name: "The last lock",
     note: `Clear ${STAGES[2].name}.`,
+    secret: true,
     done: (w) => clearedStage(w, 3),
   },
   {
@@ -116,6 +119,10 @@ export const FEATS: readonly Feat[] = [
     done: (w) => clearedStage(w, 4),
   },
 ];
+
+/** What the codex calls a feat, earned or not. */
+export const featName = (feat: Feat, earned: boolean): string =>
+  feat.secret && !earned ? "No record" : feat.name;
 
 const KEY = "ganymede.feats.v1";
 

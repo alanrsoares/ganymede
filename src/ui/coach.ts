@@ -45,7 +45,7 @@ const STEPS: readonly Step[] = [
   {
     text: byHands(
       () => `Hold ${keyNames(keyBinds.val, "fire")} to fire`,
-      "Hold Fire to shoot",
+      "Press and hold the Fire button",
       (m) => `Hold ${bindName(m, padBinds.val, "fire")} to fire`,
     ),
     doing: ({ controlKeys: k }) => k.space,
@@ -53,7 +53,7 @@ const STEPS: readonly Step[] = [
   },
   {
     text: () =>
-      "Destroy ships quickly, one after another: the chain multiplies your score",
+      "Kill quickly, one after another: the chain multiplies your score",
     doing: null,
     frames: READ_FRAMES,
   },
@@ -75,40 +75,76 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-const KEY = "ganymede.coach.v1";
+/** The two moves only a stage has, taught on the first stage flown. */
+const STAGE_STEPS: readonly Step[] = [
+  {
+    text: byHands(
+      () =>
+        `Hold ${keyNames(keyBinds.val, "focus")} to fly slow and fire tight`,
+      "Hold Focus to fly slow and fire tight",
+      (m) =>
+        `Hold ${bindName(m, padBinds.val, "focus")} to fly slow and fire tight`,
+    ),
+    doing: ({ controlKeys: k }) => !!k.focus,
+    frames: 30,
+  },
+  {
+    text: byHands(
+      () =>
+        `When the sign is full, press ${keyNames(keyBinds.val, "special")}. It puts out every shot`,
+      "When the sign is full, tap Break. It puts out every shot",
+      (m) =>
+        `When the sign is full, press ${bindName(m, padBinds.val, "special")}. It puts out every shot`,
+    ),
+    doing: null,
+    frames: READ_FRAMES,
+  },
+];
 
-const isDone = (storage: Kv): boolean => {
+const KEY = "ganymede.coach.v1";
+const STAGE_KEY = "ganymede.coach.stage.v1";
+
+const isDone = (storage: Kv, key: string): boolean => {
   try {
-    return storage.getItem(KEY) === "done";
+    return storage.getItem(key) === "done";
   } catch {
     return true;
   }
 };
 
-const finish = (storage: Kv) => {
+const finish = (storage: Kv, key: string) => {
   try {
-    storage.setItem(KEY, "done");
+    storage.setItem(key, "done");
   } catch {
     // Private mode: the hints come back next session.
   }
 };
 
-/** Call once per live frame; returns the hint to show, or "". */
-export const createCoach = (storage: Kv = kv) => {
-  let step = isDone(storage) ? STEPS.length : 0;
+/** One list of hints, gone for good once the pilot is through it. */
+const createTrack = (steps: readonly Step[], key: string, storage: Kv) => {
+  let step = isDone(storage, key) ? steps.length : 0;
   let held = 0;
   const watch = (now: Step, world: World) => {
     if (!now.doing || now.doing(world)) held += 1;
     if (held < now.frames) return;
     held = 0;
     step += 1;
-    if (step === STEPS.length) finish(storage);
+    if (step === steps.length) finish(storage, key);
   };
   return (world: World, hands: Hands): string => {
-    const now = STEPS[step];
+    const now = steps[step];
     // A boss has lines of its own, and needs the eyes.
     if (!now || !world.run || world.run.over || world.boss) return "";
     watch(now, world);
-    return STEPS[step]?.text(hands) ?? "";
+    return steps[step]?.text(hands) ?? "";
   };
+};
+
+/** Call once per live frame; returns the hint to show, or "". */
+export const createCoach = (storage: Kv = kv) => {
+  const basics = createTrack(STEPS, KEY, storage);
+  const stage = createTrack(STAGE_STEPS, STAGE_KEY, storage);
+  return (world: World, hands: Hands): string =>
+    basics(world, hands) ||
+    (world.config.format === "scroll" ? stage(world, hands) : "");
 };
