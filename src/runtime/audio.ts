@@ -54,6 +54,8 @@ const loadLevels = (): Levels => {
 
 export interface Audio {
   resume(): void;
+  /** Stop or restart the sound with the app. Does nothing before `resume`. */
+  sleep(on: boolean): void;
   frame(world: World, now: number): void;
   setScene(scene: Scene): void;
   toggleMute(): void;
@@ -376,6 +378,10 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   return { kit: { ctx, bus }, master, musicBus, music, samples };
 };
 
+// The gain node behind each bus, once the graph exists.
+const busNode = (eng: Engine | null, b: Bus): GainNode | undefined =>
+  b === "master" ? eng?.master : b === "music" ? eng?.musicBus : eng?.kit.bus;
+
 // The imperative audio port. Holds mute + level + playback state; the graph is
 // built lazily by `buildEngine` the first time `resume` runs under a gesture.
 export const createAudio = (): Audio => {
@@ -386,18 +392,10 @@ export const createAudio = (): Audio => {
   let prevAge = 0;
   let scene: Scene = "menu";
 
-  // The gain node backing each bus, and the value it should sit at right now.
-  const nodeFor = (b: Bus) =>
-    !eng
-      ? null
-      : b === "master"
-        ? eng.master
-        : b === "music"
-          ? eng.musicBus
-          : eng.kit.bus;
+  // The value each bus should sit at now.
   const targetFor = (b: Bus) => (b === "master" && muted ? 0 : levels[b]);
   const apply = (b: Bus) => {
-    const node = nodeFor(b);
+    const node = busNode(eng, b);
     if (node && eng)
       node.gain.setTargetAtTime(targetFor(b), eng.kit.ctx.currentTime, 0.04);
   };
@@ -417,6 +415,10 @@ export const createAudio = (): Audio => {
     eng ??= buildEngine(levels, muted, scene);
     void eng.kit.ctx.resume();
   };
+  const sleep = (on: boolean) => {
+    const ctx = eng?.kit.ctx;
+    void (on ? ctx?.suspend() : ctx?.resume());
+  };
   const setScene = (s: Scene) => {
     scene = s;
     eng?.music.setScene(s);
@@ -434,5 +436,14 @@ export const createAudio = (): Audio => {
       : soundBursts(e.kit, world, e.samples, cursor);
   };
 
-  return { resume, frame, setScene, toggleMute, setLevel, getLevels, skip };
+  return {
+    resume,
+    sleep,
+    frame,
+    setScene,
+    toggleMute,
+    setLevel,
+    getLevels,
+    skip,
+  };
 };

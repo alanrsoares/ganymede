@@ -91,6 +91,13 @@ arcade tracks crossfade with the game state and loop without a gap. The corner
   `src/assets/audio/music/*.ogg`. `scripts/gen-music.ts` is a dependency-free
   procedural fallback.
 
+## Install
+
+The live site installs as an app from the title screen, or on an iPhone or iPad
+from the share menu. The whole game then runs offline, music included. A new
+version waits on the title screen until you accept it, so it never ends a run.
+The service worker is in `src/pwa/`, and only a production build has it.
+
 ## Develop
 
 Requires [Bun](https://bun.com) (≥ 1.3).

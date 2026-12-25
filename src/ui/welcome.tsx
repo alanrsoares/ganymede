@@ -14,8 +14,10 @@ import { forwardRef, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { AstryxRoot } from "~/astryx";
 import { clamp01, lerp } from "~/engine/physics";
+import { type AppOffer, acceptOffer, appOffer } from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
 import { trapTab } from "./a11y";
+import { useSignal } from "./signal";
 
 const CYAN = "#3fd8ff";
 const MINT = "#e6fbf1";
@@ -33,6 +35,8 @@ export interface Welcome {
   // Resolves to the chosen mode when the player launches — the moment to
   // reveal the arcade lobby (arcade) or the autobattle setup screen.
   readonly begun: Promise<WelcomeMode>;
+  /** Launch without a click, for an app shortcut. */
+  begin(mode: WelcomeMode): void;
 }
 
 const reduceMotion = () =>
@@ -131,8 +135,8 @@ const LiveBadge = () => (
     className="splash-extra flex"
     style={{
       position: "absolute",
-      top: "24px",
-      left: "24px",
+      top: "max(24px, env(safe-area-inset-top))",
+      left: "max(24px, env(safe-area-inset-left))",
       alignItems: "center",
       gap: "8px",
       fontSize: "10px",
@@ -198,6 +202,33 @@ const CtaButton = ({
         fontFamily: MONO,
         transition: "background .18s",
         ...(primary ? {} : { opacity: 0.85 }),
+      }}
+    >
+      {text}
+    </button>
+  );
+};
+
+const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
+  install: "Install · play offline",
+  ios: "To install: share, then add to home screen",
+  update: "New version · reload",
+};
+
+// Install or update, offered here only: a reload must never cost a run.
+const AppOfferLine = () => {
+  const offer = useSignal(appOffer);
+  if (offer === "none") return null;
+  const text = OFFER_TEXT[offer];
+  const look = "font-mono text-[11px] tracking-[0.12em] text-[#8fe6ff]";
+  if (offer === "ios") return <p className={`m-0 ${look}`}>{text}</p>;
+  return (
+    <button
+      type="button"
+      className={`min-h-11 cursor-pointer border-0 bg-transparent px-4 underline underline-offset-4 ${look}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        void acceptOffer();
       }}
     >
       {text}
@@ -411,6 +442,7 @@ const BottomGroup = ({
         color: "#5f9e8f",
       }}
     />
+    <AppOfferLine />
   </div>
 );
 
@@ -465,7 +497,13 @@ const Splash = forwardRef<HTMLDivElement, SplashProps>(({ onBegin }, ref) => {
     >
       <Scrim />
       <LiveBadge />
-      <CornerTag pos={{ bottom: "22px", left: "24px" }} text={BUILD_LABEL} />
+      <CornerTag
+        pos={{
+          bottom: "max(22px, env(safe-area-inset-bottom))",
+          left: "max(24px, env(safe-area-inset-left))",
+        }}
+        text={BUILD_LABEL}
+      />
       <TopGroup lettersRef={lettersRef} />
       <BottomGroup
         onBegin={onBegin}
@@ -642,5 +680,5 @@ export const mountWelcome = (): Welcome => {
     </AstryxRoot>,
   );
 
-  return { camera: director.camera, begun };
+  return { camera: director.camera, begun, begin };
 };
