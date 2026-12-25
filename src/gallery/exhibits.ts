@@ -5,6 +5,7 @@ import type { HullTier } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
 import {
   ARCHETYPES,
+  BOLT_SPIT,
   BURST_ARC,
   BURST_COUNTER,
   BURST_DETONATION,
@@ -16,6 +17,7 @@ import {
   BURST_SIGN,
   type Burst,
   CENTER_PAD,
+  DEFAULT_GRID_H,
   HEAL_PADS,
   initArcadeWorld,
   initWorld,
@@ -23,12 +25,16 @@ import {
   type PickupKind,
   PORTALS,
   STAGES,
+  type StageBossSpec,
+  type StageScript,
   setOrbitPhase,
   TEAM_BASES,
   type World,
 } from "~/world";
+import { syncField } from "~/world/field";
 import { spawnShip } from "~/world/init";
-import { stageStep } from "~/world/stage";
+import { formMarks, stageStep } from "~/world/stage";
+import { tick } from "~/world/tick";
 import {
   BASE_MAX_HP,
   BREAK_RADIUS,
@@ -277,7 +283,9 @@ const SHOTS: readonly Exhibit[] = BOLT_NAMES.map((name, kind) => ({
         y: 0,
         vx: 0,
         vy: -1,
-        team: TEAM.name,
+        // The living shots are the enemy's: on the pilot's team they would
+        // draw as plain bolts.
+        team: TEAM_BASES[kind < BOLT_SPIT ? 0 : 1].name,
         rgb: TEAM.rgb,
         angle: Math.PI,
         damage: 1,
@@ -423,12 +431,58 @@ const PLACES: readonly Exhibit[] = STAGES.map((stage) => ({
   },
 }));
 
+const FIGHT_GENS = 420; // the boss is down at its hold, past any change of body
+
+/** A stage's boss fight as it is played: the pilot low in the window, the boss
+ * at its hold in one of its three bodies. The sim flies it there. */
+const flyFight = (
+  scenery: StageScript["scenery"],
+  boss: StageBossSpec,
+  form: number,
+): World => {
+  const stage = { name: "", scenery, length: 1, entries: [], boss };
+  const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+  let w: World = initArcadeWorld(1, config);
+  const share = form ? formMarks(boss)[form - 1] - 0.01 : 1;
+  for (let i = 0; i < FIGHT_GENS; i++) {
+    const items = w.ships.items.map((s): LightCycle => {
+      if (s.id === w.controlledShipId)
+        return { ...s, x: 240, y: w.scrollY + 235, hp: s.maxHp };
+      const hp = Math.min(s.hp, s.maxHp * share);
+      return s.id === w.boss?.shipId && share < 1 ? { ...s, hp, shield: 0 } : s;
+    });
+    w = tick({ ...w, ships: { ...w.ships, items } }, 1, i * 16);
+  }
+  syncField(VOID);
+  return { ...w, bursts: none };
+};
+
+const FIGHTS: readonly Exhibit[] = STAGES.flatMap((stage, i) => {
+  const { boss, scenery } = stage;
+  if (!boss) return [];
+  const flown: World[] = [];
+  return {
+    id: `fight-${i + 1}`,
+    group: "Boss fights",
+    name: boss.trueName ?? boss.name,
+    span: DEFAULT_GRID_H,
+    dial: { label: "Form", steps: 3 },
+    pose: (p) => {
+      const form = stop(p.dial, 3);
+      flown[form] ??= flyFight(scenery, boss, form);
+      const world = flown[form];
+      return { world, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
+    },
+  };
+});
+
 export const EXHIBITS: readonly Exhibit[] = [
   ...SHIPS,
   ...CREATURES.filter((e) => e.group === "Creatures"),
   ...CREATURES.filter((e) => e.group === "Great horrors"),
   ...STRUCTURES,
   ...FORTS,
+  ...FIGHTS,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

@@ -27,6 +27,8 @@ interface View {
   pan: readonly [number, number];
   turn: Turn;
   paused: boolean;
+  /** Hold the clock here, in ms, so a frame can be drawn again exactly. */
+  still: number | null;
   hitAt: number;
 }
 
@@ -37,8 +39,17 @@ const UNMOVED = {
 } as const;
 const TURN_RATE = 0.008; // radians per pixel, as in the drydock
 
-const fromHash = (): Exhibit =>
-  EXHIBITS.find((e) => e.id === location.hash.slice(1)) ?? EXHIBITS[0];
+/** `#elder`, or `#elder/0.5/1200` for its dial halfway at 1.2 s, held still. */
+const fromHash = () => {
+  const [id, dial, ms] = location.hash.slice(1).split("/");
+  const still = ms ? Number(ms) : null;
+  return {
+    exhibit: EXHIBITS.find((e) => e.id === id) ?? EXHIBITS[0],
+    dial: Number(dial) || 0,
+    still,
+    paused: still !== null,
+  };
+};
 
 /** Canvas pixels per world cell. */
 const cellSize = (canvas: HTMLCanvasElement, { exhibit, zoom }: View): number =>
@@ -83,8 +94,9 @@ const startLoop = async (
   let last = performance.now();
   let raf = 0;
   const draw = (t: number) => {
-    const { exhibit, dial, pan, turn, paused, hitAt } = view.current;
-    if (!paused) clock += t - last;
+    const { exhibit, dial, pan, turn, paused, still, hitAt } = view.current;
+    if (still !== null) clock = still;
+    else if (!paused) clock += t - last;
     last = t;
     const { world, x, y } = exhibit.pose({
       dial,
@@ -173,7 +185,7 @@ const Controls = ({
         onValueChange={(v) => set({ zoom: v })}
       />
       <div className="flex gap-2">
-        <Button onClick={() => set({ paused: !paused })}>
+        <Button onClick={() => set({ paused: !paused, still: null })}>
           {paused ? "Play" : "Pause"}
         </Button>
         {exhibit.hittable && (
@@ -188,10 +200,8 @@ const App = () => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
   const [state, setState] = useState<View>(() => ({
-    exhibit: fromHash(),
-    dial: 0,
+    ...fromHash(),
     ...UNMOVED,
-    paused: false,
     hitAt: Number.NEGATIVE_INFINITY,
   }));
   const view = useRef(state);
@@ -206,8 +216,7 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    const onHash = () =>
-      setState((s) => ({ ...s, exhibit: fromHash(), dial: 0, ...UNMOVED }));
+    const onHash = () => setState((s) => ({ ...s, ...fromHash(), ...UNMOVED }));
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);

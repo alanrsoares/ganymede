@@ -160,6 +160,7 @@ bun install
 bun run dev        # dev server with HMR at http://localhost:3000
 bun test           # sim characterization tests
 bun run check      # biome lint + tsc typecheck
+bun run shots      # draw every asset and boss fight, compare with test/shots/ (--update accepts)
 bun run hero       # recapture docs/hero.png from a live Autobattle (needs the dev server)
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)
 ```
