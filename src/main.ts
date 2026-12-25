@@ -286,6 +286,7 @@ const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
   // Lets go of an end that was still to be shown.
   loopState.resetScheduled = false;
   ui.banner.val = "";
+  ui.epilogue.val = "";
 };
 
 // Pre-game surfaces and their lifecycle: welcome splash → mode dialog →
@@ -413,7 +414,9 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
   const report = closeRun(world);
   clearRun();
   return () => {
-    if (c.flow.inMatch()) c.flow.results.show(report, c.juice.feats());
+    if (!c.flow.inMatch()) return;
+    c.flow.pause.close();
+    c.flow.results.show(report, c.juice.feats());
   };
 };
 

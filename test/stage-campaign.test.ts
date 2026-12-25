@@ -9,7 +9,7 @@ import {
   type Sim,
 } from "~/runtime/frame";
 import { createRecorder } from "~/runtime/replay";
-import { closeRun } from "~/runtime/report";
+import { closeRun, ENDING } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
 import { signal } from "~/ui/signal";
@@ -141,6 +141,7 @@ const runtime = (stage: StageScript) => {
   const sim: Sim = { world: cleared(stage), simRate: 0, reinforceRate: 0 };
   const ui = {
     banner: signal(""),
+    epilogue: signal(""),
     directOn: signal(false),
   } as unknown as Ui;
   const state = initLoopState();
@@ -173,9 +174,36 @@ test("the runtime flies the next stage, and opens the results after the last", (
   const last = runtime(STAGE_FOUR);
   last.end();
   last.end();
-  expect(last.resultsShown()).toBe(0); // the last blast plays out first
-  jest.advanceTimersByTime(4000);
+  jest.advanceTimersByTime(1400);
+  expect(last.ui.epilogue.val).toBe(""); // the last blast plays out first
+  const said: string[] = [];
+  last.ui.epilogue.subscribe(() => said.push(last.ui.epilogue.val));
+  jest.advanceTimersByTime(9000);
+  expect(said).toEqual([...ENDING]);
+  expect(last.resultsShown()).toBe(0);
+  jest.advanceTimersByTime(1000);
+  expect(last.ui.epilogue.val).toBe("");
   expect(last.resultsShown()).toBe(1);
+
+  const lost = runtime(STAGE_FOUR);
+  lost.sim.world = { ...lost.sim.world, winner: null };
+  lost.end();
+  jest.advanceTimersByTime(1500);
+  expect(lost.resultsShown()).toBe(1);
+});
+
+test("a restart under the last words ends them", () => {
+  const r = runtime(STAGE_FOUR);
+  r.end();
+  jest.advanceTimersByTime(2000);
+  expect(r.ui.epilogue.val).toBe(ENDING[0]);
+  starters(r).startArcadeMatch(
+    buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
+  );
+  expect(r.ui.epilogue.val).toBe("");
+  jest.advanceTimersByTime(12000);
+  expect(r.ui.epilogue.val).toBe("");
+  expect(r.resultsShown()).toBe(0);
 });
 
 test("the results tell a win from a loss, and a best from a repeat", () => {

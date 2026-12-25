@@ -264,8 +264,8 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
   }
-  /* A cleared stage has nothing left to fly for, and four lines to read. */
-  body:has(.banner-story) [data-mobile-controls] {
+  /* A cleared stage has nothing left to fly for, and lines to read. */
+  body:has(.banner-story, .hud-epilogue) [data-mobile-controls] {
     visibility: hidden;
   }
 }
@@ -401,6 +401,16 @@ body:has(.hud-banner) .hud-callout {
     transform: translateY(-10px);
   }
 }
+@keyframes epilogue {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+}
 @keyframes pop-rise {
   0% {
     opacity: 0;
@@ -446,6 +456,25 @@ body:has(.hud-banner) .hud-callout {
 }
 .banner {
   animation: hud-in 0.4s ease-out;
+}
+.hud-epilogue {
+  position: fixed;
+  z-index: 20;
+  top: 36%;
+  inset-inline: 1.5rem;
+  max-width: 24ch;
+  margin-inline: auto;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  font-family: var(--font-mono);
+  font-size: clamp(1.625rem, min(5vw, 9vh), 3.25rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-shadow:
+    0 0 18px #04070a,
+    0 0 4px #04070a;
+  animation: epilogue 3.2s ease-out forwards;
 }
 .hud-pops {
   position: fixed;

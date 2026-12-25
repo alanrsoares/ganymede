@@ -9,7 +9,13 @@ import { createRoot } from "react-dom/client";
 import type { LightCycle } from "~/world";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import { Cockpit } from "./cockpit";
-import { type Callout, CalloutLine, CoachLine, FeatToast } from "./events";
+import {
+  type Callout,
+  CalloutLine,
+  CoachLine,
+  EpilogueLine,
+  FeatToast,
+} from "./events";
 import type { Feat } from "./feats";
 import { createHudPref } from "./hud";
 import type {
@@ -40,6 +46,8 @@ const createUiSignals = () => ({
   // Ganymede's inertial thrust. Each format opens on its own.
   directOn: signal(false),
   banner: signal(""), // center win/draw/stage banner ("" = hidden)
+  /** The line of the ending on screen now. */
+  epilogue: signal(""),
   cockpit: signal<CockpitHud | null>(null),
   run: signal<RunHud | null>(null),
   objective: signal<ObjectiveHud | null>(null),
@@ -194,6 +202,7 @@ const Hud = ({
       {/* Before the callout, which hangs from it. */}
       <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
+      <EpilogueLine line={s.epilogue} />
       <FeatToast feat={s.feat} />
     </>
   );

@@ -84,6 +84,20 @@ export const CalloutLine = memo(function CalloutLine({
   );
 });
 
+export const EpilogueLine = memo(function EpilogueLine({
+  line,
+}: {
+  line: Signal<string>;
+}) {
+  const text = useSignal(line);
+  if (!text) return null;
+  return (
+    <p key={text} role="status" className="hud-epilogue text-mint">
+      {text}
+    </p>
+  );
+});
+
 export const FeatToast = memo(function FeatToast({
   feat,
 }: {

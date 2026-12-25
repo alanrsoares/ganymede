@@ -6,6 +6,7 @@ import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
 import { inSeenColours } from "~/render/palette";
 import { fieldViewport } from "~/render/view";
+import { ENDING } from "~/runtime/report";
 import { bestScore } from "~/ui/highscores";
 import {
   matchWinner,
@@ -191,6 +192,22 @@ const stageClearBanner = (world: World, next: string): string => {
 const STAGE_BANNER_MS = 5000; // four lines to read
 /** The last blast plays out before the results cover it. */
 const RESULTS_DELAY_MS = 1500;
+/** As long as the animation of .hud-epilogue. */
+const EPILOGUE_LINE_MS = 3200;
+
+/** Says the lines one by one over the held scene, then goes on. */
+const sayThen = (
+  lines: readonly string[],
+  ui: Ui,
+  state: LoopState,
+  goOn: () => void,
+): void => {
+  if (!state.resetScheduled) return;
+  const [line, ...rest] = lines;
+  ui.epilogue.val = line ?? "";
+  if (line === undefined) goOn();
+  else setTimeout(() => sayThen(rest, ui, state, goOn), EPILOGUE_LINE_MS);
+};
 
 // Run end: the pilot burned their last life or cleared the stage. `close` banks
 // the run at once and hands back what opens its results, so a quit or a restart
@@ -212,7 +229,8 @@ export const handleArcadeEnd = (
       // A restart in between already launched a new run: leave it alone.
       if (!state.resetScheduled) return;
       ui.banner.val = "";
-      if (showResults) return showResults();
+      if (showResults)
+        return sayThen(world.winner ? ENDING : [], ui, state, showResults);
       dispatch({ kind: "nextStage" });
       state.resetScheduled = false;
     },
@@ -414,6 +432,7 @@ export const createStarters = (
   const reset = (cfg: MatchConfig) => {
     sim.simRate = cfg.tempo;
     ui.banner.val = "";
+    ui.epilogue.val = "";
     // The HUD toggle overwrites the world's model every frame, so it has to
     // open on the one this format starts with (see syncControlModel).
     ui.directOn.val = sim.world.controlModel === "direct";
