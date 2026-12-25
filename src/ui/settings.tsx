@@ -26,6 +26,7 @@ export interface HudSwitches {
   hpOn: Signal<boolean>;
   shakeOn: Signal<boolean>;
   vibrateOn: Signal<boolean>;
+  safeColoursOn: Signal<boolean>;
   /** Only in a match: each format opens on its own stick. */
   directOn?: Signal<boolean>;
 }
@@ -67,6 +68,7 @@ export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
     <Toggle label="Hull bars on ships" on={hud.hpOn} />
     <Toggle label="Screen shake" on={hud.shakeOn} />
     <Toggle label="Vibration" on={hud.vibrateOn} />
+    <Toggle label="Colour-blind palette" on={hud.safeColoursOn} />
     {hud.directOn && <Toggle label="Ship stops, no drift" on={hud.directOn} />}
   </>
 );

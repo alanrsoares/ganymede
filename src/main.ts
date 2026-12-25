@@ -8,6 +8,7 @@ import { createRenderer, loadCycleTextures, type Renderer } from "~/render/gpu";
 import { acquireGpu } from "~/render/gpu-context";
 import { createLastingRenderer, type LastingRenderer } from "~/render/lasting";
 import { createOverlay, type Overlay } from "~/render/overlay";
+import { setSafeColours } from "~/render/palette";
 import {
   createQualityStore,
   detectCaps,
@@ -583,6 +584,9 @@ const main = async () => {
       sim.reinforceRate = v;
     },
   });
+  const paint = () => setSafeColours(ui.safeColoursOn.val);
+  paint();
+  ui.safeColoursOn.subscribe(paint);
   const controls = mountControls();
   mountSettings({
     audio,
@@ -593,6 +597,7 @@ const main = async () => {
       hpOn: ui.hpOn,
       shakeOn: ui.shakeOn,
       vibrateOn: ui.vibrateOn,
+      safeColoursOn: ui.safeColoursOn,
     },
     onControls: controls.open,
     shown: ui.chromeHidden,

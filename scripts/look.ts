@@ -6,6 +6,7 @@
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
 //   bun run look run.json                       # the end of a recorded run
+//   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
 // all of them on dist/look/sheet.png. Needs a GPU, and
@@ -28,6 +29,9 @@ const flag = (name: string, fallback: string): string[] =>
   ).split(",");
 const sizes = flag("size", "1280x800");
 const waits = flag("wait", "1300").map(Number);
+const settings = flag("set", "")
+  .filter(Boolean)
+  .map((s) => s.split(":"));
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
 
@@ -40,6 +44,9 @@ const open = async (browser: Browser, size: string): Promise<Page> => {
     hasTouch: phone,
     isMobile: phone,
   });
+  await context.addInitScript((kept) => {
+    for (const [key, value] of kept) localStorage.setItem(key, value);
+  }, settings);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error("[page]", e.message));
   page.on("console", (m) => {

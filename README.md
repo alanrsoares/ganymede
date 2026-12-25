@@ -89,6 +89,10 @@ A standard gamepad works everywhere, menus included, and vibrates in menus and o
 hits; the settings can turn that off. The prompts on screen change to match the
 last device you used.
 
+The settings have a colour-blind palette. One set serves all kinds of colour
+blindness: it moves the four teams, the enemy's shots and the bars over a ship far
+apart (`src/render/palette.ts`).
+
 | Gamepad (Xbox / PlayStation)   | Action                                  |
 | ------------------------------ | --------------------------------------- |
 | Left stick / D-pad             | Steer; move in menus                    |

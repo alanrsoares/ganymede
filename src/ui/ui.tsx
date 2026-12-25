@@ -35,6 +35,7 @@ const createUiSignals = () => ({
   shakeOn: createHudPref("shake"),
   /** The pad, or the phone. */
   vibrateOn: createHudPref("vibrate"),
+  safeColoursOn: createHudPref("safe-colours", undefined, false),
   // Player control model (#29): true flies the direct/positional stick, false
   // Ganymede's inertial thrust. Each format opens on its own.
   directOn: signal(false),

@@ -1,6 +1,7 @@
 // view: weapon effects — bolts, missiles and blast bursts. Pure — reads
 // world, animation is derived from `now`.
 
+import { either } from "~/render/palette";
 import {
   type AnimClip,
   BOLT_CLIPS,
@@ -48,6 +49,8 @@ const SHOT_RIM: readonly Rgba[] = [
   [1.0, 0.3, 0.26, 1], // tooth
   [1.0, 0.16, 0.36, 1], // eye
 ];
+// Pale, because a yellow reads as an ember eye to green-blind sight.
+export const SAFE_SHOT: Rgba = [1.0, 1.0, 0.6, 1];
 /** Half-extent (cells) of a shot's quad; its white core stays near hit size. */
 const SHOT_SIZE = 5.4;
 
@@ -69,7 +72,7 @@ const drawSpawnShot = (
     SHOT_SIZE * cellPy,
     angle,
     SHAPE.spawn,
-    SHOT_RIM[shot] ?? SHOT_RIM[0],
+    either(SHOT_RIM[shot] ?? SHOT_RIM[0], SAFE_SHOT),
     shot + ((id * 0.618) % 1) * 0.98,
   );
 };

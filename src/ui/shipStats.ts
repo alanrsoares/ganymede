@@ -5,6 +5,7 @@
 // + pure helpers — no live World state, no DOM. Stats come from the same
 // tuning derivations the sim spawns from, so the views can never drift.
 
+import { seen } from "~/render/palette";
 import { ARCHETYPES, type Archetype, type Rgb } from "~/world";
 import {
   ARC_MIN_LEVEL,
@@ -136,7 +137,9 @@ export const COUNTERED_BY: Record<Archetype, Archetype> = ARCHETYPES.reduce(
 // --- Derived stats ----------------------------------------------------------
 // An `rgb` (0..1) triple → CSS `rgba()`, with optional alpha.
 export const rgbCss = (c: Rgb, a = 1) =>
-  `rgba(${c.map((v) => Math.round(v * 255)).join(",")},${a})`;
+  `rgba(${seen(c)
+    .map((v) => Math.round(v * 255))
+    .join(",")},${a})`;
 
 // Peak multiplier on each axis across all classes, so bars normalize to the
 // strongest class on that axis (a comparison, not an absolute).

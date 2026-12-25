@@ -4,6 +4,7 @@
 
 import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
+import { inSeenColours } from "~/render/palette";
 import { fieldViewport } from "~/render/view";
 import { bestScore } from "~/ui/highscores";
 import {
@@ -292,7 +293,7 @@ export const buildAndRender = (
   const frame = overlay.build({
     cellPx: vp.scale,
     now,
-    world,
+    world: inSeenColours(world),
     showHp,
     detail,
   });

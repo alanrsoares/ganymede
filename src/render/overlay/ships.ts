@@ -15,6 +15,7 @@ import {
 } from "~/hull/catalog";
 import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
+import { either } from "~/render/palette";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { isWarded } from "~/world/forts";
@@ -558,7 +559,7 @@ function drawShipShieldSubBar(
     subH / 2,
     0,
     SHAPE.rect,
-    [0.35, 0.7, 1.0, 0.95],
+    either([0.35, 0.7, 1.0, 0.95], [0.2, 0.5, 1.0, 0.95]),
   );
   return y + subH / 2;
 }
@@ -659,12 +660,17 @@ function drawShipHpBar(
   );
   // Filled portion, left-aligned, green -> red as HP drops.
   const fillW = barW * frac;
-  push(v.scx - barW / 2 + fillW / 2, barY, fillW / 2, barH / 2, 0, SHAPE.rect, [
-    1 - frac,
-    0.2 + 0.75 * frac,
-    0.15,
-    0.95,
-  ]);
+  push(
+    v.scx - barW / 2 + fillW / 2,
+    barY,
+    fillW / 2,
+    barH / 2,
+    0,
+    SHAPE.rect,
+    // The safe hull is white: to red-green blind sight, green is the amber
+    // of the fuel bar.
+    either([1 - frac, 0.2 + 0.75 * frac, 0.15, 0.95], [0.95, 0.97, 1, 0.95]),
+  );
   // Stacked sub-bars under the HP bar: shield (blue) then fuel (amber).
   const subH = 1.0 * cellPy;
   const stackY = drawShipShieldSubBar(

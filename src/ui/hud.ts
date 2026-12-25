@@ -2,21 +2,23 @@
 import { type Kv, kv } from "~/drydock/env";
 import { type Signal, signal } from "~/ui/signal";
 
-const readPref = (storage: Kv, key: string): boolean => {
+const readPref = (storage: Kv, key: string, first: boolean): boolean => {
   try {
-    return storage.getItem(key) !== "hidden";
+    const kept = storage.getItem(key);
+    return kept === null ? first : kept !== "hidden";
   } catch {
-    return true;
+    return first;
   }
 };
 
-/** A persistent switch that starts on. */
+/** A persistent switch. It starts on, unless `first` says otherwise. */
 export const createHudPref = (
   name: string,
   storage: Kv = kv,
+  first = true,
 ): Signal<boolean> => {
   const key = `ganymede.hud.${name}`;
-  const shown = signal(readPref(storage, key));
+  const shown = signal(readPref(storage, key, first));
   shown.subscribe(() => {
     try {
       storage.setItem(key, shown.val ? "shown" : "hidden");

@@ -2,6 +2,7 @@
 // the rally beacon. Pure — reads world, animation is derived from `now`.
 
 import { clamp01, lerp } from "~/engine/physics";
+import { seen } from "~/render/palette";
 import { SHAPE } from "~/render/sprites";
 import {
   CENTER_PAD,
@@ -107,7 +108,7 @@ const drawBaseWards = (
       WARD_REACH,
       cellPx,
       cellPy,
-      base.rgb,
+      seen(base.rgb),
       alpha,
       // Below 1, or a whole base would read as the next kind.
       WARD.base + Math.min(0.999, hp),
@@ -134,7 +135,7 @@ export function drawBases(
       (base.y + 0.5) * cellPy,
       BASE_RADIUS * cellPx,
       now * 0.00025 + count,
-      base.rgb,
+      seen(base.rgb),
       1 - hp,
     );
     count++;
@@ -287,7 +288,7 @@ export function drawRallyBeacon(
 ) {
   if (!world.rally) return;
   const team = teamByName.get(world.rally.team);
-  const rgb = team?.rgb ?? [0.8, 0.9, 1.0];
+  const rgb = seen(team?.rgb ?? [0.8, 0.9, 1.0]);
   const px = (world.rally.x + 0.5) * cellPx;
   const py = (world.rally.y + 0.5) * cellPy;
   const fade = clamp01(world.rally.ttl / 360);
