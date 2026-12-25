@@ -19,9 +19,9 @@ const MAX_GENS = 30_000;
 const SETTLE = 260;
 
 /** `<stage>:<moment>`, where a moment is a number of ticks, `halt`, `fight`,
- * `boss` or `boss@<share of its hit points>`. */
+ * `boss`, `boss@<share of its hit points>` or `clear`, the boss's last breath. */
 export const isMoment = (name: string): boolean =>
-  /^[1-4]:(\d+|halt|fight|boss(@[\d.]+)?)$/.test(name);
+  /^[1-4]:(\d+|halt|fight|clear|boss(@[\d.]+)?)$/.test(name);
 
 const reached = (when: string, world: World, bossGens: number): boolean => {
   if (when === "halt")
@@ -29,13 +29,14 @@ const reached = (when: string, world: World, bossGens: number): boolean => {
   if (when === "fight")
     return world.flip?.phase === "fight" && world.flip.gens > 50;
   if (when === "boss") return bossGens > SETTLE;
+  if (when === "clear") return world.boss?.dying !== undefined;
   return world.age >= Number(when);
 };
 
 export const flyTo = (name: string, window: StageWindow): SavedRun => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
   const [stage, moment] = name.split(":");
-  const [when, share = "1"] = moment.split("@");
+  const [when, share = when === "clear" ? "0.001" : "1"] = moment.split("@");
   const launched = buildRunConfig(
     "fighter",
     "normal",

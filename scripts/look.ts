@@ -1,7 +1,7 @@
 // Look at the game: fly to a moment without a window, then open it in the real
 // renderer and take a picture.
 //
-//   bun run look 1:600 2:halt 2:fight 3:boss 4:boss@0.2
+//   bun run look 1:600 2:halt 2:fight 3:boss 4:boss@0.2 4:clear
 //   bun run look title --wait=3000,3000         # the title screen
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
