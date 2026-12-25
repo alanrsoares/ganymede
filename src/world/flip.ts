@@ -112,7 +112,8 @@ const endFight = (world: World, live: FlipState, wiped: boolean): World => {
     flip: { ...live, phase: "resume", gens: 0 },
   };
   if (!wiped || !live.offer || !world.run || world.run.over) return resumed;
-  const { offer, seed } = rollOffer(world.seed, world.run.augments);
+  // A stage's special is always Break, so Nova would do nothing here.
+  const { offer, seed } = rollOffer(world.seed, world.run.augments, ["nova"]);
   return { ...resumed, seed, run: { ...world.run, offer } };
 };
 

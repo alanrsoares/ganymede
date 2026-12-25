@@ -104,8 +104,7 @@ export const AUGMENTS: Record<AugmentId, AugmentSpec> = {
     id: "nova",
     kind: "unlock",
     label: "Nova",
-    // A stage's special is always Break, so say where this one works.
-    blurb: "Your special in the arena: a cone of fire. Each growth widens it.",
+    blurb: "Your special: a cone of fire. Each growth widens it.",
   },
   wing: {
     id: "wing",
@@ -228,17 +227,20 @@ const offerWeight = (spec: AugmentSpec, tier: number): number => {
  * Roll the 3 distinct augment ids offered at a wave clear, weighted by run depth
  * (see offerWeight) and off the world seed. Distinct within one offer, but any
  * unlocked id (owned or not) can appear — that's how a run stacks an augment
- * across waves. Returns the advanced seed.
+ * across waves. `barred` ids never appear. Returns the advanced seed.
  */
 export const rollOffer = (
   seed: Seed,
   stacks: AugmentStacks,
+  barred: readonly AugmentId[] = [],
 ): { offer: AugmentId[]; seed: Seed } => {
   const tier = augmentTier(stacks);
-  const pool = AUGMENT_IDS.map((id) => ({
-    id,
-    w: offerWeight(AUGMENTS[id], tier),
-  })).filter((e) => e.w > 0);
+  const pool = AUGMENT_IDS.filter((id) => !barred.includes(id))
+    .map((id) => ({
+      id,
+      w: offerWeight(AUGMENTS[id], tier),
+    }))
+    .filter((e) => e.w > 0);
   const offer: AugmentId[] = [];
   let s = seed;
   const n = Math.min(3, pool.length);

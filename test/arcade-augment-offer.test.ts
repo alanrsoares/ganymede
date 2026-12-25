@@ -30,3 +30,13 @@ test("capstones can appear once the run is deep enough", () => {
   }
   expect(sawCapstone).toBe(true);
 });
+
+test("a barred augment is never offered, and the offer stays full", () => {
+  let seed = 7;
+  for (let i = 0; i < 200; i++) {
+    const r = rollOffer(seed, {}, ["nova"]);
+    seed = r.seed;
+    expect(r.offer).not.toContain("nova");
+    expect(new Set(r.offer).size).toBe(3);
+  }
+});
