@@ -3,6 +3,7 @@
 // compact telemetry scorecard (~250 tokens) to guide pacing & balance tuning.
 //
 // Usage: bun run scripts/playtest-stage.ts [--difficulty=normal] [--hull=fighter]
+// Add --window=210x400 for the stage window of a phone held upright.
 // Add --campaign to fly all stages as one run, on the lobby's own config, with
 // each carried stage printed next to the same stage flown fresh.
 
@@ -17,6 +18,7 @@ import {
   initArcadeWorld,
   type LightCycle,
   type MatchConfig,
+  SCROLL_FIELD_W,
   STAGES,
   type StageScript,
   setGridBounds,
@@ -343,7 +345,13 @@ const flyCampaign = (bot: BotKind, seed: number): void => {
   }
 };
 
-setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
+const [winW, winH] = parseArg(
+  "--window=",
+  `${SCROLL_FIELD_W}x${DEFAULT_GRID_H}`,
+)
+  .split("x")
+  .map(Number);
+setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, { w: winW, h: winH });
 if (process.argv.includes("--campaign")) {
   for (const bot of ["casual", "skilled"] as const) {
     for (const seed of SEEDS) flyCampaign(bot, seed);

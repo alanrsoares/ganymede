@@ -13,6 +13,7 @@
 import { mkdir } from "node:fs/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { EXHIBITS } from "~/gallery/exhibits";
+import { serve } from "./lib/browser";
 
 const KEPT = "test/shots";
 const OUT = "dist/shots";
@@ -70,36 +71,16 @@ const shots: Shot[] = EXHIBITS.filter(
   })),
 );
 
-const serve = async () => {
-  const port = 3900 + Math.floor(Math.random() * 90);
-  const proc = Bun.spawn(["bun", "run", "src/server.ts"], {
-    env: { ...process.env, PORT: String(port), NODE_ENV: "development" },
-    stdout: "ignore",
-    stderr: "ignore",
-  });
-  const url = `http://localhost:${port}/gallery`;
-  for (let i = 0; i < 80; i++) {
-    if (
-      await fetch(url).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      break;
-    await Bun.sleep(250);
-  }
-  return { url, stop: () => proc.kill() };
-};
-
 const openTab = async (browser: Browser, url: string): Promise<Page> => {
   const page = await browser.newPage({
     viewport: { width: SIDE, height: SIDE },
   });
   page.on("pageerror", (e) => console.error("[page]", e.message));
-  await page.goto(`${url}#${shots[0].hash}`);
+  await page.goto(`${url}/gallery#${shots[0].hash}`);
   await page.addStyleTag({
     content: "nav, section[aria-label=Controls] { display: none !important }",
   });
+  await page.waitForSelector("canvas[data-drawn]");
   return page;
 };
 
@@ -176,7 +157,7 @@ const judge = async (page: Page, shot: Shot): Promise<string | null> => {
 
 if (shots.length === 0) throw new Error(`no exhibit named ${wanted}`);
 await mkdir(OUT, { recursive: true });
-const server = await serve();
+const server = await serve("/gallery");
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   channel: process.env.CHROME ? undefined : "chromium",
@@ -188,7 +169,6 @@ try {
   await Promise.all(
     Array.from({ length: Math.min(TABS, queue.length) }, async () => {
       const page = await openTab(browser, server.url);
-      await frames(page, 20);
       for (let s = queue.shift(); s; s = queue.shift()) {
         const fault = await judge(page, s);
         if (fault) faults.push(fault);

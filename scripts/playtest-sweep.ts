@@ -1,0 +1,56 @@
+// Fly every stage with every hull and difficulty, and count the clears.
+//
+//   bun run sweep
+//   bun run sweep --window=210x400    # any flag of playtest-stage.ts
+//
+// Run it before and after a change to the sim: one stage flown once says little.
+
+import { availableParallelism } from "node:os";
+import { ARCHETYPES, STAGES } from "~/world";
+
+const flags = process.argv.slice(2);
+const jobs = STAGES.flatMap((_, i) =>
+  ARCHETYPES.flatMap((hull) =>
+    ["easy", "normal", "hard"].map((tier) => ({ stage: i + 1, hull, tier })),
+  ),
+);
+
+interface Tally {
+  flown: number;
+  clears: number;
+  secs: number;
+  kills: number;
+}
+const tallies = new Map<string, Tally>();
+
+/** One scorecard line of playtest-stage.ts: `casual | CLEAR | 176.2s | …`. */
+const count = (stage: number, line: string) => {
+  const [, bot, outcome, secs] =
+    line.match(/^(casual|skilled)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
+  if (!bot) return;
+  const key = `stage ${stage} ${bot}`;
+  const t = tallies.get(key) ?? { flown: 0, clears: 0, secs: 0, kills: 0 };
+  tallies.set(key, {
+    flown: t.flown + 1,
+    clears: t.clears + (outcome === "CLEAR" ? 1 : 0),
+    secs: t.secs + Number(secs),
+    kills: t.kills + Number(line.match(/kills:\s*(\d+)/)?.[1]),
+  });
+};
+
+await Promise.all(
+  Array.from({ length: Math.max(1, availableParallelism() - 2) }, async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { stage, hull, tier } = job;
+      const out =
+        await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --difficulty=${tier}`.text();
+      for (const line of out.split("\n")) count(stage, line);
+    }
+  }),
+);
+
+if (tallies.size === 0) throw new Error("no scorecard line was read");
+for (const [key, t] of [...tallies].sort(([a], [b]) => a.localeCompare(b)))
+  console.log(
+    `${key.padEnd(16)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}`,
+  );

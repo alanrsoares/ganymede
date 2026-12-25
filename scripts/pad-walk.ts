@@ -1,0 +1,99 @@
+// Walk the game with a controller that is not there, and print which control
+// has the focus after each step.
+//
+//   bun run pad D D A          # down, down, A from the title screen
+//   bun run pad A stick:0,-1 wait:2000 START
+//
+// Buttons: A B X Y LB RB LT RT SELECT START LS RS U D L R. The last view goes
+// to dist/pad.png. Needs a GPU, and Chromium as scripts/look.ts does.
+
+import { chromium, type Page } from "playwright";
+import { REAL_GPU, serve } from "./lib/browser";
+
+const BUTTONS = "A B X Y LB RB LT RT SELECT START LS RS U D L R".split(" ");
+const steps = process.argv.slice(2);
+
+/** Stands in for the browser's own list of controllers. */
+const plugIn = () => {
+  const pad = {
+    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)",
+    index: 0,
+    connected: true,
+    mapping: "standard",
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({
+      pressed: false,
+      value: 0,
+      touched: false,
+    })),
+    vibrationActuator: { playEffect: async () => "complete" },
+  };
+  Object.assign(window, { pretendPad: pad });
+  navigator.getGamepads = () => [pad] as unknown as (Gamepad | null)[];
+};
+
+type Pretend = {
+  pretendPad: {
+    axes: number[];
+    buttons: { pressed: boolean; value: number }[];
+  };
+};
+
+const hold = (page: Page, index: number, pressed: boolean) =>
+  page.evaluate(
+    ([i, on]) => {
+      const { buttons } = (window as unknown as Pretend).pretendPad;
+      Object.assign(buttons[i], { pressed: on === 1, value: on });
+    },
+    [index, pressed ? 1 : 0],
+  );
+
+const take = async (page: Page, step: string) => {
+  const [kind, value = ""] = step.split(":");
+  if (kind === "wait") return page.waitForTimeout(Number(value));
+  if (kind === "stick")
+    return page.evaluate((axes) => {
+      Object.assign((window as unknown as Pretend).pretendPad.axes, axes);
+    }, value.split(",").map(Number));
+  const index = BUTTONS.indexOf(step);
+  if (index < 0) throw new Error(`no button ${step}`);
+  await hold(page, index, true);
+  await page.waitForTimeout(60);
+  await hold(page, index, false);
+};
+
+const focus = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement;
+    const box = at?.closest("[data-slot=slider], [data-slot=switch-label]");
+    const text = at?.getAttribute("aria-label") || (box ?? at)?.textContent;
+    const inside = [
+      ...document.querySelectorAll("[role$=dialog][data-open]"),
+    ].at(-1);
+    const title = inside?.getAttribute("aria-labelledby");
+    const where = title && document.getElementById(title)?.textContent;
+    if (!at || at === document.body) return `${where || "page"} > nothing`;
+    return `${where || "page"} > ${text?.slice(0, 40)}`;
+  });
+
+const server = await serve();
+const browser = await chromium.launch(REAL_GPU);
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  page.on("pageerror", (e) => console.error("[page]", e.message));
+  await page.addInitScript(plugIn);
+  await page.goto(server.url);
+  await page.waitForTimeout(2600); // the title screen's intro
+  console.log(`${"start".padEnd(12)} ${await focus(page)}`);
+  for (const step of steps) {
+    await take(page, step);
+    await page.waitForTimeout(400); // a dialog opens or closes
+    console.log(`${step.padEnd(12)} ${await focus(page)}`);
+  }
+  await page.screenshot({ path: "dist/pad.png" });
+} finally {
+  await browser.close();
+  server.stop();
+}

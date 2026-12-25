@@ -175,6 +175,9 @@ bun run dev        # dev server with HMR at http://localhost:3000
 bun test           # sim characterization tests
 bun run check      # biome lint + tsc typecheck
 bun run shots      # draw every asset and boss fight, compare with test/shots/ (--update accepts)
+bun run look 1:boss elder    # photograph a stage moment or an exhibit on the real GPU → dist/look/
+bun run pad D D A  # walk the menus with a pretend controller, and print what has focus
+bun run sweep      # bots fly every stage, hull and difficulty: count the clears
 bun run hero       # recapture docs/hero.png from a live Autobattle (needs the dev server)
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)
 ```
