@@ -32,6 +32,7 @@ import {
   EXPLOSION_DURATION,
 } from "~/world/tuning";
 import { WARD, wardSize } from "./field";
+import { drawPilotShot, shotTint } from "./pilot-shots";
 import type { PushFn, Rgba } from "./push";
 
 // Rim colours of the living shots, by BOLT_* from BOLT_SPIT up. All stay in the
@@ -130,6 +131,10 @@ export function drawBolts(
   const playerTeam = world.config.run?.playerTeam;
   const focused = Boolean(world.controlKeys.focus);
   for (const b of world.bullets.items) {
+    if (b.look) {
+      drawPilotShot(push, b, b.look, cellPx, cellPy);
+      continue;
+    }
     const x = (b.x + 0.5) * cellPx;
     const y = (b.y + 0.5) * cellPy;
     if (isScroll) {
@@ -331,7 +336,7 @@ function drawBlast(
     reach * cellPy,
     burst.rot ?? 0, // muzzle flash points along the shot
     SHAPE.blast,
-    look.tint ?? [r, g, b, 1],
+    look.tint ?? (burst.look ? shotTint(burst.look) : [r, g, b, 1]),
     look.blast * BLAST_SEEDS + (burst.id % BLAST_SEEDS) + t * 0.98,
   );
 }

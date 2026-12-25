@@ -30,6 +30,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { ARSENAL, type Arm } from "~/world/arsenal";
 import {
   BOSS_BURST_GENS,
   BOSS_CLEAR_GENS,
@@ -114,6 +115,34 @@ test("scroll mode renders enemy bullets as high-contrast living shots and player
   expect(calls[1].shape).toBe(SHAPE.bolt);
   expect(calls[1].rgba[3]).toBeLessThan(0.75);
   expect(calls[2].shape).toBe(SHAPE.sprite);
+});
+
+test("no gun of the pilot fires in the enemy's colours or shape", () => {
+  const w = scrollWorld();
+  const [cx, cy] = [100, 100];
+  for (const arm of Object.keys(ARSENAL) as Arm[])
+    for (const level of [1, 5])
+      for (const special of [false, true]) {
+        const look = { arm, level, special };
+        const calls: { shape: number; rgba: readonly number[] }[] = [];
+        const push: PushFn = (_x, _y, _w, _h, _rot, shape, rgba) => {
+          calls.push({ shape, rgba });
+        };
+        const shot = {
+          ...{ id: 1, x: cx, y: cy, vx: 0, vy: -1, angle: Math.PI },
+          ...{ team: "cyan", rgb: [0, 1, 1] as const, damage: 1, life: 40 },
+          ...{ owner: 1, bounces: 0, kind: 0, look },
+        };
+        drawBolts(push, 4, 4, 1000, {
+          ...w,
+          bullets: { items: [shot], nextId: 2 },
+        });
+        expect(calls.length, arm).toBeGreaterThan(0);
+        for (const { shape, rgba } of calls) {
+          expect(shape, arm).not.toBe(SHAPE.spawn);
+          expect(rgba[1], arm).toBeGreaterThanOrEqual(0.6);
+        }
+      }
 });
 
 test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame", () => {
