@@ -284,33 +284,128 @@ fn swimmer(glow: vec3f, auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
   return mix(glow, glow * 0.24, shape) + vec3f(0.05, 0.17, 0.14) * spots * shape;
 }
 
-// The open middle: fog, the swimmer, and drifting ice.
-fn abyss(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
+// The open middle: fog, the swimmer, and drifting ice. The swimmer keeps away
+// from the city: `alone` goes to 0 as it comes up.
+fn abyss(auv: vec2f, par: vec2f, aspect: f32, alone: f32) -> vec3f {
   let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
   let t = u.time * 0.012;
   let warp = fbmd((auv + par * PAR_FLOOR) * 1.4 + t, 2);
   let fog = fbmd((auv + par * PAR_HAZE) * vec2f(2.2, 1.5) + warp.yz * 0.35, 4).x;
   let deep = exp(-mid * mid * 3.2);
   var col = mix(vec3f(0.006, 0.014, 0.024), vec3f(0.030, 0.105, 0.120), deep * (0.25 + 0.95 * fog * fog * 1.6));
-  col = swimmer(col, auv, par, aspect);
+  if (alone > 0.0) { col = mix(col, swimmer(col, auv, par, aspect), alone); }
   let motes = starLayer(auv + par * PAR_STAR_MID, 24.0, u.time * 0.03, u.time)
     + starLayer(auv + par * PAR_STAR_NEAR, 13.0, u.time * 0.05, u.time * 1.3);
   col += motes * vec3f(0.30, 0.52, 0.55);
   return col;
 }
 
+// A row of drowned towers, q.y up from their feet. x = coverage, y = light on
+// the stone, z = lit windows. No two lean the same way and no top is level.
+fn towers(q: vec2f, wide: f32, tall: f32, seed: f32) -> vec3f {
+  let cell = floor(q.x / wide);
+  for (var i = -1; i <= 1; i++) {
+    let id = cell + f32(i);
+    let r = hash21(vec2f(id, seed));
+    let s = hash21(vec2f(seed, id + 40.0));
+    let h = tall * (0.45 + 0.6 * r);
+    let x = q.x - (id + 0.5) * wide - (s - 0.5) * 0.34 * q.y;
+    let up = q.y / h;
+    // Three blocks, each set back from the one below and pushed out of true.
+    let level = clamp(floor(up * 3.0), 0.0, 2.0);
+    let half = wide * (0.60 - 0.12 * level) * (0.75 + 0.4 * s);
+    let bx = x - (hash21(vec2f(id + level, seed + 9.0)) - 0.5) * wide * 0.22;
+    let top = 1.0 + (r - 0.5) * 1.6 * bx / half * 0.2;
+    // Some crowns are two horns.
+    let gap = step(0.86, up) * step(abs(bx), half * 0.4) * step(0.5, s);
+    let inside = min(half - abs(bx), (top - up) * h) - gap;
+    if (inside <= 0.0) { continue; }
+    let course = smoothstep(0.0, 0.16, fract(q.y * 24.0 + r));
+    let face = smoothstep(-0.2, 0.9, -bx / half * sign(q.x + 0.0001));
+    let g = vec2f(bx * 95.0, q.y * 48.0);
+    let pane = step(0.93, hash21(floor(g) + id * 7.0)) * step(abs(fract(g.x) - 0.5), 0.17) * step(abs(fract(g.y) - 0.5), 0.33);
+    return vec3f(smoothstep(0.0, 0.003, inside), (0.25 + 0.75 * face) * (0.6 + 0.4 * course) * (0.45 + 0.55 * up), pane);
+  }
+  return vec3f(0.0);
+}
+
+// The house where he lies dreaming: two pylons, a lintel, and a door with a
+// star on it. The door parts as `open` goes to 1. rgb = stone, a = coverage.
+fn gate(q: vec2f, open: f32) -> vec4f {
+  let x = abs(q.x);
+  let wall = 0.215 - 0.10 * q.y;
+  let roof = 0.50 + 0.035 * step(x, 0.075) + 0.10 * x;
+  let inside = min(wall - x, roof - q.y);
+  if (inside <= 0.0) { return vec4f(0.0); }
+  let worn = fbmd(q * vec2f(11.0, 17.0), 3).x;
+  let course = smoothstep(0.0, 0.10, fract(q.y * 15.0));
+  var stone = vec3f(0.012, 0.034, 0.038) + vec3f(0.060, 0.150, 0.142) * worn * smoothstep(0.0, 0.5, q.y);
+  stone *= 0.6 + 0.4 * course;
+  let frame = min(0.128 - 0.07 * q.y - x, 0.40 - q.y);
+  stone *= 1.0 + 0.9 * smoothstep(0.020, 0.0, abs(frame + 0.010));
+  if (frame > 0.0) {
+    // Behind the door there is only the light he dreams in.
+    let breath = 0.85 + 0.15 * sin(u.time * 0.8);
+    let within = vec3f(0.070, 0.330, 0.190) * breath * (0.35 + 0.65 * exp(-x * 14.0));
+    let leaf = x - 0.075 * open;
+    let c = vec2f(q.x - sign(q.x) * 0.075 * open, q.y - 0.225);
+    let r = length(c);
+    // The elder sign: a star with bent arms, and an eye in the middle.
+    let turn = 6.28318 / 5.0;
+    let a = abs(fract((atan2(c.x, c.y) + r * 3.2) / turn + 0.5) - 0.5) * turn;
+    let edge = dot(vec2f(cos(a), sin(a)) * r - vec2f(0.082, 0.0), normalize(vec2f(0.36, 0.63)));
+    let lid = abs(length(vec2f(c.x, abs(c.y) + 0.016)) - 0.0272);
+    let seal = smoothstep(0.0060, 0.0020, abs(edge)) + 0.35 * exp(-abs(edge) * 80.0)
+      + smoothstep(0.0032, 0.0008, lid) * step(abs(c.x), 0.022)
+      + smoothstep(1.0, 0.6, length(c * vec2f(260.0, 95.0)));
+    var door = vec3f(0.010, 0.024, 0.027) * (0.6 + 0.9 * worn) * (0.7 + 0.3 * smoothstep(0.0, 0.10, fract(q.y * 7.5)));
+    door += vec3f(0.230, 0.140, 0.036) * seal * (1.0 - 0.8 * open);
+    door += within * 0.9 * exp(-leaf * 60.0) * (0.25 + open);
+    stone = mix(within, door, smoothstep(0.0, 0.002, leaf));
+  }
+  return vec4f(stone, smoothstep(0.0, 0.003, inside));
+}
+
+// The sunken city. It stands on the floor of the trench, so it comes up into
+// the window as the pilot goes down.
+fn city(deep: vec3f, q: vec2f, open: f32) -> vec3f {
+  let glint = vec3f(0.090, 0.330, 0.240);
+  let clear = smoothstep(0.10, 0.36, abs(q.x));
+  let near = towers(q, 0.19, 0.08 + 0.30 * clear, 3.0);
+  let nearCol = vec3f(0.003, 0.009, 0.013) + vec3f(0.014, 0.040, 0.044) * near.y + glint * near.z * 0.7;
+  if (near.x >= 1.0) { return nearCol; }
+  let house = gate(q, open);
+  var col = deep;
+  if (house.a < 1.0) {
+    // The water shines behind the city, so its rows stand dark in front of it.
+    let haze = vec3f(0.028, 0.120, 0.126) * smoothstep(1.35, 0.30, length((q - vec2f(0.0, 0.30)) * vec2f(0.8, 1.0)));
+    col += haze;
+    let far = towers(q + vec2f(0.03, 0.0), 0.085, 0.42 + 0.38 * clear, 11.0);
+    col = mix(col, vec3f(0.012, 0.050, 0.056) + haze * (0.15 + 0.35 * far.y), far.x * 0.85);
+    let mid = towers(q, 0.13, 0.60, 7.0);
+    col = mix(col, vec3f(0.006, 0.022, 0.028) + vec3f(0.018, 0.062, 0.066) * mid.y + glint * mid.z * 0.4, mid.x);
+  }
+  col = mix(col, house.rgb, house.a);
+  // Light spills from the open door over the water in front of it.
+  col += vec3f(0.018, 0.085, 0.050) * open * exp(-length((q - vec2f(0.0, 0.2)) * vec2f(1.0, 0.75)) * 5.0);
+  return mix(col, nearCol, near.x);
+}
+
 fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
-  // Three walls, hazier with distance; the canyon narrows as the stage runs.
-  // Front to back, so nothing hidden is ever computed.
-  let squeeze = 1.0 + 0.3 * progress;
+  // Two walls, hazier with distance; the canyon narrows as the stage runs.
+  // Front to back, so nothing hidden is ever computed. A narrow window gets
+  // thinner walls, or they would meet and hide the city.
+  let room = min(1.0, aspect / 1.35);
+  let squeeze = (1.0 + 0.15 * progress) * room;
   let a = cliff(auv, aspect, par.y * PAR_SCENE_NEAR + 11.0, 0.20 * squeeze, 0.0);
   if (a.a >= 1.0) { return a.rgb; }
-  let b = cliff(auv, aspect, par.y * 0.27 + 5.0, 0.35 * squeeze, 0.3);
+  let b = cliff(auv, aspect, par.y * 0.27 + 5.0, 0.32 * squeeze, 0.3);
   let mid = mix(vec3f(0.012, 0.040, 0.050), b.rgb, 0.75);
   if (b.a >= 1.0) { return mix(mid, a.rgb, a.a); }
-  let c = cliff(auv, aspect, par.y * 0.16, 0.50 * squeeze, 0.6);
-  var col = mix(vec3f(0.018, 0.062, 0.074), c.rgb, 0.45);
-  if (c.a < 1.0) { col = mix(abyss(auv, par, aspect), col, c.a); }
+  let floorAt = mix(1.62, 0.98, smoothstep(0.0, 0.62, progress));
+  let q = vec2f(auv.x - aspect * 0.5, floorAt - auv.y) / mix(0.72, 1.0, room);
+  var col = abyss(auv, par, aspect, smoothstep(0.34, 0.12, progress));
+  col = city(col, q, smoothstep(0.86, 1.0, progress));
   return mix(mix(col, mid, b.a), a.rgb, a.a);
 }
 
