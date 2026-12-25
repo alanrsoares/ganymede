@@ -62,6 +62,8 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
         tone: "gold",
         weight: 4,
       };
+    case "called":
+      return { text: "It answers", note: cue.name, tone: "blood", weight: 5 };
     case "best":
       return { text: "New best", note: "", tone: "gold", weight: 3 };
     case "tier":
@@ -86,13 +88,15 @@ const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   wave: "wave",
   fort: "wave",
   gate: "wave",
+  called: "life",
   rank: "rank",
   pickup: "pickup",
   life: "life",
   best: "best",
 };
 
-const SIGN_BEAT_MS = 420; // long enough to see the sign light
+const SIGN_BEAT_MS = 420; // long enough to see a sign light, or a seal open
+const SIGN_CUES: readonly Cue["kind"][] = ["fort", "gate", "called"];
 
 const slow = (state: LoopState, now: number, ms: number, rate: number) => {
   state.slowUntil = now + ms;
@@ -104,8 +108,7 @@ const bend = (state: LoopState, cue: Cue, now: number) => {
     slow(state, now, WAVE_BEAT_MS, 0.35);
     state.offerAt = now + WAVE_BEAT_MS;
   }
-  if (cue.kind === "fort" || cue.kind === "gate")
-    slow(state, now, SIGN_BEAT_MS, 0.35);
+  if (SIGN_CUES.includes(cue.kind)) slow(state, now, SIGN_BEAT_MS, 0.35);
   if (cue.kind === "life") slow(state, now, DEATH_BEAT_MS, 0.25);
 };
 

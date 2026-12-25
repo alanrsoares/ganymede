@@ -1,6 +1,7 @@
 import {
   type ArcadeDifficulty,
   type Archetype,
+  BURST_RITE,
   BURST_SIGN,
   type DamageType,
   type LightCycle,
@@ -850,12 +851,12 @@ export const goreOf = (s: {
  * the blow that kills it must not add an ordinary death burst. */
 export const diesOnStage = (s: { readonly form?: number }): boolean =>
   s.form !== undefined;
-const SIGN_DURATION = 900; // ms — the elder sign that Break casts
+const SIGN_DURATION = 900; // ms — a sign or a seal that flares and is gone
 export const burstLife = (b: {
   readonly kind?: number;
   readonly gore?: number;
 }): number => {
-  if (b.kind === BURST_SIGN) return SIGN_DURATION;
+  if (b.kind === BURST_SIGN || b.kind === BURST_RITE) return SIGN_DURATION;
   return b.gore === undefined
     ? EXPLOSION_DURATION
     : GORE_DURATION * Math.min(2, Math.max(1, b.gore / GORE_FULL));

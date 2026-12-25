@@ -47,6 +47,9 @@ Or pilot one ship through escalating enemy waves.
   orb. Each gate works once, so choose the moment.
 - **Pulsars**: two turn in Ganymede Core. The two beams burn every ship they sweep, so
   lead enemies into them. Close to the star a beam is slow enough to stay ahead of.
+- **Cantors**: one sings in each stage after the first. It never fires, but its red seal
+  lights a point about once a second. Kill it before all seven burn, or a giant comes
+  through in its place.
 
 ## Controls
 

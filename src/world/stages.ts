@@ -12,9 +12,12 @@
 // the spread emitters are the ones worth stopping to clear, so they are the
 // ones that pay.
 import {
+  BYAKHEE,
   base,
+  DARK_YOUNG,
   ENEMY_AEGIS,
   ENEMY_BASTION,
+  ENEMY_CALLER,
   ENEMY_CYCLONE,
   ENEMY_LANCER,
   ENEMY_LEECH,
@@ -24,6 +27,7 @@ import {
   ENEMY_VEIL,
   ENEMY_WASP,
   ENEMY_WEAVER,
+  SHOGGOTH,
   wave,
 } from "./enemies";
 import {
@@ -472,6 +476,7 @@ export const STAGE_TWO: StageScript = {
     base(540, 240, COLD_HAND, "burst", SHIELD_KIND),
     wave(660, 80, ENEMY_REAPER, { level: 2 }),
     wave(700, 400, ENEMY_REAPER, { level: 2 }),
+    wave(740, 120, ENEMY_CALLER, { calls: SHOGGOTH, drop: OVERCHARGE_KIND }),
     wave(810, 240, ENEMY_AEGIS, { count: 3, shape: "vee" }),
 
     // --- Act 1 Climax: Cyclone pinwheel mini-boss before the flip ------------
@@ -617,6 +622,7 @@ export const STAGE_THREE: StageScript = {
     base(1470, 240, UMBILICAL, "burst", OVERCHARGE_KIND),
     wave(1620, 130, ENEMY_REAPER),
     wave(1660, 350, ENEMY_REAPER),
+    wave(1700, 370, ENEMY_CALLER, { calls: DARK_YOUNG, drop: SHIELD_KIND }),
     wave(1780, 240, ENEMY_VEIL),
 
     // --- Act 3 Finale: Dual Cyclones + Weavers into NEMESIS-03 ---------------
@@ -739,6 +745,7 @@ export const STAGE_FOUR: StageScript = {
     wave(380, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
     wave(500, 240, ENEMY_CYCLONE),
     wave(610, 75, ENEMY_LEECH),
+    wave(620, 240, ENEMY_CALLER, { calls: BYAKHEE, drop: SHIELD_KIND }),
     wave(650, 405, ENEMY_LEECH),
 
     // --- The gate: one last wall, and it pays for what comes next ------------

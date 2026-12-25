@@ -19,7 +19,7 @@ const inWindow = (y: number, share = 1): boolean =>
 export const isTarget = (s: LightCycle): boolean =>
   !isWarded(s) && (!isMoored(s) || inWindow(s.y));
 
-/** Guns fall silent once the pilot has them beside or behind, where there is no
- * room left to dodge. */
+/** A caller only sings. Guns fall silent once the pilot has them beside or
+ * behind, where there is no room left to dodge. */
 export const holdsFire = (s: LightCycle): boolean =>
-  isWarded(s) || (isMoored(s) && !inWindow(s.y, 0.5));
+  s.calls !== undefined || isWarded(s) || (isMoored(s) && !inWindow(s.y, 0.5));

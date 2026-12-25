@@ -9,6 +9,7 @@
 import { normalize } from "~/engine/physics";
 import type { HullTier } from "~/hull/catalog";
 import { bossVelocity, isBossPath } from "./boss-motion";
+import { CALLED_HOLD_GENS, riteShare } from "./calls";
 import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
@@ -32,9 +33,11 @@ import {
 import {
   ARENA,
   BURST_EXPLOSION,
+  BURST_RITE,
   BURST_SIGN,
   type Bullet,
   type Burst,
+  type Called,
   type FormationShape,
   type FormationSpec,
   type FortSpec,
@@ -148,7 +151,8 @@ export const buildFormation = (
     const stagePath = makeStagePath(spec, sx);
     return {
       ...ship,
-      skin: skinFor(spec.hull, spec.emitter),
+      skin: spec.calls ? "cantor" : skinFor(spec.hull, spec.emitter),
+      ...(spec.calls ? { calls: spec.calls } : {}),
       ...(spec.emitter ? { emitter: spec.emitter } : {}),
       ...(stagePath ? { stagePath } : {}),
     };
@@ -622,8 +626,8 @@ const throwSplashes = (
   nextId: world.bursts.nextId + splashes.length,
 });
 
-/** Gens an opened core lies stunned before it fights for itself. */
-const FORT_STUN_GENS = 70;
+/** Gens an opened core, or a thing just called, waits before it fights. */
+const STUN_GENS = 70;
 
 /** Forget the guns that fell. When the last one goes, the ward bursts. */
 const openForts = (world: World, now: number): World => {
@@ -640,7 +644,7 @@ const openForts = (world: World, now: number): World => {
       const r = hitRadius(s) * 1.7;
       splashes.push([s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, 6]);
     }
-    return { ...s, guards, fireCooldown: FORT_STUN_GENS };
+    return { ...s, guards, fireCooldown: STUN_GENS };
   });
   return {
     ...world,
@@ -686,6 +690,64 @@ const passGate = (world: World, now: number): World => {
   return {
     ...lightSign(world, gate, now),
     run: { ...world.run, gate: gate.at },
+  };
+};
+
+/** What was called tears out of the caller. It keeps the id, so it owes the
+ * drop that the caller owed. */
+const comeThrough = (s: LightCycle, it: Called): LightCycle => ({
+  ...s,
+  calls: undefined,
+  called: it.name,
+  skin: skinFor(s.archetype, it.emitter),
+  emitter: it.emitter,
+  bodyRadius: it.radius,
+  hp: it.hp,
+  maxHp: it.hp,
+  shield: 0,
+  maxShield: 0,
+  fireCooldown: STUN_GENS,
+  stagePath: {
+    kind: it.path,
+    age: 0,
+    anchorX: s.x,
+    holdY: s.stagePath?.holdY,
+    holdGens: CALLED_HOLD_GENS,
+  },
+});
+
+const answerRites = (world: World, now: number): World => {
+  const due = world.ships.items.filter((s) => riteShare(s) >= 1);
+  if (due.length === 0) return world;
+  const splashes = due.flatMap((s) =>
+    [0, 1, 2, 3, 4, 5, 6].map((k): Splash => {
+      const a = (k / 7) * Math.PI * 2;
+      return [s.x + Math.cos(a) * 20, s.y + Math.sin(a) * 20, 7];
+    }),
+  );
+  const torn = throwSplashes(world, splashes, now);
+  const seals = due.map(
+    ({ x, y }, i): Burst => ({
+      id: torn.nextId + i,
+      x,
+      y,
+      start: now,
+      variant: 0,
+      kind: BURST_RITE,
+    }),
+  );
+  return {
+    ...world,
+    ships: {
+      ...world.ships,
+      items: world.ships.items.map((s) =>
+        s.calls && due.includes(s) ? comeThrough(s, s.calls) : s,
+      ),
+    },
+    bursts: {
+      items: [...torn.items, ...seals],
+      nextId: torn.nextId + seals.length,
+    },
   };
 };
 
@@ -967,6 +1029,7 @@ export const stageRank = (world: World): StageGrade => {
 export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  const flown = passGate(openForts(enterFormations(world), now), now);
+  const met = answerRites(openForts(enterFormations(world), now), now);
+  const flown = passGate(met, now);
   return checkStageClear(resolveDrops(flown, now), steps, now);
 };

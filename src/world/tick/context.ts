@@ -29,6 +29,7 @@ import {
   BURST_COUNTER,
   BURST_EMP,
   BURST_EXPLOSION,
+  BURST_RITE,
   baseByName,
   type DamageType,
   type Drone,
@@ -138,6 +139,7 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
       gore: goreOf(s),
       bounty,
     });
+  if (s.calls) ctx.burstAt.push({ x: s.x, y: s.y, kind: BURST_RITE });
   ctx.removed.add(s.id);
   replace(ctx);
 }

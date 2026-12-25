@@ -26,6 +26,7 @@ export type Cue =
   | { readonly kind: "chainLost"; readonly chain: number }
   | { readonly kind: "fort"; readonly points: number }
   | { readonly kind: "gate" }
+  | { readonly kind: "called"; readonly name: string }
   | { readonly kind: "wave"; readonly wave: number; readonly points: number }
   | { readonly kind: "rank"; readonly level: number }
   | {
@@ -55,6 +56,15 @@ const pickupCues = (prev: World, next: World): Cue[] => {
   return prev.pickups.items
     .filter((p) => !left.has(p.id) && within(p.x, p.y, pilot.x, pilot.y, reach))
     .map((p) => ({ kind: "pickup", pickup: p.kind, x: p.x, y: p.y }));
+};
+
+const calledCues = (prev: World, next: World): Cue[] => {
+  const were = new Set(prev.ships.items.map((s) => s.called && s.id));
+  return next.ships.items.flatMap((s) =>
+    s.called && !were.has(s.id)
+      ? [{ kind: "called" as const, name: s.called }]
+      : [],
+  );
 };
 
 const chainCues = (a: RunState, b: RunState): Cue[] => {
@@ -116,6 +126,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...chainCues(a, b),
     ...runCues(a, b),
     ...pickupCues(prev, next),
+    ...calledCues(prev, next),
     ...(passed ? [{ kind: "best" } as const] : []),
   ];
 };

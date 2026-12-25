@@ -152,6 +152,13 @@ const fortNote = (world: World): string => {
     : `${name.fort}: core open`;
 };
 
+const riteNote = (world: World): string => {
+  const { items } = world.ships;
+  if (items.some((s) => s.calls)) return "Cantor: kill it before 7 lights";
+  const it = items.find((s) => s.called);
+  return it ? `${it.called}: it came through` : "";
+};
+
 const STRUCTURE_NOTES = {
   star: "Dead star: it bends every shot",
   gate: "Elder gate: fly through it",
@@ -171,7 +178,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     note:
       world.flip?.phase === "fight"
         ? world.flip.banner.toLowerCase()
-        : fortNote(world) || structureNote(world),
+        : riteNote(world) || fortNote(world) || structureNote(world),
     progress: stage.length
       ? percent(Math.max(0, -world.scrollY), stage.length)
       : null,

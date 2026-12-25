@@ -9,7 +9,7 @@ export interface Callout {
   readonly id: number;
   readonly text: string;
   readonly note: string;
-  readonly tone: "gold" | "mint" | "cyan";
+  readonly tone: "gold" | "mint" | "cyan" | "blood";
   readonly weight: number;
 }
 
@@ -47,6 +47,7 @@ const TONE = {
   gold: "text-gold",
   mint: "text-mint",
   cyan: "text-signal",
+  blood: "text-destructive",
 } satisfies Record<Callout["tone"], string>;
 
 export const CalloutLine = memo(function CalloutLine({

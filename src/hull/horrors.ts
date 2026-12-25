@@ -675,6 +675,56 @@ const SEER: PartDef[] = [
   ),
 ];
 
+/** Cantor: a cowl of bone over a throat, and thin arms raised to conduct. It is
+ * the one small horror with no eye. */
+const CANTOR: PartDef[] = [
+  ...[0, 1, 2].flatMap((i) =>
+    limb({
+      at: [0.07 + i * 0.16, -0.22, -0.04],
+      heading: 178 - i * 9,
+      curl: 3 + i * 3,
+      joints: 6,
+      length: 1.05 - i * 0.16,
+      width: 0.24,
+      flat: 0.45,
+      barbs: 0,
+      color: "carapace",
+      tip: "sinew",
+      mirror: true,
+    }),
+  ),
+  ...[62, 92, 120].flatMap((h, i) =>
+    limb({
+      at: [0.26, 0.2 - i * 0.2, 0.02],
+      heading: h,
+      curl: 9,
+      joints: 6,
+      length: 1.02 - i * 0.1,
+      width: 0.1,
+      color: "bone",
+      tip: "ichor",
+      swing: 0.2,
+      mirror: true,
+      paired: true,
+      phase: i * 0.8,
+    }),
+  ),
+  orb([0, -0.06, 0], [0.74, 1.04, 0.56], "carapace"),
+  orb([0, 0.34, 0.08], [0.86, 0.8, 0.62], "bone"),
+  throat(0, 0.44, 0.26, 0.3),
+  ...[-60, -20, 20, 60].map((h, i) =>
+    spoke(SLAB(0.05, 0.05), [0.1, 0.26, 0.1], h, 0.3, "fang", {
+      cy: 0.42,
+      z: 0.2,
+      beat: 0.25,
+      phase: i * 0.8,
+    }),
+  ),
+  ...[-0.3, -0.12, 0.06].map((y) =>
+    orb([0, y, 0.24], [0.13, 0.1, 0.12], "ichor"),
+  ),
+];
+
 // --- the great ones -------------------------------------------------------------
 // Each wears three bodies (StageBoss form, world/stage.ts): levels 1, 3 and 5.
 // A part's minLevel is the form that grows it, its maxLevel the last that keeps
@@ -1701,6 +1751,7 @@ export const HORRORS = {
   gullet: GULLET,
   leech: LEECH,
   seer: SEER,
+  cantor: CANTOR,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: ELDER,
@@ -1745,6 +1796,7 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   gullet: sway(0.12, 1.1, 0),
   leech: sway(0.22, 1.5, 0.7),
   seer: sway(0.14, 0.7, 0),
+  cantor: sway(0.08, 0.6, 0.3),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

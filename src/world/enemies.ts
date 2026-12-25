@@ -4,6 +4,7 @@
 // type has a consistent identity across stages instead of ad-hoc stat bags.
 
 import type { HorrorId } from "~/hull/horrors";
+import { RITE_GENS } from "./calls";
 import {
   type Archetype,
   BOLT_BARB,
@@ -15,6 +16,7 @@ import {
   BOLT_SPLINTER,
   BOLT_SPORE,
   BOLT_TOOTH,
+  type Called,
   type Emitter,
   type FormationShape,
   type FortSpec,
@@ -220,6 +222,41 @@ export const ENEMY_LEECH: EnemyBlueprint = {
   shape: "column",
   count: 3,
   path: "sine",
+};
+
+/** Silent singer in a seal. Alone it is harmless; what it calls is not. */
+export const ENEMY_CALLER: EnemyBlueprint = {
+  name: "Caller",
+  hull: "heavy",
+  level: 3,
+  shape: "line",
+  count: 1,
+  path: "hover",
+  holdY: 88, // low enough that its whole seal clears the bar on a phone
+  holdGens: RITE_GENS,
+};
+
+// What callers bring: a known body grown great, so its shots are known too.
+export const SHOGGOTH: Called = {
+  name: "Shoggoth",
+  emitter: "cross",
+  path: "strafe",
+  hp: 14,
+  radius: 12,
+};
+export const DARK_YOUNG: Called = {
+  name: "Dark Young",
+  emitter: "shotgun",
+  path: "strafe",
+  hp: 16,
+  radius: 13,
+};
+export const BYAKHEE: Called = {
+  name: "Byakhee",
+  emitter: "sweep",
+  path: "strafe",
+  hp: 14,
+  radius: 12,
 };
 
 /** Drifting brain that fans three aimed bolts from its crown of eyes. */

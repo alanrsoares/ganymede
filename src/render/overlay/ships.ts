@@ -734,9 +734,12 @@ function drawFocusCore(
   );
 }
 
+/** Only a boss wears a form: a called thing is as large, but it is no boss. */
+const isBoss = (cycle: LightCycle): boolean => cycle.form !== undefined;
+
 // A horror shows its bar once wounded; a boss has the HUD bar instead.
 const showsHpBar = (cycle: LightCycle): boolean =>
-  !cycle.skin || (cycle.bodyRadius === undefined && cycle.hp < cycle.maxHp);
+  !cycle.skin || (!isBoss(cycle) && cycle.hp < cycle.maxHp);
 
 /** The core of a base is a station (forts.ts); only its ward is drawn here. */
 const drawFortWard = (
@@ -773,7 +776,7 @@ function drawShip(
   pilot: LightCycle | undefined,
 ): number {
   const v = computeShipVisual(cycle, cellPx, cellPy, now);
-  if (cycle.skin && !cycle.bodyRadius)
+  if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(push, cycle.id, v, cellPx, cellPy);
   else drawShipShadow(push, v, cellPx, cellPy);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);

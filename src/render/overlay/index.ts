@@ -40,6 +40,7 @@ import {
   drawMissiles,
 } from "./projectiles";
 import { createPusher, type PushFn } from "./push";
+import { drawRites } from "./rites";
 import { drawBossPage, drawShips } from "./ships";
 import { drawStructures } from "./structures";
 
@@ -173,6 +174,7 @@ const drawFloor = (
   }
   drawStructures(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
+  drawRites(push, cell, now, world);
   drawCastSigns(push, cell, cell, now, world);
 };
 

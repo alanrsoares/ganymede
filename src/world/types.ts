@@ -193,6 +193,18 @@ export interface StageEntry {
   readonly drop?: PickupKind;
   /** An enemy base stands here: the entry itself is its core. */
   readonly fort?: FortSpec;
+  /** What comes through these ships, unless they die in time (calls.ts). */
+  readonly calls?: Called;
+}
+
+/** A great creature that a caller brings. It takes the caller's place. */
+export interface Called {
+  readonly name: string;
+  readonly emitter: Emitter;
+  readonly path: StagePathKind;
+  readonly hp: number;
+  /** Hit radius in cells. */
+  readonly radius: number;
 }
 
 /** One gun of a base, placed from its core; +dy is toward the pilot. */
@@ -496,6 +508,10 @@ export interface LightCycle extends Entity {
   /** The core of a base: ids of the guns still holding its ward up. Empty once
    * it lies open; unset on every other ship. */
   readonly guards?: readonly number[];
+  /** It holds a rite open, and this is what comes at the end of it. */
+  readonly calls?: Called;
+  /** The name of a thing that came through a rite. */
+  readonly called?: string;
   // Hits landed on each enemy base since the last level, keyed by base name.
   // Hit every alive enemy base `level` times → level up, then this resets.
   readonly baseHits: Readonly<Record<string, number>>;
@@ -553,6 +569,7 @@ export const BURST_SHIELD = 5; // base shield deflection: expanding ring + flash
 export const BURST_ARC = 6; // chain-lightning bolt drawn from (x,y)→(x2,y2)
 export const BURST_COUNTER = 7; // super-effective hit: bright spark on a counter-web pierce hit
 export const BURST_SIGN = 8; // the elder sign Break casts, as wide as its blast
+export const BURST_RITE = 9; // the seal of a caller flares: the rite ended, one way or the other
 
 export interface Burst extends Entity {
   readonly x: number;

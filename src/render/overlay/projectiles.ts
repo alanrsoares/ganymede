@@ -18,6 +18,7 @@ import {
   BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_MUZZLE,
+  BURST_RITE,
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
@@ -608,6 +609,8 @@ export const drawCastSigns = (
   }
 };
 
+const FLOOR_BURSTS: readonly number[] = [BURST_SIGN, BURST_RITE];
+
 // Time-based vector bursts (EMP fire blast, base shield deflection, arcs) —
 // drawn procedurally over their life `t` rather than as a sprite clip. Returns
 // true when it owns `burst`, so the caller skips the clip path.
@@ -622,7 +625,8 @@ function drawFieldBurst(
     drawArc(push, burst, cellPx, cellPy, now);
     return true;
   }
-  if (burst.kind === BURST_SIGN) return true; // drawCastSigns
+  // drawCastSigns and drawRites own these.
+  if (FLOOR_BURSTS.includes(burst.kind)) return true;
   if (burst.kind !== BURST_EMP && burst.kind !== BURST_SHIELD) return false;
   const t = (now - burst.start) / EXPLOSION_DURATION;
   if (t >= 0 && t <= 1) {

@@ -16,7 +16,9 @@ import {
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
+  BYAKHEE,
   CENTER_PAD,
+  DARK_YOUNG,
   DEFAULT_GRID_H,
   HEAL_PADS,
   initArcadeWorld,
@@ -24,14 +26,17 @@ import {
   type LightCycle,
   type PickupKind,
   PORTALS,
+  SHOGGOTH,
   STAGES,
   type StageBossSpec,
   type StageScript,
   type StageStructure,
   setOrbitPhase,
+  skinFor,
   TEAM_BASES,
   type World,
 } from "~/world";
+import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
 import { syncField } from "~/world/field";
 import { spawnShip } from "~/world/init";
 import { SCROLL_RATE } from "~/world/scroll";
@@ -255,6 +260,48 @@ const COSMIC: readonly Exhibit[] = [
   cosmic("dead-star", "Dead star", "star"),
   cosmic("pulsar", "Pulsar", "pulsar"),
   cosmic("elder-gate", "Elder gate", "gate", { label: "Used", steps: 2 }),
+];
+
+const CALLED = [SHOGGOTH, DARK_YOUNG, BYAKHEE];
+
+const SUMMONS: readonly Exhibit[] = [
+  {
+    id: "rite",
+    group: "Summons",
+    name: "Rite",
+    span: 116,
+    dial: { label: "Lights", steps: RITE_LIGHTS + 1 },
+    pose: (p) => {
+      const age = RITE_ENTRY_GENS + p.dial * (RITE_GENS - RITE_ENTRY_GENS);
+      return at0(
+        oneShip(TEAM_BASES[1].name, p, {
+          skin: "cantor",
+          angle: 0,
+          level: 3,
+          calls: SHOGGOTH,
+          stagePath: { kind: "hover", age, anchorX: 0 },
+        }),
+      );
+    },
+  },
+  {
+    id: "called",
+    group: "Summons",
+    name: "What comes",
+    span: 116,
+    dial: { label: "Creature", steps: CALLED.length },
+    pose: (p) => {
+      const it = CALLED[stop(p.dial, CALLED.length)];
+      return at0(
+        oneShip(TEAM_BASES[1].name, p, {
+          skin: skinFor("heavy", it.emitter),
+          angle: 0,
+          level: 3,
+          bodyRadius: it.radius,
+        }),
+      );
+    },
+  },
 ];
 
 const PICKUP_NAMES = [
@@ -520,6 +567,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...STRUCTURES,
   ...FORTS,
   ...COSMIC,
+  ...SUMMONS,
   ...FIGHTS,
   ...PICKUPS,
   ...SHOTS,

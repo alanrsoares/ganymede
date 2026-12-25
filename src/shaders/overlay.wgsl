@@ -603,6 +603,64 @@ fn pulsar(p: vec2f, t: f32, core: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(rgb, skin, disc), clamp(max(a, disc), 0.0, 1.0));
 }
 
+// The seal of a caller: a star of seven points, each line a strap that goes over
+// one and under the next, in a ring of letters. `k` is the share of the rite
+// that is done; the points light one after another. From 1.0 it is the flare: the
+// seal opens, burns and is gone.
+fn seal(p: vec2f, k: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let flare = max(k - 1.0, 0.0);
+    let q = p * (1.0 + 0.45 * flare);
+    let r = length(q);
+    // The last one lights half a second before the end, so the pilot sees seven.
+    let lights = floor(min(k, 1.0) * 7.5);
+    let fold = 6.2832 / 7.0;
+    // One point hangs toward the pilot (+y).
+    let w = 0.020;
+    let line = max(px * 0.45, 0.004);
+    var ink = 0.0;
+    var hot = 0.0;
+    for (var i = 0; i < 7; i++) {
+        let a0 = 1.5708 + f32(i) * fold;
+        let a1 = a0 + 2.0 * fold;
+        let a = vec2f(cos(a0), sin(a0)) * 0.72;
+        let b = vec2f(cos(a1), sin(a1)) * 0.72;
+        let along = dot(q - a, normalize(b - a)) / length(b - a);
+        let d = sdSeg(q, a, b);
+        // The strap runs over its neighbour on one half and under on the other.
+        let strap = 1.0 - smoothstep(w, w + px, d);
+        let rail = 1.0 - smoothstep(line, line + px, abs(d - w));
+        let over = step(along, 0.5);
+        ink = mix(ink, max(ink * (1.0 - strap), rail), max(strap, rail) * over)
+            + rail * (1.0 - over) * (1.0 - ink);
+        // It burns along from a point that is lit.
+        let lit = step(f32(i) + 0.5, lights);
+        hot = max(hot, exp(-d * 34.0) * lit * (1.0 - 0.6 * clamp(along, 0.0, 1.0)));
+        let cup = length(q - a);
+        hot = max(hot, exp(-cup * 16.0) * lit * 1.5);
+        ink = max(ink, 1.0 - smoothstep(line, line + px, abs(cup - 0.045)));
+    }
+    let rings = min(abs(r - 0.79), abs(r - 0.955));
+    ink = max(ink, 1.0 - smoothstep(line, line + px, rings));
+    let letters = runeRing(q, t * 0.05, 28.0, 0.872, 0.062);
+    let cut = 1.0 - smoothstep(line, line + px, letters.x);
+    let awake = step(letters.y / 28.0, min(k, 1.0));
+    ink = max(ink, cut * (0.35 + 0.65 * awake));
+
+    // The floor inside goes dark, then something under it starts to glow.
+    let done = min(k, 1.0);
+    let well = 1.0 - smoothstep(0.30, 0.80, r);
+    let pulse = 0.75 + 0.25 * sin(t * (2.0 + 5.0 * done));
+    let under = exp(-r * r * 7.0) * done * done * pulse;
+    let lum = ink * (0.45 + 0.35 * done) + hot * pulse + under * 0.8;
+    var rgb = mix(tint * 0.05, mix(tint, vec3f(1.0, 0.80, 0.62), clamp(hot - 0.45, 0.0, 1.0)), clamp(lum * 1.6, 0.0, 1.0));
+    var a = max(clamp(lum, 0.0, 1.0), well * (0.25 + 0.45 * done));
+    if flare > 0.0 {
+        rgb = mix(rgb, vec3f(1.0, 0.75, 0.6), (1.0 - flare) * 0.5 * clamp(lum, 0.0, 1.0));
+        a = clamp(lum * 1.3, 0.0, 1.0) * pow(1.0 - flare, 1.4);
+    }
+    return vec4f(rgb, a * (1.0 - smoothstep(0.985, 1.0, length(p))));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -646,7 +704,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 18.5 {
+    if in.shape > 19.5 {
+        let rite = seal(in.local, in.layer, u.time, in.color.rgb, px);
+        if rite.a < 0.004 { discard; }
+        return vec4f(rite.rgb, rite.a * in.color.a);
+    } else if in.shape > 18.5 {
         let beam = pulsar(in.local, u.time, in.layer, in.color.rgb, px);
         if beam.a < 0.004 { discard; }
         return vec4f(beam.rgb, beam.a * in.color.a);
