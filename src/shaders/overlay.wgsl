@@ -449,28 +449,42 @@ fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(rgb, bone, claw), max(alpha, claw));
 }
 
-// A mine: a black urchin that sleeps until armed, then opens its eye and stares.
+// A mine. Until it arms it is a shut black seed with stubs. Armed, it throws its
+// spines out, hot to the tips, and stares; the broken ring is as near as a ship
+// can come (`p` is 1.0 at MINE_RADIUS).
 fn urchin(p: vec2f, t: f32, awake: f32, tint: vec3f, px: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
-    let sway = sin(t * 1.7 + a * 2.0) * 0.10;
-    let spine = pow(0.5 + 0.5 * cos((a + sway * r) * 9.0), 2.6) * (0.8 + 0.2 * sin(a * 4.0 + 1.0));
-    let d = (r - 0.36 - spine * mix(0.30, 0.60, awake)) * 0.6;
-    if d > 0.10 { return vec4f(0.0); }
+    let pulse = 0.5 + 0.5 * sin(t * 6.0);
+    let sway = sin(t * 1.7 + a * 2.0) * 0.12 * awake;
+    let spine = pow(max(0.0, 0.5 + 0.5 * cos((a + sway * r) * 9.0)), mix(1.0, 2.6, awake)) * (0.84 + 0.16 * sin(a * 4.0 + 1.0));
+    let d = (r - 0.30 - spine * mix(0.10, 0.50, awake)) * mix(0.9, 0.62, awake);
     let skin = 1.0 - smoothstep(-px, px, d);
-    let n = normalize(vec3f(p * 2.0, 0.55 + 0.5 * (1.0 - smoothstep(0.0, 0.45, r))));
+    let n = normalize(vec3f(p * 2.6, 0.55 + 0.5 * (1.0 - smoothstep(0.0, 0.36, r))));
     let lit = max(0.0, dot(n, vec3f(-0.50, -0.62, 0.60)));
-    let edge = 1.0 - smoothstep(0.0, 0.10, -d);
-    var rgb = vec3f(0.035, 0.030, 0.045) + vec3f(0.16, 0.13, 0.19) * lit + tint * edge * (0.40 + 0.55 * awake);
-    let gape = 0.05 + 0.19 * awake;
-    let lid = abs(p.y) - gape * (1.0 - p.x * p.x / 0.075);
-    let open = 1.0 - smoothstep(-px, px, lid);
-    let pulse = 0.7 + 0.3 * sin(t * 9.0);
-    var eye = mix(tint * 1.3 * pulse, vec3f(1.0, 0.97, 0.88), 1.0 - smoothstep(0.05, 0.22, r));
-    eye *= smoothstep(0.03, 0.07, abs(p.x));
-    rgb = mix(rgb, eye, open * awake);
-    rgb = mix(rgb, tint * 0.5, open * (1.0 - awake));
-    return vec4f(rgb, max(skin, (1.0 - smoothstep(0.03, 0.10, d)) * 0.7));
+    let edge = 1.0 - smoothstep(0.0, 0.05, -d);
+    let hot = mix(tint, vec3f(1.0), 0.30);
+    let tip = smoothstep(0.30, 0.50, r) * awake;
+    var rgb = vec3f(0.030, 0.025, 0.036) + vec3f(0.22, 0.19, 0.25) * lit * lit + tint * edge * mix(0.62, 0.75, awake);
+    let ridge = smoothstep(0.0, 0.055, -d) * (0.86 + 0.14 * sin(r * 52.0));
+    rgb = mix(rgb, mix(tint * 0.70, hot * 1.15, ridge) * (0.88 + 0.20 * pulse), tip * 0.92);
+
+    // The lid: a seam while it sleeps, then wide open on a slit of black.
+    let lid = abs(p.y) - mix(0.022, 0.21, awake) * max(0.0, 1.0 - p.x * p.x / 0.062);
+    let open = (1.0 - smoothstep(-px, px, lid)) * step(abs(p.x), 0.25);
+    var eye = mix(hot, vec3f(1.0, 0.98, 0.92), 1.0 - smoothstep(0.04, 0.21, r)) * (0.85 + 0.25 * pulse);
+    let slit = 0.034 * (1.0 - p.y * p.y / 0.05);
+    eye *= smoothstep(slit - 0.6 * px, slit + 0.6 * px, abs(p.x));
+    rgb = mix(rgb, mix(tint * 0.9, eye, awake), open);
+
+    // Ink keeps it off a bright floor, and its heat lifts it off a black one.
+    let ink = 1.0 - smoothstep(0.02, 0.07, d);
+    let heat = exp(-max(d, 0.0) * 9.0) * (0.24 + 0.14 * pulse) * awake * (1.0 - smoothstep(0.7, 0.95, r));
+    let dash = smoothstep(0.0, 0.10, abs(fract(a * 1.9099 + t * 0.12) - 0.5) - 0.17);
+    let ring = (1.0 - smoothstep(0.0, 1.2 * px, abs(r - 0.955))) * dash * (0.22 + 0.20 * pulse) * awake;
+    let around = max(heat, ring);
+    let under = mix(tint, vec3f(0.010, 0.008, 0.014), ink * 0.92);
+    return vec4f(mix(under, rgb, skin), max(max(around, ink * 0.85), skin));
 }
 
 fn sdSeg(p: vec2f, a: vec2f, b: vec2f) -> f32 {

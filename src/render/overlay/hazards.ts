@@ -1,10 +1,10 @@
-// view: field hazards + pickups — asteroids, mines, shrapnel and power-up
-// sacs. Pure — reads world, animation is derived from `now`.
+// view: field hazards + pickups — asteroids, mines, shrapnel and
+// power-ups. Pure — reads world, animation is derived from `now`.
 
 import { clamp01 } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
 import { type World, XP_ORB_KIND } from "~/world";
-import { SHRAPNEL_LIFE } from "~/world/tuning";
+import { MINE_RADIUS, SHRAPNEL_LIFE } from "~/world/tuning";
 import { MAX_ROCKS, ROCK_LAYOUT } from "./frame";
 import type { PushFn } from "./push";
 
@@ -60,9 +60,11 @@ export function drawRocks(
  * whole part of a shape's `layer`. */
 const phaseOf = (id: number): number => ((id * 0.618) % 1) * 0.98;
 
-const MINE_SIZE = 6; // cells, spines included
+/** Half-extent (cells) of a mine's quad, which shows how near it lets a ship. */
+const MINE_SIZE = MINE_RADIUS / 1.1;
 
-// Proximity mines: a team-tinted urchin whose eye opens once it is armed.
+// Proximity mines: a shut seed in the team's colour, then a staring urchin once
+// it is armed.
 export function drawMines(
   push: PushFn,
   cellPx: number,
