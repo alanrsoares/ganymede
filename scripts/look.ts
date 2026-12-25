@@ -2,6 +2,7 @@
 // renderer and take a picture.
 //
 //   bun run look 1:600 2:halt 2:fight 3:boss 4:boss@0.2
+//   bun run look title --wait=3000,3000         # the title screen
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
@@ -88,7 +89,8 @@ const look = async (
 ) => {
   const page = await open(browser, at);
   const inPlay = isMoment(name) || name.endsWith(".json");
-  await (inPlay ? resume : exhibit)(page, url, name);
+  if (name === "title") await page.goto(url);
+  else await (inPlay ? resume : exhibit)(page, url, name);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
   const label = path.replace(/[:/]/g, "-");
   const taken: Picture[] = [];

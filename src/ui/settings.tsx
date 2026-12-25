@@ -116,7 +116,7 @@ const SettingsPanel = ({
     // biome-ignore lint/a11y/noStaticElementInteractions: only catches Escape from the controls inside.
     <div
       data-pad-root="corner"
-      className="hud-settings fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2"
+      className="hud-settings fixed right-3 bottom-3 z-51 flex flex-col items-end gap-2"
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         setOpen(false);

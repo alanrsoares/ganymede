@@ -43,6 +43,14 @@ import { createRecorder, type Recorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
+import {
+  flyTitle,
+  hushed,
+  isTitle,
+  TITLE_CONFIG,
+  titleWorld,
+  watchBoss,
+} from "~/runtime/title";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
@@ -69,17 +77,6 @@ import {
   update,
   type World,
 } from "./world";
-
-// The backdrop behind the welcome/setup screens: a lively endless 4-team swarm
-// so the title screen shows a dense, colourful fleet flocking the centre core.
-const ATTRACT_CONFIG: MatchConfig = {
-  teams: 4,
-  initialShips: 9,
-  reinforceRate: 6,
-  tempo: 44,
-  reinforceGens: DEFAULT_CONFIG.reinforceGens,
-  format: "endless",
-};
 
 const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
 
@@ -202,7 +199,8 @@ const wireLaunches = (
     starters.resumeRun(saved);
   };
   const keepRun = () => {
-    if (launched) saveRun({ world: rt.sim.world, launched });
+    const { world } = rt.sim;
+    if (launched && !isTitle(world)) saveRun({ world, launched });
   };
   return { again, remember, resumeRun, keepRun };
 };
@@ -271,6 +269,17 @@ const mountScreens = (
   return { setup, lobby, results, pause, codex, resumeRun, keepRun };
 };
 
+/** Put the scene of the title back, whatever was flying. */
+const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
+  if (isTitle(sim.world)) return;
+  recorder.stop();
+  sim.world = titleWorld(Date.now());
+  sim.simRate = TITLE_CONFIG.tempo;
+  // Lets go of an end that was still to be shown.
+  loopState.resetScheduled = false;
+  ui.banner.val = "";
+};
+
 // Pre-game surfaces and their lifecycle: welcome splash → mode dialog →
 // launch. Closing a dialog (✕ / Escape / backdrop) returns to a freshly
 // mounted welcome splash (the old one removed itself); the ref keeps the
@@ -287,8 +296,7 @@ const wirePreGame = (
   const screens = mountScreens(rt, welcomeRef, starters, () => {
     begun = false;
     ui.chromeHidden.val = true;
-    // A dead run makes a poor title backdrop: bring the swarm back.
-    if (sim.world.run) starters.startMatch(ATTRACT_CONFIG);
+    showTitle(rt);
     welcomeRef.current = mountWelcome();
     welcomeRef.up = true;
     wireBegun(welcomeRef.current);
@@ -403,6 +411,11 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
 
 const stepLive = (c: LiveCtx, dt: number, now: number) => {
   adaptQuality(c.quality, c.governor, dt);
+  if (isTitle(c.sim.world)) {
+    for (let steps = c.advanceSim(dt); steps > 0; steps--)
+      c.sim.world = flyTitle(c.sim.world, now);
+    return;
+  }
   syncControlModel(c.dispatch, c.sim.world, c.ui.directOn.val);
   stepDeploy(c.dispatch, dt, c.loopState);
   const reinforceRate =
@@ -438,9 +451,11 @@ const presentFrame = (
   now: number,
 ) => {
   const gfx = c.quality.settings();
-  const shake = c.ui.shakeOn.val ? gfx.shake : 0;
+  const title = isTitle(c.sim.world);
+  const shake = c.ui.shakeOn.val && !title ? gfx.shake : 0;
   // First, so a wave cleared on this frame holds its offer back.
-  c.juice.frame(c.sim.world, now, c.loopState.best);
+  const told = title ? hushed(c.sim.world) : c.sim.world;
+  c.juice.frame(told, now, c.loopState.best);
   buildAndRender(
     c.overlay,
     c.renderer,
@@ -450,16 +465,16 @@ const presentFrame = (
     c.ui.hpOn.val && !c.ui.chromeHidden.val,
     c.flow.welcomeRef.current.camera,
     gfx.detail,
-    panTo(c.sim.world, c.loopState),
+    panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState),
   );
   updateScreenShake(canvas, c.sim.world, now, c.loopState, shake, () =>
     rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
   );
-  updateHud(c.ui, c.sim.world, c.loopState.best);
+  updateHud(c.ui, told, c.loopState.best);
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
-  c.audio.frame(c.sim.world, now);
+  c.audio.frame(told, now);
   c.audio.order(c.flow.inMatch() ? orderFor(c.sim.world) : null);
 };
 
@@ -503,7 +518,7 @@ const createRuntime = (core: Core): Runtime => {
     },
     offerUp: () => {
       const run = sim.world.run;
-      if (run?.offer == null || run.over) return false;
+      if (run?.offer == null || run.over || isTitle(sim.world)) return false;
       return performance.now() >= loopState.offerAt;
     },
   };
@@ -568,12 +583,12 @@ const main = async () => {
   const quality = createQualityStore(guessTier(detectCaps()));
   const governor = createGovernor();
   quality.subscribe(() => governor.settle());
-  // Placeholder attract world on the default grid; rebuilt on the real grid
-  // once GPU init settles the client layout (below).
+  // A placeholder: the title's world needs the real grid, which waits for the
+  // GPU init to settle the client layout (below).
   const sim: Sim = {
-    world: initWorld(Date.now(), ATTRACT_CONFIG),
-    simRate: ATTRACT_CONFIG.tempo,
-    reinforceRate: ATTRACT_CONFIG.reinforceRate,
+    world: initWorld(Date.now(), DEFAULT_CONFIG),
+    simRate: TITLE_CONFIG.tempo,
+    reinforceRate: 0,
   };
   const ui = mountUi({
     onTempo: (v) => {
@@ -606,7 +621,7 @@ const main = async () => {
     const renderer = await initGpu(canvas, ui, quality);
     // GPU init done → the browser has settled the client layout sizing.
     updateGridDimensions(canvas);
-    sim.world = initWorld(Date.now(), ATTRACT_CONFIG);
+    sim.world = titleWorld(Date.now());
     startRuntime(
       { controls, renderer, overlay, ui, sim, audio, quality, governor },
       welcome,

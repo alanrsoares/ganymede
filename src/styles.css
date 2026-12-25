@@ -1,6 +1,4 @@
 @import "@ganymede/ui/styles.css";
-/* Pixel-art display face for the title wordmark (self-hosted, bundled offline). */
-@import "@fontsource/press-start-2p/400.css";
 
 /* Splash CTA glow, referenced via animate-[glow_...] utility. */
 @keyframes glow {
@@ -500,36 +498,61 @@ body .hud-boss ~ .hud-callout {
 }
 
 /* --- Title screen -----------------------------------------------------------
-   The title sits above the glowing core and the buttons below it, so they
-   frame the star. A short screen has no room for that gap: the title goes to
-   the top edge and the buttons to the bottom edge. */
+   The title keeps to the top edge and the buttons to the bottom edge, so the
+   boss and its pilot have the middle. */
 .splash-top,
 .splash-bottom {
-  --core-gap: clamp(96px, 16vh, 168px);
   position: absolute;
   left: 0;
   right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 1rem;
+  text-align: center;
 }
 .splash-top {
-  bottom: calc(50% + var(--core-gap));
+  top: max(1.5rem, env(safe-area-inset-top));
+  gap: 0.875rem;
 }
 .splash-bottom {
-  top: calc(50% + var(--core-gap));
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  gap: 1rem;
 }
-/* Large text that does not fit below the core grows up over it, and never off
-   the screen: the margin holds the group at the top only while there is room. */
-.splash-bottom > :last-child {
-  margin-bottom: auto;
+/* Lifts the type off the live scene, and leaves the middle to it. */
+.splash-top::before,
+.splash-bottom::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6rem 0 -4rem;
+  background: linear-gradient(
+    rgb(4 7 10 / 0.9),
+    rgb(4 7 10 / 0.55) 65%,
+    transparent
+  );
 }
-@media (max-height: 540px), (max-height: 620px) and (max-width: 473px) {
+.splash-bottom::before {
+  inset: -4rem 0 -8rem;
+  background: linear-gradient(transparent, rgb(4 7 10 / 0.86) 5rem);
+}
+.splash-wordmark {
+  width: min(92vw, 42rem, 84vh);
+  filter: drop-shadow(0 0 3px #04070a) drop-shadow(0 0 22px #3fd8ff59);
+}
+/* The corners hold the build and the settings. */
+@media (max-width: 640px) {
+  .splash-bottom {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.5rem);
+  }
+}
+@media (max-height: 540px) {
   .splash-top {
-    bottom: auto;
-    top: max(1rem, env(safe-area-inset-top));
+    top: max(0.75rem, env(safe-area-inset-top));
   }
   .splash-bottom {
-    top: auto;
-    bottom: max(1rem, env(safe-area-inset-bottom));
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    gap: 0.625rem;
   }
   .splash-extra {
     display: none;

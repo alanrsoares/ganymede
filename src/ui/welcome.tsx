@@ -1,6 +1,5 @@
 // Welcome / title screen. Pure DOM chrome — it owns NO canvas. The living
-// backdrop is the real WebGPU scene (a curated attract-mode match: fleets
-// flocking around a glowing centre pad, our stand-in for the Jovian core),
+// backdrop is the real WebGPU scene (runtime/title.ts: the first boss at play),
 // framed by the cinematic camera in bloom.wgsl's `fs_composite`.
 //
 // Two concerns share this module: the rAF camera director (eases the
@@ -22,10 +21,7 @@ import { trapTab } from "./a11y";
 import { PadHints } from "./padPrompts";
 import { useSignal } from "./signal";
 
-const CYAN = "#3fd8ff";
 const MINT = "#e6fbf1";
-// Pixel-art display face for the wordmark; mono for legible body/HUD text.
-const PIXEL = `"Press Start 2P", ui-monospace, monospace`;
 const MONO = "ui-monospace,'SF Mono',Menlo,monospace";
 
 // The entry path the player chose on the title screen.
@@ -52,67 +48,91 @@ const easeInCubic = (k: number) => k * k * k;
 
 // Camera framings. Zoom > 1 magnifies (push in); focus is the held point in uv.
 const ENTER_ZOOM = 1.34; // where the load push-in starts
-const IDLE_ZOOM = 1.16; // the resting frame, gently breathing
+const IDLE_ZOOM = 1.1; // the resting frame, gently breathing
 const LAUNCH_ZOOM = 1.72; // the whoosh as we dive into the match
+const FOCUS_Y = 0.2; // sets the boss between the wordmark and the buttons
 const ENTER_MS = 2200;
 const LAUNCH_MS = 320;
 
 // --- Splash DOM -----------------------------------------------------------
 
-// Jovian wordmark in the pixel face: one span per glyph so we can stagger the
-// reveal. A hard offset plus a soft cyan bloom echoes the GPU bloom so the
-// type and the scene share one light.
-const WORDMARK_LETTERS = [..."GANYMEDE"];
+/** The letters of the wordmark: the width that each takes, and its outline. The
+ * moon wakes in it, so the bar of the A is an eye. */
+const GLYPHS = {
+  G: [
+    94,
+    "M90 20C80 5 65-3 49-3C19-3 0 21 0 50C0 79 19 103 49 103C66 103 80 97 91 86C87 76 87 66 90 58L97 49C82 52 68 51 55 47C64 54 70 59 72 67C73 75 73 81 71 86C66 90 60 92 54 92C32 91 19 72 19 48C19 25 33 8 53 8C68 8 80 13 90 20Z",
+  ],
+  A: [
+    88,
+    "M43-10L45 16C36 46 25 84 28 100L-6 100C10 84 26 44 35 8ZM35 8L43-10C55 30 70 82 92 100L52 100C60 88 55 62 48 40C44 27 40 17 35 8ZM17 65C30 50 48 50 62 65C48 81 30 81 17 65ZM39.5 55C35 61 35 69 39.5 75C44 69 44 61 39.5 55Z",
+  ],
+  N: [
+    90,
+    "M8 0L17 8C15 40 15 84 27 100L-3 100C8 84 9 40 8 0ZM-6-3C6 0 15 1 24 1C40 30 62 62 80 80L80 110C50 74 28 42 8 13C6 6 2 1-6-3ZM60 0L91-3C82 14 80 60 80 110L71 96C71 60 71 16 60 0Z",
+  ],
+  Y: [
+    84,
+    "M-6-3C6 0 18 1 30 0C32 14 41 32 50 44L48 64C30 44 14 18 6 6C4 2 0-1-6-3ZM60 0L90-3C78 8 62 34 54 58L45 50C58 32 68 14 60 0ZM39 44L56 44C55 74 56 94 48 120C41 94 40 74 39 44Z",
+  ],
+  M: [
+    114,
+    "M13 0L21 10C19 40 19 84 30 100L-5 100C8 84 11 40 13 0ZM1-3C12 0 20 1 29 0C35 28 46 56 58 76L57 112C42 80 24 44 14 11C12 5 8 0 1-3ZM88 2L98 8C84 40 71 72 57 112L54 84C66 60 80 26 88 2ZM86 0L117-3C107 6 105 16 105 26C105 54 107 86 119 100L78 100C88 86 90 54 89 26C89 16 88 6 86 0Z",
+  ],
+  E: [
+    66,
+    "M-4-2C20 3 44 2 63-5C59 4 60 12 66 22C56 13 44 11 28 13C25 24 25 34 26 43C36 43 43 41 51 34C48 45 49 55 54 66C45 57 36 55 26 55C25 66 25 76 28 87C44 89 57 87 68 76C63 87 63 97 68 107C46 98 20 97-4 102C7 96 10 92 10 84C8 60 8 40 10 16C10 8 7 4-4-2Z",
+  ],
+  D: [
+    94,
+    "M-4-2C10 1 24 0 38 0C74 2 94 24 94 50C94 76 74 98 38 100C24 100 10 99-4 102C7 96 10 92 10 84C8 60 8 40 10 16C10 8 7 4-4-2ZM40 11C25 36 25 64 40 89C82 72 82 28 40 11Z",
+  ],
+} as const;
 
-const Wordmark = ({
-  lettersRef,
-}: {
-  lettersRef: React.MutableRefObject<(HTMLSpanElement | null)[]>;
-}) => (
-  <h1
-    style={{
-      margin: 0,
-      fontFamily: PIXEL,
-      fontWeight: 400,
-      letterSpacing: ".02em",
-      lineHeight: 1.35,
-      fontSize: "clamp(1.35rem,5.6vw,4.25rem)",
-      perspective: "700px",
-      perspectiveOrigin: "50% 30%",
-    }}
-  >
-    {WORDMARK_LETTERS.map((ch, i) => (
-      <span
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length static wordmark, index is stable
-        key={i}
-        ref={(el) => {
-          lettersRef.current[i] = el;
-        }}
-        style={{
-          display: "inline-block",
-          color: MINT,
-          transformOrigin: "50% 0",
-          transformStyle: "preserve-3d",
-          backfaceVisibility: "hidden",
-          textShadow:
-            "3px 3px 0 rgba(63,216,255,.16),0 0 26px rgba(63,216,255,.42)",
-        }}
-      >
-        {ch}
-      </span>
-    ))}
-  </h1>
+const LETTER_GAP = 14;
+const LETTERS = (["G", "A", "N", "Y", "M", "E", "D", "E"] as const).map(
+  (name, i, word) => ({
+    path: GLYPHS[name][1],
+    x: word
+      .slice(0, i)
+      .reduce((x, before) => x + GLYPHS[before][0] + LETTER_GAP, 0),
+  }),
 );
 
-const Hairline = () => (
-  <div
-    style={{
-      width: "min(340px,60vw)",
-      height: "1px",
-      margin: "0 auto",
-      background: `linear-gradient(90deg,transparent,${CYAN}88,transparent)`,
-    }}
-  />
+type LettersRef = React.RefObject<(SVGPathElement | null)[]>;
+
+const Wordmark = ({ lettersRef }: { lettersRef: LettersRef }) => (
+  <h1 className="m-0">
+    <svg
+      role="img"
+      aria-label="Ganymede"
+      viewBox="-8 -12 808 134"
+      className="splash-wordmark block"
+    >
+      <linearGradient
+        id="bone"
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1="0"
+        x2="0"
+        y2="112"
+      >
+        <stop offset="0.35" stopColor="#f1fff9" />
+        <stop offset="1" stopColor="#7cc9ba" />
+      </linearGradient>
+      {LETTERS.map(({ path, x }, i) => (
+        <g key={x} transform={`translate(${x})`}>
+          <path
+            ref={(el) => {
+              lettersRef.current[i] = el;
+            }}
+            fill="url(#bone)"
+            d={path}
+          />
+        </g>
+      ))}
+    </svg>
+  </h1>
 );
 
 // One absolutely-positioned label pinned to a screen corner.
@@ -130,36 +150,6 @@ const CornerTag = ({ pos, text }: { pos: CSSProperties; text: string }) => (
     }}
   >
     {text}
-  </div>
-);
-
-// "LIVE SIMULATION" badge — tells the player the backdrop is the actual game.
-const LiveBadge = () => (
-  <div
-    className="splash-extra flex"
-    style={{
-      position: "absolute",
-      top: "max(24px, env(safe-area-inset-top))",
-      left: "max(24px, env(safe-area-inset-left))",
-      alignItems: "center",
-      gap: "8px",
-      fontSize: "0.625rem",
-      letterSpacing: ".28em",
-      textTransform: "uppercase",
-      color: "#8fe6ff",
-      fontFamily: MONO,
-    }}
-  >
-    <span
-      style={{
-        width: "7px",
-        height: "7px",
-        borderRadius: "50%",
-        background: CYAN,
-        boxShadow: `0 0 10px ${CYAN}`,
-      }}
-    />
-    they are still fighting
   </div>
 );
 
@@ -284,36 +274,19 @@ const BUILD_LABEL = `build ${typeof __BUILD__ === "string" ? __BUILD__ : "dev"}`
 
 // --- Entrance animation (WAAPI, skipped under reduced motion) --------------
 
-const playEntrance = (letters: HTMLElement[], cta: HTMLElement) => {
+const playEntrance = (letters: SVGElement[], cta: HTMLElement) => {
   if (reduceMotion()) return;
   letters.forEach((l, i) => {
-    // Each glyph tumbles down out of the dark on its top edge, overshoots past
-    // flat, then settles — an arcade split-flap board dealing the title in.
+    // Each letter comes up out of the dark, one after another.
     l.animate(
       [
-        {
-          opacity: 0,
-          transform: "rotateX(-105deg) translateY(-0.35em) scale(1.35)",
-          filter: "blur(5px)",
-          offset: 0,
-        },
-        {
-          opacity: 1,
-          transform: "rotateX(18deg) translateY(0) scale(1)",
-          filter: "blur(0)",
-          offset: 0.68,
-        },
-        {
-          opacity: 1,
-          transform: "rotateX(-7deg)",
-          offset: 0.86,
-        },
-        { opacity: 1, transform: "rotateX(0deg)", offset: 1 },
+        { opacity: 0, transform: "translateY(26px) scaleY(1.25)" },
+        { opacity: 1, transform: "none" },
       ],
       {
-        duration: 760,
+        duration: 900,
         delay: 160 + i * 110,
-        easing: "cubic-bezier(.34,1.4,.5,1)",
+        easing: "cubic-bezier(.16,1,.3,1)",
         fill: "backwards",
       },
     );
@@ -325,63 +298,21 @@ const playEntrance = (letters: HTMLElement[], cta: HTMLElement) => {
     ],
     { duration: 600, delay: 1180, easing: "ease-out", fill: "backwards" },
   );
-  cta.animate(
-    [
-      { boxShadow: `0 0 0 0 ${CYAN}00` },
-      { boxShadow: `0 0 22px 2px ${CYAN}3a` },
-      { boxShadow: `0 0 0 0 ${CYAN}00` },
-    ],
-    {
-      duration: 2600,
-      delay: 1180,
-      iterations: Number.POSITIVE_INFINITY,
-      easing: "ease-in-out",
-    },
-  );
 };
 
 // --- Splash component -------------------------------------------------------
 
-// Vignette + scrim: pull the eye to the type and lift it off the live scene
-// without hiding the swarm. Cyan-tinted radial, not flat black.
-const Scrim = () => (
-  <div
-    style={{
-      position: "absolute",
-      inset: 0,
-      pointerEvents: "none",
-      background:
-        "radial-gradient(120% 90% at 50% 46%,transparent 30%,rgba(4,7,10,.55) 78%,rgba(4,7,10,.86) 100%)",
-    }}
-  />
-);
-
-// Title block: kicker + wordmark, anchored so its base rests above the core.
-const TopGroup = ({
-  lettersRef,
-}: {
-  lettersRef: React.MutableRefObject<(HTMLSpanElement | null)[]>;
-}) => (
-  <div
-    className="splash-top"
-    style={{
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: "18px",
-      textAlign: "center",
-      padding: "0 24px",
-    }}
-  >
+// Title block: kicker + wordmark, at the top edge.
+const TopGroup = ({ lettersRef }: { lettersRef: LettersRef }) => (
+  <div className="splash-top">
     <Label
       extra
-      text="▸ Jovian orbit · the moon is dreaming"
+      text="Jovian orbit · the moon is dreaming"
       style={{
         fontSize: "0.6875rem",
-        letterSpacing: ".42em",
+        letterSpacing: ".16em",
         textTransform: "uppercase",
-        color: "#7fc4b1",
+        color: "#a7d9cb",
       }}
     />
     <Wordmark lettersRef={lettersRef} />
@@ -400,7 +331,7 @@ const savedLine = ({ config, run, score }: World): string => {
   return `Saved run: ${at}, ${points.toLocaleString()} points. A new arcade run replaces it.`;
 };
 
-// Everything below the core: divider, tagline, CTA, and the launch hint.
+// The modes and what each one is, at the bottom edge.
 const BottomGroup = ({
   onBegin,
   saved,
@@ -410,25 +341,16 @@ const BottomGroup = ({
   ctaRef: React.Ref<HTMLDivElement>;
   primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
-  <div
-    className="splash-bottom"
-    style={{
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: "18px",
-      textAlign: "center",
-      padding: "0 24px",
-    }}
-  >
-    <Hairline />
+  <div className="splash-bottom">
     <Label
       text="Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
       style={{
-        fontSize: "clamp(0.6875rem,1.6vw,0.875rem)",
-        letterSpacing: ".14em",
-        color: "#a7d9cb",
+        maxWidth: "34rem",
+        textWrap: "balance",
+        fontSize: "clamp(0.75rem,1.6vw,0.875rem)",
+        lineHeight: 1.6,
+        letterSpacing: ".04em",
+        color: "#c4eadd",
       }}
     />
     <CtaRow
@@ -437,22 +359,10 @@ const BottomGroup = ({
       ctaRef={ctaRef}
       primaryRef={primaryRef}
     />
-    {saved ? (
+    {saved && (
       <p className="m-0 rounded-lg bg-deep/75 px-3 py-1.5 font-mono text-2xs text-[#8fe6ff]">
         {savedLine(saved)}
       </p>
-    ) : (
-      <Label
-        extra
-        text="pick a mode"
-        style={{
-          marginTop: "2px",
-          fontSize: "0.625rem",
-          letterSpacing: ".24em",
-          textTransform: "uppercase",
-          color: "#5f9e8f",
-        }}
-      />
     )}
     <AppOfferLine />
     <PadHints className="rounded-full bg-deep/75 px-4 py-2" />
@@ -462,7 +372,7 @@ const BottomGroup = ({
 // Run the once-on-mount entrance: focus the primary button, then play the
 // letter/CTA reveal animation.
 const useSplashEntrance = (
-  lettersRef: React.MutableRefObject<(HTMLSpanElement | null)[]>,
+  lettersRef: LettersRef,
   ctaRef: React.RefObject<HTMLDivElement | null>,
   primaryRef: React.RefObject<HTMLButtonElement | null>,
 ) => {
@@ -472,7 +382,7 @@ const useSplashEntrance = (
     // it natively, so no global key hijack is needed.
     queueMicrotask(() => primaryRef.current?.focus());
     const letters = lettersRef.current.filter(
-      (el): el is HTMLSpanElement => el !== null,
+      (el): el is SVGPathElement => el !== null,
     );
     if (ctaRef.current) playEntrance(letters, ctaRef.current);
   }, []);
@@ -483,7 +393,7 @@ const useSplashEntrance = (
 // closure). Entrance animation + initial focus run once on mount.
 const Splash = forwardRef<HTMLDivElement, SplashProps>(
   ({ onBegin, saved }, ref) => {
-    const lettersRef = useRef<(HTMLSpanElement | null)[]>([]);
+    const lettersRef = useRef<(SVGPathElement | null)[]>([]);
     const ctaRef = useRef<HTMLDivElement>(null);
     const primaryRef = useRef<HTMLButtonElement>(null);
     useSplashEntrance(lettersRef, ctaRef, primaryRef);
@@ -508,8 +418,6 @@ const Splash = forwardRef<HTMLDivElement, SplashProps>(
         }}
         onKeyDown={(e) => trapTab(e.currentTarget, e.nativeEvent)}
       >
-        <Scrim />
-        <LiveBadge />
         <CornerTag
           pos={{
             bottom: "max(22px, env(safe-area-inset-bottom))",
@@ -544,7 +452,7 @@ const applyEnter = (
   const k = easeOutCubic(clamp01(elapsedMs / ENTER_MS));
   cam.zoom = lerp(ENTER_ZOOM, IDLE_ZOOM, k);
   cam.fx = lerp(0.5, parX, k);
-  cam.fy = lerp(0.5, parY, k);
+  cam.fy = lerp(FOCUS_Y, parY, k);
   return k >= 1;
 };
 
@@ -562,7 +470,7 @@ const applyLaunch = (cam: CameraView, from: CameraView, elapsedMs: number) => {
   const k = easeInCubic(clamp01(elapsedMs / LAUNCH_MS));
   cam.zoom = lerp(from.zoom, LAUNCH_ZOOM, k);
   cam.fx = lerp(from.fx, 0.5, k);
-  cam.fy = lerp(from.fy, 0.5, k);
+  cam.fy = lerp(from.fy, FOCUS_Y, k);
   cam.rot = lerp(from.rot, 0, k);
 };
 
@@ -588,7 +496,7 @@ const createCameraDirector = (reduce: boolean): Director => {
   const onPointerMove = onPointerMoveFor(pointer);
   const camera: CameraView = {
     fx: 0.5,
-    fy: 0.5,
+    fy: FOCUS_Y,
     zoom: reduce ? IDLE_ZOOM : ENTER_ZOOM,
     rot: 0,
   };
@@ -620,7 +528,7 @@ const createCameraDirector = (reduce: boolean): Director => {
       phase,
       now,
       0.5 + pointer.x * 0.03,
-      0.5 + pointer.y * 0.022,
+      FOCUS_Y + pointer.y * 0.022,
     );
     if (phase !== "done") raf = requestAnimationFrame(tick);
   };
