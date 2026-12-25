@@ -2,7 +2,7 @@
 // into src/assets/audio/sfx/*.ogg. Pure procedural DSP → 16-bit WAV → ffmpeg
 // (libopus). Committed + portable: `bun run scripts/gen-audio.ts` regenerates
 // them anywhere ffmpeg is on PATH. The dense/cheap sounds (muzzle, impact) stay
-// synthesised live in the runtime; only these six are baked for extra body.
+// synthesised live in the runtime; only these are baked for extra body.
 //
 // Name voices to bake only those: `bun run gen-audio cry-elder`. The noise is
 // random, so baking all of them changes every file.
@@ -35,7 +35,7 @@ class Clip {
   // Filtered noise burst: one-pole lowpass on white noise, exp-decayed.
   noise(dur: number, gain: number, cutoff: number) {
     const n = Math.min(this.buf.length, Math.ceil(dur * SR));
-    const a = Math.min(1, cutoff / SR);
+    const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR);
     let lp = 0;
     for (let i = 0; i < n; i++) {
       lp += a * (Math.random() * 2 - 1 - lp);
@@ -89,19 +89,19 @@ const osc = (type: string, phase: number): number => {
   return Math.sin(phase);
 };
 
-// The six marquee voices. Each returns a rendered Clip.
+// The marquee voices. Each returns a rendered Clip.
 const VOICES: Record<string, () => Clip> = {
   explosion() {
     const c = new Clip(0.7);
     c.tone(170, 42, 0.5, 0.55);
-    c.noise(0.45, 0.5, 1200);
+    c.noise(0.45, 1.1, 1200);
     c.tail(0.06, 0.28);
     return c;
   },
   detonation() {
     const c = new Clip(0.9);
     c.tone(120, 32, 0.75, 0.6);
-    c.noise(0.6, 0.5, 800);
+    c.noise(0.6, 1.4, 800);
     c.tail(0.08, 0.34);
     return c;
   },
@@ -126,6 +126,25 @@ const VOICES: Record<string, () => Clip> = {
     c.tail(0.03, 0.35);
     return c;
   },
+  // The shield takes it: glass, struck and falling.
+  "hurt-shield"() {
+    const c = new Clip(0.35);
+    c.tone(2300, 900, 0.16, 0.3, "square");
+    c.tone(3100, 1700, 0.12, 0.2);
+    c.noise(0.05, 0.5, 6000);
+    c.tail(0.035, 0.35);
+    return c;
+  },
+  // The hull takes it: a plate buckles, close to the ear.
+  "hurt-hull"() {
+    const c = new Clip(0.45);
+    c.tone(520, 170, 0.24, 0.45, "saw");
+    c.tone(910, 760, 0.3, 0.22, "triangle");
+    c.tone(1490, 1330, 0.2, 0.14);
+    c.noise(0.12, 0.7, 2600);
+    c.tail(0.045, 0.3);
+    return c;
+  },
   // A choir of glass, falling.
   "cry-seraph"() {
     const c = new Clip(1.3);
@@ -139,7 +158,7 @@ const VOICES: Record<string, () => Clip> = {
         type: "triangle",
         waver: 0.018,
       });
-    c.noise(0.5, 0.2, 5000);
+    c.noise(0.5, 0.2, 840);
     c.tail(0.09, 0.4);
     return c;
   },
@@ -156,7 +175,7 @@ const VOICES: Record<string, () => Clip> = {
     const c = new Clip(1.4);
     c.throat([78, 62, 88, 48], 0.8, { rasp: 26 });
     c.throat([233, 187, 262, 140], 0.3, { type: "square", rasp: 13 });
-    c.noise(1.2, 0.35, 1500);
+    c.noise(1.2, 0.35, 243);
     c.tail(0.07, 0.35);
     return c;
   },

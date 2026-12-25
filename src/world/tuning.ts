@@ -318,6 +318,8 @@ export const FOCUS_DAMAGE_MULT = 1.35;
 export const FOCUS_SPREAD = 1.6;
 export const WIDE_CORRIDOR_FAN_STEP = 0.11;
 
+/** At this percent of hull or less, the screen and the sound warn the pilot. */
+export const LOW_HULL = 34;
 export const BREAK_MAX_CHARGE = 100;
 export const BREAK_START_CHARGE = 100;
 export const BREAK_KILL_CHARGE = 8;

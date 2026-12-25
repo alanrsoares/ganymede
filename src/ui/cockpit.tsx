@@ -4,14 +4,13 @@
 import { HudMeter, HudPanel } from "@ganymede/ui/components/hud";
 import { memo } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { LOW_HULL } from "~/world/tuning";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
 import { BreakIcon } from "./gameIcons";
 import type { CockpitHud, SpecialHud } from "./hudState";
 import { useBindName } from "./padPrompts";
 import { type Signal, useSignal } from "./signal";
 
-/** Below this the ship is one mistake from gone, and the screen says so. */
-const LOW_HULL = 34;
 const MAX_LIFE_ICONS = 5;
 
 const Lives = ({ c, lives }: { c: CockpitHud; lives: number }) => (

@@ -147,6 +147,8 @@ chain sounds one note higher than the last.
   (needs `ffmpeg`).
   Name some to bake only those: `bun run gen-audio cry-elder`. Each boss has one
   cry, played at a different speed as it arrives, changes and dies.
+  A hit on the pilot sounds different on the shield and on the hull. A low hull
+  and a full Break each have their own call.
 - **Voice** is CONTROL on the radio, on stage 1 so far. `src/ui/orders.ts` holds
   the lines, and the HUD shows each one. `bun run gen-voice` records them with
   yappr over ssh and adds the radio sound. The voice model, Breeze TTS 2, is for

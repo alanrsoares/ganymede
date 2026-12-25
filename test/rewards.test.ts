@@ -2,7 +2,7 @@
 // and what each one is allowed to do to time and to the screen.
 import { beforeEach, expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
-import { chainNote } from "~/runtime/audio";
+import { audible, chainNote } from "~/runtime/audio";
 import { initLoopState, stepSimulation } from "~/runtime/frame";
 import { calloutFor, createJuice, WAVE_BEAT_MS } from "~/runtime/juice";
 import { type Cue, readCues } from "~/runtime/rewards";
@@ -19,11 +19,21 @@ import {
 import { signal } from "~/ui/signal";
 import {
   BURST_EXPLOSION,
+  BURST_MUZZLE,
+  BURST_RITE,
+  BURST_SHIELD,
+  BURST_SIGN,
   initArcadeWorld,
   initWorld,
   type World,
 } from "~/world";
-import { DEFAULT_CONFIG, NOVA_FUEL_COST } from "~/world/tuning";
+import {
+  BREAK_MAX_CHARGE,
+  DEFAULT_CONFIG,
+  LOW_HULL,
+  NOVA_FUEL_COST,
+} from "~/world/tuning";
+import type { LightCycle } from "~/world/types";
 import { patchRun, patchWaves, runOf } from "./arcade-helpers";
 
 const memory = (): Kv => {
@@ -104,7 +114,7 @@ test("a cleared wave slows time and holds its offer back for the beat", () => {
   const state = initLoopState();
   const chimes: string[] = [];
   const juice = createJuice({
-    audio: { chime: (id) => chimes.push(id), cry: () => {} },
+    audio: { chime: (id) => chimes.push(id), cry: () => {}, hurt: () => {} },
     pops: { show: () => {} },
     state,
     announce: () => {},
@@ -131,6 +141,79 @@ test("a cleared wave slows time and holds its offer back for the beat", () => {
   step(state.offerAt);
   expect(passed[0]).toBeLessThan(0.05);
   expect(passed[1]).toBe(0.1);
+});
+
+const pilotWith = (world: World, patch: Partial<LightCycle>): World => ({
+  ...world,
+  ships: {
+    ...world.ships,
+    items: world.ships.items.map((s) =>
+      s.id === world.controlledShipId ? { ...s, ...patch } : s,
+    ),
+  },
+});
+
+test("a hit on the pilot sounds, and says which layer took it", () => {
+  const full = pilotWith(w, { hp: 100, maxHp: 100, shield: 20, maxShield: 20 });
+  const cues = (from: World, patch: Partial<LightCycle>) =>
+    readCues(from, later(pilotWith(from, patch)), 0);
+  expect(cues(full, { shield: 12 })).toEqual([
+    { kind: "hurt", part: "shield" },
+  ]);
+  expect(cues(full, { shield: 0, hp: 90 })).toEqual([
+    { kind: "hurt", part: "hull" },
+  ]);
+  // The warning comes once, as the hull falls past the line.
+  const low = pilotWith(full, { hp: LOW_HULL });
+  expect(kinds(cues(full, { hp: LOW_HULL }))).toEqual(["hurt", "lowHull"]);
+  expect(kinds(cues(low, { hp: 5 }))).toEqual(["hurt"]);
+  expect(cues(low, { hp: 100 })).toEqual([]);
+  // The next ship of a lost pilot starts with less than the last one had.
+  const respawned = pilotWith(full, { id: 999, hp: 10 });
+  expect(
+    readCues(full, later({ ...respawned, controlledShipId: 999 }), 0),
+  ).toEqual([]);
+});
+
+test("a beam that hits on every step does not sound on every step", () => {
+  const parts: string[] = [];
+  const juice = createJuice({
+    audio: { chime: () => {}, cry: () => {}, hurt: (p) => parts.push(p) },
+    pops: { show: () => {} },
+    state: initLoopState(),
+    announce: () => {},
+    onFeat: () => {},
+  });
+  let world = pilotWith(w, { hp: 100, maxHp: 100 });
+  for (let i = 0; i < 60; i++) {
+    juice.frame(world, 1000 + i * 16, 0);
+    world = later(pilotWith(world, { hp: 99 - i }));
+  }
+  expect(parts.length).toBeGreaterThan(4);
+  expect(parts.length).toBeLessThan(8);
+});
+
+test("Break calls once, as it fills", () => {
+  const at = (breakCharge: number) => patchRun(w, { breakCharge });
+  const full = at(BREAK_MAX_CHARGE);
+  expect(kinds(readCues(at(96), later(full), 0))).toEqual(["ready"]);
+  expect(readCues(full, later(full), 0)).toEqual([]);
+  expect(readCues(full, later(at(0)), 0)).toEqual([]);
+});
+
+test("a Break is heard over the bullets it cancels", () => {
+  const heard = audible([
+    ...new Array(39).fill(BURST_SHIELD),
+    BURST_SIGN,
+    ...new Array(5).fill(BURST_EXPLOSION),
+  ]);
+  expect(heard[0]).toBe(BURST_SIGN);
+  expect(heard.filter((k) => k === BURST_EXPLOSION)).toHaveLength(2);
+  expect(heard.filter((k) => k === BURST_SHIELD)).toHaveLength(2);
+  // No kind is left out of the ranking, from the first to the last.
+  for (let kind = BURST_EXPLOSION; kind <= BURST_RITE; kind++)
+    expect(audible([kind])).toEqual([kind]);
+  expect(audible(new Array(30).fill(BURST_MUZZLE))).toHaveLength(2);
 });
 
 test("a lighter line never cuts a heavier one", () => {

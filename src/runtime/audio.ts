@@ -27,10 +27,28 @@ import { createVoice } from "./voice";
 
 const MUTE_KEY = "ganymede.muted";
 const SFX_DIR = "assets/audio/sfx";
-// Per-frame voice budgets: muzzle fire is dense, so cap it hard and let the
-// louder, rarer events through — stops a big firefight melting into noise.
-const MUZZLE_PER_FRAME = 2;
-const OTHER_PER_FRAME = 6;
+// The great events first. A big fight fills a frame from the top, so the shots
+// and pings give way, and never the Break that caused them.
+const RANKED = [
+  BURST_SIGN,
+  BURST_RITE,
+  BURST_DETONATION,
+  BURST_EXPLOSION,
+  BURST_EMP,
+  BURST_COUNTER,
+  BURST_ARC,
+  BURST_SHIELD,
+  BURST_IMPACT,
+  BURST_MUZZLE,
+];
+const PER_KIND = 2;
+const PER_FRAME = 8;
+
+/** Which of the bursts of one frame sound, by kind. */
+export const audible = (kinds: readonly number[]): number[] =>
+  RANKED.flatMap((kind) =>
+    kinds.filter((k) => k === kind).slice(0, PER_KIND),
+  ).slice(0, PER_FRAME);
 
 export type Bus = "master" | "music" | "sfx" | "voice";
 
@@ -75,6 +93,8 @@ export interface Audio {
   chime(id: ChimeId, chain?: number): void;
   /** A boss cries out. It is slower and deeper as it dies. */
   cry(boss: CryId, when: CryMoment): void;
+  /** The pilot is hit, on the shield or through it. */
+  hurt(part: HurtPart): void;
   /** The order on the radio now, each frame. It is spoken once. */
   order(order: Order | null): void;
 }
@@ -116,6 +136,22 @@ const CHIMES = {
     type: "triangle",
   },
   pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.07, type: "sine" },
+  // One note called up through three octaves.
+  ready: {
+    notes: [7, 19, 31],
+    gap: 0.1,
+    dur: 0.6,
+    gain: 0.2,
+    type: "triangle",
+  },
+  // Two notes too close to rest, back and forth.
+  lowHull: {
+    notes: [15, 14, 15, 14],
+    gap: 0.13,
+    dur: 0.2,
+    gain: 0.25,
+    type: "square",
+  },
   life: {
     notes: [0, -5, -12],
     gap: 0.15,
@@ -169,6 +205,18 @@ export type CryId = (typeof CRIES)[number];
 const CRY_RATE = { arrive: 0.9, change: 1.12, death: 0.68 };
 export type CryMoment = keyof typeof CRY_RATE;
 const CRY_GAIN = 0.8;
+
+export type HurtPart = "shield" | "hull";
+/** `sfx/hurt-<part>.ogg`, and how loud. */
+const HURT_GAIN: Record<HurtPart, number> = { shield: 0.75, hull: 1 };
+
+/** Every baked clip, by file name in `sfx/`. */
+type Clips = Map<string, AudioBuffer>;
+const CLIPS = new Set([
+  ...Object.values(SAMPLE).map((s) => s.file),
+  ...CRIES.map((id) => `cry-${id}`),
+  ...Object.keys(HURT_GAIN).map((part) => `hurt-${part}`),
+]);
 
 interface Kit {
   ctx: AudioContext;
@@ -242,38 +290,22 @@ const playSample = (
 
 // Play the right voice for one burst kind: live synth for the dense cheap hits,
 // a baked sample (or a synth stand-in until it loads) for the marquee ones.
-const voice = (k: Kit, kind: number, samples: Map<number, AudioBuffer>) => {
+const voice = (k: Kit, kind: number, clips: Clips) => {
   if (kind === BURST_MUZZLE) return noiseHit(k, 0.05, 0.05, 1300, "highpass");
   if (kind === BURST_IMPACT) return noiseHit(k, 0.09, 0.09, 550, "bandpass");
   const s = SAMPLE[kind];
   if (!s) return;
-  const buf = samples.get(kind);
+  const buf = clips.get(s.file);
   if (buf) playSample(k, buf, s.gain);
   else noiseHit(k, 0.3, 0.3, 1000, "lowpass"); // sample still loading
 };
 
-// Whether this burst has spent its per-frame budget (mutates the tally).
-const overBudget = (kind: number, b: { muzzle: number; other: number }) =>
-  kind === BURST_MUZZLE
-    ? b.muzzle++ >= MUZZLE_PER_FRAME
-    : b.other++ >= OTHER_PER_FRAME;
-
-// Diff the burst list against the last-sounded id and fire one voice per fresh
-// burst, within the per-frame budgets. Returns the new high-water id.
-const soundBursts = (
-  k: Kit,
-  world: World,
-  samples: Map<number, AudioBuffer>,
-  cursor: number,
-) => {
-  const budget = { muzzle: 0, other: 0 };
-  let maxId = cursor;
-  for (const b of world.bursts.items) {
-    if (b.id <= cursor) continue;
-    if (b.id > maxId) maxId = b.id;
-    if (!overBudget(b.kind, budget)) voice(k, b.kind, samples);
-  }
-  return maxId;
+// Diff the burst list against the last-sounded id and sound the fresh ones.
+// Returns the new high-water id.
+const soundBursts = (k: Kit, world: World, clips: Clips, cursor: number) => {
+  const fresh = world.bursts.items.filter((b) => b.id > cursor);
+  for (const kind of audible(fresh.map((b) => b.kind))) voice(k, kind, clips);
+  return maxBurstId(world, cursor);
 };
 
 // Highest live burst id — fast-forwards the cursor while muted so unmuting
@@ -289,8 +321,7 @@ interface Engine {
   master: GainNode;
   musicBus: GainNode;
   music: ReturnType<typeof createMusic>;
-  samples: Map<number, AudioBuffer>;
-  cries: Map<CryId, AudioBuffer>;
+  clips: Clips;
   voiceBus: GainNode;
   voice: ReturnType<typeof createVoice>;
 }
@@ -353,15 +384,10 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
   const musicBus = ctx.createGain();
   musicBus.gain.value = levels.music;
   musicBus.connect(master);
-  const samples = new Map<number, AudioBuffer>();
-  for (const kind in SAMPLE)
-    void fetchDecode(ctx, `${SFX_DIR}/${SAMPLE[kind].file}.ogg`).then((b) =>
-      samples.set(Number(kind), b),
-    );
-  const cries = new Map<CryId, AudioBuffer>();
-  for (const id of CRIES)
-    void fetchDecode(ctx, `${SFX_DIR}/cry-${id}.ogg`).then((b) =>
-      cries.set(id, b),
+  const clips: Clips = new Map();
+  for (const file of CLIPS)
+    void fetchDecode(ctx, `${SFX_DIR}/${file}.ogg`).then((b) =>
+      clips.set(file, b),
     );
   // Its own gain, so the music can give way without moving its fader.
   const duck = ctx.createGain();
@@ -377,17 +403,21 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
     master,
     musicBus,
     music,
-    samples,
-    cries,
+    clips,
     voiceBus,
     voice,
   };
 };
 
-const playCry = (eng: Engine | null, boss: CryId, when: CryMoment) => {
-  const buf = eng?.cries.get(boss);
+const playClip = (
+  eng: Engine | null,
+  file: string,
+  gain: number,
+  rate?: number,
+) => {
+  const buf = eng?.clips.get(file);
   if (!eng || !buf || eng.kit.ctx.state !== "running") return;
-  playSample(eng.kit, buf, CRY_GAIN, CRY_RATE[when]);
+  playSample(eng.kit, buf, gain, rate);
 };
 
 const speak = (eng: Engine | null, order: Order | null) => {
@@ -456,7 +486,7 @@ export const createAudio = (): Audio => {
     prevAge = world.age;
     cursor = muted
       ? maxBurstId(world, cursor)
-      : soundBursts(e.kit, world, e.samples, cursor);
+      : soundBursts(e.kit, world, e.clips, cursor);
   };
 
   return {
@@ -469,7 +499,8 @@ export const createAudio = (): Audio => {
     getLevels,
     skip: () => eng?.music.skip(),
     chime: (id, chain = 1) => playChime(eng?.kit, id, chain),
-    cry: (boss, when) => playCry(eng, boss, when),
+    cry: (boss, when) => playClip(eng, `cry-${boss}`, CRY_GAIN, CRY_RATE[when]),
+    hurt: (part) => playClip(eng, `hurt-${part}`, HURT_GAIN[part]),
     order: (o) => speak(muted ? null : eng, o),
   };
 };

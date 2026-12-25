@@ -2,11 +2,14 @@
 // frame with this one. The sim stays silent about feedback: sound, pops, slow
 // motion, callouts and feats all come from this one list (see juice.ts).
 
+import type { HurtPart } from "~/runtime/audio";
 import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
 import {
+  BREAK_MAX_CHARGE,
   chainMultiplier,
   FORT_CLEAR_BONUS,
+  LOW_HULL,
   PICKUP_RADIUS,
   shipRadius,
   waveClearScore,
@@ -36,6 +39,8 @@ export type Cue =
       readonly x: number;
       readonly y: number;
     }
+  | { readonly kind: "hurt"; readonly part: HurtPart }
+  | { readonly kind: "lowHull" | "ready" }
   | { readonly kind: "life" }
   | { readonly kind: "best" }
   | {
@@ -72,6 +77,23 @@ const calledCues = (prev: World, next: World): Cue[] => {
   );
 };
 
+const isLow = (s: LightCycle): boolean => s.hp * 100 <= s.maxHp * LOW_HULL;
+
+// Only damage takes from these two, so less of either is a hit. A respawn is
+// another ship, and has lost nothing.
+const hurtCues = (prev: World, next: World): Cue[] => {
+  const [was, is] = [pilotOf(prev), pilotOf(next)];
+  if (!was || is?.id !== was.id) return [];
+  const cues: Cue[] = [];
+  if (is.hp < was.hp) cues.push({ kind: "hurt", part: "hull" });
+  else if (is.shield < was.shield) cues.push({ kind: "hurt", part: "shield" });
+  if (isLow(is) && !isLow(was)) cues.push({ kind: "lowHull" });
+  return cues;
+};
+
+const isReady = (run: RunState): boolean =>
+  (run.breakCharge ?? 0) >= BREAK_MAX_CHARGE;
+
 const chainCues = (a: RunState, b: RunState): Cue[] => {
   const [was, is] = [a.chain ?? 0, b.chain ?? 0];
   const cues: Cue[] = [];
@@ -96,6 +118,7 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
   if ((b.forts ?? 0) > (a.forts ?? 0))
     cues.push({ kind: "fort", points: FORT_CLEAR_BONUS });
   if (b.gate !== a.gate) cues.push({ kind: "gate" });
+  if (isReady(b) && !isReady(a)) cues.push({ kind: "ready" });
   if (b.lives < a.lives) cues.push({ kind: "life" });
   else if (b.playerLevel > a.playerLevel) {
     cues.push({ kind: "rank", level: b.playerLevel });
@@ -147,6 +170,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...pointCues(prev, next, b),
     ...chainCues(a, b),
     ...runCues(a, b),
+    ...hurtCues(prev, next),
     ...pickupCues(prev, next),
     ...calledCues(prev, next),
     ...bossCues(prev, next),

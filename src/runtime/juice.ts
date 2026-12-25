@@ -6,6 +6,7 @@ import {
   type ChimeId,
   CRIES,
   type CryMoment,
+  type HurtPart,
 } from "~/runtime/audio";
 import type { LoopState } from "~/runtime/frame";
 import { type Cue, pilotOf, readCues } from "~/runtime/rewards";
@@ -104,6 +105,8 @@ const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   ally: "wave",
   rank: "rank",
   pickup: "pickup",
+  ready: "ready",
+  lowHull: "lowHull",
   life: "life",
   best: "best",
 };
@@ -142,8 +145,20 @@ const cryFor = (audio: Pick<Audio, "cry">, when: CryMoment, world: World) => {
   if (boss) audio.cry(boss, when);
 };
 
+/** A beam hits on every step, and must not sound on every step. */
+const HURT_GAP_MS = 140;
+
+const createHurt = (audio: Pick<Audio, "hurt">) => {
+  let last = Number.NEGATIVE_INFINITY;
+  return (part: HurtPart, now: number) => {
+    if (now - last < HURT_GAP_MS) return;
+    last = now;
+    audio.hurt(part);
+  };
+};
+
 export interface JuiceDeps {
-  readonly audio: Pick<Audio, "chime" | "cry">;
+  readonly audio: Pick<Audio, "chime" | "cry" | "hurt">;
   readonly pops: Pops;
   readonly state: LoopState;
   readonly announce: (callout: CalloutSpec) => void;
@@ -161,11 +176,17 @@ export const createJuice = (deps: JuiceDeps): Juice => {
   const log = createFeatLog();
   let prev: World | null = null;
   let earned: Feat[] = [];
+  const hurt = createHurt(deps.audio);
 
-  const play = (cue: Cue, world: World, now: number) => {
+  const sound = (cue: Cue, world: World, now: number) => {
     const chime = CHIME_FOR[cue.kind];
     if (chime) deps.audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
     if (cue.kind === "boss") cryFor(deps.audio, cue.when, world);
+    if (cue.kind === "hurt") hurt(cue.part, now);
+  };
+
+  const play = (cue: Cue, world: World, now: number) => {
+    sound(cue, world, now);
     popFor(deps.pops, cue, world);
     bend(deps.state, cue, now);
     const callout = calloutFor(cue);
