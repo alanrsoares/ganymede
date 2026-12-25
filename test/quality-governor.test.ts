@@ -3,6 +3,11 @@
 
 import { describe, expect, test } from "bun:test";
 import {
+  createQualityStore,
+  type QualityTier,
+  stepTier,
+} from "~/render/quality";
+import {
   createGovernor,
   type Governor,
   type QualityVerdict,
@@ -111,4 +116,39 @@ test("a slow screen that drops no frames keeps its tier", () => {
     const g = createGovernor();
     for (let i = 0; i < hz * 20; i++) expect(g.sample(1000 / hz)).toBe("hold");
   }
+});
+
+/** Play `secs` at 60Hz; `msFor` gives the frame time each tier runs at. */
+const play = (secs: number, msFor: (t: QualityTier, at: number) => number) => {
+  const q = createQualityStore("high", false);
+  const g = createGovernor();
+  q.subscribe(() => g.settle());
+  const moves: { at: number; to: QualityTier }[] = [];
+  for (let t = 0; t < secs; ) {
+    const ms = msFor(q.tier(), t);
+    t += ms / 1000;
+    const v = g.sample(ms, q.belowStart());
+    if (v === "hold") continue;
+    const before = q.tier();
+    q.setAutoTier(stepTier(before, v === "up" ? 1 : -1));
+    if (q.tier() !== before) moves.push({ at: t, to: q.tier() });
+  }
+  return { q, moves };
+};
+
+describe("winning back a lost tier on a 60Hz screen", () => {
+  test("one slow spell costs quality only for a while, and never overshoots", () => {
+    const { q, moves } = play(180, (_, at) => (at > 5 && at < 7 ? 40 : 16.7));
+    expect(moves[0].to).toBe("medium");
+    expect(q.tier()).toBe("high");
+    expect(moves.some((m) => m.to === "ultra")).toBe(false);
+  });
+
+  test("a machine that cannot hold the tier tries ever less often", () => {
+    const { moves } = play(600, (t) => (t === "high" ? 33.3 : 16.7));
+    const tries = moves.filter((m) => m.to === "high").map((m) => m.at);
+    expect(tries.length).toBeGreaterThan(2);
+    expect(tries.length).toBeLessThan(8);
+    expect(tries[2] - tries[1]).toBeGreaterThan((tries[1] - tries[0]) * 1.5);
+  });
 });

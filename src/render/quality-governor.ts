@@ -26,6 +26,9 @@ export interface GovernorOpts {
   downFrames?: number;
   /** Consecutive fast frames before promoting. Default 300 (~5s). */
   upFrames?: number;
+  /** Consecutive frames that are not slow before trying to win back a lost
+   *  tier. A 50 or 60Hz screen never shows `upMs`. Default 1200 (~20s). */
+  probeFrames?: number;
   /** Samples above this (ms) are hitches — tab switch, GC — and are dropped. */
   hitchMs?: number;
   /** Ceiling on the doubling promotion penalty. Default 8. */
@@ -33,8 +36,9 @@ export interface GovernorOpts {
 }
 
 export interface Governor {
-  /** Feed one frame's delta in ms. Only call it for frames actually rendered. */
-  sample(dtMs: number): QualityVerdict;
+  /** Feed one frame's delta in ms. Only call it for frames actually rendered.
+   *  `belowStart` says the tier is under the one the session opened on. */
+  sample(dtMs: number, belowStart?: boolean): QualityVerdict;
   /** Restart the window. Call after any tier change, manual or automatic. */
   settle(): void;
   /** The smoothed frame time, for the settings readout. NaN before warm-up. */
@@ -49,6 +53,7 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
     settleFrames = 45,
     downFrames = 45,
     upFrames = 300,
+    probeFrames = 1200,
     hitchMs = 250,
     maxPenalty = 8,
   } = opts;
@@ -57,6 +62,7 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
   let settling = settleFrames;
   let slow = 0;
   let fast = 0;
+  let steady = 0;
   // Doubles whenever a promotion is followed by a demotion — the machine sits
   // on the boundary, so make the next promotion progressively harder to earn.
   let penalty = 1;
@@ -66,11 +72,13 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
     settling = settleFrames;
     slow = 0;
     fast = 0;
+    steady = 0;
   };
 
-  const verdictFor = (): QualityVerdict => {
+  const verdictFor = (belowStart: boolean): QualityVerdict => {
     if (slow >= downFrames) return "down";
     if (fast >= upFrames * penalty) return "up";
+    if (belowStart && steady >= probeFrames * penalty) return "up";
     return "hold";
   };
 
@@ -102,12 +110,13 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
   return {
     settle,
     frameMs: () => ema,
-    sample: (dtMs) => {
+    sample: (dtMs, belowStart = false) => {
       if (!accept(dtMs)) return "hold";
       slow = ema > downMs ? slow + 1 : 0;
       fast = ema < upMs ? fast + 1 : 0;
+      steady = ema > downMs ? 0 : steady + 1;
 
-      const verdict = verdictFor();
+      const verdict = verdictFor(belowStart);
       if (verdict !== "hold") commit(verdict);
       return verdict;
     },
