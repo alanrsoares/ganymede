@@ -36,6 +36,14 @@ if (!result.success) {
   process.exit(1);
 }
 
+// Bun 1.4 dropped all but the first theme mix here, and every menu border went
+// solid. `bun run` prefers the Bun in node_modules, so an old one can come back.
+for (const css of result.outputs.filter((o) => o.path.endsWith(".css"))) {
+  if (/--border:\s*color-mix/.test(await css.text())) continue;
+  console.error(`${css.path}: the theme colours are gone (Bun ${Bun.version})`);
+  process.exit(1);
+}
+
 // Textures load from an absolute `/assets/...` URL at runtime, so they must sit
 // at the site root next to index.html.
 await $`cp -R src/assets ${OUT}/assets`;

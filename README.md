@@ -9,7 +9,7 @@ Or pilot one ship through escalating enemy waves.
 [![Play](https://img.shields.io/badge/▶%20play-live-3fd8ff?style=for-the-badge)](https://alanrsoares.github.io/ganymede/)
 &nbsp;
 [![Deploy](https://github.com/alanrsoares/ganymede/actions/workflows/deploy.yml/badge.svg)](https://github.com/alanrsoares/ganymede/actions/workflows/deploy.yml)
-[![Bun](https://img.shields.io/badge/Bun-1.4-fbf0df?logo=bun&logoColor=black)](https://bun.com)
+[![Bun](https://img.shields.io/badge/Bun-1.5-fbf0df?logo=bun&logoColor=black)](https://bun.com)
 [![WebGPU](https://img.shields.io/badge/WebGPU-enabled-005a9c)](https://caniuse.com/webgpu)
 
 <img src="docs/hero.png" alt="Ganymede: four AI fleets battling around the central gravity well" width="820" />
