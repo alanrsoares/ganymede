@@ -32,6 +32,8 @@ import {
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
+import type { Recorder } from "./replay";
+import type { SavedRun } from "./savedRun";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
 // its fleet one ship at a time, this many seconds apart, from the bases.
@@ -433,7 +435,12 @@ const RESUME_SLOW_MS = 1800;
 // The match launchers, sharing the runtime's mutable Sim + loop state. They
 // swap in a world and reset the per-match rates; autobattle musters its
 // fleet in staggered (stepDeploy), arcade spawns the controlled pilot outright.
-export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
+export const createStarters = (
+  sim: Sim,
+  ui: Ui,
+  loopState: LoopState,
+  recorder: Recorder,
+) => {
   const reset = (cfg: MatchConfig) => {
     sim.simRate = cfg.tempo;
     ui.banner.val = "";
@@ -444,13 +451,16 @@ export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
     loopState.best = bestScore(sim.world);
   };
   const startMatch = (cfg: MatchConfig) => {
+    recorder.stop();
     sim.world = initWorld(Date.now(), { ...cfg, initialShips: 0 });
     sim.reinforceRate = cfg.reinforceRate;
     reset(cfg);
     loopState.deployRemaining = cfg.initialShips;
     loopState.deployTimer = DEPLOY_INTERVAL_S;
   };
-  const fly = (world: World) => {
+  const fly = (run: SavedRun) => {
+    const { world } = run;
+    recorder.begin(run);
     sim.world = world;
     sim.reinforceRate = 0;
     reset(world.config);
@@ -458,10 +468,10 @@ export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
     loopState.deployTimer = 0;
   };
   const startArcadeMatch = (cfg: MatchConfig) =>
-    fly(initArcadeWorld(Date.now(), cfg));
+    fly({ world: initArcadeWorld(Date.now(), cfg), launched: cfg });
   /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
-  const resumeRun = (world: World) => {
-    fly(world);
+  const resumeRun = (run: SavedRun) => {
+    fly(run);
     loopState.prevAge = Number.POSITIVE_INFINITY; // forget the last world's blasts
     loopState.slowUntil = performance.now() + RESUME_SLOW_MS;
     loopState.slowRate = 0.25;

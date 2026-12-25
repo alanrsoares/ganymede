@@ -38,6 +38,7 @@
     "icons": "bun run scripts/capture-icons.ts",
     "shots": "bun run scripts/shots.ts",
     "look": "bun run scripts/look.ts",
+    "replay": "bun run scripts/replay.ts",
     "pad": "bun run scripts/pad-walk.ts",
     "sweep": "bun run scripts/playtest-sweep.ts",
     "hull:audit": "bun run scripts/hull-audit.ts",

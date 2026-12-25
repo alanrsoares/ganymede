@@ -26,6 +26,11 @@ export interface SavedRun {
   readonly launched: MatchConfig;
 }
 
+export interface PackedRun extends SavedRun {
+  /** The sim that wrote it: the git hash of src/world, or "dev". */
+  readonly sim: string;
+}
+
 // A stage script and a tier's wave rule are saved by name. The game compares
 // stages by identity, and a rule is a function, so a copy would not do.
 const TIERS = Object.keys(ARCADE_TIERS) as ArcadeDifficulty[];
@@ -56,11 +61,10 @@ const settled = (world: World): World => {
   return next;
 };
 
-export const saveRun = (saved: SavedRun, store: Kv = kv): void => {
-  const world = settled(saved.world);
-  if (!world.run || world.run.over) return;
-  const kept: SavedRun = {
-    launched: saved.launched,
+export const packRun = ({ world, launched }: SavedRun): string => {
+  const kept: PackedRun = {
+    sim: SIM,
+    launched,
     world: {
       ...world,
       // Bursts are timed by the page's clock, which starts again. Nobody holds
@@ -69,13 +73,22 @@ export const saveRun = (saved: SavedRun, store: Kv = kv): void => {
       controlKeys: NO_KEYS,
     },
   };
-  put(store, JSON.stringify({ sim: SIM, ...kept }, toName));
+  return JSON.stringify(kept, toName);
+};
+
+export const unpackRun = (text: string): PackedRun | null =>
+  JSON.parse(text || "null", fromName);
+
+export const saveRun = (saved: SavedRun, store: Kv = kv): void => {
+  const world = settled(saved.world);
+  if (!world.run || world.run.over) return;
+  put(store, packRun({ world, launched: saved.launched }));
 };
 
 /** The kept run, or null for none, a broken one, or one of another build. */
 export const loadRun = (store: Kv = kv): SavedRun | null => {
   try {
-    const saved = JSON.parse(store.getItem(KEY) || "null", fromName);
+    const saved = unpackRun(store.getItem(KEY) ?? "");
     return saved?.sim === SIM ? saved : null;
   } catch {
     return null;

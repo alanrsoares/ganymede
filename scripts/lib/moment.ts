@@ -1,6 +1,7 @@
 // Fly a stage without a window to a moment worth looking at.
 
-import { type SavedRun, saveRun } from "~/runtime/savedRun";
+import type { Recording } from "~/runtime/replay";
+import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
   DEFAULT_GRID_H,
@@ -83,6 +84,14 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
     world = fly(spare(world, Number(share)));
   }
   throw new Error(`${name} did not come in ${MAX_GENS} ticks`);
+};
+
+/** Where a recorded run stopped, from its file. */
+export const endOf = async (path: string): Promise<SavedRun> => {
+  const { end }: Recording = await Bun.file(path).json();
+  const run = unpackRun(end);
+  if (!run || run.world.run?.over) throw new Error(`${path}: the run is over`);
+  return run;
 };
 
 /** The run as the game stores it: a key and its text. */

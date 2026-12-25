@@ -37,6 +37,7 @@ import {
 import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { createJuice, type Juice } from "~/runtime/juice";
+import { createRecorder, type Recorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
@@ -141,6 +142,7 @@ interface Runtime extends Core {
   /** The single port from the pure world into the runtime. */
   dispatch: (msg: Msg) => void;
   loopState: ReturnType<typeof initLoopState>;
+  recorder: Recorder;
   /** A growth offer is on screen, past the beat of the wave that earned it. */
   offerUp: () => boolean;
 }
@@ -201,12 +203,25 @@ const wireLaunches = (
     const saved = loadRun();
     if (!saved) return quit();
     launch(starters.startArcadeMatch, saved.launched);
-    starters.resumeRun(saved.world);
+    starters.resumeRun(saved);
   };
   const keepRun = () => {
     if (launched) saveRun({ world: rt.sim.world, launched });
   };
   return { again, remember, resumeRun, keepRun };
+};
+
+/** Hand the player the file of this run. scripts/replay.ts flies it again. */
+const saveRecording = ({ recorder, sim }: Runtime) => {
+  const text = recorder.recording(sim.world);
+  if (!text) return;
+  const link = document.createElement("a");
+  const file = new Blob([text], { type: "application/json" });
+  link.href = URL.createObjectURL(file);
+  link.download = `ganymede-run-${Date.now()}.json`;
+  link.click();
+  // Safari reads the file after the click returns.
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 };
 
 // Every full-screen surface of the game. `quit` leads back to the title from
@@ -237,6 +252,7 @@ const mountScreens = (
     onRestart: again,
     onQuit: quit,
     keepsRun: () => rt.sim.world.run?.over === false,
+    onSaveRecording: () => saveRecording(rt),
     onCodex: () => codex.toggle(),
     onControls: rt.controls.open,
     audio: rt.audio,
@@ -269,7 +285,7 @@ const wirePreGame = (
   welcome: Welcome,
 ): PreGameFlow => {
   const { ui, sim } = rt;
-  const starters = createStarters(sim, ui, rt.loopState);
+  const starters = createStarters(sim, ui, rt.loopState, rt.recorder);
   const welcomeRef = { current: welcome, up: true };
   let begun = false;
   const screens = mountScreens(rt, welcomeRef, starters, () => {
@@ -476,10 +492,13 @@ const wireJuice = ({ renderer, ui, audio, loopState }: Runtime) =>
 const createRuntime = (core: Core): Runtime => {
   const { sim } = core;
   const loopState = initLoopState();
+  const recorder = createRecorder();
   return {
     ...core,
     loopState,
+    recorder,
     dispatch: (msg) => {
+      recorder.note(msg);
       sim.world = update(msg, sim.world);
     },
     offerUp: () => {

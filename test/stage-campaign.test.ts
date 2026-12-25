@@ -8,6 +8,7 @@ import {
   initLoopState,
   type Sim,
 } from "~/runtime/frame";
+import { createRecorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
@@ -132,6 +133,9 @@ test("only the end of a stage run is banked, on its own board", () => {
   expect(runScore(lost)?.entry.wave).toBe(2);
 });
 
+const starters = (r: ReturnType<typeof runtime>) =>
+  createStarters(r.sim, r.ui, r.state, createRecorder());
+
 const runtime = (stage: StageScript) => {
   jest.useFakeTimers();
   const sim: Sim = { world: cleared(stage), simRate: 0, reinforceRate: 0 };
@@ -187,7 +191,7 @@ test("the results tell a win from a loss, and a best from a repeat", () => {
 test("a restart under the clear banner is not overwritten by the next stage", () => {
   const r = runtime(STAGE_ONE);
   r.end();
-  createStarters(r.sim, r.ui, r.state).startArcadeMatch(
+  starters(r).startArcadeMatch(
     buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
   );
   const restarted = r.sim.world;
@@ -197,7 +201,7 @@ test("a restart under the clear banner is not overwritten by the next stage", ()
 
 test("a launch opens the stick toggle on the format's own control model", () => {
   const r = runtime(STAGE_ONE);
-  const { startArcadeMatch } = createStarters(r.sim, r.ui, r.state);
+  const { startArcadeMatch } = starters(r);
   startArcadeMatch(buildRunConfig("heavy", "normal", "stage"));
   expect(r.ui.directOn.val).toBe(true);
   startArcadeMatch(buildRunConfig("heavy", "normal", "arena"));

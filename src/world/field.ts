@@ -37,8 +37,6 @@ export type FieldInputs = Pick<World, "config" | "scrollY" | "flip">;
 // Requested extent, set by the resize edge. Kept apart from ARENA itself so a
 // resize can never leave the field half-written mid-tick, and so a scroll stage
 // can ignore it (its width is fixed; see SCROLL_FIELD_W).
-let requestedW = DEFAULT_GRID_W;
-let requestedH = DEFAULT_GRID_H;
 
 /** The window of a scroll stage, in cells: the width that shows, and the height
  * that is played. */
@@ -47,14 +45,27 @@ export interface StageWindow {
   readonly h: number;
 }
 const WHOLE: StageWindow = { w: SCROLL_FIELD_W, h: DEFAULT_GRID_H };
-let stage = WHOLE;
+
+export interface GridBounds {
+  readonly w: number;
+  readonly h: number;
+  /** For a scroll stage, whose field ignores the other two. */
+  readonly window: StageWindow;
+}
+let bounds: GridBounds = {
+  w: DEFAULT_GRID_W,
+  h: DEFAULT_GRID_H,
+  window: WHOLE,
+};
+/** The screen's part in the sim, so a replay has to know it. */
+export const gridBounds = (): GridBounds => bounds;
 
 const allRange = () => {
   ARENA.x0 = 0;
   ARENA.y0 = 0;
-  ARENA.w = requestedW;
-  ARENA.h = requestedH;
-  ARENA.seen = requestedW;
+  ARENA.w = bounds.w;
+  ARENA.h = bounds.h;
+  ARENA.seen = bounds.w;
   ARENA.wrapX = true;
   ARENA.wrapY = true;
 };
@@ -71,11 +82,12 @@ export const syncField = (world: FieldInputs): void => {
   }
   // The window is the field: everything outside it is culled, which is what
   // kills the scroll wake behind the camera and the exits off the sides.
-  ARENA.seen = stage.w;
-  ARENA.w = stage.w + (SCROLL_FIELD_W - stage.w) * openness(world);
+  const { window } = bounds;
+  ARENA.seen = window.w;
+  ARENA.w = window.w + (SCROLL_FIELD_W - window.w) * openness(world);
   ARENA.x0 = (SCROLL_FIELD_W - ARENA.w) / 2;
   ARENA.y0 = world.scrollY;
-  ARENA.h = stage.h;
+  ARENA.h = window.h;
   // The flip beat: the arena closes back into a torus in place. Only while the
   // beat is actually being fought — the phases either side of it are the
   // corridor braking and winding back up, and a moving window with the wraps on
@@ -128,15 +140,12 @@ export const hasBaseObjective = (world: {
   config: { format: MatchConfig["format"] };
 }): boolean => world.config.format !== "scroll";
 
-/** Re-derive the field extent from the canvas aspect (the resize edge).
- * `window` is for a scroll stage, whose field ignores the other two. */
+/** Re-derive the field extent from the canvas aspect (the resize edge). */
 export const setGridBounds = (
   w: number,
   h: number,
   window: StageWindow = WHOLE,
 ): void => {
-  requestedW = w;
-  requestedH = h;
-  stage = window;
+  bounds = { w, h, window };
   allRange();
 };

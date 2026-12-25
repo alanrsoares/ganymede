@@ -5,16 +5,18 @@
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
+//   bun run look run.json                       # the end of a recorded run
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
 // all of them on dist/look/sheet.png. Needs a GPU, and
 // `bunx playwright install chromium` or CHROME=<path to one>.
 
 import { mkdir } from "node:fs/promises";
+import { basename } from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 import { stageWindow } from "~/render/view";
 import { type Picture, REAL_GPU, serve, sheet } from "./lib/browser";
-import { flyTo, isMoment, packed } from "./lib/moment";
+import { endOf, flyTo, isMoment, packed } from "./lib/moment";
 
 const OUT = "dist/look";
 const TABS = 2; // more of them starve each other on one GPU
@@ -51,7 +53,11 @@ const resume = async (page: Page, url: string, name: string) => {
   const { width, height } = page.viewportSize() ?? { width: 16, height: 9 };
   await page.addInitScript(
     ([key, text]) => localStorage.setItem(key, text),
-    packed(flyTo(name, stageWindow(width, height))),
+    packed(
+      isMoment(name)
+        ? flyTo(name, stageWindow(width, height))
+        : await endOf(name),
+    ),
   );
   await page.goto(url);
   // The title screen moves until its intro ends, so do not wait for it to rest.
@@ -74,11 +80,13 @@ const look = async (
   at: string,
 ) => {
   const page = await open(browser, at);
-  await (isMoment(name) ? resume : exhibit)(page, url, name);
+  const inPlay = isMoment(name) || name.endsWith(".json");
+  await (inPlay ? resume : exhibit)(page, url, name);
+  const label = basename(name, ".json").replaceAll(":", "-");
   const taken: Picture[] = [];
   for (const wait of waits) {
     await page.waitForTimeout(wait);
-    const file = `${name.replace(/[:/]/g, "-")}-${at}-${taken.length}`;
+    const file = `${label}-${at}-${taken.length}`;
     const png = await page.screenshot({ path: `${OUT}/${file}.png` });
     taken.push({ name: file, png });
   }

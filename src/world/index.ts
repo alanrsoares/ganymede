@@ -1,5 +1,7 @@
 export * from "./enemies";
 export {
+  type GridBounds,
+  gridBounds,
   hasArenaFurniture,
   hasBaseObjective,
   type StageWindow,

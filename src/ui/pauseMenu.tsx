@@ -47,6 +47,8 @@ export interface PauseMenuOpts {
   onQuit: () => void;
   /** True when the run waits on the title screen after a quit. */
   keepsRun: () => boolean;
+  /** Save the run so far to a file. Offered while `keepsRun`. */
+  onSaveRecording: () => void;
   /** Raise the codex above this menu. */
   onCodex: () => void;
   /** Raise the controls menu above this menu. */
@@ -105,6 +107,7 @@ const PauseView = ({
   onRestart,
   onQuit,
   keepsRun,
+  onSaveRecording,
   onCodex,
   audio,
   quality,
@@ -156,6 +159,18 @@ const PauseView = ({
       <MenuSection title="Display">
         <HudSettings hud={hud} />
       </MenuSection>
+      {open && keepsRun() && (
+        <MenuSection title="Bug report">
+          <p className="text-xs text-muted-foreground">
+            Something wrong? Save this run to a file and send it with your
+            report. It holds the run, the shape of your screen and the name of
+            your browser.
+          </p>
+          <Button $variant="outline" onClick={onSaveRecording}>
+            Save this run
+          </Button>
+        </MenuSection>
+      )}
       <Guide onControls={onControls} />
     </DialogShell>
   );
