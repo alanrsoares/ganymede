@@ -8,25 +8,18 @@
 import type { Codex } from "~/ui/codex";
 import type { PauseMenu } from "~/ui/pauseMenu";
 import type { Msg, World } from "~/world";
+import {
+  ABILITY_NAMES,
+  ACTION_ID,
+  ALT,
+  BTN,
+  canBindButton,
+  type PadBinds,
+  padBinds,
+  padCapture,
+} from "./bindings";
 
-// Standard W3C Gamepad button indices (Xbox / PlayStation / Switch Pro).
-export const BTN = {
-  A: 0,
-  B: 1,
-  X: 2,
-  Y: 3,
-  LB: 4,
-  RB: 5,
-  LT: 6,
-  RT: 7,
-  SELECT: 8,
-  START: 9,
-  R3: 11,
-  DPAD_UP: 12,
-  DPAD_DOWN: 13,
-  DPAD_LEFT: 14,
-  DPAD_RIGHT: 15,
-} as const;
+export { BTN };
 
 /** Whose button names to print. An unknown pad reads as Xbox. */
 export type PadFamily = "xbox" | "playstation" | "nintendo";
@@ -97,7 +90,8 @@ export interface GamepadOpts {
   /** Full runtime freeze predicate (desktop pause, mobile pause, codex, offer). */
   isPaused?: () => boolean;
   pause: PauseMenu;
-  codex: Codex;
+  /** A page that can sit above the pause menu. */
+  codex: Pick<Codex, "isOpen">;
   onToggleDirect: () => void;
   /** The pad while a menu covers the field, or null while the field is live. */
   menu?: (input: MenuInput | null, now: number) => void;
@@ -163,21 +157,10 @@ export const readStick = (pad: GamepadLike): [number, number] => {
   return [quantize(dx / len), quantize(dy / len)];
 };
 
-// Map a face-button press to a manual actionId, split across primary (LT up)
-// and secondary (LT held) layers so all 7 ship abilities are reachable on a
-// standard 4-face-button pad without sacrificing dedicated fire/target buttons.
-const ABILITY_PRIMARY: readonly [number, number][] = [
-  [BTN.B, 4], // Boost
-  [BTN.X, 3], // Missile
-  [BTN.Y, 9], // Nova (arcade)
-];
-
-const ABILITY_SECONDARY: readonly [number, number][] = [
-  [BTN.A, 2], // Mine
-  [BTN.B, 5], // Shield
-  [BTN.X, 6], // Cloak
-  [BTN.Y, 7], // Force Field
-];
+/** A plain bind works with the `alt` button held as well, unless a chord has
+ * the same button. */
+const isLive = (binds: PadBinds, bind: number, alt: boolean): boolean =>
+  bind >= ALT ? alt : !alt || !Object.values(binds).includes(bind + ALT);
 
 const defaultGetGamepads = (): readonly (GamepadLike | null)[] =>
   typeof navigator !== "undefined" &&
@@ -202,9 +185,12 @@ interface PollerState {
   held: ReadonlyMap<number, readonly boolean[]>;
   /** A stick was off centre at the last poll. */
   moved: boolean;
-  /** A is still down from a menu, so it must not fire the gun. */
-  latchA: boolean;
+  /** A menu button is still down from a menu, so it must not fire the gun. */
+  latched: boolean;
 }
+
+/** The two that select and go back. */
+const MENU_BUTTONS: readonly number[] = [BTN.A, BTN.B];
 
 const ZERO_DRIVE: DriveState = { sx: 0, sy: 0, space: false, focus: false };
 
@@ -281,20 +267,29 @@ const togglePause = (opts: GamepadOpts): boolean => {
   return true;
 };
 
+/** This frame of the pad, asked by bind instead of by button. */
+const readBinds = (pad: GamepadLike, prev: readonly boolean[]) => {
+  const binds = padBinds.val;
+  const alt = isPressed(pad.buttons, binds.alt);
+  return {
+    binds,
+    down: (bind: number) =>
+      isLive(binds, bind, alt) && isPressed(pad.buttons, bind % ALT),
+    pressed: (bind: number) =>
+      isLive(binds, bind, alt) && isRising(pad.buttons, prev, bind % ALT),
+  };
+};
+type BoundPad = ReturnType<typeof readBinds>;
+
 const dispatchPilotButtons = (
-  buttons: readonly GamepadButtonLike[],
-  prev: readonly boolean[],
-  ltHeld: boolean,
+  { binds, pressed }: BoundPad,
   dispatch: (msg: Msg) => void,
 ) => {
-  if (isRising(buttons, prev, BTN.LB))
-    dispatch({ kind: "cycleTarget", dir: -1 });
-  if (isRising(buttons, prev, BTN.RB))
-    dispatch({ kind: "cycleTarget", dir: 1 });
-  const layer = ltHeld ? ABILITY_SECONDARY : ABILITY_PRIMARY;
-  for (const [btn, actionId] of layer) {
-    if (isRising(buttons, prev, btn)) dispatch({ kind: "action", actionId });
-  }
+  if (pressed(binds.focus)) dispatch({ kind: "cycleTarget", dir: -1 });
+  if (pressed(binds.target)) dispatch({ kind: "cycleTarget", dir: 1 });
+  for (const name of ABILITY_NAMES)
+    if (pressed(binds[name]))
+      dispatch({ kind: "action", actionId: ACTION_ID[name] });
 };
 
 const isInputBlocked = (opts: GamepadOpts, world: World): boolean =>
@@ -320,21 +315,20 @@ const pollPilot = (
     state.prevDrive = { ...ZERO_DRIVE };
   }
   const [sx, sy] = readStick(pad);
-  const ltHeld = isPressed(pad.buttons, BTN.LT);
-  const focus = isPressed(pad.buttons, BTN.LB);
-  const space =
-    isPressed(pad.buttons, BTN.RT) ||
-    (!ltHeld && !state.latchA && isPressed(pad.buttons, BTN.A));
-  emitDrive(state, { sx, sy, space, focus }, opts.dispatch);
-  const prev = heldBefore(state, pad);
-  dispatchPilotButtons(pad.buttons, prev, ltHeld, opts.dispatch);
+  const bound = readBinds(pad, heldBefore(state, pad));
+  const { binds, down } = bound;
+  const space = [binds.fire, binds.fire2].some(
+    (b) => down(b) && !(state.latched && MENU_BUTTONS.includes(b % ALT)),
+  );
+  emitDrive(state, { sx, sy, space, focus: down(binds.focus) }, opts.dispatch);
+  dispatchPilotButtons(bound, opts.dispatch);
   // A run has one pilot and one ship; only autobattle lets go of the stick.
-  if (!world.run && isRising(pad.buttons, prev, BTN.R3))
+  if (!world.run && bound.pressed(binds.release))
     opts.dispatch({ kind: "control", shipId: null });
 };
 
-/** Autobattle with nobody at the stick: A or RB takes the next ship, LB the
- * one before. */
+/** Autobattle with nobody at the stick: A or the target button takes the next
+ * ship, the focus button the one before. */
 const pollSpectator = (
   pad: GamepadLike,
   state: PollerState,
@@ -344,16 +338,16 @@ const pollSpectator = (
   state.prevShipId = null;
   clearDrive(state, opts.dispatch);
   if (world.run) return;
-  const pressed = (idx: number) =>
-    isRising(pad.buttons, heldBefore(state, pad), idx);
-  const back = pressed(BTN.LB);
-  if (!back && !pressed(BTN.A) && !pressed(BTN.RB)) return;
+  const { binds, pressed } = readBinds(pad, heldBefore(state, pad));
+  const back = pressed(binds.focus);
+  const next = isRising(pad.buttons, heldBefore(state, pad), BTN.A);
+  if (!back && !next && !pressed(binds.target)) return;
   const ids = world.ships.items.map((s) => s.id).sort((a, b) => a - b);
   const shipId = back
     ? (ids.findLast((id) => id < state.lastShipId) ?? ids.at(-1))
     : (ids.find((id) => id > state.lastShipId) ?? ids[0]);
   if (shipId === undefined) return;
-  state.latchA = true;
+  state.latched = true;
   opts.dispatch({ kind: "control", shipId });
 };
 
@@ -383,6 +377,22 @@ const reportUse = (pad: GamepadLike, state: PollerState, opts: GamepadOpts) => {
   state.moved = moved;
 };
 
+/** The controls menu waits for a button. The `alt` button counts on release, so
+ * that it can also start a chord. */
+const readCapture = (
+  pad: GamepadLike,
+  prev: readonly boolean[],
+): number | null | undefined => {
+  const { alt } = padBinds.val;
+  if (isRising(pad.buttons, prev, BTN.START)) return null;
+  const altHeld = isPressed(pad.buttons, alt);
+  const button = pad.buttons.findIndex(
+    (_, i) => i !== alt && canBindButton(i) && isRising(pad.buttons, prev, i),
+  );
+  if (button >= 0) return button + (altHeld ? ALT : 0);
+  return prev[alt] && !altHeld ? alt : undefined;
+};
+
 const pollPad = (
   pad: GamepadLike,
   state: PollerState,
@@ -391,17 +401,23 @@ const pollPad = (
 ) => {
   const { buttons } = pad;
   const prev = heldBefore(state, pad);
+  if (padCapture.take) {
+    const bind = readCapture(pad, prev);
+    if (bind !== undefined) padCapture.take(bind);
+    return;
+  }
   const start = isRising(buttons, prev, BTN.START) && !togglePause(opts);
   const world = opts.getWorld();
   if (isInputBlocked(opts, world)) {
     clearDrive(state, opts.dispatch);
-    state.latchA = true;
+    state.latched = true;
     opts.menu?.(readMenu(pad, prev, start), now);
     return;
   }
   opts.menu?.(null, now);
-  state.latchA &&= isPressed(buttons, BTN.A);
-  if (isRising(buttons, prev, BTN.SELECT)) opts.onToggleDirect();
+  state.latched &&= MENU_BUTTONS.some((b) => isPressed(buttons, b));
+  const bound = readBinds(pad, prev);
+  if (bound.pressed(bound.binds.direct)) opts.onToggleDirect();
   if (world.controlledShipId === null) pollSpectator(pad, state, opts, world);
   else pollPilot(pad, state, opts, world, world.controlledShipId);
 };
@@ -437,7 +453,7 @@ export const createGamepadPoller = (opts: GamepadOpts): GamepadPoller => {
     lastShipId: 0,
     held: new Map(),
     moved: false,
-    latchA: false,
+    latched: false,
   };
   const dropLostPad = (pads: readonly GamepadLike[]) => {
     if (state.activeIndex === null) return;

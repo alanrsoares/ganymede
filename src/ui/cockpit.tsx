@@ -4,11 +4,10 @@
 import { HudMeter, HudPanel } from "@ganymede/ui/components/hud";
 import { memo } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
-import { BTN } from "~/runtime/gamepad";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
 import { BreakIcon } from "./gameIcons";
 import type { CockpitHud, SpecialHud } from "./hudState";
-import { usePrompt } from "./padPrompts";
+import { useBindName } from "./padPrompts";
 import { type Signal, useSignal } from "./signal";
 
 /** Below this the ship is one mistake from gone, and the screen says so. */
@@ -94,7 +93,7 @@ const Slot = ({
   state: AbilityState;
   count?: number;
 }) => {
-  const key = usePrompt(String(a.id), ...a.pad);
+  const key = useBindName(a.name);
   return (
     <li
       aria-label={`${a.label}, ${state === "dry" && count === 0 ? "none left" : STATE_WORD[state]}`}
@@ -116,7 +115,7 @@ const Slot = ({
 };
 
 const Special = ({ special }: { special: SpecialHud }) => {
-  const key = usePrompt("R", BTN.Y);
+  const key = useBindName("special");
   const ready = special.charge >= 100;
   return (
     <div className="flex flex-col items-center gap-0.5">
@@ -166,10 +165,10 @@ export const Cockpit = memo(function Cockpit({
         <ul className="hud-cockpit-slots flex">
           {ABILITIES.map((a, i) => (
             <Slot
-              key={a.id}
+              key={a.name}
               a={a}
               state={c.abilities[i]}
-              count={a.id === 2 ? c.mines : undefined}
+              count={a.name === "mine" ? c.mines : undefined}
             />
           ))}
         </ul>

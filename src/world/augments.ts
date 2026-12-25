@@ -104,7 +104,7 @@ export const AUGMENTS: Record<AugmentId, AugmentSpec> = {
     id: "nova",
     kind: "unlock",
     label: "Nova",
-    blurb: "R: cone blast · wider with each stack",
+    blurb: "your special: a cone blast · wider with each stack",
   },
   wing: {
     id: "wing",

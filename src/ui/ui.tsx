@@ -31,6 +31,8 @@ const createUiSignals = () => ({
   statusOn: createHudPref("status"),
   hpOn: createHudPref("hp"),
   shakeOn: createHudPref("shake"),
+  /** The pad, or the phone. */
+  vibrateOn: createHudPref("vibrate"),
   // Player control model (#29): true flies the direct/positional stick, false
   // Ganymede's inertial thrust. Each format opens on its own.
   directOn: signal(false),

@@ -40,6 +40,7 @@ import { createSession, type Session } from "~/runtime/session";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
+import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue } from "~/ui/events";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { createPadNav } from "~/ui/padNav";
@@ -122,6 +123,7 @@ const wireTouchControls = (dispatch: (msg: Msg) => void, ui: Ui) =>
 
 /** What the wires below share. */
 interface Core {
+  controls: ControlsMenu;
   renderer: Renderer;
   overlay: Overlay;
   ui: Ui;
@@ -198,6 +200,7 @@ const mountScreens = (
     onRestart: again,
     onQuit: quit,
     onCodex: () => codex.toggle(),
+    onControls: rt.controls.open,
     audio: rt.audio,
     quality: rt.quality,
     frameMs: () => rt.governor.frameMs(),
@@ -213,6 +216,7 @@ const mountScreens = (
     chromeGate([setup, lobby, results], welcomeRef, rt.offerUp),
     rt.audio,
     pause,
+    rt.controls,
   );
   return { setup, lobby, results, pause, codex };
 };
@@ -302,7 +306,7 @@ const wireGamepad = (
     ),
     isPaused,
     pause: flow.pause,
-    codex: flow.codex,
+    codex: { isOpen: () => flow.codex.isOpen() || rt.controls.isOpen() },
     onToggleDirect: () => {
       rt.ui.directOn.val = !rt.ui.directOn.val;
     },
@@ -361,8 +365,8 @@ type Pad = { rumble: (s: number, w: number, ms: number) => void };
 
 // A blast is felt in the hand that plays: on the pad, or on a phone. The battle
 // behind the title screen is not the player's, so it is not felt.
-const rumble = (pad: Pad, shake: number, inMatch: boolean) => {
-  if (!inMatch) return;
+const rumble = (pad: Pad, shake: number, felt: boolean) => {
+  if (!felt) return;
   if (padInUse()) pad.rumble(0.35 * shake, 0.2 * shake, 90);
   else if (shake > 0 && isTouchPrimary())
     navigator.vibrate?.(Math.round(30 * shake));
@@ -389,7 +393,7 @@ const presentFrame = (
     gfx.detail,
   );
   updateScreenShake(canvas, c.sim.world, now, c.loopState, shake, () =>
-    rumble(gamepad, shake, c.flow.inMatch()),
+    rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
   );
   updateHud(c.ui, c.sim.world, c.loopState.best);
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
@@ -450,9 +454,13 @@ const startRuntime = (core: Core, welcome: Welcome) => {
   const session = createSession({ audio, onHide: pauseMatch });
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);
-  wireUiSound(audio);
   const { augmentOffer, isPaused } = wireFreeze(rt, flow);
   const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch);
+  wireUiSound(audio, (cue) => {
+    if (!padInUse() || !ui.vibrateOn.val) return;
+    if (cue === "focus") gamepad.rumble(0, 0.15, 25);
+    else gamepad.rumble(0.15, 0.35, 45);
+  });
   const live: LiveCtx = {
     ...rt,
     advanceSim: createAccumulator(() => sim.simRate),
@@ -499,11 +507,18 @@ const main = async () => {
       sim.reinforceRate = v;
     },
   });
+  const controls = mountControls();
   mountSettings({
     audio,
     quality,
     frameMs: () => governor.frameMs(),
-    hud: { statusOn: ui.statusOn, hpOn: ui.hpOn, shakeOn: ui.shakeOn },
+    hud: {
+      statusOn: ui.statusOn,
+      hpOn: ui.hpOn,
+      shakeOn: ui.shakeOn,
+      vibrateOn: ui.vibrateOn,
+    },
+    onControls: controls.open,
     shown: ui.chromeHidden,
   });
 
@@ -513,7 +528,7 @@ const main = async () => {
     updateGridDimensions(canvas);
     sim.world = initWorld(Date.now(), ATTRACT_CONFIG);
     startRuntime(
-      { renderer, overlay, ui, sim, audio, quality, governor },
+      { controls, renderer, overlay, ui, sim, audio, quality, governor },
       welcome,
     );
     const shortcut = takeShortcut();

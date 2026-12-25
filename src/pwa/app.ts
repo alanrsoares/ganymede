@@ -16,6 +16,9 @@ const HOUR = 3_600_000;
 let installPrompt: InstallPrompt | null = null;
 let waiting: ServiceWorker | null = null;
 
+/** The desktop app (desktop/main.mjs) serves the game from its own scheme. */
+export const isDesktop = (): boolean => location.protocol === "app:";
+
 export const isInstalled = (): boolean =>
   (navigator as { standalone?: boolean }).standalone === true ||
   // A browser tab in fullscreen also matches, but has a fullscreen element.
@@ -85,7 +88,7 @@ const watchUpdates = (reg: ServiceWorkerRegistration) => {
 
 /** Call once at start-up. Only a production build ships a worker. */
 export const startApp = (production: boolean): void => {
-  if (!production || !("serviceWorker" in navigator)) return;
+  if (!production || isDesktop() || !("serviceWorker" in navigator)) return;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     installPrompt = e as InstallPrompt;

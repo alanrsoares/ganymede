@@ -1,9 +1,15 @@
 // First flight only: one hint at a time, each gone once the pilot has done it.
 
 import { type Kv, kv } from "~/drydock/env";
-import { BTN } from "~/runtime/gamepad";
+import { keyBinds, padBinds } from "~/runtime/bindings";
 import type { World } from "~/world";
-import { buttonNames, type InputMode } from "./padPrompts";
+import {
+  bindName,
+  FUEL_ABILITIES,
+  type InputMode,
+  keyNames,
+  steerKeys,
+} from "./padPrompts";
 
 /** What the player holds. */
 export type Hands = InputMode | "touch";
@@ -17,19 +23,19 @@ interface Step {
 
 const byHands =
   (
-    keys: string,
+    keys: () => string,
     touch: string,
     pad: (mode: Exclude<Hands, "touch" | "keys">) => string,
   ) =>
   (hands: Hands): string =>
-    hands === "keys" ? keys : hands === "touch" ? touch : pad(hands);
+    hands === "keys" ? keys() : hands === "touch" ? touch : pad(hands);
 
 const READ_FRAMES = 420;
 
 const STEPS: readonly Step[] = [
   {
     text: byHands(
-      "Steer with WASD or the arrow keys",
+      () => `Steer with ${steerKeys(keyBinds.val)}`,
       "Steer with the left stick",
       () => "Steer with the left stick",
     ),
@@ -38,9 +44,9 @@ const STEPS: readonly Step[] = [
   },
   {
     text: byHands(
-      "Hold Space to fire",
+      () => `Hold ${keyNames(keyBinds.val, "fire")} to fire`,
       "Hold Fire to shoot",
-      (m) => `Hold ${buttonNames(m, BTN.RT)} to fire`,
+      (m) => `Hold ${bindName(m, padBinds.val, "fire")} to fire`,
     ),
     doing: ({ controlKeys: k }) => k.space,
     frames: 30,
@@ -58,10 +64,11 @@ const STEPS: readonly Step[] = [
   },
   {
     text: byHands(
-      "Keys 2 to 7 spend fuel on abilities",
+      () =>
+        `Keys ${keyNames(keyBinds.val, ...FUEL_ABILITIES)} spend fuel on abilities`,
       "The icon buttons spend fuel on abilities",
       (m) =>
-        `${buttonNames(m, BTN.B)} boosts. Hold ${buttonNames(m, BTN.LT)} for more abilities`,
+        `${bindName(m, padBinds.val, "boost")} boosts. Hold ${bindName(m, padBinds.val, "alt")} for more abilities`,
     ),
     doing: null,
     frames: READ_FRAMES,

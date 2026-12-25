@@ -133,8 +133,8 @@ body {
   right: var(--edge-right);
   bottom: var(--edge-bottom);
 }
-/* The corner belongs to the title, not to a menu that opens over it. */
-body:has([role="dialog"]) .hud-settings {
+/* The corner belongs to the title (a dialog too), not to a menu over it. */
+body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
   display: none;
 }
 .hud-coach,

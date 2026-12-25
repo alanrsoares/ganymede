@@ -31,6 +31,8 @@
     "dev": "bun --hot src/server.ts",
     "build": "bun run scripts/build.ts",
     "deploy": "bun run scripts/deploy.ts",
+    "desktop": "bun run scripts/desktop.ts",
+    "desktop:pack": "bun run scripts/desktop.ts pack",
     "hero": "bun run scripts/capture-hero.ts",
     "hulls": "bun run scripts/capture-hulls.ts",
     "icons": "bun run scripts/capture-icons.ts",

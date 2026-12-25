@@ -3,6 +3,7 @@
 
 import { isInstalled } from "~/pwa/app";
 import { isTouchPrimary } from "~/ui/mobileControls";
+import { enterFullscreen } from "./fullscreen";
 
 export interface Session {
   /** Call from each launch: starts the sound, and takes the full screen on a
@@ -67,7 +68,7 @@ export const createSession = (opts: {
       begun = true;
       wakeSound();
       if (!isTouchPrimary() || isInstalled()) return;
-      document.documentElement.requestFullscreen?.().catch(() => {});
+      enterFullscreen();
     },
     sync: (playing) => lock.set(playing),
     wake: wakeSound,
