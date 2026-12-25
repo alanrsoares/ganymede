@@ -11,7 +11,8 @@
 struct Uniforms {
     resolution: vec2f,
     time: f32,
-    _pad: f32,
+    // Which mask the last boss wears, 0..3 (render/scenery.ts): its court changes.
+    mask: f32,
     // World pixels -> clip space. Shared by every pass (see render/view.ts).
     viewProj: mat4x4f,
     // The same camera in drawing-buffer pixels (see render/gpu.ts). Zero for
@@ -478,40 +479,186 @@ fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   return mix(col * (1.0 - 0.55 * socket), eye.rgb, eye.a);
 }
 
-// One obelisk per cell down each side of the aisle. rgb = stone, a = coverage.
-fn obelisks(auv: vec2f, aspect: f32, shift: f32, period: f32, size: f32, inset: f32) -> vec4f {
-  let right = auv.x > aspect * 0.5;
-  let side = min(auv.x, aspect - auv.x);
-  let y = auv.y + shift;
-  let id = floor(y / period);
-  // Foot at the bottom of its cell, point at the top.
-  let up = (1.0 - fract(y / period)) * period / size;
-  let x = (side - inset) / size;
-  let body = 0.105 - 0.036 * up;
-  let point = (1.0 - up) * 0.62;
-  let half = min(body, point);
-  if (up > 1.0 || abs(x) > half) { return vec4f(0.0); }
-  // Two faces meet at an edge; the aisle side takes the light.
-  let lit = smoothstep(-0.012, 0.012, x - half * 0.15);
-  var stone = mix(vec3f(0.010, 0.008, 0.016), vec3f(0.085, 0.056, 0.050), lit);
-  stone *= 0.7 + 0.5 * fbmd(vec2f(x * 14.0, up * 9.0) + id * 7.0, 3).x;
-  // The capstone still has its gold.
-  stone = mix(stone, vec3f(0.24, 0.135, 0.040) * (0.4 + 0.6 * lit), step(0.84, up));
-  // A column of signs, and a light that reads down it.
-  let row = floor(up * 17.0);
-  let g = vec2f((x + half * 0.42) / 0.030, (fract(up * 17.0) - 0.5) * 2.0);
-  let pick = hash21(vec2f(row + id * 31.0, select(2.0, 5.0, right)));
-  let bar = min(abs(g.x), abs(g.y - (pick - 0.5)));
-  let ring = abs(length(g) - 0.55);
-  let glyph = smoothstep(0.26, 0.12, select(bar, ring, pick > 0.55)) * step(max(abs(g.x), abs(g.y)), 0.9);
-  let read = pow(0.5 + 0.5 * sin(up * 5.0 + u.time * 0.7 + id * 2.0), 6.0);
-  stone += vec3f(0.26, 0.105, 0.022) * glyph * step(up, 0.80) * step(0.10, up) * (0.25 + 0.75 * read);
-  return vec4f(stone, smoothstep(0.0, 0.006, half - abs(x)));
+// --- the Black Court -------------------------------------------------------------
+// A walk up an aisle, in one-point perspective. A thing at depth `z` is drawn at
+// 1 / z of its size round the vanishing point, so the feet of the obelisks and
+// the steps between them keep one ground. Lengths are in window heights at z = 1.
+
+const RANK = 0.86; // from one pair of obelisks to the next
+const RANKS = 7.0;
+const TALL = 0.27; // of an obelisk over the eye; its foot is 1 below it
+const CAP = 0.87; // where its gold begins, as a share of its height
+const ROWS = 15.0; // of signs down an obelisk
+const TREADS = 13.0; // steps for each unit of depth
+const WALK = 1.1; // the pilot's share of the camera, in depth
+const MIST = vec3f(0.056, 0.024, 0.042);
+
+// What the mask on the throne makes of the place, 0..1 each. None: the walk.
+struct Rite {
+  king: f32, // the Pharaoh: every light is lit, and burns in step
+  dark: f32, // the Haunter: every light is out
+  howl: f32, // the Howler: the sky runs red and the stones come apart
+}
+
+struct Aisle {
+  mid: f32,  // from the middle line to the axis of an obelisk
+  half: f32, // half the width of an obelisk
+  stair: f32, // half the width of the steps
+}
+
+// A narrow window gets a narrow aisle, or its obelisks would stand outside it.
+fn aisleOf(aspect: f32) -> Aisle {
+  let half = 0.040 + 0.040 * aspect;
+  let mid = 0.24 + 0.37 * aspect;
+  return Aisle(mid, half, mid - 1.45 * half - 0.03);
+}
+
+// A sign cut in stone: 1 on its stroke.
+fn glyph(g: vec2f, pick: f32) -> f32 {
+  let r = length(g);
+  var d = min(abs(g.x), abs(g.y + 0.15)); // a cross
+  if (pick > 0.80) { d = min(max(abs(g.x), -g.y), abs(g.y + 0.72)); } // a pillar
+  else if (pick > 0.58) { d = abs(r - 0.62); } // a sun
+  else if (pick > 0.44) { d = max(abs(r - 0.66), -g.y - 0.1); } // horns
+  else if (pick > 0.28) { d = min(abs(length(g + vec2f(0.0, 0.46)) - 0.32), max(min(abs(g.x), abs(g.y - 0.10)), -g.y - 0.14)); } // a life
+  return smoothstep(0.24, 0.10, d) * step(max(abs(g.x), abs(g.y)), 0.92);
+}
+
+// One obelisk. `ax` runs out from the middle line, `y` down from the eye.
+// rgb = stone, a = coverage.
+fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
+  let s = 1.0 / z;
+  let back = 1.0 / (z + 2.6 * a.half);
+  if (ax < (a.mid - a.half) * back - 0.02 || ax > (a.mid + a.half) * s + 0.02) { return vec4f(0.0); }
+  let px = 1.5 / u.resolution.y;
+  var v = (s - y) / (s * (1.0 + TALL)); // 0 at the foot, 1 at the point
+  var x = ax;
+  let lot = hash21(vec2f(id, 3.7));
+  // The Howler: each one snaps, and the top hangs where it was thrown.
+  let snap = 0.40 + 0.34 * lot + 0.13 * (fbmd(vec2f((ax * z - a.mid) / a.half * 2.6, id * 9.1), 3).x - 0.45);
+  let gap = w.howl * (0.030 + 0.055 * fract(lot * 7.3)) * (1.0 + 0.16 * sin(u.time * 0.5 + id * 2.1));
+  var ember = 0.0;
+  if (w.howl > 0.0) {
+    let near_ = v - snap;
+    if (near_ > 0.0) {
+      v -= gap;
+      x += s * w.howl * (fract(lot * 3.1) - 0.5) * (0.10 + 0.55 * near_) * a.half * 2.2;
+      if (v < snap) { return vec4f(0.0); }
+    }
+    ember = w.howl * exp(-abs(v - snap) * 60.0);
+  }
+  if (v < 0.0 || v > 1.0) { return vec4f(0.0); }
+
+  let taper = 1.0 - 0.34 * min(v, CAP);
+  let c = max(0.0, (v - CAP) / (1.0 - CAP));
+  let point = a.mid / (z + 1.3 * a.half);
+  let outer = mix((a.mid + a.half * taper) * s, point, c);
+  let edge = mix((a.mid - a.half * taper) * s, point, c);
+  let inner = mix((a.mid - a.half * taper) * back, point, c);
+  let cover = smoothstep(0.0, px, min(x - inner, outer - x)) * smoothstep(0.0, 0.10, v);
+  if (cover <= 0.0) { return vec4f(0.0); }
+
+  // Two faces: the aisle side looks at the light, the front carries the signs.
+  let aisleSide = 1.0 - smoothstep(-px * 0.5, px * 0.5, x - edge);
+  let across = (x - a.mid * s) / (a.half * s);
+  // One octave does for a stone that the haze has half of.
+  let rough = vec2f(across * 1.6 + id * 7.0, v * 15.0);
+  var grain = 0.0;
+  if (z < 2.4) { grain = fbmd(rough, 2).x * 1.17; } else { grain = noised(rough).x * 0.6 + 0.14; }
+  let lamp = 0.45 + 0.75 * v;
+  let capped = v > CAP || abs(v - CAP + 0.018) < 0.006;
+  var stone: vec3f;
+  if (capped) {
+    // The capstone still has its gold, and a band under it.
+    let shine = 0.55 + 1.35 * w.king - 0.42 * w.dark;
+    stone = mix(vec3f(0.30, 0.165, 0.045), vec3f(0.62, 0.37, 0.115), aisleSide) * (0.62 + 0.62 * grain) * shine;
+  } else {
+    stone = mix(vec3f(0.038, 0.026, 0.040), vec3f(0.215, 0.128, 0.108) * lamp, aisleSide) * (0.45 + 1.1 * grain);
+    if (aisleSide > 0.0) {
+      // The weather, or something that lived here, has eaten the aisle side.
+      var eaten = mix(0.62, 1.20, smoothstep(0.30, 0.62, grain));
+      if (z < 3.0) {
+        let hole = noised(vec2f(x * 0.8 + y * 0.6, y * 0.8 - x * 0.6) * z / a.half * 6.0 + id + grain * 3.0).x;
+        eaten *= 1.0 - 0.55 * smoothstep(0.46, 0.60, grain) * smoothstep(0.50, 0.34, hole);
+      }
+      stone *= mix(1.0, eaten, aisleSide);
+    }
+    // An edge that is not quite sharp any more catches the light all the way up.
+    stone += mix(vec3f(0.17, 0.095, 0.07), vec3f(0.24, 0.17, 0.52), w.dark) * exp(-abs(x - edge) * z * 210.0) * lamp;
+
+    // A column of signs, and a light that reads down it. For the king the ranks
+    // read in step, from the throne to the gate.
+    let run = v * ROWS;
+    let g = vec2f(across / (taper * 0.52), (fract(run) - 0.5) * -2.2);
+    let tall = s * u.resolution.y * (1.0 + TALL) / ROWS; // of one sign, in pixels
+    if (aisleSide < 1.0 && abs(g.x) < 0.92 && run > 1.0 && run < ROWS * CAP - 1.0 && tall > 4.0) {
+      let cut = glyph(g, hash21(vec2f(floor(run) + id * 31.0, 2.0))) * smoothstep(4.0, 9.0, tall) * (1.0 - aisleSide);
+      let read = pow(0.5 + 0.5 * sin(v * 5.0 + u.time * 0.7 + id * mix(2.0, 0.9, w.king)), 6.0);
+      let iron = mix(vec3f(0.40, 0.150, 0.036), vec3f(0.62, 0.36, 0.10), w.king);
+      let red = vec3f(0.62, 0.050, 0.030) * (0.55 + 0.45 * sin(u.time * 2.3 + run * 1.7 + id));
+      stone += mix(iron * (0.26 + 0.86 * read), red, w.howl) * cut * (1.0 - 0.88 * w.dark);
+    }
+  }
+  stone += vec3f(0.62, 0.085, 0.035) * ember;
+
+  // Distance is haze.
+  let far = 1.0 - exp(-max(z - 0.7, 0.0) * 0.20);
+  let air = mix(MIST, vec3f(0.020, 0.013, 0.036), w.dark) + vec3f(0.05, -0.008, -0.012) * w.howl;
+  return vec4f(mix(stone * (1.0 - 0.45 * w.dark), air, far), cover);
+}
+
+// The steps, from under the pilot to the foot of the pyramid. `p` is from the
+// vanishing point. rgb = stone, a = coverage.
+fn stairs(p: vec2f, travel: f32, a: Aisle, w: Rite) -> vec4f {
+  let d = p.y;
+  let ax = abs(p.x);
+  if (d < 0.004 || ax > (a.stair + 0.06) * d) { return vec4f(0.0); }
+  let px = 1.0 / u.resolution.y;
+  let z = 1.0 / d;
+  let run = (z + travel) * TREADS;
+  let id = floor(run);
+  let g = 1.0 - fract(run); // down one step: its tread, its nose, its riser
+  let wide = d * d / TREADS / px; // of a step, in pixels
+  let x = p.x * z; // across, in the units of the ground
+  // The Howler lets go of the stones: the edge is eaten step by step.
+  let eaten = w.howl * a.stair * (0.04 + 0.30 * hash21(vec2f(id, sideOf(p.x))) * smoothstep(0.02, 0.3, d));
+  let kerb = 0.050 * (1.0 - w.howl);
+  let edge = (a.stair + kerb - eaten) * d - ax;
+  if (edge < 0.0) { return vec4f(0.0); }
+
+  let worn = noised(vec2f(x * 11.0 + id * 3.1, id * 5.3 + g * 0.8)).x * 0.7 + 0.03;
+  let soft = clamp(1.6 / wide, 0.05, 0.5);
+  let tread = 1.0 - smoothstep(0.40 - soft, 0.40 + soft, g);
+  let nose = exp(-abs(g - 0.42) * mix(16.0, 5.0, soft * 2.0));
+  var step_ = mix(vec3f(0.030, 0.018, 0.026), vec3f(0.098, 0.058, 0.060), tread) + vec3f(0.115, 0.066, 0.052) * nose;
+  step_ *= 0.40 + 1.1 * worn;
+  // A step is a few pixels far off: there it is one tone and never a moire.
+  step_ = mix(vec3f(0.052, 0.031, 0.036), step_, smoothstep(1.6, 4.5, wide));
+  // Feet kept to the middle. It is worn dark there, which keeps the lane dark.
+  let lane = abs(x) / a.stair;
+  step_ *= mix(0.50, 1.0, smoothstep(0.0, 0.85, lane));
+
+  let onKerb = smoothstep(-px, px, ax - a.stair * d) * (1.0 - w.howl);
+  let slabs = smoothstep(0.0, 0.10, abs(fract(run / 6.0) - 0.5));
+  step_ = mix(step_, vec3f(0.128, 0.076, 0.070) * (0.55 + 0.8 * worn) * mix(0.5, 1.0, slabs), onKerb);
+  // The king's road: two lines of gold let into the steps, and lit kerbs.
+  let line = exp(-abs(abs(x) - a.stair * 0.42) * 95.0) + 0.55 * exp(-abs(abs(x) - a.stair * 0.36) * 140.0);
+  let chase = 0.55 + 0.45 * sin(z * 2.6 + travel * 2.6 - u.time * 1.1);
+  step_ += vec3f(0.42, 0.235, 0.060) * (line + 0.55 * onKerb * slabs) * w.king * chase * (0.5 + 0.5 * tread);
+
+  let far = 1.0 - exp(-max(z - 1.2, 0.0) * 0.13);
+  let air = mix(MIST * 1.15, vec3f(0.022, 0.015, 0.040), w.dark) + vec3f(0.06, -0.008, -0.012) * w.howl;
+  return vec4f(mix(step_ * (1.0 - 0.5 * w.dark), air, far), smoothstep(0.0, px * 1.5, edge));
+}
+
+fn sideOf(x: f32) -> f32 {
+  return select(-1.0, 1.0, x >= 0.0);
 }
 
 // The three-lobed eye, hung over the pyramid. It is gone when the pilot
 // arrives: it has come down.
 fn burningEye(q: vec2f, open: f32) -> vec3f {
+  if (open <= 0.0) { return vec3f(0.0); }
   var fire = 0.0;
   var slit = 1.0;
   for (var i = 0; i < 3; i++) {
@@ -525,42 +672,82 @@ fn burningEye(q: vec2f, open: f32) -> vec3f {
   return vec3f(0.40, 0.125, 0.026) * min(fire, 1.3) * slit * lick * open;
 }
 
-// Outside: a black pyramid under a sky with no stars left in it.
-fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
-  let near = obelisks(auv, aspect, par.y * PAR_SCENE_NEAR, 1.25, 0.92, 0.10);
-  if (near.a >= 1.0) { return near.rgb; }
-  let far = obelisks(auv, aspect, par.y * PAR_SCENE_FAR + 0.4, 0.62, 0.42, 0.25);
+// The black pyramid at the end of the aisle, tier on tier. `q` is from its
+// point. rgb = stone, a = coverage.
+fn pyramid(q: vec2f, size: f32, w: Rite) -> vec4f {
+  let tier = 0.030 * size;
+  if (q.y < 0.0 || q.y > tier * 13.0) { return vec4f(0.0); }
+  let n = floor(q.y / tier);
+  let f = fract(q.y / tier);
+  let edge = (n + 0.35) * tier * 1.12 - abs(q.x);
+  if (edge < 0.0) { return vec4f(0.0); }
+  let px = 1.0 / u.resolution.y;
+  let ledge = smoothstep(0.30, 0.0, f);
+  let worn = noised(vec2f(q.x * 60.0, n * 9.0 + f)).x;
+  var stone = mix(vec3f(0.024, 0.014, 0.026), vec3f(0.120, 0.062, 0.056), ledge) * (0.6 + 0.7 * worn);
+  stone += vec3f(0.17, 0.07, 0.03) * exp(-q.y * 24.0) * (1.0 - w.dark);
+  stone = mix(stone, MIST * (1.0 - 0.6 * w.dark), 0.30 + 0.55 * smoothstep(0.0, 0.26, q.y));
+  return vec4f(stone, smoothstep(0.0, px * 1.5, edge) * (1.0 - smoothstep(tier * 8.0, tier * 13.0, q.y)));
+}
 
-  // The sky turns slowly round the apex, as if it drained there.
-  let rise = mix(0.0, 0.07, progress);
-  let apex = vec2f(aspect * 0.5, 0.34 - rise);
-  let q = auv - apex;
-  let r = length(q);
-  let ang = atan2(q.y, q.x);
-  let swirl = ang + 0.55 / (r + 0.22) + u.time * 0.010;
-  let cloud = fbmd(vec2f(cos(swirl), sin(swirl)) * (1.2 + r * 2.6) + r * 1.5, 5);
-  var col = mix(vec3f(0.010, 0.006, 0.022), vec3f(0.105, 0.040, 0.075), cloud.x * cloud.x * 1.5);
-  col += vec3f(0.150, 0.052, 0.022) * exp(-r * 3.4) * (0.5 + cloud.x);
+// The sky turns slowly round the point of the pyramid, as if it drained there.
+fn drain(q: vec2f, w: Rite) -> vec3f {
+  let r = length(q * vec2f(0.86, 1.0));
+  // The Howler winds it tight; the king all but stops it.
+  let wind = mix(0.62, 1.55, w.howl) / (r + 0.20);
+  let swirl = atan2(q.y, q.x) + wind + u.time * 0.010;
+  let cloud = fbmd(vec2f(cos(swirl), sin(swirl)) * (1.2 + r * 2.5) + r * 1.5, 4) * 1.03;
+  let thick = cloud.x * cloud.x;
+  var low = mix(vec3f(0.013, 0.007, 0.024), vec3f(0.004, 0.003, 0.014), w.dark);
+  low = mix(low, vec3f(0.030, 0.003, 0.010), w.howl);
+  var lit = mix(vec3f(0.265, 0.092, 0.155), vec3f(0.300, 0.112, 0.118), w.king);
+  lit = mix(lit, vec3f(0.108, 0.064, 0.215), w.dark);
+  lit = mix(lit, vec3f(0.370, 0.030, 0.046), w.howl);
+  var col = low + lit * thick;
+  // Light on the side of each cloud that looks down the drain.
+  col += lit * 0.30 * clamp(-dot(cloud.yz, normalize(q + 0.0001)), 0.0, 1.0) * cloud.x;
+  let throat = mix(vec3f(0.215, 0.074, 0.034), vec3f(0.060, 0.022, 0.070), w.dark);
+  col += mix(throat, vec3f(0.38, 0.030, 0.022), w.howl) * exp(-r * 4.2) * (0.35 + cloud.x);
+  return col;
+}
 
-  // Two faces, laid in courses. Its foot is below the window.
-  let wide = 0.66 * (q.y);
-  let edge = wide - abs(q.x);
-  if (q.y > 0.0 && edge > 0.0) {
-    let ridge = q.x + q.y * 0.17;
-    let lit = smoothstep(-0.004, 0.004, 0.0 - ridge);
-    let course = fract(q.y * 26.0);
-    let worn = fbmd(q * vec2f(13.0, 30.0), 3).x;
-    var stone = mix(vec3f(0.008, 0.007, 0.014), vec3f(0.060, 0.038, 0.044), lit);
-    stone *= (0.55 + 0.75 * worn) * mix(0.55, 1.0, smoothstep(0.0, 0.22, course));
-    // Haze climbs it, so it stands far away.
-    stone = mix(stone, vec3f(0.036, 0.017, 0.030), smoothstep(0.1, 0.75, q.y) * 0.65);
-    stone += vec3f(0.20, 0.085, 0.025) * exp(-q.y * 16.0);
-    col = mix(col, stone, smoothstep(0.0, 0.003, edge));
+fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32, mask: f32) -> vec3f {
+  let w = Rite(clamp(1.0 - abs(mask - 1.0), 0.0, 1.0),
+    clamp(1.0 - abs(mask - 2.0), 0.0, 1.0), clamp(mask - 2.0, 0.0, 1.0));
+  let a = aisleOf(aspect);
+  let near = max(progress, min(mask, 1.0)); // the walk is over when the fight is on
+  let p = auv - vec2f(aspect * 0.5, mix(0.395, 0.345, near));
+  let travel = 0.0 - par.y * WALK;
+
+  // Front to back, and only the ranks that this column of the window can cross:
+  // one or two of them, except close to the middle line.
+  var front = vec4f(0.0);
+  let ax = max(abs(p.x), 0.001);
+  let gone = floor(travel / RANK);
+  let slack = 0.03 + 0.05 * w.howl; // the howl throws the tops aside
+  let first = max(gone + 1.0, ceil(((a.mid - a.half) / (ax + slack) - 2.6 * a.half + travel) / RANK));
+  let last = min(gone + RANKS, floor(((a.mid + a.half) / max(ax - slack, 0.001) + travel) / RANK));
+  for (var id = first; id <= last; id += 1.0) {
+    let z = id * RANK - travel;
+    if (z < 0.42) { continue; }
+    let o = obelisk(ax, p.y, z, id + select(0.0, 0.37, p.x > 0.0), a, w);
+    front += vec4f(o.rgb * o.a, o.a) * (1.0 - front.a);
+    if (front.a > 0.995) { return front.rgb; }
   }
+  let floor_ = stairs(p, travel, a, w);
+  front += vec4f(floor_.rgb * floor_.a, floor_.a) * (1.0 - front.a);
+  if (front.a > 0.995) { return front.rgb; }
+
+  let size = mix(0.72, 1.0, near);
+  let tip = p + vec2f(0.0, 0.085 * size + 0.010);
+  let tomb = pyramid(tip, size, w);
+  var col = drain(tip + vec2f(0.0, 0.055), w);
   let open = smoothstep(0.12, 0.45, progress) * smoothstep(1.0, 0.86, progress);
-  col += burningEye(q + vec2f(0.0, 0.15), open);
-  col = mix(col, mix(vec3f(0.040, 0.020, 0.034), far.rgb, 0.55), far.a);
-  return mix(col, near.rgb, near.a);
+  col += burningEye(tip + vec2f(0.0, 0.105), open);
+  // There is no floor beside the steps, only the dark that the feet go down into.
+  col *= 1.0 - 0.62 * smoothstep(0.05, 0.60, p.y);
+  col = mix(col, tomb.rgb, tomb.a);
+  return front.rgb + col * (1.0 - front.a);
 }
 
 // --- the open field ---------------------------------------------------------------
@@ -646,7 +833,7 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   var col = vec3f(0.0);
   if (place == 2.0) { col = trench(auv, par, aspect, u.scene.y); }
   else if (place == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
-  else if (place == 4.0) { col = court(auv, par, aspect, u.scene.y); }
+  else if (place == 4.0) { col = court(auv, par, aspect, u.scene.y, u.mask); }
   else if (place == 1.0) { col = boneyard(auv, par, aspect, u.scene.y); }
   else if (place == 0.0) { col = orbit(auv, par, aspect); }
   else { col = sky(auv, par, airOf(0.0)); }

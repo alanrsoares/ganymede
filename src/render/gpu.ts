@@ -64,7 +64,7 @@ const DEPTH_SCALE = 0.0016;
 const FrameUniforms = d.struct({
   resolution: d.vec2f,
   time: d.f32,
-  _pad: d.f32,
+  mask: d.f32, // render/scenery.ts; only the background reads it
   // Shared view-projection (world pixels → clip). Identity ortho today; a
   // camera writes a different matrix here and every pass follows.
   viewProj: d.mat4x4f,
@@ -441,7 +441,7 @@ const writeFrameUniforms = (
       canvas.width,
       canvas.height,
       time,
-      0,
+      scene.mask,
       ...viewProj,
       camera.x,
       camera.y,

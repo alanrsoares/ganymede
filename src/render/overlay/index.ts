@@ -3,7 +3,7 @@
 // for the limbs of a horror, which remember how they swung (limbs.ts).
 
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
-import { sceneOf } from "~/render/scenery";
+import { maskOf, sceneOf } from "~/render/scenery";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
@@ -248,7 +248,7 @@ export const createOverlay = (): Overlay => {
           world,
         ),
         centerPadCount,
-        scene: sceneOf(world),
+        scene: { ...sceneOf(world), mask: maskOf(world) },
       };
     },
   };
