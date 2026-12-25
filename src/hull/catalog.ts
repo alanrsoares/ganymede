@@ -27,6 +27,8 @@ export type PrimDef =
       to: number;
       /** Hooked teeth along the inside of the curl; ragged on a flat wing. */
       barbs?: number;
+      /** Rings to bend at, when it bends more than a horn does. */
+      rings?: number;
     }
   // A bat wing rooted at the part origin. The leading edge runs along +Y and
   // the skin trails toward +X. Bake it twice: once for bones, once for skin.
@@ -92,7 +94,8 @@ export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
 /** One hull part: prim + placement + palette colour. Plain serializable data. */
 /**
  * How a part moves on its own, relative to the body. Baked into every vertex
- * and played back by ship.wgsl `vsRigged`.
+ * and played back by ship.wgsl `vsRigged`; limbs.ts in render/overlay says how
+ * far each limb bends.
  */
 export interface RigDef {
   /** limb: bends from its root. jaw: closes toward its root. eye: looks, blinks. */
@@ -107,13 +110,13 @@ export interface RigDef {
   swing?: number;
   /** limb: radians the tip coils before a shot. jaw: share of length closed. */
   grip?: number;
-  /** limb: radians the tip runs behind the root. eye: 0 round, 1 slit, 2 bar. */
+  /** limb: radians the tip runs behind the root; 0 or less feels no water. eye: 0 round, 1 slit, 2 bar. */
   lag?: number;
   /** Extra phase for the mirrored copy; unset keeps a pair in step. */
   stagger?: number;
-  /** limb: the rest curve of a boneless arm, so the shader can bend its centre
-   * line. `heading` and `curl` in radians. Unset: the part turns as a blade. */
-  arm?: { heading: number; curl: number; length: number };
+  /** limb: the rest curve of a boneless arm, so its centre line can bend. `heading` and `curl` in radians. Unset: the part turns as a blade.
+   * `girth`, the width at the root, makes it a tentacle with suckers. */
+  arm?: { heading: number; curl: number; length: number; girth?: number };
 }
 
 export interface PartDef {

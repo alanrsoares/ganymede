@@ -18,6 +18,7 @@ import {
 } from "./catalog";
 import { GEAR_CHANNELS, type GearPart, pilotParts } from "./gear";
 import { type FormPart, formParts, type HullId, isHorror } from "./ids";
+import { type LimbRest, limbKey, limbsOf } from "./limbs";
 
 type Tri = [V3, V3, V3];
 
@@ -207,9 +208,14 @@ const tubeRadius = (s: number): number =>
   Math.sqrt(Math.min(1, 0.02 + s * 16)); // closes the root into a dome
 
 /** Where to cut rings along a tube, and how far the tooth stands out there. */
-const tubeRings = (from: number, to: number, barbs = 0): [number, number][] => {
+const tubeRings = ({
+  from,
+  to,
+  barbs = 0,
+  rings = TUBE_RINGS,
+}: Extract<PrimDef, { kind: "tube" }>): [number, number][] => {
   if (!barbs) {
-    const n = Math.max(3, Math.ceil(TUBE_RINGS * (to - from)));
+    const n = Math.max(3, Math.ceil(rings * (to - from)));
     return Array.from({ length: n + 1 }, (_, r) => [
       from + ((to - from) * r) / n,
       0,
@@ -232,7 +238,7 @@ const tube = (d: Extract<PrimDef, { kind: "tube" }>): Prim => {
   const normals: V3[] = [];
   const reach: number[] = [];
   const faces: [number, number, number][] = [];
-  const rings = tubeRings(d.from, d.to, d.barbs);
+  const rings = tubeRings(d);
   const inside = d.curl < 0 ? -1 : 1;
   // Curl gathers toward the tip, the way a real tentacle holds itself.
   const angle = (s: number) => d.curl * s ** 1.35;
@@ -561,12 +567,24 @@ const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
   0,
 ];
 
-const formRow: RowOf<FormPart> = (def, mx, v, reach, centre) =>
-  moultRow(def, rigRow(def.rig, mx, v, reach), centre);
+/** A hull's rows. `limbs` is the order its limbs are posed in. */
+const formRow = (limbs: readonly LimbRest[] = []): RowOf<FormPart> => {
+  const at = new Map(limbs.map((l, i) => [l.key, i]));
+  return (def, mx, v, reach, centre) => {
+    const row = rigRow(def.rig, mx, v, reach);
+    if (def.rig?.kind === "limb") row[11] = at.get(limbKey(def.rig, mx)) ?? 0;
+    return moultRow(def, row, centre);
+  };
+};
 
-/** The rest curve of a boneless arm; nothing for a part that turns as a blade. */
+/** The rest curve of a boneless arm; zeros for a part that turns as a blade. */
 const armRow = ({ arm }: RigDef, mx: number): number[] =>
-  arm ? [arm.heading * mx, arm.curl * mx, arm.length] : [];
+  arm ? [arm.heading * mx, arm.curl * mx, arm.length] : [0, 0, 0];
+
+/** The last float of `play`. A tentacle puts its length in root radii there, at
+ * least 4, so that ship.wgsl can set its suckers. */
+const finishOf = ({ lag = 0, arm }: RigDef): number =>
+  arm?.girth ? Math.max(4, (2 * arm.length) / arm.girth) : lag;
 
 /** The floats ship.wgsl `vsRigged` reads: see RigIn there. */
 const rigRow = (
@@ -588,7 +606,7 @@ const rigRow = (
     rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
     (rig.swing ?? 0) * mx,
     (rig.grip ?? 0) * (rig.kind === "limb" ? mx : 1),
-    rig.lag ?? 0,
+    finishOf(rig),
     ...armRow(rig, mx),
   ];
 };
@@ -698,11 +716,13 @@ const writeTri = (
  * (pos, outward normal, part rgb), plus the 8 rig floats when any part has a
  * rig. A hull with none keeps the short vertex and the plain `vs` entry point.
  */
-export const assembleShipMesh = (parts: readonly PartDef[]): Mesh =>
-  assemble(
-    parts.flatMap((p) => bakeTris(p, formRow)),
+export const assembleShipMesh = (parts: readonly PartDef[]): Mesh => {
+  const row = formRow(limbsOf(parts));
+  return assemble(
+    parts.flatMap((p) => bakeTris(p, row)),
     parts.some((p) => p.rig),
   );
+};
 
 const assemble = (baked: Baked[], rigged: boolean): Mesh => {
   const stride = rigged ? 9 + RIG_FLOATS : 9;
@@ -765,7 +785,7 @@ const rayTri = (o: V3, d: V3, t0: V3, t1: V3, t2: V3): number | null => {
 /** Bake one part's triangles (mirror + seg plates included) in ship-local
  * space — picking any plate of a chain selects the owning PartDef. */
 const bakePartTris = (def: PartDef): Tri[] =>
-  bakeTris(def, formRow).map((b) => b.tri);
+  bakeTris(def, formRow()).map((b) => b.tri);
 
 export interface PartBounds {
   min: V3;

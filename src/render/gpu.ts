@@ -9,7 +9,7 @@ import {
   makePlumeMesh,
 } from "~/hull/bake";
 import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
-import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
+import { HULL_IDS, type HullId, isHorror, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
@@ -46,6 +46,7 @@ import {
   SHIELD_LAYOUT,
   SHIP_LAYOUT,
 } from "./overlay/frame";
+import { LIMB_FLOATS, MAX_LIMBS } from "./overlay/limbs";
 import type { QualitySettings, QualityStore } from "./quality";
 import { SPRITE_URLS, TEXTURE_LAYER_COUNT } from "./sprites";
 import { orthoPixels, type ViewProj } from "./view";
@@ -222,6 +223,7 @@ const createSpritePipeline = (
 };
 
 interface MeshPasses {
+  limbBuffer: GPUBuffer;
   rockPass: MeshPass;
   shieldPass: MeshPass;
   basePass: MeshPass;
@@ -242,6 +244,7 @@ const createHelperMeshPass = (
   depthWrite = true,
   depthCompare: GPUCompareFunction = "less",
   blend?: GPUBlendState,
+  resources?: readonly GPUBindingResource[],
 ): MeshPass =>
   createMeshPass(device, {
     format,
@@ -254,6 +257,7 @@ const createHelperMeshPass = (
     depthWrite,
     depthCompare,
     blend,
+    resources,
   });
 
 const createOpaquePasses = (
@@ -326,6 +330,7 @@ const createHullPass = (
   mesh: Mesh,
   layout: InstanceLayout<string>,
   max: number,
+  resources?: readonly GPUBindingResource[],
 ): MeshPass =>
   createHelperMeshPass(
     device,
@@ -341,12 +346,20 @@ const createHullPass = (
       color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
       alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
     },
+    resources,
   );
+
+const createLimbBuffer = (device: GPUDevice): GPUBuffer =>
+  device.createBuffer({
+    size: MAX_LIMBS * LIMB_FLOATS * 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
 
 const createShipPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
+  limbBuffer: GPUBuffer,
 ): Record<HullId, MeshPass[]> => {
   const passes = {} as Record<HullId, MeshPass[]>;
   for (const cls of HULL_IDS) {
@@ -358,6 +371,7 @@ const createShipPasses = (
         makeHullMesh(cls, TIER_LEVELS[tier]),
         SHIP_LAYOUT,
         MAX_MESH_SHIPS,
+        isHorror(cls) ? [{ buffer: limbBuffer }] : [],
       ),
     );
   }
@@ -382,10 +396,12 @@ const createMeshPasses = (
   format: GPUTextureFormat,
   ub: GPUBuffer,
   sign: SignTexture,
+  limbBuffer = createLimbBuffer(device),
 ): MeshPasses => ({
+  limbBuffer,
   ...createOpaquePasses(device, format, ub),
   shieldPass: createShieldPass(device, format, ub, sign),
-  shipPasses: createShipPasses(device, format, ub),
+  shipPasses: createShipPasses(device, format, ub, limbBuffer),
   pilotPasses: createPilotPasses(device, format, ub),
   // Additive engine jets: no depth write (glow), still occluded by
   // hulls written just before.
@@ -532,6 +548,7 @@ const encodeScenePass = (
 };
 
 interface RenderFnDeps {
+  limbBuffer: GPUBuffer;
   device: GPUDevice;
   canvas: HTMLCanvasElement;
   uniformBuffer: GPUBuffer;
@@ -569,6 +586,8 @@ const createRenderFn =
       deps.getCamera(),
       frame.scene,
     );
+    const { rows, count } = frame.ships.limbs;
+    device.queue.writeBuffer(deps.limbBuffer, 0, rows, 0, count * LIMB_FLOATS);
     const encoder = device.createCommandEncoder();
     encodeScenePass(encoder, deps.bloomPass, {
       ...deps,

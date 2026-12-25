@@ -19,13 +19,15 @@ import { init as initNode } from "vgpu/node";
 import { makeHullMesh } from "~/hull/bake";
 import { HULL_TIERS, SHIP_CLASSES, TIER_LEVELS } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
-import { HULL_IDS, type HullId } from "~/hull/ids";
+import { HULL_IDS, type HullId, isHorror } from "~/hull/ids";
 import { meshStride } from "~/render/mesh";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { moultPose } from "~/render/overlay/horror-pose";
+import { createLimbs } from "~/render/overlay/limbs";
 import { orthoPixels } from "~/render/view";
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import type { LightCycle } from "~/world";
 import { TEAMS } from "~/world/types";
 import { blitRgba, downsampleRgba, encodePng } from "./lib/png";
 
@@ -195,6 +197,35 @@ const fillRect = (
   }
 };
 
+const limbs = createLimbs();
+
+/** Bend the limbs as one pose holds them. A body that is new arrives at rest,
+ * so one call is enough. Every instance of a draw reads row 0. */
+const bendLimbs = (hull: HullId, level: number, pose: AngleSpec["pose"]) => {
+  if (!isHorror(hull)) return;
+  limbs.begin();
+  limbs.bend({
+    hull,
+    tier: HULL_TIERS.find((t) => TIER_LEVELS[t] === level) ?? 0,
+    ship: { id: bent++, hp: 1, maxHp: 1 } as LightCycle,
+    heading: 0,
+    pose: {
+      clench: 0,
+      dragX: 0,
+      dragY: 0,
+      gaze: 0,
+      moult: 0,
+      heat: 0,
+      ...pose,
+    },
+    clock: pose?.clock ?? 0,
+    speed: 1,
+    now: 0,
+  });
+  device.queue.writeBuffer(limbBuffer, 0, limbs.rows);
+};
+let bent = 0;
+
 const tinyStripInstances = (heading: number): Float32Array => {
   const stride = SHIP_LAYOUT.floats;
   const out = new Float32Array(stride * TINY_RADII.length);
@@ -264,6 +295,10 @@ device.queue.writeBuffer(
   0,
   new Float32Array([RENDER_SIZE, RENDER_SIZE, 0, 0, ...view]),
 );
+const limbBuffer = device.createBuffer({
+  size: limbs.rows.byteLength,
+  usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+});
 const depthTex = device.createTexture({
   size: [RENDER_SIZE, RENDER_SIZE],
   format: "depth24plus",
@@ -290,6 +325,7 @@ for (let r = 0; r < rows.length; r++) {
     depthFormat: "depth24plus",
     depthWrite: true,
     depthCompare: "less",
+    resources: isHorror(cls) ? [{ buffer: limbBuffer }] : [],
   });
   const radius =
     (RENDER_SIZE * 0.42) / maxExtentOf(mesh.data, meshStride(mesh));
@@ -298,6 +334,7 @@ for (let r = 0; r < rows.length; r++) {
   for (let c = 0; c < views.length; c++) {
     const cx = PAD + c * (CELL + PAD);
     fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
+    bendLimbs(cls, level, views[c].pose);
     const tile = await drawPass(
       device,
       pass,
@@ -311,6 +348,7 @@ for (let r = 0; r < rows.length; r++) {
 
   const sx = PAD + views.length * (CELL + PAD);
   fillRect(sheet, sheetW, sx, cy, CELL, CELL, CELL_BG);
+  bendLimbs(cls, level, undefined);
   const strip = await drawPass(
     device,
     pass,
@@ -331,4 +369,5 @@ console.log(
 depthTex.destroy();
 colorTex.destroy();
 ub.destroy();
+limbBuffer.destroy();
 gpu.dispose();

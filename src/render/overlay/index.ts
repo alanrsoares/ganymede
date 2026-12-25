@@ -1,5 +1,6 @@
 // view: projects the immutable World into a flat sprite instance buffer for
-// gpu.ts. Pure — it only reads world — animation is derived from `now`.
+// gpu.ts. It only reads the world. Animation is derived from `now`, but
+// for the limbs of a horror, which remember how they swung (limbs.ts).
 
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { sceneOf } from "~/render/scenery";
@@ -32,6 +33,7 @@ import {
   type ShipBuckets,
 } from "./frame";
 import { drawMines, drawPickups, drawRocks, drawShrapnel } from "./hazards";
+import { createLimbs } from "./limbs";
 import {
   drawBolts,
   drawBursts,
@@ -144,6 +146,7 @@ const createShipBuckets = (): ShipBuckets => ({
   counts: Object.fromEntries(
     HULL_IDS.map((cls) => [cls, tiersOf(cls).map(() => 0)]),
   ) as Record<HullId, number[]>,
+  limbs: createLimbs(),
   pilot: new Float32Array(PILOT_LAYOUT.floats),
   pilotClass: null,
   plumes: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),

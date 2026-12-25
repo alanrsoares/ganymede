@@ -22,8 +22,8 @@ test("horror recipes are serializable, coloured from the palette and in bounds",
       const mesh = makeHullMesh(id, TIER_LEVELS[tier]);
       const reach = reachOf(mesh);
       expect(reach).toBeGreaterThan(0.8);
-      // Nobody aims at a wingtip: a great one may spread past its body.
-      expect(reach).toBeLessThan(GREAT_HORRORS.includes(id) ? 2.3 : 1.7);
+      // Nobody aims at an arm's tip: limbs spread past the body that is hit.
+      expect(reach).toBeLessThan(GREAT_HORRORS.includes(id) ? 2.7 : 2.1);
     }
   }
 });

@@ -171,6 +171,11 @@ Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
   `bun run hull:sheet bosses --levels --moult`. A sheet shows a boss upside down:
   in play its +Y side hangs toward the pilot.
 
+- Set `supple` on a limb in `horrors.ts` to make it a tentacle: smooth, with
+  suckers, rings enough to coil, and a rolled tip. Leave it off for claws, horns
+  and legs. `src/render/overlay/limbs.ts` bends every limb as a chain of joints
+  that the water drags, so judge one in motion (`bun run look`), not at rest.
+
 ## The pilot's hull: gear
 
 `src/hull/gear.ts` holds what the piloted ship grows from ranks, upgrade cards

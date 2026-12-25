@@ -31,7 +31,8 @@ struct VSOut {
   @location(1) color: vec4f,
   @location(2) baseCol: vec3f,
   @location(3) localPos: vec3f,
-  @location(4) tissue: vec4f, // [hull px when organic, 1-3 eye pupil or 4 throat, u, v]
+  @location(4) tissue: vec4f, // [hull px when organic, 1-3 eye pupil or 4 throat, u, v;
+                              //  on a limb, u its finish and v the inside of its curl]
   @location(5) look: vec4f,   // [gaze x, gaze y, lid, reach]
   @location(6) moult: vec3f,  // [heat, how new this part is, how far cast off;
                               //  on a pilot's hull, how hot its tips are]
@@ -40,12 +41,12 @@ struct VSOut {
 // Per-vertex rig (hull/bake.ts rigRow) and the per-ship state that plays it.
 struct RigIn {
   @location(4) state: vec4f, // [drag x, drag y, clench, gaze angle]
-  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, _, _]
+  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, first limb row, _]
   // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw 3 throat], and the kind
   // carries +8 on a part this form sprouts, +16 on one it casts off.
   @location(9) root: vec4f,
-  @location(10) play: vec4f, // [phase, swing, grip, lag]
-  @location(12) arm: vec4f, // [heading, curl, length or 0 for a blade, _]
+  @location(10) play: vec4f, // [phase, swing, grip, lag, or 4 and up on a tentacle: finishOf]
+  @location(12) arm: vec4f, // [heading, curl, length or 0 for a blade, its place among the limbs]
 }
 
 // heading about Z (screen plane, y-down), tilt about X, roll about Y (the
@@ -79,45 +80,21 @@ fn spineDeform(y: f32, phase: f32, curve: f32, art: vec4f) -> vec2f {
   return vec2f(offset, slope);
 }
 
-// Limb bend at this vertex. Two detuned waves run root to tip so the cycle
-// never visibly repeats; drag trails the limb behind the body's own motion;
-// clench coils it ahead of a shot and throws it open as the shot leaves.
-fn limbAngle(rig: RigIn, clock: f32, dir: vec2f) -> f32 {
-  let r = rig.root.z;
-  let a = clock + rig.play.x - rig.play.w * r;
-  let b = clock * 0.43 + rig.play.x * 2.1 - rig.play.w * 0.6 * r;
-  let wave = rig.play.y * (sin(a) + 0.4 * sin(b));
-  let pull = dir.y * rig.state.x - dir.x * rig.state.y;
-  return r * (wave * (1.0 - 0.6 * abs(rig.state.z))) + r * r * (pull + rig.play.z * rig.state.z);
+// How every limb is bent, worked out in render/overlay/limbs.ts: one row of
+// four vec4 each, its stretch and then the angle of JOINTS joints.
+const JOINTS = 15;
+@group(0) @binding(1) var<storage, read> limbs: array<vec4f>;
+
+/** Turn of limb `row` at joint `i`, in radians clockwise from its rest. */
+fn joint(row: i32, i: i32) -> f32 {
+  if (row < 0 || i == 0) { return 0.0; }
+  return limbs[row * 4 + i / 4][i % 4];
 }
 
-// What an arm is doing: how far it is coiled, how hard it reaches, and where on
-// it the bend is. An octopus reaches by curling the arm up from its tip, then
-// sending one bend from root to tip: behind the bend the arm is straight, ahead
-// of it the arm is still coiled. The bend starts and ends slowly.
-struct Stroke { coil: f32, reach: f32, bend: f32 }
-
-fn armStroke(rig: RigIn, clock: f32) -> Stroke {
-  let u = fract(clock * 0.045 + rig.play.x * 0.618);
-  return Stroke(
-    smoothstep(0.0, 0.30, u) * (1.0 - smoothstep(0.42, 0.80, u)),
-    smoothstep(0.30, 0.42, u) * (1.0 - smoothstep(0.80, 0.98, u)),
-    smoothstep(0.34, 0.82, u) * 1.15);
-}
-
-// How far the centre line has turned from rest at `s`, in radians toward the
-// arm's own curl. No joints: every term is smooth along the arm.
-fn armTurn(rig: RigIn, clock: f32, k: Stroke, power: f32, s: f32) -> f32 {
-  let own = rig.play.x;
-  let inward = select(-1.0, 1.0, rig.arm.y >= 0.0);
-  let ahead = max(s - k.bend, 0.0);
-  let coil = 2.8 * k.coil * ahead * ahead;
-  let bend = 1.2 * k.reach * sin(3.1416 * clamp(k.bend, 0.0, 1.0)) * smoothstep(k.bend - 0.14, k.bend + 0.14, s);
-  let straight = abs(rig.arm.y) * pow(min(s, k.bend), 1.35) * 0.7 * k.reach;
-  let idle = 0.17 * sin(clock + own - 4.4 * s) + 0.08 * sin(clock * 0.43 + own * 2.1 - 2.6 * s);
-  let pull = sin(rig.arm.x) * rig.state.y - cos(rig.arm.x) * rig.state.x;
-  return power * (inward * (coil + bend - straight) + s * idle * (1.0 - 0.6 * k.reach))
-    + s * s * (pull - rig.play.z * rig.state.z);
+fn turnAt(row: i32, s: f32) -> f32 {
+  let x = clamp(s, 0.0, 1.0) * f32(JOINTS);
+  let i = min(i32(x), JOINTS - 1);
+  return mix(joint(row, i), joint(row, i + 1), x - f32(i));
 }
 
 @vertex
@@ -133,32 +110,38 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let late = fract(abs(rig.play.x) * 0.73) * 0.4;
   let k = smoothstep(late, late + 0.6, 1.0 - rig.change.x);
   let limb = kind < 0.5 && rig.root.z > 0.0;
+  let first = i32(rig.change.z);
+  let row = select(-1, first + i32(rig.arm.w), first >= 0);
+  // A new limb uncoils like a fern; an old one curls up as it withers.
+  let furl = sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2;
+  var side = vec2f(0.0);
   if (limb && rig.arm.z > 0.0) {
     // Follow the centre line at rest and as posed, and carry the skin across.
-    let stroke = armStroke(rig, clock);
-    let power = min(abs(rig.play.y) / 0.42, 1.2);
-    let furl = (sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2) * select(-1.0, 1.0, rig.arm.y >= 0.0);
-    // Muscle keeps its volume: an arm that stretches thins, one that coils swells.
-    let long = 1.0 + power * (0.16 * stroke.reach - 0.07 * stroke.coil) - 0.08 * clamp(rig.state.z, -1.0, 1.0);
-    let ds = rig.root.z / 8.0;
+    let roll = furl * select(-1.0, 1.0, rig.arm.y >= 0.0);
+    var long = 1.0;
+    if (row >= 0) { long = limbs[row * 4].x; }
     var rest = rig.root.xy;
     var posed = rig.root.xy;
-    for (var i = 0; i < 8; i++) {
-      let s = ds * (f32(i) + 0.5);
+    for (var i = 0; i < JOINTS; i++) {
+      let from_ = f32(i) / f32(JOINTS);
+      if (from_ >= rig.root.z) { break; }
+      let ds = min(rig.root.z - from_, 1.0 / f32(JOINTS));
+      let s = from_ + 0.5 * ds;
       let a = rig.arm.x + rig.arm.y * pow(s, 1.35);
-      let b = a + armTurn(rig, clock, stroke, power, s) + furl * s;
+      let b = a + turnAt(row, s) + roll * s;
       rest += vec2f(sin(a), cos(a)) * ds * rig.arm.z;
       posed += vec2f(sin(b), cos(b)) * ds * rig.arm.z * long;
     }
-    let turn = armTurn(rig, clock, stroke, power, rig.root.z) + furl * rig.root.z;
+    let turn = turnAt(row, rig.root.z) + roll * rig.root.z;
     let c = cos(turn); let s = sin(turn);
     let m = mat2x2f(c, -s, s, c);
     moved.pos = vec3f(posed + m * (in.pos.xy - rest) / sqrt(long), in.pos.z);
     moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
+    // Where this is on the arm: along it in its own radii, and round it.
+    let a = rig.arm.x + rig.arm.y * pow(rig.root.z, 1.35);
+    side = vec2f(rig.play.w, dot(in.nrm.xy, vec2f(cos(a), -sin(a))) * select(-1.0, 1.0, rig.arm.y >= 0.0));
   } else if (limb) {
-    // A new limb uncoils like a fern; an old one curls up as it withers.
-    let furl = (sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2) * select(-1.0, 1.0, rig.play.z >= 0.0);
-    let th = limbAngle(rig, clock, arm / max(length(arm), 0.001)) + rig.root.z * furl;
+    let th = rig.root.z * furl * select(-1.0, 1.0, rig.play.z >= 0.0) - turnAt(row, rig.root.z);
     let c = cos(th); let s = sin(th);
     let m = mat2x2f(c, s, -s, c);
     moved.pos = vec3f(rig.root.xy + m * arm, in.pos.z);
@@ -181,7 +164,8 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   var out = place(moved, spineY);
   out.localPos = in.pos;
   let eye = f32(kind > 0.5 && kind < 1.5);
-  out.tissue = vec4f(in.inst_loc.z, eye * (1.0 + rig.play.w) + 4.0 * f32(kind > 2.5), arm / max(rig.root.z, 0.001));
+  out.tissue = vec4f(in.inst_loc.z, eye * (1.0 + rig.play.w) + 4.0 * f32(kind > 2.5),
+    select(arm / max(rig.root.z, 0.001), side, limb));
   // Saccades: the gaze holds, then jumps a little.
   let beat = floor(clock * 0.45 + rig.play.x);
   let jump = (fract(sin(vec2f(beat, beat + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.3;
@@ -491,6 +475,21 @@ fn gullet(in: VSOut) -> vec3f {
   return wall + ember;
 }
 
+// Suckers of a tentacle: x is the pale rim of one, y the dark cup in it. They
+// sit in a row on the inside of the curl and shrink with the arm, so the row is
+// measured in radii of the arm at that point.
+fn suckers(in: VSOut) -> vec2f {
+  let long = in.tissue.z; // of the whole arm, in root radii
+  if (long < 4.0) { return vec2f(0.0); }
+  let left = 1.04 - in.look.w;
+  let run = (fract(0.0 - long * log(left) / 0.95) - 0.5) * 0.95;
+  let round_ = acos(clamp(in.tissue.w, -1.0, 1.0)) - 0.82;
+  let d = length(vec2f(run, round_));
+  let px = in.tissue.x * 1.8 / long * left;
+  let seen = smoothstep(2.0, 5.0, px) * smoothstep(0.05, 0.16, in.look.w);
+  return vec2f(1.0 - smoothstep(0.34, 0.42, d), 1.0 - smoothstep(0.12, 0.24, d)) * seen;
+}
+
 // Horror skin: ink with a colour drowned in it. The form comes from a sheen of
 // that colour and from amber light behind the body, never from flat paint, so
 // the silhouette stays black and its edge stays lit. Bone is dry, skin is wet.
@@ -504,6 +503,10 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   let sunk = mix(1.0, mix(0.3, 1.2, smoothstep(0.0, 0.4, in.look.w)), limb);
   let key = max(dot(N, L), 0.0);
   var col = pigment * blotch * (1.0 + folds * 22.0) * sunk * (0.28 + 1.15 * key);
+  let cup = suckers(in);
+  let pale = mix(in.baseCol, vec3f(0.62, 0.50, 0.44), 0.6);
+  col = mix(col, pale * pale * (0.35 + 0.9 * key) * mix(0.5, 1.0, sunk), cup.x * 0.85);
+  col *= 1.0 - 0.85 * cup.y;
 
   let H = normalize(L + vec3f(0.0, 0.0, 1.0));
   let nh = max(dot(N, H), 0.0);

@@ -1,5 +1,5 @@
-// What a horror's limbs and eyes are doing right now, read off the sim. The
-// rig itself plays in ship.wgsl `vsRigged`; this only says how hard to pull.
+// What a horror's limbs and eyes are doing right now, read off the sim. This
+// only says how hard to pull: limbs.ts bends them.
 
 import { clamp01 } from "~/engine/physics";
 import type { LightCycle } from "~/world";
@@ -19,7 +19,7 @@ export interface HorrorPose {
 /** Gens before a shot in which the limbs coil, then the gens they whip open. */
 const COIL_GENS = 26;
 const WHIP_GENS = 6;
-/** Tip radians per cell/gen of body speed, and the most a limb may trail. */
+/** Flow of the water past the body per cell/gen of its speed, and the most. */
 const DRAG = 0.3;
 const DRAG_MAX = 0.8;
 

@@ -9,6 +9,7 @@ import { GEAR_CHANNELS } from "~/hull/gear";
 import type { HullId } from "~/hull/ids";
 import { instanceLayout } from "~/render/mesh-pass";
 import type { SceneView } from "~/render/scenery";
+import type { Limbs } from "./limbs";
 
 // --- Sprite/overlay quad instances (space shooter sprites and vector rings) ---
 
@@ -80,8 +81,8 @@ export const SHIP_LAYOUT = instanceLayout([
   "gaze", // ship-local angle to the pilot, from the nose
   "moult", // changing form: 1 as it begins, 0 once the body has settled
   "heat", // light leaking through the skin while it does
-  "_a",
-  "_b",
+  "limbRow", // where its limbs start in ShipBuckets.limbs, or -1
+  "_",
 ]);
 // The pilot's own hull (hull/gear.ts): the same row, then what it has grown.
 // Each vec4 is one row of GearIn in ship.wgsl; keep the order of GEAR_CHANNELS.
@@ -121,6 +122,8 @@ export const PLUME_LAYOUT = instanceLayout([
 export interface ShipBuckets {
   instances: Record<HullId, Float32Array<ArrayBuffer>[]>;
   counts: Record<HullId, number[]>;
+  /** How each limb of the horrors is bent. */
+  limbs: Limbs;
   /** The piloted ship's one instance, and the class it flies this frame. */
   pilot: Float32Array<ArrayBuffer>;
   pilotClass: ShipClass | null;

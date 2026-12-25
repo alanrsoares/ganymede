@@ -371,6 +371,16 @@ function packShipHull(
     data[o + S.gaze] = pose.gaze;
     data[o + S.moult] = pose.moult;
     data[o + S.heat] = pose.heat;
+    data[o + S.limbRow] = ships.limbs.bend({
+      hull: cls,
+      tier,
+      ship: cycle,
+      heading: cycle.angle + spin,
+      pose,
+      clock: v.wavePhase,
+      speed: v.art.speed,
+      now,
+    });
   }
   ships.counts[cls][tier] = n + 1;
 }
@@ -877,6 +887,7 @@ export function drawShips(
   for (const cls of HULL_IDS) {
     for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
   }
+  ships.limbs.begin();
   ships.plumeCount = 0;
   ships.pilotClass = null;
   const focusHeld = Boolean(world.controlKeys.focus);
