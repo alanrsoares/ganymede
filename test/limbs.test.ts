@@ -1,7 +1,7 @@
 // How limbs bend: the water drags them, they swing past, and they never tear.
 import { expect, test } from "bun:test";
 import { makeHullMesh } from "~/hull/bake";
-import { TIER_LEVELS } from "~/hull/catalog";
+import { type HullTier, TIER_LEVELS } from "~/hull/catalog";
 import { HORROR_IDS, type HorrorId } from "~/hull/horrors";
 import { tiersOf } from "~/hull/ids";
 import { hullLimbs } from "~/hull/limbs";
@@ -125,6 +125,29 @@ test("bones hold a wing open in a stream that sweeps a tail aside", () => {
     [0, 3],
   ])
     expect(Math.abs(tip(vx, vy) - tip(0, 0))).toBeLessThan(0.5);
+});
+
+test("a view held still does not depend on the view before it", () => {
+  const bent = (tiers: readonly HullTier[], now: number): number[] => {
+    const limbs = createLimbs();
+    for (const tier of tiers) {
+      const it = ship({ vx: tier });
+      limbs.begin();
+      limbs.bend({
+        hull: "seraph",
+        tier,
+        ship: it,
+        heading: 0,
+        pose: horrorPose(it, 0, undefined, now),
+        clock: 1,
+        speed: 1,
+        now,
+      });
+    }
+    return [...limbs.rows.subarray(0, limbs.count * LIMB_FLOATS)];
+  };
+  expect(bent([0, 1, 2], 700)).toEqual(bent([2], 700));
+  expect(bent([2, 2, 2], 700)).toEqual(bent([2], 700)); // paused: no drift
 });
 
 test("no speed, turn or gap in time tears a limb", () => {

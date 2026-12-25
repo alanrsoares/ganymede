@@ -250,6 +250,8 @@ const swim = (c: Chain, steps: number, damping: number): void => {
 };
 
 interface Body {
+  /** What it was last bent for. */
+  sight: LimbInput;
   readonly hull: HullId;
   tier: HullTier;
   chains: Map<string, Chain>;
@@ -312,13 +314,21 @@ export interface Limbs {
   bend(input: LimbInput): number;
 }
 
-/** The body as the last frame left it, unless it is another one by now. */
-const met = (
-  bodies: Map<number, Body>,
-  { ship, hull, now }: LimbInput,
-): Body | undefined => {
-  const b = bodies.get(ship.id);
-  return b && b.hull === hull && now >= b.at ? b : undefined;
+const sameSight = (a: LimbInput, b: LimbInput): boolean =>
+  a.tier === b.tier &&
+  a.heading === b.heading &&
+  a.clock === b.clock &&
+  a.pose.dragX === b.pose.dragX &&
+  a.pose.dragY === b.pose.dragY &&
+  a.pose.clench === b.pose.clench;
+
+/** The body as the last frame left it, unless it is another one by now. One
+ * that changed while no time went by is another picture, not another moment:
+ * the gallery held still. A paused game changes nothing, so it keeps its limbs. */
+const met = (bodies: Map<number, Body>, i: LimbInput): Body | undefined => {
+  const b = bodies.get(i.ship.id);
+  if (!b || b.hull !== i.hull || i.now < b.at) return undefined;
+  return i.now > b.at || sameSight(b.sight, i) ? b : undefined;
 };
 
 /** The body as it is now, with the steps that its limbs are behind; -1 when it
@@ -336,6 +346,7 @@ const caughtUp = (
       : chainsFor(hullLimbs(i.hull, i.tier), last?.chains);
   return {
     body: {
+      sight: i,
       hull: i.hull,
       tier: i.tier,
       chains,

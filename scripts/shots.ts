@@ -146,11 +146,12 @@ const judge = async (page: Page, shot: Shot): Promise<string | null> => {
   }
   const before = Buffer.from(await kept.arrayBuffer()).toString("base64");
   const { share, sheet } = await compare(page, before, now.toString("base64"));
-  if (share <= (ROUGH[shot.name] ?? SHARE)) return null;
   if (update) {
-    await Bun.write(kept, now);
+    // Even a change too small to fail: CI rounds differently and adds to it.
+    if (share > 0) await Bun.write(kept, now);
     return null;
   }
+  if (share <= (ROUGH[shot.name] ?? SHARE)) return null;
   await Bun.write(`${OUT}/${shot.name}.png`, Buffer.from(sheet, "base64"));
   return `${shot.name}: ${(share * 100).toFixed(1)}% of the picture differs`;
 };
