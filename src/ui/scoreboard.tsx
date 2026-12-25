@@ -9,7 +9,7 @@ import { type Signal, useSignal } from "./signal";
 const ChainBadge = ({ run }: { run: RunHud }) =>
   run.chain < 2 ? null : (
     <div className="mt-1 flex items-center justify-end gap-2">
-      <span className="text-[11px] text-frost tabular-nums">
+      <span className="text-2xs text-frost tabular-nums">
         Chain {run.chain}
       </span>
       {/* A new multiplier is a new badge, so it lands with its pop again. */}
@@ -46,7 +46,7 @@ export const RunScore = memo(function RunScore({
       </p>
       {run.best > 0 && (
         <p
-          className={`text-[11px] tabular-nums ${leads ? "font-bold text-gold" : "text-frost"}`}
+          className={`text-2xs tabular-nums ${leads ? "font-bold text-gold" : "text-frost"}`}
         >
           {leads ? "New best" : `Best ${run.best.toLocaleString()}`}
         </p>
@@ -74,7 +74,7 @@ const TeamChips = ({ teams }: { teams: readonly TeamHud[] }) => {
           <span className="relative text-sm leading-tight font-bold tabular-nums">
             {t.score.toLocaleString()}
           </span>
-          <span className="relative text-[11px] tabular-nums opacity-80">
+          <span className="relative text-2xs tabular-nums opacity-80">
             {t.ships === 0
               ? "out"
               : `${t.ships} ${t.ships === 1 ? "ship" : "ships"}`}

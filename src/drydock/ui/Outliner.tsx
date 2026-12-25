@@ -67,7 +67,7 @@ const PartRow = ({ part, i }: { part: PartDef; i: number }): ReactElement => {
           style={{ background: swatch(part.color) }}
         />
         <span className="capitalize">{name}</span>
-        <span className="ml-auto truncate pr-1 text-[11px] text-muted-foreground">
+        <span className="ml-auto truncate pr-1 text-2xs text-muted-foreground">
           {notes(part)}
         </span>
       </button>

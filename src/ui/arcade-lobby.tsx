@@ -163,7 +163,7 @@ const ScoreRow = ({
   run: HighScore;
   shape: RunFormat;
 }) => (
-  <li className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+  <li className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground tabular-nums">
     <span className="w-4 shrink-0">{rank + 1}</span>
     <HullGlyph a={run.archetype} />
     <span className="text-xs font-bold text-foreground">

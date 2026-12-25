@@ -201,7 +201,7 @@ const MatchControls = ({ fields, patch }: { fields: Fields; patch: Patch }) => (
     <SwitchLabel>
       <span>
         Endless
-        <span className="block text-[11px] text-muted-foreground">
+        <span className="block text-2xs text-muted-foreground">
           No timer, no winner
         </span>
       </span>

@@ -25,7 +25,7 @@ export const Button = tw(
       },
       $size: {
         default: "h-9 px-4 text-xs",
-        sm: "h-7 px-3 text-[11px]",
+        sm: "h-7 px-3 text-2xs",
         lg: "h-11 px-6 text-sm",
         icon: "size-10 [&_svg]:size-5",
         "icon-sm": "size-8",

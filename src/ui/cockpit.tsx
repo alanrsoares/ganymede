@@ -48,7 +48,7 @@ const Bar = ({
   fill: string;
 }) => (
   <div className="flex items-center gap-2">
-    <span className="w-11 text-[11px] text-frost">{label}</span>
+    <span className="hud-reserve-name w-11 text-2xs text-frost">{label}</span>
     <HudMeter aria-label={label} value={value} className="h-2 flex-1">
       <div
         className={`h-full origin-left transition-transform duration-150 ${fill}`}
@@ -104,12 +104,12 @@ const Slot = ({
       >
         <a.Icon className="size-5" />
         {count !== undefined && (
-          <span className="absolute right-0.5 bottom-0 text-[10px] font-bold tabular-nums">
+          <span className="absolute right-0.5 bottom-0 text-3xs font-bold tabular-nums">
             {count}
           </span>
         )}
       </span>
-      <span className="text-[10px] whitespace-nowrap text-frost">{key}</span>
+      <span className="text-3xs whitespace-nowrap text-frost">{key}</span>
     </li>
   );
 };
@@ -131,7 +131,7 @@ const Special = ({ special }: { special: SpecialHud }) => {
         <BreakIcon className="relative size-5" />
       </HudMeter>
       <span
-        className={`text-[10px] whitespace-nowrap ${ready ? "font-bold text-gold" : "text-frost"}`}
+        className={`text-3xs whitespace-nowrap ${ready ? "font-bold text-gold" : "text-frost"}`}
       >
         {special.name} {key}
       </span>
@@ -159,7 +159,7 @@ export const Cockpit = memo(function Cockpit({
       <HudPanel className="hud-cockpit pointer-events-none">
         <div className="flex flex-col gap-1.5">
           {c.lives !== null && <Lives c={c} lives={c.lives} />}
-          <span className="hud-cockpit-rank text-[11px] whitespace-nowrap text-frost">
+          <span className="hud-cockpit-rank text-2xs whitespace-nowrap text-frost">
             {rankText(c)}
           </span>
         </div>

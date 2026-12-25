@@ -155,7 +155,7 @@ const Fire = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
     <button
       type="button"
       aria-label="Fire"
-      className="pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border border-[#ffd866]/70 bg-gold/20 text-[13px] font-bold uppercase tracking-[0.14em] text-gold-ink shadow-[0_0_16px_#ffb83f44] [touch-action:none] active:bg-gold/40"
+      className="pointer-events-auto flex h-[92px] w-[92px] items-center justify-center rounded-full border border-[#ffd866]/70 bg-gold/20 text-[0.8125rem] font-bold uppercase tracking-[0.14em] text-gold-ink shadow-[0_0_16px_#ffb83f44] [touch-action:none] active:bg-gold/40"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         press(true);
@@ -191,7 +191,7 @@ const AbilityButton = ({
     onClick={() => onAction(ACTION_ID[ability.name])}
   >
     <ability.Icon className="size-5" />
-    <span className="text-[10px] leading-none">{ability.label}</span>
+    <span className="text-3xs leading-none">{ability.label}</span>
   </button>
 );
 
@@ -235,7 +235,7 @@ const FocusButton = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
     <button
       type="button"
       aria-label="Focus"
-      className="pointer-events-auto h-11 rounded-lg border border-signal/35 bg-deep/70 px-3 text-[11px] uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
+      className="pointer-events-auto h-11 rounded-lg border border-signal/35 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-mint-soft [touch-action:none] active:bg-signal/20"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         press(true);
@@ -287,7 +287,7 @@ const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
   <button
     type="button"
     aria-label="Cycle target"
-    className="pointer-events-auto flex h-11 items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-[11px] uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
+    className="pointer-events-auto flex h-11 items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-2xs uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
     onClick={() => onCycle(1)}
   >
     <TargetIcon className="size-4" />

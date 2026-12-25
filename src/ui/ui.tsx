@@ -116,7 +116,7 @@ const BattleKnobs = memo(function BattleKnobs({
       <HudButton
         aria-expanded={open}
         aria-controls="battle-knobs"
-        className="px-2 py-1.5 text-[11px]"
+        className="px-2 py-1.5 text-2xs"
         onClick={() => setOpen((o) => !o)}
       >
         Battle
@@ -149,7 +149,7 @@ const Banner = memo(function Banner({ banner }: { banner: Signal<string> }) {
   const [title, ...story] = val.split("\n");
   return (
     <div className="pointer-events-none absolute inset-x-0 top-1/3 z-40 px-4 text-center font-mono">
-      <div className="banner inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[clamp(18px,3vw,28px)] font-bold tracking-[0.12em] text-mint uppercase backdrop-blur-[4px]">
+      <div className="banner inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[clamp(1.125rem,3vw,1.75rem)] font-bold tracking-[0.12em] text-mint uppercase backdrop-blur-[4px]">
         {title}
         {story.map((line) => (
           <span

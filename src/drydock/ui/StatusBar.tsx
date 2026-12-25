@@ -49,7 +49,7 @@ const hints = (): HintList => {
 };
 
 export const StatusBar = (): ReactElement => (
-  <footer className="flex h-6 items-center gap-4 overflow-hidden px-2 text-[11px] whitespace-nowrap text-muted-foreground">
+  <footer className="flex h-6 items-center gap-4 overflow-hidden px-2 text-2xs whitespace-nowrap text-muted-foreground">
     {hints().map(([keys, does]) => (
       <span key={keys}>
         <kbd className="mr-1.5 font-[inherit] font-semibold text-foreground">

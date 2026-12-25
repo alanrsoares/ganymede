@@ -91,7 +91,8 @@ last device you used.
 
 The settings have a colour-blind palette. One set serves all kinds of colour
 blindness: it moves the four teams, the enemy's shots and the bars over a ship far
-apart (`src/render/palette.ts`).
+apart (`src/render/palette.ts`). The text size setting scales the whole UI, so sizes
+in `src/ui` are in rem.
 
 | Gamepad (Xbox / PlayStation)   | Action                                  |
 | ------------------------------ | --------------------------------------- |

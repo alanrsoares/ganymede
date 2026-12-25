@@ -206,6 +206,13 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
       align-items: stretch;
       gap: 0.375rem;
       padding: 0.375rem 0.625rem;
+      container-type: inline-size;
+    }
+    /* Large text on a narrow phone: the bars need the room of their names. */
+    @container (max-width: 6rem) {
+      .hud-reserve-name {
+        display: none;
+      }
     }
     .hud-cockpit > :nth-child(2) {
       width: 100%;
@@ -466,6 +473,12 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
 }
 .splash-bottom {
   top: calc(50% + var(--core-gap));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+/* Large text that does not fit below the core grows up over it, and never off
+   the screen: the margin holds the group at the top only while there is room. */
+.splash-bottom > :last-child {
+  margin-bottom: auto;
 }
 @media (max-height: 540px), (max-height: 620px) and (max-width: 473px) {
   .splash-top {

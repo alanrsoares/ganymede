@@ -4,6 +4,6 @@ import tw from "@styled-cva/react";
 export const Kbd = tw
   .kbd([
     "inline-block min-w-5 rounded-sm border border-foreground/40 bg-foreground/10 px-1 text-center",
-    "font-mono text-[11px] leading-4 text-foreground",
+    "font-mono text-2xs leading-4 text-foreground",
   ])
   .withProps({ "data-slot": "kbd" });

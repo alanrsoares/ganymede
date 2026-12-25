@@ -56,7 +56,7 @@ import {
 const cap = (a: string) => a[0].toUpperCase() + a.slice(1);
 
 const Note = tw.p`text-xs leading-normal text-muted-foreground`;
-const Eyebrow = tw.h3`text-[11px] tracking-[0.08em] text-muted-foreground uppercase`;
+const Eyebrow = tw.h3`text-2xs tracking-[0.08em] text-muted-foreground uppercase`;
 
 // --- Ship glyph badge (raw SVG, kept) ---------------------------------------
 // A glyph is a schematic top-down hull (nose up) in a 24×24 viewBox: `hull` is

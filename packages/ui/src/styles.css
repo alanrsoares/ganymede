@@ -69,6 +69,9 @@
   --color-deep: #040a0e; /* HUD surface base */
   --color-gold: #ffb83f; /* manual-panel accent */
   --color-gold-ink: #ffe08a; /* manual-panel text */
+  /* Below text-xs. In rem, so the text size setting reaches them. */
+  --text-2xs: 0.6875rem;
+  --text-3xs: 0.625rem;
 }
 
 /* A phone on its side. */

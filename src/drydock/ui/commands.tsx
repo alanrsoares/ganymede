@@ -105,7 +105,7 @@ export const CommandPalette = (): ReactElement => (
       <>
         <span className="w-9 opacity-60">{command.group}</span>
         {command.label}
-        <span className="ml-auto text-[11px] tracking-wide opacity-60">
+        <span className="ml-auto text-2xs tracking-wide opacity-60">
           {shortcutOf(command)}
         </span>
       </>

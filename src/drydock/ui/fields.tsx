@@ -143,7 +143,7 @@ export const Panel = ({
 );
 
 export const Hint = ({ children }: { children: ReactNode }): ReactElement => (
-  <p className="text-[11px] leading-relaxed text-pretty text-muted-foreground">
+  <p className="text-2xs leading-relaxed text-pretty text-muted-foreground">
     {children}
   </p>
 );

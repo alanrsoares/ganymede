@@ -22,6 +22,7 @@ import {
   TIERS,
   type Tier,
 } from "./shipStats";
+import { rootPx } from "./textSize";
 
 // --- Stat bars --------------------------------------------------------------
 // A segmented telemetry gauge. `frac` (0..1) is relative to the strongest
@@ -42,7 +43,7 @@ const Meter = ({
   const on = Math.round(clamp01(frac) * SEGMENTS);
   return (
     <div className="flex items-center gap-2">
-      <span className="w-9 shrink-0 text-[9px] uppercase tracking-[0.12em] opacity-55">
+      <span className="w-9 shrink-0 text-3xs uppercase tracking-[0.12em] opacity-55">
         {label}
       </span>
       <div className="flex flex-1 gap-[2px]">
@@ -59,7 +60,7 @@ const Meter = ({
           />
         ))}
       </div>
-      <span className="w-12 shrink-0 text-right text-[10px] tabular-nums opacity-75">
+      <span className="w-12 shrink-0 text-right text-3xs tabular-nums opacity-75">
         {value}
       </span>
     </div>
@@ -82,8 +83,8 @@ const StatBars = ({ ship, tint }: { ship: LightCycle; tint: string }) => (
 
 // --- Trait chips ------------------------------------------------------------
 const Chip = ({ text }: { text: string }) => (
-  <span className="flex items-center gap-1 rounded-sm border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] opacity-85">
-    <span className="text-[6px] opacity-50">◆</span>
+  <span className="flex items-center gap-1 rounded-sm border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 text-3xs uppercase tracking-[0.08em] opacity-85">
+    <span className="text-[0.375rem] opacity-50">◆</span>
     {text}
   </span>
 );
@@ -128,7 +129,7 @@ const RankPip = ({
         };
   return (
     <span
-      className="grid h-4 w-4 shrink-0 place-items-center rounded-full border text-[8px] font-bold tabular-nums"
+      className="grid h-4 w-4 shrink-0 place-items-center rounded-full border text-3xs font-bold tabular-nums"
       style={style}
     >
       {t.level}
@@ -154,11 +155,11 @@ const RankTrack = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-[8px] uppercase tracking-[0.28em] opacity-45">
+        <span className="text-3xs uppercase tracking-[0.28em] opacity-45">
           rank
         </span>
         <span
-          className="text-[9px] uppercase tracking-[0.1em]"
+          className="text-3xs uppercase tracking-[0.1em]"
           style={{ color: tint }}
         >
           {cur.title}
@@ -174,7 +175,7 @@ const RankTrack = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
           </Fragment>
         ))}
       </div>
-      <span className="text-[9px] leading-snug opacity-55">
+      <span className="text-3xs leading-snug opacity-55">
         {cur.note}
         {gated && <span style={{ color: tint }}>{` · ${gated}`}</span>}
       </span>
@@ -253,22 +254,22 @@ const CardHeader = ({
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-[8px] font-semibold uppercase tracking-[0.3em]"
+          className="text-3xs font-semibold uppercase tracking-[0.3em]"
           style={{ color: tint }}
         >
           {ship.colorName}
         </span>
-        <span className="text-[9px] tabular-nums opacity-55">
+        <span className="text-3xs tabular-nums opacity-55">
           Rank {ship.level}/{MAX_LEVEL}
         </span>
       </div>
       <span
-        className="truncate text-[14px] font-bold uppercase leading-tight tracking-[0.06em]"
+        className="truncate text-sm font-bold uppercase leading-tight tracking-[0.06em]"
         style={{ color: tint }}
       >
         {info.label}
       </span>
-      <span className="text-[9px] uppercase tracking-[0.14em] opacity-55">
+      <span className="text-3xs uppercase tracking-[0.14em] opacity-55">
         {info.tagline}
       </span>
     </div>
@@ -281,7 +282,7 @@ const FleetBody = ({ ship, tint }: { ship: LightCycle; tint: string }) => {
     <>
       <CardHeader ship={ship} info={info} tint={tint} />
       <Hairline tint={tint} />
-      <span className="text-[10px] leading-snug opacity-75">{info.blurb}</span>
+      <span className="text-3xs leading-snug opacity-75">{info.blurb}</span>
       <StatBars ship={ship} tint={tint} />
       <Traits ship={ship} />
       <RankTrack ship={ship} tint={tint} />
@@ -295,12 +296,12 @@ const CreatureBody = ({ skin, tint }: { skin: HorrorId; tint: string }) => (
     <Badge id={skin} tint={tint} />
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <span
-        className="text-[14px] font-bold uppercase leading-tight tracking-[0.06em]"
+        className="text-sm font-bold uppercase leading-tight tracking-[0.06em]"
         style={{ color: tint }}
       >
         {CREATURES[skin].name}
       </span>
-      <span className="text-[10px] leading-snug opacity-75">
+      <span className="text-3xs leading-snug opacity-75">
         {CREATURES[skin].note}
       </span>
     </div>
@@ -340,10 +341,13 @@ const ShipCardView = ({
   // Flip to the cursor's left near the right edge; clamp within viewport.
   const style: CSSProperties = (() => {
     if (!s || !t) return { left: -9999, top: 0 };
-    const cardWidth = window.innerWidth < 640 ? 240 : 272;
+    const cardWidth = (window.innerWidth < 640 ? 15 : 17) * rootPx();
     const flip = s.px + 18 + cardWidth > window.innerWidth;
     const left = flip ? s.px - 18 - cardWidth : s.px + 18;
-    const top = Math.max(8, Math.min(window.innerHeight - 340, s.py - 20));
+    const top = Math.max(
+      8,
+      Math.min(window.innerHeight - 26 * rootPx(), s.py - 20),
+    );
     const edge = rgbCss(t.color, 0.35);
     return {
       left: Math.max(8, left),
@@ -358,7 +362,7 @@ const ShipCardView = ({
 
   return (
     <div
-      className={`pointer-events-none fixed z-50 w-[240px] sm:w-[272px] origin-top rounded-lg border bg-[#050b0f]/92 p-2.5 sm:p-3 font-mono text-mint-soft backdrop-blur-[6px] transition-[opacity,transform] duration-150 ${t ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`}
+      className={`pointer-events-none fixed z-50 w-60 sm:w-68 origin-top rounded-lg border bg-[#050b0f]/92 p-2.5 sm:p-3 font-mono text-mint-soft backdrop-blur-[6px] transition-[opacity,transform] duration-150 ${t ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`}
       style={style}
     >
       {body}

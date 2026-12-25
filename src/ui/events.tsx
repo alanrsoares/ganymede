@@ -60,11 +60,11 @@ export const CalloutLine = memo(function CalloutLine({
   return (
     <div className="hud-callout" aria-live="polite">
       <div key={c.id} className={`callout ${TONE[c.tone]}`}>
-        <span className="text-[clamp(22px,min(4.4vw,6vh),40px)] leading-none font-bold tracking-[0.08em] uppercase">
+        <span className="text-[clamp(1.375rem,min(4.4vw,6vh),2.5rem)] leading-none font-bold tracking-[0.08em] uppercase">
           {c.text}
         </span>
         {c.note && (
-          <span className="text-[clamp(12px,1.8vw,17px)] tracking-[0.24em] uppercase">
+          <span className="text-[clamp(0.75rem,1.8vw,1.0625rem)] tracking-[0.24em] uppercase">
             {c.note}
           </span>
         )}
@@ -87,7 +87,7 @@ export const FeatToast = memo(function FeatToast({
       role="status"
       className="hud-toast pointer-events-none px-3.5 py-2.5"
     >
-      <p className="text-[11px] text-gold">Feat earned</p>
+      <p className="text-2xs text-gold">Feat earned</p>
       <p className="text-sm font-bold text-gold-ink">{f.name}</p>
       <p className="text-xs text-frost">{f.note}</p>
     </HudPanel>

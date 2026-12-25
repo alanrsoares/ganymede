@@ -192,7 +192,7 @@ export const CodePanel = (): ReactElement => (
         Paste JSON
       </Button>
     </div>
-    <pre className="overflow-x-auto rounded-md border bg-background p-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+    <pre className="overflow-x-auto rounded-md border bg-background p-2 font-mono text-2xs leading-relaxed text-muted-foreground">
       <code>
         {hullToCatalogTs(view.cls, hulls[view.cls])
           .split(VALUES)

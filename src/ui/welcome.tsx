@@ -121,7 +121,7 @@ const CornerTag = ({ pos, text }: { pos: CSSProperties; text: string }) => (
     style={{
       position: "absolute",
       ...pos,
-      fontSize: "10px",
+      fontSize: "0.625rem",
       letterSpacing: ".28em",
       textTransform: "uppercase",
       color: "#6fb7a6",
@@ -143,7 +143,7 @@ const LiveBadge = () => (
       left: "max(24px, env(safe-area-inset-left))",
       alignItems: "center",
       gap: "8px",
-      fontSize: "10px",
+      fontSize: "0.625rem",
       letterSpacing: ".28em",
       textTransform: "uppercase",
       color: "#8fe6ff",
@@ -168,7 +168,7 @@ const LiveBadge = () => (
 const CtaButton = tw
   .button(
     [
-      "cursor-pointer rounded-xl border px-7.5 py-3 font-mono text-[13px] font-bold tracking-[0.2em] text-[#e6fbf1] uppercase",
+      "cursor-pointer rounded-xl border px-7.5 py-3 font-mono text-[0.8125rem] font-bold tracking-[0.2em] text-[#e6fbf1] uppercase",
       "transition-colors outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-deep",
     ],
     {
@@ -190,7 +190,7 @@ const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
   pad: "To use a controller here, update your browser",
 };
 
-const OFFER_LOOK = "font-mono text-[11px] tracking-[0.12em] text-[#8fe6ff]";
+const OFFER_LOOK = "font-mono text-2xs tracking-[0.12em] text-[#8fe6ff]";
 const LineButton = tw
   .button([
     "min-h-11 cursor-pointer border-0 bg-transparent px-4 underline underline-offset-4",
@@ -378,7 +378,7 @@ const TopGroup = ({
       extra
       text="▸ Jovian orbit · the moon is dreaming"
       style={{
-        fontSize: "11px",
+        fontSize: "0.6875rem",
         letterSpacing: ".42em",
         textTransform: "uppercase",
         color: "#7fc4b1",
@@ -416,7 +416,7 @@ const BottomGroup = ({
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      justifyContent: "flex-start",
+      justifyContent: "flex-end",
       gap: "18px",
       textAlign: "center",
       padding: "0 24px",
@@ -426,7 +426,7 @@ const BottomGroup = ({
     <Label
       text="Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
       style={{
-        fontSize: "clamp(11px,1.6vw,14px)",
+        fontSize: "clamp(0.6875rem,1.6vw,0.875rem)",
         letterSpacing: ".14em",
         color: "#a7d9cb",
       }}
@@ -438,7 +438,7 @@ const BottomGroup = ({
       primaryRef={primaryRef}
     />
     {saved ? (
-      <p className="m-0 rounded-lg bg-deep/75 px-3 py-1.5 font-mono text-[11px] text-[#8fe6ff]">
+      <p className="m-0 rounded-lg bg-deep/75 px-3 py-1.5 font-mono text-2xs text-[#8fe6ff]">
         {savedLine(saved)}
       </p>
     ) : (
@@ -447,7 +447,7 @@ const BottomGroup = ({
         text="pick a mode"
         style={{
           marginTop: "2px",
-          fontSize: "10px",
+          fontSize: "0.625rem",
           letterSpacing: ".24em",
           textTransform: "uppercase",
           color: "#5f9e8f",

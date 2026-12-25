@@ -215,7 +215,7 @@ const Hint = ({ button, text }: { button: string; text: string }) => (
 );
 
 const HintRow = tw.div`
-  flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-frost
+  flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-2xs text-frost
 `;
 
 /** The button line at the foot of a menu. Nothing without a pad. */
@@ -300,7 +300,7 @@ export const padGuide = (family: PadFamily, binds: PadBinds): GuideRow[] => {
 };
 
 export const HelpRow = ({ keys, action }: GuideRow) => (
-  <div className="flex justify-between items-start gap-4 text-[10px]">
+  <div className="flex justify-between items-start gap-4 text-3xs">
     <span className="text-frost/80 font-bold whitespace-nowrap">{keys}</span>
     <span className="text-mint/70 text-right">{action}</span>
   </div>

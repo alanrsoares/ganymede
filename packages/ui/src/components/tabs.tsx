@@ -12,7 +12,7 @@ export const TabsList = tw(
 
 export const TabsTrigger = tw(TabsPrimitive.Tab, [
   "-mb-px flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 border-b-2 border-transparent",
-  "px-1 py-2 text-[11px] text-muted-foreground transition-colors outline-none select-none",
+  "px-1 py-2 text-2xs text-muted-foreground transition-colors outline-none select-none",
   "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
   "data-active:border-(--tint) data-active:font-semibold data-active:text-foreground",
   "[--tint:var(--primary)] sm:flex-row sm:gap-2 sm:text-sm",

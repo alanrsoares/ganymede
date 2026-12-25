@@ -69,5 +69,5 @@ export const MenuSeparator = tw(
 
 /** The keys that do the same as the item. */
 export const MenuShortcut = tw
-  .span("ml-auto pl-6 text-[11px] tracking-wide opacity-60")
+  .span("ml-auto pl-6 text-2xs tracking-wide opacity-60")
   .withProps({ "data-slot": "menu-shortcut" });

@@ -28,12 +28,12 @@ export const ChoiceCard = tw
   .withProps({ type: "button", "data-slot": "choice-card" });
 
 export const ChoiceCardTitle = tw.span`
-  block truncate text-[11px] font-bold tracking-[0.06em] uppercase sm:text-xs
-  short:text-[11px] short:tracking-normal
+  block truncate text-2xs font-bold tracking-[0.06em] uppercase sm:text-xs
+  short:text-2xs short:tracking-normal
 `;
 
 export const ChoiceCardDescription = tw.span`
-  line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px]
+  line-clamp-2 text-3xs leading-snug text-muted-foreground sm:text-2xs
 `;
 
 export const RadioCard = (props: Radio.Root.Props) => (
@@ -42,7 +42,7 @@ export const RadioCard = (props: Radio.Root.Props) => (
 
 const Segment = tw
   .button([
-    "flex-1 cursor-pointer rounded-md px-2.5 py-1 text-xs whitespace-nowrap text-muted-foreground",
+    "flex-1 cursor-pointer rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground",
     "transition-colors outline-none select-none hover:text-foreground",
     "focus-visible:ring-2 focus-visible:ring-ring",
     "data-checked:bg-primary data-checked:font-semibold data-checked:text-primary-foreground",

@@ -6,6 +6,7 @@
 import { Card } from "@ganymede/ui/components/card";
 import { HudButton } from "@ganymede/ui/components/hud";
 import { SlidersIcon } from "@ganymede/ui/components/icons";
+import { RadioGroup, RadioSegment } from "@ganymede/ui/components/radio-group";
 import { Switch, SwitchLabel } from "@ganymede/ui/components/switch";
 import { useRef, useState } from "react";
 import type { Audio } from "~/runtime/audio";
@@ -20,6 +21,12 @@ import type { GraphicsPanelProps } from "./graphics";
 import { GraphicsSettings } from "./graphics";
 import { AudioSettings } from "./mixer";
 import { type Signal, useSignal } from "./signal";
+import {
+  followTextSize,
+  TEXT_SIZES,
+  type TextSize,
+  textSize,
+} from "./textSize";
 
 export interface HudSwitches {
   statusOn: Signal<boolean>;
@@ -61,6 +68,26 @@ const FullscreenToggle = () => (
   </SwitchLabel>
 );
 
+const TextSizeSetting = () => (
+  <div className="flex flex-col gap-1.5">
+    <span id="text-size">Text size</span>
+    <RadioGroup
+      $layout="segments"
+      aria-labelledby="text-size"
+      value={useSignal(textSize)}
+      onValueChange={(next) => {
+        textSize.val = next as TextSize;
+      }}
+    >
+      {TEXT_SIZES.map((size) => (
+        <RadioSegment key={size} value={size}>
+          {size}
+        </RadioSegment>
+      ))}
+    </RadioGroup>
+  </div>
+);
+
 export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
   <>
     {canFullscreen && <FullscreenToggle />}
@@ -69,6 +96,7 @@ export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
     <Toggle label="Screen shake" on={hud.shakeOn} />
     <Toggle label="Vibration" on={hud.vibrateOn} />
     <Toggle label="Colour-blind palette" on={hud.safeColoursOn} />
+    <TextSizeSetting />
     {hud.directOn && <Toggle label="Ship stops, no drift" on={hud.directOn} />}
   </>
 );
@@ -96,7 +124,7 @@ const SettingsPanel = ({
       }}
     >
       {open && (
-        <Card className="flex max-h-[calc(100dvh-5rem)] w-[min(330px,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto bg-popover p-4 shadow-2xl">
+        <Card className="flex max-h-[calc(100dvh-5rem)] w-[min(20.625rem,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto bg-popover p-4 shadow-2xl">
           <MenuSection title="Sound">
             <AudioSettings audio={audio} />
           </MenuSection>
@@ -122,5 +150,7 @@ const SettingsPanel = ({
   );
 };
 
-export const mountSettings = (props: SettingsPanelProps): void =>
+export const mountSettings = (props: SettingsPanelProps): void => {
+  followTextSize();
   mountReactDialog(<SettingsPanel {...props} />);
+};
