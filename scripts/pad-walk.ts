@@ -3,6 +3,7 @@
 //
 //   bun run pad D D A          # down, down, A from the title screen
 //   bun run pad A stick:0,-1 wait:2000 START
+//   bun run pad A --size=360x640   # a menu at the size of a phone
 //
 // Buttons: A B X Y LB RB LT RT SELECT START LS RS U D L R. The last view goes
 // to dist/pad.png. Needs a GPU, and Chromium as scripts/look.ts does.
@@ -11,7 +12,10 @@ import { chromium, type Page } from "playwright";
 import { REAL_GPU, serve } from "./lib/browser";
 
 const BUTTONS = "A B X Y LB RB LT RT SELECT START LS RS U D L R".split(" ");
-const steps = process.argv.slice(2);
+const args = process.argv.slice(2);
+const steps = args.filter((a) => !a.startsWith("--"));
+const size = args.find((a) => a.startsWith("--size="))?.slice(7) ?? "1280x800";
+const [width, height] = size.split("x").map(Number);
 
 /** Stands in for the browser's own list of controllers. */
 const plugIn = () => {
@@ -79,9 +83,7 @@ const focus = (page: Page) =>
 const server = await serve();
 const browser = await chromium.launch(REAL_GPU);
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
-  });
+  const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => console.error("[page]", e.message));
   await page.addInitScript(plugIn);
   await page.goto(server.url);

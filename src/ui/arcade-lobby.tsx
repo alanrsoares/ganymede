@@ -117,8 +117,8 @@ export interface LobbyOpts {
 }
 
 const SHAPES: readonly Choice<RunFormat>[] = [
-  { value: "arena", title: "Arena", blurb: "Open field · rising waves" },
   { value: "stage", title: "Stage", blurb: "Down into the moon" },
+  { value: "arena", title: "Arena", blurb: "Open field · rising waves" },
   { value: "daily", title: "Daily", blurb: "New waves every day" },
 ];
 
@@ -270,7 +270,7 @@ const LobbyView = ({
 }) => {
   const [selected, setSelected] = useState<Archetype>(ARCHETYPES[1]); // fighter
   const [difficulty, setDifficulty] = useState<ArcadeDifficulty>("normal");
-  const [shape, setShape] = useState<RunFormat>("arena");
+  const [shape, setShape] = useState<RunFormat>("stage");
   const [stage, setStage] = useState<StageScript>(STAGE_ONE);
   const config = () => buildRunConfig(selected, difficulty, shape, stage);
   const runs = useTopRuns(store, boardOf(config().run));
@@ -290,7 +290,7 @@ const LobbyView = ({
     <DialogShell
       store={store}
       title="Arcade"
-      subtitle="Pilot one ship. Hold the arena against rising waves, or fly down into the moon."
+      subtitle="Pilot one ship. Fly down into the moon, or hold the arena against rising waves."
       onClose={close}
       action={{ label: "Start run", run: start }}
       wide

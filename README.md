@@ -36,7 +36,7 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   you fuel. Feats are goals that last between runs; the codex lists them.
   Leave whenever you like: the run is kept, and **Resume** on the title screen flies it
   on. It is one slot, and an update that changes the battle rules empties it.
-- **Arcade stages**: a descent into the moon, which is alive and asleep. A vertical
+- **Arcade stages** (the default flight plan): a descent into the moon, which is alive and asleep. A vertical
   shmup run through four authored stages, each with
   a boss at the end. The first three have an open-field brawl halfway; the last is
   short, and what waits there does not keep one shape. Score, lives, pilot
