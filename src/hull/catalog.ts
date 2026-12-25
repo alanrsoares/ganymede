@@ -78,14 +78,13 @@ export const PALETTE = {
   hide: [0.56, 0.42, 0.27], // tanned, like old leather
   brine: [0.26, 0.6, 0.48], // the Dreamer: drowned green
   kelp: [0.16, 0.36, 0.34],
-  pitch: [0.12, 0.09, 0.15], // Nyarlathotep: black, and what it wears over it
+  pitch: [0.3, 0.23, 0.46], // Nyarlathotep: obsidian, and what it wears over it
   // ship.wgsl squares a skin colour, so a yellow starts paler than it looks.
-  gold: [1, 0.93, 0.5],
-  robe: [0.9, 0.78, 0.1],
-  lapis: [0.12, 0.3, 0.86],
+  gold: [1, 0.8, 0.36],
+  lapis: [0.14, 0.3, 0.92],
   blood: [0.98, 0.1, 0.12],
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
-  rune: [1.7, 1.55, 0.95], // emissive pale gold: signs on the crawling chaos
+  rune: [1.24, 0.92, 0.4], // emissive old gold, never the white of a shot: Nyarlathotep's wheel
   gleam: [0.6, 1.9, 2.4], // emissive cold light: eyes in the dark
 } as const satisfies Record<string, V3>;
 export type PaletteKey = keyof typeof PALETTE;
@@ -474,6 +473,8 @@ export interface ArticulationDef {
   segLen: number;
   /** Constant turn about the viewing axis, radians per second. */
   spin?: number;
+  /** Share of its heading and bank that the body is drawn with. Unset, all. */
+  turn?: number;
 }
 
 // Stock articulation per class. Serpent-shaped hulls (scout "Lamprey",

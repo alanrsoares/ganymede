@@ -16,6 +16,7 @@ import {
 import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { either } from "~/render/palette";
+import { maskOf } from "~/render/scenery";
 import { BLAST, BLAST_SEEDS, SHAPE, silhouetteLayer } from "~/render/sprites";
 import { ARENA, type LightCycle, SCROLL_FIELD_W, type World } from "~/world";
 import { isWarded } from "~/world/forts";
@@ -146,8 +147,10 @@ export function computeShipVisual(
   // Positive roll drops the hull's +x wing away from the viewer, and positive
   // lean is a move toward that wing: the leading wing dips.
   const lean = cycle.lean ?? 0;
+  const stock = hullArticulation(hullOf(cycle));
+  const turn = stock.turn ?? 1;
   const roll = boss
-    ? softCap(cycle.vx, BOSS_BANK, ROLL_MAX)
+    ? softCap(cycle.vx, BOSS_BANK, ROLL_MAX) * turn
     : softCap(lean, ROLL_GAIN, ROLL_MAX);
 
   // Distress ramp: 0 above 30% HP → 1 near death. Drives smoke + a reddening
@@ -159,7 +162,6 @@ export function computeShipVisual(
   // Spine articulation. Phase rate is fixed per class (speed changes modulate
   // amplitude, not rate — a rate change would jump the phase); a drifting
   // ship keeps a slow dying ripple instead of a confident swim.
-  const stock = hullArticulation(hullOf(cycle));
   const art = {
     ...stock,
     amp: stock.amp * (drifting ? 0.25 : 0.4 + 0.6 * drive),
@@ -169,7 +171,7 @@ export function computeShipVisual(
     scx,
     scy,
     size,
-    heading: -cycle.angle,
+    heading: -cycle.angle * turn,
     roll,
     hpFrac,
     distress,
@@ -385,7 +387,7 @@ function packShipHull(
   packBody(data, o, cycle, v, cellPx, now, spin);
   if (cycle.skin) {
     const S = SHIP_LAYOUT.idx;
-    const heading = cycle.angle + spin;
+    const heading = spin - v.heading;
     const pose = horrorPose(cycle, heading, pilot, now);
     data[o + S.dragX] = pose.dragX;
     data[o + S.dragY] = pose.dragY;
@@ -918,6 +920,9 @@ export const drawBossPage = (
     moult === undefined ? 0 : moultPose(clamp01(moult / MOULT_GENS)).heat;
   const reach = drawnSize(boss.body) * SIGIL_REACH * (1 + 0.16 * flare);
   const k = clamp01((boss.dying ?? 0) / BOSS_BURST_GENS);
+  // The crawling chaos has no page: each of its masks brings its own light.
+  const mask = boss.body.skin === "chaos" ? maskOf(world) : 0;
+  const shown = mask ? Math.min(1, mask) : 1;
   if (k < 1)
     push(
       (boss.body.x + 0.5) * cellPx,
@@ -926,8 +931,8 @@ export const drawBossPage = (
       reach * cellPy,
       0,
       SHAPE.sigil,
-      [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, 1 - k * k],
-      Math.min(0.95, boss.phase * 0.24),
+      [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, shown * (1 - k * k)],
+      mask ? 1 + Math.max(1, mask) : Math.min(0.95, boss.phase * 0.24),
     );
   if (boss.dying !== undefined)
     drawDeathLight(push, boss.body, boss.dying, cellPx, cellPy);

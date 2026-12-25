@@ -661,6 +661,27 @@ fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     return vec4f(col, page * (0.72 + 0.22 * etch * worn));
 }
 
+// The light behind the crawling chaos, by its mask: 1 the rays of a sun, 2 smoke
+// over embers, 3 a howl that runs outward. It has no edge, so it never reads as
+// a disc, and it is thin in the middle, where the shots start.
+fn halo(p: vec2f, t: f32, mask: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let away = 1.0 - smoothstep(0.30, 1.0, r);
+    let king = clamp(2.0 - mask, 0.0, 1.0);
+    let howl = clamp(mask - 2.0, 0.0, 1.0);
+    let smoke = fbm2(p * 2.6 + vec2f(sin(a * 2.0) * 0.4, t * 0.16));
+    let long = pow(abs(cos(a * 8.0 + t * 0.05)), 14.0) * (1.0 - smoothstep(0.55, 1.0, r));
+    let short = pow(abs(sin(a * 8.0 + t * 0.05)), 26.0) * (1.0 - smoothstep(0.35, 0.80, r));
+    let rays = (0.20 + 0.75 * max(long, short)) * away;
+    let ember = away * away * (0.18 + 1.05 * smoothstep(0.35, 0.80, smoke));
+    let rings = pow(0.5 + 0.5 * sin(r * 30.0 - t * 2.2 + smoke * 4.0), 3.0);
+    let cry = away * (0.30 + 0.62 * rings * smoothstep(0.12, 0.40, r));
+    let shine = mix(mix(ember, rays, king), cry, howl);
+    let hue = mix(mix(vec3f(0.58, 0.17, 0.07), vec3f(0.74, 0.44, 0.16), king), vec3f(0.62, 0.045, 0.05), howl);
+    return vec4f(hue, clamp(shine, 0.0, 1.0) * 0.66);
+}
+
 // The elder sign as Break throws it: it snaps open, burns, and is gone. `k` is
 // its age, 0 to 1.
 fn castSign(p: vec2f, k: f32, tint: vec3f, px: f32) -> vec4f {
@@ -1027,6 +1048,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);
     } else if in.shape > 14.5 {
+        if in.layer >= 2.0 {
+            let lit = halo(in.local, u.time, in.layer - 1.0);
+            return vec4f(lit.rgb * in.color.rgb, lit.a * in.color.a);
+        }
         if in.layer >= 1.0 {
             // Bare lamplight: the same page, too small to carry any writing.
             let smoke = 0.55 + 0.9 * fbm2(in.local * 2.2 + vec2f(in.layer * 7.0, u.time * 0.12));
