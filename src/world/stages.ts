@@ -731,14 +731,15 @@ export const STAGE_FOUR: StageScript = {
     wave(30, 110, ENEMY_LANCER),
     wave(30, 370, ENEMY_LANCER),
     wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),
+    // Rank 2 here took the first life of every scout.
     wave(230, 90, ENEMY_WASP, {
       path: "swoop-right",
-      level: 2,
+      count: 5,
       emitter: "aimed-fan",
     }),
     wave(260, 390, ENEMY_WASP, {
       path: "swoop-left",
-      level: 2,
+      count: 5,
       emitter: "aimed-fan",
     }),
 
