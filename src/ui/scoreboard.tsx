@@ -68,7 +68,7 @@ const TeamChips = ({ teams }: { teams: readonly TeamHud[] }) => {
         <li
           key={t.name}
           aria-label={`${t.name}: ${t.ships} ships, ${t.score} points`}
-          className={`relative flex items-center gap-x-2 overflow-hidden rounded px-2 py-1 whitespace-nowrap max-[900px]:flex-col ${t.ships === 0 ? "opacity-45" : ""}`}
+          className={`relative flex items-center gap-x-2 overflow-hidden rounded px-2 py-1 whitespace-nowrap max-[900px]:flex-col ${t.out ? "opacity-45" : ""}`}
           style={{ color: t.color }}
         >
           <span
@@ -79,9 +79,7 @@ const TeamChips = ({ teams }: { teams: readonly TeamHud[] }) => {
             {t.score.toLocaleString()}
           </span>
           <span className="relative text-2xs tabular-nums opacity-80">
-            {t.ships === 0
-              ? "out"
-              : `${t.ships} ${t.ships === 1 ? "ship" : "ships"}`}
+            {t.out ? "out" : `${t.ships} ${t.ships === 1 ? "ship" : "ships"}`}
           </span>
         </li>
       ))}

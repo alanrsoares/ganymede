@@ -71,6 +71,8 @@ export interface TeamHud {
   readonly name: string;
   readonly color: string;
   readonly ships: number;
+  /** No ships, and no way to get more. */
+  readonly out: boolean;
   readonly score: number;
 }
 
@@ -223,7 +225,7 @@ const battleNote = (world: World): string => {
 };
 
 const battleObjective = (world: World): ObjectiveHud | null =>
-  world.winner
+  matchWinner(world)
     ? null
     : {
         title: "",
@@ -243,12 +245,28 @@ export const readObjective = (world: World): ObjectiveHud | null => {
 export const readTeams = (world: World): readonly TeamHud[] | null =>
   world.run
     ? null
-    : TEAMS.slice(0, world.config.teams).map(({ name, rgb }) => ({
-        name,
-        color: rgbCss(rgb),
-        ships: world.ships.items.filter((s) => s.colorName === name).length,
-        score: world.score[name] ?? 0,
-      }));
+    : TEAMS.slice(0, world.config.teams).map(({ name, rgb }) => {
+        const ships = world.ships.items.filter((s) => s.colorName === name);
+        const refills =
+          world.age < world.config.reinforceGens && world.baseHp[name] > 0;
+        return {
+          name,
+          color: rgbCss(rgb),
+          ships: ships.length,
+          out: ships.length === 0 && !refills,
+          score: world.score[name] ?? 0,
+        };
+      });
+
+/** The sim names a winner only when reinforcements stop. A fleet that is alone
+ * before that has already won, so the match need not go on. */
+export const matchWinner = (world: World): string | null => {
+  const teams = readTeams(world);
+  if (world.winner || !teams || world.config.format !== "standard")
+    return world.winner;
+  const left = teams.filter((t) => !t.out);
+  return left.length > 1 ? null : (left[0]?.name ?? "draw");
+};
 
 export const readBossHud = (world: World): BossHudState | null => {
   const boss = world.boss;

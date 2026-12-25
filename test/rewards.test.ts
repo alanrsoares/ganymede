@@ -11,6 +11,7 @@ import { createCoach } from "~/ui/coach";
 import { type Callout, createAnnouncer, createFeatQueue } from "~/ui/events";
 import { createFeatLog, earnedFeats, FEATS, type Feat } from "~/ui/feats";
 import {
+  matchWinner,
   readCockpit,
   readObjective,
   readRunHud,
@@ -22,6 +23,7 @@ import {
   initArcadeWorld,
   initWorld,
   STAGES,
+  TEAMS,
   type World,
 } from "~/world";
 import {
@@ -355,4 +357,31 @@ test("a run shows a score, an autobattle shows its sides", () => {
   expect(readRunHud(battle, 0)).toBeNull();
   expect(readTeams(battle)).toHaveLength(3);
   expect(readObjective(battle)?.note).toContain("Reinforcements");
+});
+
+test("a fleet is out when it can get no more ships, and the last one wins", () => {
+  const start = initWorld(7, { ...DEFAULT_CONFIG, teams: 2 });
+  const [us, them] = TEAMS.map((t) => t.name);
+  const alone: World = {
+    ...start,
+    ships: {
+      ...start.ships,
+      items: start.ships.items.filter((s) => s.colorName === us),
+    },
+  };
+  const outs = (at: World) => readTeams(at)?.map((t) => t.out);
+  expect(outs(alone)).toEqual([false, false]);
+  expect(matchWinner(alone)).toBeNull();
+
+  const razed = { ...alone, baseHp: { ...alone.baseHp, [them]: 0 } };
+  expect(outs(razed)).toEqual([false, true]);
+  expect(matchWinner(razed)).toBe(us);
+  const none = { ...razed, baseHp: {}, ships: { ...alone.ships, items: [] } };
+  expect(matchWinner(none)).toBe("draw");
+  expect(outs({ ...alone, age: alone.config.reinforceGens })).toEqual([
+    false,
+    true,
+  ]);
+  const endless = { ...razed.config, format: "endless" } as const;
+  expect(matchWinner({ ...razed, config: endless })).toBeNull();
 });

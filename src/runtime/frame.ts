@@ -8,6 +8,7 @@ import { inSeenColours } from "~/render/palette";
 import { fieldViewport } from "~/render/view";
 import { bestScore } from "~/ui/highscores";
 import {
+  matchWinner,
   readBossHud,
   readCockpit,
   readObjective,
@@ -154,12 +155,13 @@ export const handleMatchEnd = (
   state: LoopState,
   setup: Setup,
 ) => {
-  if (world.winner && !state.resetScheduled) {
+  const winner = matchWinner(world);
+  if (winner && !state.resetScheduled) {
     state.resetScheduled = true;
     ui.banner.val =
-      world.winner === "draw"
+      winner === "draw"
         ? "Nobody holds the light"
-        : `${world.winner} holds the light`;
+        : `${winner} holds the light`;
     setTimeout(() => {
       ui.banner.val = "";
       setup.show();
