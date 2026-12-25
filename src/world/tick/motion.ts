@@ -2,6 +2,7 @@ import { angleTo, easeAngle, elastic, lerp, normalize } from "~/engine/physics";
 import type { PilotMods } from "~/world/augments";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective } from "~/world/field";
+import { isMoored } from "~/world/forts";
 import { growGear } from "~/world/gear";
 import {
   clampFieldX,
@@ -268,7 +269,7 @@ const regenHp = (
   mods: PilotMods,
   steps: number,
 ): number =>
-  world.boss?.shipId === s.id
+  world.boss?.shipId === s.id || isMoored(s)
     ? s.hp
     : Math.min(
         s.maxHp,

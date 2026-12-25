@@ -13,6 +13,7 @@ import {
   drawRallyBeacon,
   drawWards,
 } from "./field";
+import { drawFortFloors, drawForts } from "./forts";
 import {
   FLOATS_PER_INSTANCE,
   type FrameInstances,
@@ -158,6 +159,21 @@ const createOverlayBuffers = () => ({
   ships: createShipBuckets(),
 });
 
+const drawFloor = (
+  push: PushFn,
+  cell: number,
+  now: number,
+  world: World,
+  arena: boolean,
+): void => {
+  if (arena) {
+    drawWards(push, cell, cell, world);
+    drawPortals(push, cell, cell);
+  }
+  drawFortFloors(push, cell, cell, now, world);
+  drawCastSigns(push, cell, cell, now, world);
+};
+
 export const createOverlay = (): Overlay => {
   const bufs = createOverlayBuffers();
   const { push, reset, getCount } = createPusher(bufs.instances);
@@ -177,11 +193,7 @@ export const createOverlay = (): Overlay => {
 
       // The floor goes FIRST so it occupies the leading instances: the renderer
       // draws that slice before the 3D passes, letting objects fly over it.
-      if (arena) {
-        drawWards(push, cellPx, cellPy, world);
-        drawPortals(push, cellPx, cellPy);
-      }
-      drawCastSigns(push, cellPx, cellPy, now, world);
+      drawFloor(push, cellPx, now, world, arena);
       const portalCount = getCount();
 
       const { baseCount, centerPadCount } = arena
@@ -216,7 +228,14 @@ export const createOverlay = (): Overlay => {
         topStart,
         rockCount,
         shieldCount,
-        baseCount,
+        baseCount: drawForts(
+          bufs.baseInstances,
+          baseCount,
+          cellPx,
+          cellPy,
+          now,
+          world,
+        ),
         centerPadCount,
         scene: sceneOf(world),
       };

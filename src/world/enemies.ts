@@ -17,6 +17,7 @@ import {
   BOLT_TOOTH,
   type Emitter,
   type FormationShape,
+  type FortSpec,
   type PickupKind,
   type StageEntry,
   type StagePathKind,
@@ -188,6 +189,27 @@ export const wave = (
   ...(bp.holdY !== undefined ? { holdY: bp.holdY } : {}),
   ...(bp.holdGens !== undefined ? { holdGens: bp.holdGens } : {}),
   ...overrides,
+});
+
+/** Place an enemy base at `(at, x)`. It always pays, because the pilot has to
+ * stop and work for it. The core fires `emitter` once it lies open. */
+export const base = (
+  at: number,
+  x: number,
+  fort: FortSpec,
+  emitter: Emitter,
+  drop: PickupKind,
+): StageEntry => ({
+  at,
+  x,
+  shape: "line",
+  count: 1,
+  hull: "heavy",
+  level: 3,
+  path: "moored",
+  emitter,
+  drop,
+  fort,
 });
 
 /** Serpent file that weaves down a lane, spitting straight at the pilot. */

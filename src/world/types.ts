@@ -154,6 +154,7 @@ export type StagePathKind =
   | "pincer"
   | "strafe"
   | "dive"
+  | "moored" // fixed to the floor: part of a base (forts.ts)
   // Boss behaviours (boss-motion.ts).
   | "prowl"
   | "stalk"
@@ -190,6 +191,25 @@ export interface StageEntry {
   // thing and it drops something", so which formation pays out is level design.
   // A formation that escapes down-stage drops nothing.
   readonly drop?: PickupKind;
+  /** An enemy base stands here: the entry itself is its core. */
+  readonly fort?: FortSpec;
+}
+
+/** One gun of a base, placed from its core; +dy is toward the pilot. */
+export interface FortGun {
+  readonly dx: number;
+  readonly dy: number;
+  readonly hull: Archetype;
+  readonly level: number;
+  readonly emitter: Emitter;
+}
+
+export interface FortSpec {
+  readonly name: string;
+  readonly hp: number;
+  /** Hit radius of the core, in cells. */
+  readonly radius: number;
+  readonly guns: readonly FortGun[];
 }
 
 /**
@@ -197,7 +217,7 @@ export interface StageEntry {
  * places one by distance (StageEntry), the flip beat places one in the window
  * (FlipSpawn), and both build it the same way.
  */
-export type FormationSpec = Omit<StageEntry, "at" | "drop">;
+export type FormationSpec = Omit<StageEntry, "at" | "drop" | "fort">;
 
 /**
  * A formation's unclaimed reward, tracked until the last of its ships is gone.
@@ -209,6 +229,8 @@ export interface StageDrop {
   readonly kind: PickupKind;
   readonly x: number;
   readonly y: number;
+  /** The base this pays for, by name. */
+  readonly fort?: string;
 }
 
 // --- The all-range flip (#31) ------------------------------------------------
@@ -364,6 +386,7 @@ export interface WaveState {
 export interface RunState {
   readonly lives: number;
   readonly kills: number; // enemies destroyed this run (run stat)
+  readonly forts?: number; // enemy bases broken this run
   // Scroll-stage Break Special gauge (0..100). Starts full on a scroll stage
   // and refills on enemy kills; triggers screen-wide bullet cancel + shockwave.
   readonly breakCharge?: number;
@@ -460,6 +483,9 @@ export interface LightCycle extends Entity {
   readonly gear?: Gear;
   // Hit radius for a body larger than its rank (bosses); unset = shipRadius.
   readonly bodyRadius?: number;
+  /** The core of a base: ids of the guns still holding its ward up. Empty once
+   * it lies open; unset on every other ship. */
+  readonly guards?: readonly number[];
   // Hits landed on each enemy base since the last level, keyed by base name.
   // Hit every alive enemy base `level` times → level up, then this resets.
   readonly baseHits: Readonly<Record<string, number>>;

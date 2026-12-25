@@ -7,6 +7,7 @@ import {
   spawnMissile,
 } from "~/world/factory";
 import { hasBaseObjective } from "~/world/field";
+import { holdsFire } from "~/world/forts";
 import { deltaX, deltaY, distSq, wrapX, wrapY } from "~/world/math";
 import { hit, killShip, type TickCtx } from "~/world/tick/context";
 import {
@@ -488,7 +489,7 @@ export const fireWeapon = (
     return bulletId;
   }
   const { moved, removed } = ctx;
-  if (!(s.fuel > 0 && s.fireCooldown <= 0)) return bulletId;
+  if (!(s.fuel > 0 && s.fireCooldown <= 0) || holdsFire(s)) return bulletId;
 
   const range = aiFireRange(s);
   const target = acquireTarget(s, moved, range, removed);

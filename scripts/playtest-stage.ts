@@ -24,6 +24,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { isTarget } from "~/world/forts";
 import { tick } from "~/world/tick";
 import { BREAK_MAX_CHARGE, DEFAULT_CONFIG } from "~/world/tuning";
 
@@ -91,7 +92,7 @@ const nearestTarget = (w: World, p: LightCycle): LightCycle | null => {
   let best: LightCycle | null = null;
   let bestD2 = Infinity;
   for (const s of w.ships.items) {
-    if (s.colorName === p.colorName) continue;
+    if (s.colorName === p.colorName || !isTarget(s)) continue;
     const d2 = (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
     if (d2 < bestD2) {
       bestD2 = d2;
@@ -147,6 +148,7 @@ interface Tracker {
   peakEnemyBullets: number;
   peakLevel: number;
   breaks: number;
+  forts: number;
   sawFlip: boolean;
   prevLives: number;
   deathsByAct: Record<ActKey, number>;
@@ -162,6 +164,7 @@ const makeTracker = (lives: number): Tracker => ({
   peakEnemyBullets: 0,
   peakLevel: 2,
   breaks: 0,
+  forts: 0,
   sawFlip: false,
   prevLives: lives,
   deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
@@ -190,6 +193,7 @@ const recordTick = (t: Tracker, w: World): void => {
   }
   const hostiles = w.ships.items.filter((s) => s.colorName !== "cyan").length;
   const enemyBullets = w.bullets.items.filter((b) => b.team !== "cyan").length;
+  t.forts = w.run?.forts ?? 0;
   t.peakShips = Math.max(t.peakShips, w.ships.items.length);
   t.peakEnemyBullets = Math.max(t.peakEnemyBullets, enemyBullets);
   if (!w.flip && !w.boss) recordCorridor(t, hostiles);
@@ -242,6 +246,7 @@ interface RunMetrics {
   maxChain: number;
   peakLevel: number;
   breaks: number;
+  forts: number;
   activePct: number;
   maxGapSecs: number;
   peakShips: number;
@@ -277,6 +282,7 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     maxChain: w.run?.maxChain ?? 0,
     peakLevel: t.peakLevel,
     breaks: t.breaks,
+    forts: t.forts,
     activePct,
     maxGapSecs: +(t.maxGap / TEMPO).toFixed(1),
     peakShips: t.peakShips,
@@ -313,6 +319,7 @@ const selectedStages =
     ? STAGES
     : [STAGES[Math.max(0, Number.parseInt(stageArg, 10) - 1)] ?? STAGES[0]];
 
+const seed = Number(parseArg("--seed=", "7"));
 const SEEDS = [7, 11, 23, 42, 77];
 
 const campaignLine = (m: RunMetrics): string =>
@@ -347,7 +354,10 @@ if (process.argv.includes("--campaign")) {
 for (const stage of selectedStages) {
   const t0 = performance.now();
   const results = (["center-hold", "casual", "skilled"] as const).map((b) =>
-    runBot(b, initArcadeWorld(7 as Seed, stageConfig(difficulty, hull, stage))),
+    runBot(
+      b,
+      initArcadeWorld(seed as Seed, stageConfig(difficulty, hull, stage)),
+    ),
   );
   const elapsedMs = Math.round(performance.now() - t0);
   console.log(
@@ -361,7 +371,7 @@ for (const stage of selectedStages) {
       : "none";
     const flags = flagsFor(m);
     console.log(
-      `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks}`,
+      `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
       `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,

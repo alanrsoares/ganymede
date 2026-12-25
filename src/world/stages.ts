@@ -12,6 +12,7 @@
 // the spread emitters are the ones worth stopping to clear, so they are the
 // ones that pay.
 import {
+  base,
   ENEMY_AEGIS,
   ENEMY_BASTION,
   ENEMY_CYCLONE,
@@ -27,12 +28,84 @@ import {
 } from "./enemies";
 import {
   DRONE_KIND,
+  type FortSpec,
   MUSTER_KIND,
   OVERCHARGE_KIND,
   SHIELD_KIND,
   type StageScript,
   type World,
 } from "./types";
+
+// Enemy bases. The guns name the danger: each wears the body of its emitter, so
+// a base is a set of shots the pilot has met, fixed in one shape. Keep a base
+// under 80 cells deep, and clear of a flip or the end of a stage by the depth of
+// the window, or the scroll stops with it on screen (stage-forts.test.ts).
+
+const BONE_PICKET: FortSpec = {
+  name: "Bone Picket",
+  hp: 12,
+  radius: 13,
+  guns: [
+    { dx: -62, dy: 14, hull: "fighter", level: 2, emitter: "aimed-fan" },
+    { dx: 62, dy: 14, hull: "fighter", level: 2, emitter: "aimed-fan" },
+  ],
+};
+
+const OSSUARY: FortSpec = {
+  name: "Ossuary",
+  hp: 16,
+  radius: 14,
+  guns: [
+    { dx: -70, dy: 0, hull: "fighter", level: 2, emitter: "spread" },
+    { dx: 0, dy: 42, hull: "heavy", level: 2, emitter: "ring" },
+    { dx: 70, dy: 0, hull: "fighter", level: 2, emitter: "spread" },
+  ],
+};
+
+const COLD_HAND: FortSpec = {
+  name: "The Cold Hand",
+  hp: 16,
+  radius: 14,
+  guns: [
+    { dx: -58, dy: 24, hull: "heavy", level: 2, emitter: "sweep" },
+    { dx: 58, dy: 24, hull: "heavy", level: 2, emitter: "sweep" },
+    { dx: 0, dy: -36, hull: "fighter", level: 3, emitter: "ring" },
+  ],
+};
+
+const ANGLERLIGHT: FortSpec = {
+  name: "Anglerlight",
+  hp: 18,
+  radius: 14,
+  guns: [
+    { dx: -78, dy: -10, hull: "fighter", level: 3, emitter: "aimed-fan" },
+    { dx: 0, dy: 44, hull: "heavy", level: 2, emitter: "ring" },
+    { dx: 78, dy: -10, hull: "fighter", level: 3, emitter: "aimed-fan" },
+  ],
+};
+
+const BROOD_ALTAR: FortSpec = {
+  name: "Brood Altar",
+  hp: 15,
+  radius: 15,
+  guns: [
+    { dx: -66, dy: 30, hull: "fighter", level: 2, emitter: "spread" },
+    { dx: 66, dy: 30, hull: "fighter", level: 2, emitter: "spread" },
+    { dx: 0, dy: -40, hull: "heavy", level: 2, emitter: "spiral" },
+  ],
+};
+
+const UMBILICAL: FortSpec = {
+  name: "The Umbilical",
+  hp: 22,
+  radius: 16,
+  guns: [
+    { dx: -92, dy: 0, hull: "fighter", level: 3, emitter: "curtain" },
+    { dx: -44, dy: 38, hull: "heavy", level: 2, emitter: "cross" },
+    { dx: 44, dy: 38, hull: "heavy", level: 2, emitter: "cross" },
+    { dx: 92, dy: 0, hull: "fighter", level: 3, emitter: "aimed-fan" },
+  ],
+};
 
 /**
  * Stage 1 ("Approach"): brisk Blue Revolver–paced vertical corridor (~90-110s)
@@ -129,31 +202,7 @@ export const STAGE_ONE: StageScript = {
     },
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
-    {
-      at: 640,
-      x: 120,
-      shape: "line",
-      count: 2,
-      hull: "fighter",
-      level: 2,
-      path: "hover",
-      holdY: 58,
-      holdGens: 180,
-      emitter: "sweep",
-    },
-    {
-      at: 640,
-      x: 360,
-      shape: "line",
-      count: 2,
-      hull: "fighter",
-      level: 2,
-      path: "hover",
-      holdY: 58,
-      holdGens: 180,
-      emitter: "sweep",
-      drop: SHIELD_KIND,
-    },
+    base(640, 240, BONE_PICKET, "burst", SHIELD_KIND),
     {
       at: 740,
       x: 240,
@@ -278,40 +327,7 @@ export const STAGE_ONE: StageScript = {
       path: "sine",
       emitter: "spread",
     },
-    {
-      at: 1650,
-      x: 90,
-      shape: "line",
-      count: 2,
-      hull: "fighter",
-      level: 3,
-      path: "hover",
-      holdY: 56,
-      holdGens: 190,
-      emitter: "sweep",
-    },
-    {
-      at: 1650,
-      x: 390,
-      shape: "line",
-      count: 2,
-      hull: "fighter",
-      level: 3,
-      path: "hover",
-      holdY: 56,
-      holdGens: 190,
-      emitter: "sweep",
-    },
-    {
-      at: 1760,
-      x: 240,
-      shape: "echelon",
-      count: 4,
-      hull: "interceptor",
-      level: 3,
-      path: "straight",
-      emitter: "burst",
-    },
+    base(1650, 240, OSSUARY, "aimed-fan", SHIELD_KIND),
 
     // --- Act 3 Finale: Heavy centerpiece + flanking pincers into Boss --------
     {
@@ -444,8 +460,7 @@ export const STAGE_TWO: StageScript = {
     wave(430, 390, ENEMY_WASP, { path: "swoop-left", level: 2 }),
 
     // --- Act 1 Escalation: Weaver curtains + Reaper shotgun flankers ---------
-    wave(540, 120, ENEMY_WEAVER),
-    wave(540, 360, ENEMY_WEAVER, { drop: SHIELD_KIND }),
+    base(540, 240, COLD_HAND, "burst", SHIELD_KIND),
     wave(660, 80, ENEMY_REAPER, { level: 2 }),
     wave(700, 400, ENEMY_REAPER, { level: 2 }),
     wave(810, 240, ENEMY_AEGIS, { count: 3, shape: "vee" }),
@@ -467,8 +482,7 @@ export const STAGE_TWO: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1640, 120, ENEMY_LOTUS),
-    wave(1640, 360, ENEMY_LOTUS),
+    base(1640, 240, ANGLERLIGHT, "shotgun", SHIELD_KIND),
     wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
 
     // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
@@ -568,7 +582,7 @@ export const STAGE_THREE: StageScript = {
     }),
 
     // --- Act 1 Escalation: Cyclone center + Reaper flanks --------------------
-    wave(520, 240, ENEMY_CYCLONE, { drop: SHIELD_KIND }),
+    base(520, 240, BROOD_ALTAR, "shotgun", SHIELD_KIND),
     wave(600, 75, ENEMY_LEECH),
     wave(650, 405, ENEMY_LEECH),
     wave(760, 110, ENEMY_WEAVER, { level: 3 }),
@@ -591,8 +605,7 @@ export const STAGE_THREE: StageScript = {
       emitter: "aimed-fan",
     }),
     wave(1400, 240, ENEMY_CYCLONE),
-    wave(1470, 90, ENEMY_BASTION),
-    wave(1470, 390, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    base(1470, 240, UMBILICAL, "burst", OVERCHARGE_KIND),
     wave(1620, 130, ENEMY_REAPER),
     wave(1660, 350, ENEMY_REAPER),
     wave(1780, 240, ENEMY_VEIL),

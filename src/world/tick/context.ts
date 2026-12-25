@@ -2,6 +2,7 @@ import type { Seed } from "~/engine/rng";
 import { nextInt } from "~/engine/rng";
 import { bakeCaps, type PilotMods, pilotMods } from "~/world/augments";
 import { hurtShip, rollShip } from "~/world/factory";
+import { isWarded } from "~/world/forts";
 import { distX, distY } from "~/world/math";
 import {
   ARCADE_BASE_HP_FLOOR,
@@ -228,7 +229,7 @@ export function hit(
   const effective = dealt * (1 - armor);
   const before = Math.max(0, s.hp + s.shield);
   hurtShip(s, effective);
-  if (attackerId !== undefined) {
+  if (attackerId !== undefined && !isWarded(s)) {
     awardCombatXp(ctx, attackerId, s, Math.min(effective, before));
   }
 }

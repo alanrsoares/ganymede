@@ -60,7 +60,7 @@ const drawWard = (
   );
 
 // One 3D structure: a small fixed tilt shows its depth, and it turns slowly.
-function writeStation(
+export function writeStation(
   instances: Float32Array<ArrayBuffer>,
   slot: number,
   px: number,

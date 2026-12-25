@@ -7,6 +7,7 @@
 import { angleTo, easeAngle, normalize, rotate } from "~/engine/physics";
 import { nextInt, nextRange, pick, rollMany, type Seed } from "~/engine/rng";
 import { shotFor } from "./enemies";
+import { isTarget, isWarded } from "./forts";
 import { applyHit, deltaX, deltaY, distSq, wrapX, wrapY } from "./math";
 import {
   ASTEROID_VARIANTS,
@@ -186,10 +187,16 @@ export const rollShip = (
 
 /** Apply damage to a ship AND light its shield flare. Use at every hit site. */
 export const hurtShip = (
-  s: { shield: number; hp: number; hitFlash: number; hpFloor?: number },
+  s: {
+    shield: number;
+    hp: number;
+    hitFlash: number;
+    hpFloor?: number;
+    guards?: readonly number[];
+  },
   amt: number,
 ): void => {
-  applyHit(s, amt);
+  if (!isWarded(s)) applyHit(s, amt);
   s.hitFlash = SHIELD_FLASH;
 };
 
@@ -207,6 +214,7 @@ export function nearestEnemy(
   for (const o of ships) {
     if (o.id === self.id || o.colorName === self.colorName || skip.has(o.id))
       continue;
+    if (!isTarget(o)) continue;
     const d2 = distSq(o.x, o.y, self.x, self.y);
     if (d2 < bestD2) {
       bestD2 = d2;
@@ -300,7 +308,10 @@ const isFocusCandidate = (
   o: LightCycle,
   skip: ReadonlySet<number>,
 ): boolean =>
-  o.id !== self.id && o.colorName !== self.colorName && !skip.has(o.id);
+  o.id !== self.id &&
+  o.colorName !== self.colorName &&
+  !skip.has(o.id) &&
+  isTarget(o);
 
 /** Does candidate `o` beat the current best (higher priority, or tied-and-closer)? */
 const isBetterFocusTarget = (

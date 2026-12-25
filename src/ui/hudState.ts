@@ -1,8 +1,10 @@
 // What the HUD says about the world, as plain values. The loop reads these each
 // frame and writes only the ones that changed, so a still HUD costs no render.
+
 import { rgbCss } from "~/ui/shipStats";
 import { type Archetype, type RunState, TEAMS, type World } from "~/world";
 import { augmentTier } from "~/world/augments";
+import { isWarded } from "~/world/forts";
 import { formMarks } from "~/world/stage";
 import {
   BREAK_MAX_CHARGE,
@@ -139,12 +141,25 @@ const waveObjective = (run: RunState): ObjectiveHud | null => {
   };
 };
 
+/** What to do about the base on screen, if there is one. */
+const fortNote = (world: World): string => {
+  const core = world.ships.items.find((s) => s.guards && s.y > world.scrollY);
+  const name = world.stageDrops.find((d) => core && d.ids.includes(core.id));
+  if (!core || !name?.fort) return "";
+  return isWarded(core)
+    ? `${name.fort}: break the guns`
+    : `${name.fort}: core open`;
+};
+
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
   return {
     title: stage.name,
-    note: world.flip?.phase === "fight" ? world.flip.banner.toLowerCase() : "",
+    note:
+      world.flip?.phase === "fight"
+        ? world.flip.banner.toLowerCase()
+        : fortNote(world),
     progress: stage.length
       ? percent(Math.max(0, -world.scrollY), stage.length)
       : null,

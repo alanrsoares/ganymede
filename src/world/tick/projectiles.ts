@@ -214,14 +214,14 @@ const missileVsShip = (
   return "break";
 };
 
-// A boss is wider than any rank, so its fight widens the broad-phase band.
+// A boss or the core of a base is wider than any rank, so it widens the
+// broad-phase band.
 const shipBand = (ctx: TickCtx, rankBand: number): number => {
-  const boss = ctx.world.boss;
-  const ship = boss && ctx.moved.find((s) => s.id === boss.shipId);
-  return Math.max(
-    rankBand,
-    ship ? BULLET_RADIUS + MISSILE_RADIUS + hitRadius(ship) : 0,
-  );
+  let band = rankBand;
+  for (const s of ctx.moved)
+    if (s.bodyRadius)
+      band = Math.max(band, BULLET_RADIUS + MISSILE_RADIUS + hitRadius(s));
+  return band;
 };
 
 // Widest bullet↔ship hit radius (bullet + the largest ship). Ships don't move

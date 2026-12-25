@@ -17,6 +17,7 @@ import { GEAR_CHANNELS, type Gear, gearFlux, gearStretch } from "~/hull/gear";
 import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { SHAPE, silhouetteLayer } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
+import { isWarded } from "~/world/forts";
 import { hasRaidedAllEnemyBases } from "~/world/math";
 import {
   BOSS_BURST_GENS,
@@ -303,8 +304,8 @@ function drawShipDistressSmoke(
 
 // How hard the last hit burns, 0..1. Below zero, the bubble burns without the
 // elder sign (shield.wgsl).
-const shieldFlash = ({ hitFlash, skin }: LightCycle): number =>
-  Math.min(1, hitFlash / SHIELD_FLASH) * (skin ? -1 : 1);
+const shieldFlash = ({ hitFlash, skin, guards }: LightCycle): number =>
+  Math.min(1, hitFlash / SHIELD_FLASH) * (skin || guards ? -1 : 1);
 
 // Shield bubble: a translucent 3D sphere drawn by the shield mesh pass. A
 // force field builds on the same orb — bigger, angrier (violet-white), and
@@ -735,6 +736,25 @@ function drawFocusCore(
 const showsHpBar = (cycle: LightCycle): boolean =>
   !cycle.skin || (cycle.bodyRadius === undefined && cycle.hp < cycle.maxHp);
 
+/** The core of a base is a station (forts.ts); only its ward is drawn here. */
+const drawFortWard = (
+  shieldInstances: Float32Array<ArrayBuffer>,
+  shieldCount: number,
+  core: LightCycle,
+  cellPx: number,
+  cellPy: number,
+  now: number,
+): number =>
+  isWarded(core)
+    ? drawShipShield(
+        shieldInstances,
+        shieldCount,
+        { ...core, shield: 1, maxShield: 1 },
+        computeShipVisual(core, cellPx, cellPy, now),
+        cellPx,
+      )
+    : shieldCount;
+
 function drawShip(
   push: PushFn,
   shieldInstances: Float32Array<ArrayBuffer>,
@@ -851,6 +871,17 @@ export function drawShips(
   const corpse = dyingBody(world);
   const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;
   for (const cycle of bodies) {
+    if (cycle.guards) {
+      shieldCount = drawFortWard(
+        shieldInstances,
+        shieldCount,
+        cycle,
+        cellPx,
+        cellPy,
+        now,
+      );
+      continue;
+    }
     const isControlled = cycle.id === world.controlledShipId;
     shieldCount = drawShip(
       push,

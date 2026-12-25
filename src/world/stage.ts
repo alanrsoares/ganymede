@@ -11,6 +11,7 @@ import type { HullTier } from "~/hull/catalog";
 import { bossVelocity, isBossPath } from "./boss-motion";
 import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
+import { isWarded } from "./forts";
 import { scrollSpeed } from "./scroll";
 import {
   activeTeams,
@@ -22,6 +23,7 @@ import {
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
   FORM_GROWTH,
+  FORT_CLEAR_BONUS,
   hitRadius,
   MOULT_GENS,
   MOULT_TEAR_GENS,
@@ -29,15 +31,19 @@ import {
 import {
   ARENA,
   BURST_EXPLOSION,
+  BURST_SIGN,
+  type Bullet,
   type Burst,
   type FormationShape,
   type FormationSpec,
+  type FortSpec,
   type LightCycle,
   type Pickup,
   type RunConfig,
   type StageBossSpec,
   type StageBossState,
   type StageDrop,
+  type StageEntry,
   type StagePathKind,
   type StagePathState,
   type World,
@@ -146,6 +152,44 @@ export const buildFormation = (
       ...(stagePath ? { stagePath } : {}),
     };
   });
+};
+
+/** A tank that outlasts the slowest pass over a base. */
+const FORT_FUEL = 1e6;
+
+/** Build a base: its guns, then the core they guard. The part nearest the pilot
+ * sits on `noseY`, so all of it scrolls in from beyond the window. */
+const buildFort = (
+  world: World,
+  entry: StageEntry,
+  fort: FortSpec,
+  firstId: number,
+  noseY: number,
+): LightCycle[] => {
+  const low = Math.max(0, ...fort.guns.map((g) => g.dy));
+  const part = (spec: Partial<StageEntry>, id: number, dy: number) => {
+    const [ship] = buildFormation(
+      world,
+      { ...entry, ...spec, shape: "line", count: 1, path: "moored" },
+      id,
+      noseY - low + dy,
+    );
+    return { ...ship, fuel: FORT_FUEL, maxFuel: FORT_FUEL };
+  };
+  const guns = fort.guns.map(({ dx, dy, ...gun }, i) =>
+    part({ ...gun, x: entry.x + dx }, firstId + i, dy),
+  );
+  const core: LightCycle = {
+    ...part({}, firstId + guns.length, 0),
+    skin: undefined,
+    bodyRadius: fort.radius,
+    hp: fort.hp,
+    maxHp: fort.hp,
+    shield: 0,
+    maxShield: 0,
+    guards: guns.map((g) => g.id),
+  };
+  return [...guns, core];
 };
 
 /** Default screen-relative depth (cells from window top) for a hovering anchor. */
@@ -272,7 +316,37 @@ export const stagePathVelocity = (
       return strafeVelocity(s, path, world, cruise);
     case "dive":
       return diveVelocity(path, world, cruise);
+    case "moored":
+      return { vx: 0, vy: 0, hx: 0, hy: 1 };
   }
+};
+
+/** The ships of one entry, and the reward they owe if it carries one. */
+const enterEntry = (
+  world: World,
+  entry: StageEntry,
+  firstId: number,
+): { flight: LightCycle[]; drops: StageDrop[] } => {
+  const noseY = world.scrollY - FORM_AHEAD;
+  const { fort, drop } = entry;
+  const flight = fort
+    ? buildFort(world, entry, fort, firstId, noseY)
+    : buildFormation(world, entry, firstId, noseY);
+  if (drop === undefined) return { flight, drops: [] };
+  // Only the core of a base pays.
+  const payers = fort ? flight.slice(-1) : flight;
+  return {
+    flight,
+    drops: [
+      {
+        ids: payers.map((s) => s.id),
+        kind: drop,
+        x: entry.x,
+        y: world.scrollY,
+        ...(fort ? { fort: fort.name } : {}),
+      },
+    ],
+  };
 };
 
 // Enter every formation the stage has now reached, and open a pending reward
@@ -288,22 +362,10 @@ const enterFormations = (world: World): World => {
   while (cursor < script.entries.length) {
     const entry = script.entries[cursor];
     if (entry.at > travelled) break;
-    const flight = buildFormation(
-      world,
-      entry,
-      nextId,
-      world.scrollY - FORM_AHEAD,
-    );
-    items.push(...flight);
-    if (entry.drop !== undefined) {
-      drops.push({
-        ids: flight.map((s) => s.id),
-        kind: entry.drop,
-        x: entry.x,
-        y: world.scrollY,
-      });
-    }
-    nextId += entry.count;
+    const entered = enterEntry(world, entry, nextId);
+    items.push(...entered.flight);
+    drops.push(...entered.drops);
+    nextId += entered.flight.length;
     cursor += 1;
   }
   if (cursor === world.stageCursor) return world;
@@ -344,8 +406,9 @@ const escaped = (d: StageDrop): boolean =>
 
 // Settle the pending rewards: track the survivors, and pay out where the last
 // of them died.
-const resolveDrops = (world: World): World => {
+const resolveDrops = (world: World, now: number): World => {
   if (world.stageDrops.length === 0) return world;
+  const broken: StageDrop[] = [];
   const pending: StageDrop[] = [];
   const dropped: Pickup[] = [];
   let nextId = world.pickups.nextId;
@@ -356,13 +419,14 @@ const resolveDrops = (world: World): World => {
       continue;
     }
     if (escaped(d)) continue;
+    if (d.fort) broken.push(d);
     dropped.push(placePickup(nextId, d.x, d.y, d.kind));
     nextId += 1;
   }
   if (dropped.length === 0 && pending.length === world.stageDrops.length) {
     return { ...world, stageDrops: pending };
   }
-  return {
+  const paid: World = {
     ...world,
     stageDrops: pending,
     pickups: {
@@ -370,6 +434,7 @@ const resolveDrops = (world: World): World => {
       nextId,
     },
   };
+  return broken.reduce((w, d) => breakFort(w, d, now), paid);
 };
 
 const bossPhaseIndex = (spec: StageBossSpec, frac: number): number => {
@@ -381,12 +446,13 @@ const bossPhaseIndex = (spec: StageBossSpec, frac: number): number => {
   return idx;
 };
 
-const cancelBossBullets = (world: World, shipId: number): World => {
+/** Turn every bolt that `struck` picks into an XP orb, up to a cap. */
+const cancelBullets = (world: World, struck: (b: Bullet) => boolean): World => {
   const kept = [];
   const orbs: Pickup[] = [];
   let nextPickupId = world.pickups.nextId;
   for (const b of world.bullets.items) {
-    if (b.owner !== shipId) {
+    if (!struck(b)) {
       kept.push(b);
       continue;
     }
@@ -554,6 +620,71 @@ const throwSplashes = (
   ],
   nextId: world.bursts.nextId + splashes.length,
 });
+
+/** Gens an opened core lies stunned before it fights for itself. */
+const FORT_STUN_GENS = 70;
+
+/** Forget the guns that fell. When the last one goes, the ward bursts. */
+const openForts = (world: World, now: number): World => {
+  if (!world.ships.items.some(isWarded)) return world;
+  const alive = new Set(world.ships.items.map((s) => s.id));
+  const splashes: Splash[] = [];
+  const items = world.ships.items.map((s): LightCycle => {
+    if (!isWarded(s)) return s;
+    const guards = s.guards?.filter((id) => alive.has(id)) ?? [];
+    if (guards.length === s.guards?.length) return s;
+    if (guards.length > 0) return { ...s, guards };
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const r = hitRadius(s) * 1.7;
+      splashes.push([s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, 6]);
+    }
+    return { ...s, guards, fireCooldown: FORT_STUN_GENS };
+  });
+  return {
+    ...world,
+    ships: { ...world.ships, items },
+    bursts: throwSplashes(world, splashes, now),
+  };
+};
+
+/** The core is dead: the pilot's elder sign burns where it stood. Their bolts
+ * turn to orbs, the shield mends, and the score pays. */
+const breakFort = (world: World, at: StageDrop, now: number): World => {
+  const team = world.config.run?.playerTeam ?? "";
+  const w = cancelBullets(world, (b) => b.team !== team);
+  const pilot = w.ships.items.find((s) => s.id === w.controlledShipId);
+  const bursts = throwSplashes(
+    w,
+    BURST_SPLASHES.map(([k, size]): Splash => {
+      const a = k * 2.4;
+      const r = k ? 14 : 0;
+      return [at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, 11 * size];
+    }),
+    now,
+  );
+  return {
+    ...w,
+    bursts: {
+      items: [
+        ...bursts.items,
+        {
+          id: bursts.nextId,
+          x: at.x,
+          y: at.y,
+          start: now,
+          variant: 0,
+          kind: BURST_SIGN,
+          ...(pilot ? { rgb: pilot.color } : {}),
+        },
+      ],
+      nextId: bursts.nextId + 1,
+    },
+    ships: pilot ? withShip(w, { ...pilot, shield: pilot.maxShield }) : w.ships,
+    score: { ...w.score, [team]: (w.score[team] ?? 0) + FORT_CLEAR_BONUS },
+    run: w.run ? { ...w.run, forts: (w.run.forts ?? 0) + 1 } : w.run,
+  };
+};
 
 /** One step of a boss death: its brood dies with it, it tears open, it bursts.
  * Nothing hostile is left, so the pilot cannot lose a fight already won. */
@@ -757,7 +888,7 @@ const advanceBoss = (
   const phase = bossPhaseIndex(spec, frac);
   if (phase <= boss.phase) return { ...world, boss: { ...boss, body: ship } };
   const form = bossForm(phase, spec.phases.length);
-  const cancelled = cancelBossBullets(world, boss.shipId);
+  const cancelled = cancelBullets(world, (b) => b.owner === boss.shipId);
   // The break knocks it back; the new behaviour starts from there.
   const struck = { ...ship, vy: ship.vy - BOSS_RECOIL };
   return form > (ship.form ?? 0)
@@ -812,5 +943,6 @@ export const stageRank = (world: World): StageGrade => {
 export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
   if (world.flip || world.run?.over) return world;
-  return checkStageClear(resolveDrops(enterFormations(world)), steps, now);
+  const flown = openForts(enterFormations(world), now);
+  return checkStageClear(resolveDrops(flown, now), steps, now);
 };

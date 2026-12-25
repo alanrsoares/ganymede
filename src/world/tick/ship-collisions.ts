@@ -1,4 +1,5 @@
 import { elastic, normalize } from "~/engine/physics";
+import { isMoored } from "~/world/forts";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
 import {
   diesOnStage,
@@ -185,6 +186,8 @@ function collidePair(ctx: TickCtx, i: number, j: number): void {
   const a = moved[i];
   const b = moved[j];
   if (removed.has(a.id) || removed.has(b.id)) return;
+  // A base stands on the floor, so ships fly over it.
+  if (isMoored(a) || isMoored(b)) return;
   const dx = distX(a.x, b.x);
   const dy = distY(a.y, b.y);
   const d2 = dx * dx + dy * dy;

@@ -4,6 +4,7 @@
 // onto the result. All deterministic — pure functions of world + positions.
 
 import type { EntityList } from "~/engine/entities";
+import { isTarget } from "~/world/forts";
 import { deltaX, deltaY } from "~/world/math";
 import type { LightCycle, World } from "./types";
 
@@ -19,7 +20,12 @@ const lockable = (
   ships: EntityList<LightCycle>,
 ): LightCycle[] =>
   ships.items
-    .filter((e) => e.colorName !== me.colorName && dist(me, e) <= LOCK_RANGE)
+    .filter(
+      (e) =>
+        e.colorName !== me.colorName &&
+        isTarget(e) &&
+        dist(me, e) <= LOCK_RANGE,
+    )
     .sort((a, b) => dist(me, a) - dist(me, b) || a.id - b.id);
 
 // Keep the current lock while it stays valid + in range, otherwise fall to the

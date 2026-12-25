@@ -28,6 +28,7 @@ import {
   type World,
 } from "~/world";
 import { spawnShip } from "~/world/init";
+import { stageStep } from "~/world/stage";
 import {
   BASE_MAX_HP,
   BREAK_RADIUS,
@@ -186,6 +187,33 @@ const STRUCTURES: readonly Exhibit[] = [
   structure("Heal pad", 48, () => HEAL_PADS[0]),
   structure("Portal", 56, () => PORTALS[0]),
 ];
+
+/** Every authored enemy base, warded with its guns, then open and wearing down. */
+const FORTS: readonly Exhibit[] = STAGES.flatMap((s) => s.entries)
+  .filter((e) => e.fort)
+  .map((e) => ({
+    id: `base-${e.at}-${e.fort?.guns.length}-${e.fort?.radius}`,
+    group: "Enemy bases",
+    name: e.fort?.name ?? "",
+    span: 170,
+    dial: { label: "Damage", steps: 21 },
+    pose: (p) => {
+      const stage = { name: "", entries: [{ ...e, at: 0 }] };
+      const w = stageStep(
+        { ...VOID, config: { ...VOID.config, run: { ...ARCADE_RUN, stage } } },
+        1,
+        0,
+      );
+      const core = w.ships.items[w.ships.items.length - 1];
+      const open = p.dial > 0;
+      const ships = open
+        ? only({ ...core, guards: [], hp: core.maxHp * (1.02 - p.dial) })
+        : w.ships;
+      // Nobody flies here, or the first gun would wear the pilot's reticle.
+      const world = { ...w, bursts: none, ships, controlledShipId: null };
+      return { world, x: core.x, y: core.y };
+    },
+  }));
 
 const PICKUP_NAMES = [
   "Heal",
@@ -400,6 +428,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...CREATURES.filter((e) => e.group === "Creatures"),
   ...CREATURES.filter((e) => e.group === "Great horrors"),
   ...STRUCTURES,
+  ...FORTS,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

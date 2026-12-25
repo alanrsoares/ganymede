@@ -337,6 +337,7 @@ export const CHAIN_WINDOW_WAVE_GENS = 320;
 export const CHAIN_STEP_KILLS = 4; // +1× multiplier every 4 chained kills
 export const CHAIN_MAX_MULT = 5;
 export const BOSS_CLEAR_BONUS = 500;
+export const FORT_CLEAR_BONUS = 250; // breaking an enemy base
 export const chainMultiplier = (chain: number): number =>
   1 + Math.min(CHAIN_MAX_MULT - 1, Math.floor(chain / CHAIN_STEP_KILLS));
 

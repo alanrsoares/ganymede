@@ -37,6 +37,9 @@ Or pilot one ship through escalating enemy waves.
   short and belongs to Nyarlathotep, which changes its whole body with every mask. Score, lives, pilot
   level and augments carry from stage to stage. Pick any stage to start from. Stage runs
   keep their own best-run board.
+- **Enemy bases**: two stand on the floor of each of the first three stages. A ward
+  covers the core while any of its guns live. Break the guns, then the core, before the
+  scroll carries it past: that clears every enemy bullet, mends your shield and pays.
 
 ## Controls
 
