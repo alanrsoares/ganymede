@@ -282,11 +282,95 @@ const VOICES: Record<string, () => Clip> = {
     c.tail(0.04, 0.3);
     return c;
   },
-  shield() {
+  // A base or an elder ward turns a shot away.
+  ward() {
     const c = new Clip(0.6);
     c.tone(680, 700, 0.3, 0.18);
     c.tone(1020, 1050, 0.24, 0.12);
     c.tone(1530, 1560, 0.18, 0.07);
+    return c;
+  },
+  // What the pilot does, one shape each. A missile runs off, up and away.
+  missile() {
+    const c = new Clip(0.75);
+    c.crack(0, 260, 0.5);
+    c.tone(110, 330, 0.5, 0.45, "saw");
+    c.noise(0.7, 2.4, 500, { to: 2800, rise: 0.2 });
+    c.drive(1.6);
+    return c;
+  },
+  // A mine drops, locks and is armed: three knocks, each smaller.
+  mine() {
+    const c = new Clip(0.6);
+    c.crack(0, 170, 0.9);
+    c.strike(0.15, [
+      [310, 0.05, 0.6],
+      [742, 0.04, 0.45],
+      [1190, 0.03, 0.3],
+    ]);
+    c.strike(0.33, [[1318.5, 0.05, 0.35]]);
+    return c;
+  },
+  // The engine opens.
+  boost() {
+    const c = new Clip(0.9);
+    c.throat([82, 165, 330, 440], 0.8, { rasp: 40 });
+    c.noise(0.8, 1.4, 400, { to: 2400, rise: 0.35 });
+    c.drive(1.8);
+    return c;
+  },
+  // Glass that grows, where a hit on it falls.
+  shield() {
+    const c = new Clip(0.9);
+    c.throat([329.6, 440, 659.3], 0.4, { type: "triangle" });
+    c.throat([440, 523.3, 880], 0.3, { type: "triangle", waver: 0.008 });
+    c.strike(0.3, [
+      [880, 0.13, 0.3],
+      [1318.5, 0.09, 0.2],
+    ]);
+    c.tail(0.06, 0.3);
+    return c;
+  },
+  // A breath drawn in, and nobody is there.
+  cloak() {
+    const c = new Clip(0.9);
+    c.noise(0.85, 2.6, 2600, { to: 180, rise: 0.55 });
+    c.throat([523.3, 440, 329.6, 165], 0.35, { type: "sine", waver: 0.05 });
+    return c;
+  },
+  // A hum with a pulse, wide and low.
+  field() {
+    const c = new Clip(1.1);
+    c.throat([110, 124, 110], 0.8, { rasp: 11 });
+    c.throat([165, 175, 165], 0.6, { rasp: 11 });
+    c.noise(1, 0.8, 500, { rise: 0.3, grains: 22 });
+    c.drive(2);
+    return c;
+  },
+  // A wall of light goes out from the pilot, whether it meets anything or not.
+  nova() {
+    const c = new Clip(1.3);
+    c.crack(0, 150, 1);
+    c.tone(190, 38, 0.7, 0.9);
+    c.noise(0.95, 3.4, 3400, { to: 220, rise: 0.06 });
+    c.drive(2.2);
+    c.tail(0.09, 0.32);
+    return c;
+  },
+  // Something worth the detour: a broken chord of A minor.
+  prize() {
+    const c = new Clip(0.9);
+    for (const [at, hz] of [
+      [0, 440],
+      [0.07, 523.3],
+      [0.14, 659.3],
+      [0.21, 880],
+    ])
+      c.strike(at, [
+        [hz, 0.1 + at / 2, 0.5],
+        [hz * 2, 0.06, 0.18],
+      ]);
+    c.tail(0.1, 0.3);
     return c;
   },
   arc() {

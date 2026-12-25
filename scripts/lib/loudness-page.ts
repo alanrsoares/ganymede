@@ -167,6 +167,14 @@ const breaks = (): Scene => {
   return { seconds: 4, step: (i) => (i < 3 ? before : after) };
 };
 
+const takesPrize = (): Scene => {
+  const w = { ...stage(1), age: 9 };
+  const p = pilot(w) ?? { x: 0, y: 0 };
+  const bubble = { id: 1, x: p.x, y: p.y, vx: 0, vy: 0, bob: 0, life: 99 };
+  const pickups = { items: [{ ...bubble, kind: 0 as const }], nextId: 2 };
+  return { seconds: 3, step: (i) => (i < 3 ? { ...w, pickups } : w) };
+};
+
 const CHIMES = [
   "kill",
   "graze",
@@ -237,6 +245,7 @@ const SCENES: Record<string, () => Scene> = {
   cloak: () => press(stage(1), 6),
   field: () => press(stage(1), 7),
   nova: () => press(withNova(arena()), 9),
+  prize: takesPrize,
   "hurt-hull": () => call(3, (a) => a.hurt("hull")),
   "hurt-shield": () => call(3, (a) => a.hurt("shield")),
   ...chimes,

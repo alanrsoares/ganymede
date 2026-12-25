@@ -224,7 +224,15 @@ export type HurtPart = "shield" | "hull";
 const HURT_GAIN: Record<HurtPart, number> = { shield: 0.9, hull: 1.25 };
 
 /** How loud, and for how many seconds the crowd gives way. */
-const DEEDS: Record<Deed, { gain: number; over: number }> = {
+export const DEEDS: Record<Deed, { gain: number; over: number }> = {
+  missile: { gain: 0.22, over: 0.2 },
+  mine: { gain: 0.5, over: 0.2 },
+  boost: { gain: 0.17, over: 0.3 },
+  shield: { gain: 0.27, over: 0.3 },
+  cloak: { gain: 0.3, over: 0.3 },
+  field: { gain: 0.17, over: 0.3 },
+  nova: { gain: 0.42, over: 0.7 },
+  prize: { gain: 0.35, over: 0.2 },
   "boss-breaks": { gain: 0.55, over: 2 },
   "boss-bursts": { gain: 0.9, over: 2 },
 };
@@ -243,6 +251,7 @@ interface Kit {
   bus: GainNode;
   /** Shots, hits and kills go in here. It gives way to what matters more. */
   crowd: GainNode;
+  hushedTo: number;
   clips: Clips;
   /** When each chime last began. */
   rung: Map<ChimeId, number>;
@@ -251,12 +260,14 @@ interface Kit {
 /** A Break pours its orbs into the pilot at once, and that is one chime. */
 const SAME_CHIME = 0.04;
 
-/** Hold the crowd down for so many seconds. */
-const hush = ({ ctx, crowd }: Kit, seconds: number) => {
-  const t = ctx.currentTime;
-  crowd.gain.cancelScheduledValues(t);
-  crowd.gain.setTargetAtTime(0.45, t, 0.015);
-  crowd.gain.setTargetAtTime(1, t + seconds, 0.2);
+/** Hold the crowd down for so many seconds, or for longer if it is held. */
+const hush = (k: Kit, seconds: number) => {
+  const t = k.ctx.currentTime;
+  k.hushedTo = Math.max(k.hushedTo, t + seconds);
+  const { gain } = k.crowd;
+  gain.cancelScheduledValues(t);
+  gain.setTargetAtTime(0.45, t, 0.015);
+  gain.setTargetAtTime(1, k.hushedTo, 0.2);
 };
 
 // One plucked note: a sharp start and a soft tail, never a click.
@@ -459,7 +470,7 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
     { node: spoken, share: 0.6 },
   ]);
   music.setScene(scene);
-  const kit: Kit = { ctx, bus, crowd, clips, rung: new Map() };
+  const kit: Kit = { ctx, bus, crowd, hushedTo: 0, clips, rung: new Map() };
   return {
     kit,
     battle: createBattle(kit),

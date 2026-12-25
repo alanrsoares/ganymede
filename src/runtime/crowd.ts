@@ -41,7 +41,7 @@ export const BATTLE = {
   counter: { takes: ["counter"], gain: 0.4, most: 2 },
   impact: { takes: takes("impact", 4), gain: 0.3, most: 3 },
   arc: { takes: ["arc"], gain: 0.35, most: 2 },
-  ward: { takes: ["shield"], gain: 0.25, most: 2 },
+  ward: { takes: ["ward"], gain: 0.25, most: 2 },
   spit: { takes: takes("spit", 3), gain: 0.11, most: 2 },
 } satisfies Record<string, Noise>;
 export type BattleSound = keyof typeof BATTLE;
