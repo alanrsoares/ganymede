@@ -154,6 +154,7 @@ const createShipBuckets = (): ShipBuckets => ({
   limbs: createLimbs(),
   pilot: new Float32Array(PILOT_LAYOUT.floats),
   pilotClass: null,
+  pilotGear: null,
   pilotSprites: 0,
   pilotPlumes: 0,
   plumes: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),

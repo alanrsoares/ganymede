@@ -424,6 +424,7 @@ function packPilotHull(
   for (const c of GEAR_CHANNELS) ships.pilot[PILOT_LAYOUT.idx[c]] = gear[c];
   ships.pilot[PILOT_LAYOUT.idx.flux] = gearFlux(gear);
   ships.pilotClass = hullClass(cycle.archetype);
+  ships.pilotGear = gear;
 }
 
 // The part of an instance row that every hull layout starts with.

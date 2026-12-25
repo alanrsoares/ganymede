@@ -4,7 +4,7 @@
 // a third 3D effect (a bloom sphere, a missile trail) is one more config object,
 // not another ~57 lines of copy-pasted pipeline wiring.
 
-import { type Mesh, meshStride } from "./mesh";
+import { type Mesh, meshStride, type Span } from "./mesh";
 
 // Mesh vertices live at fixed high shader locations so per-instance attributes
 // (0..N-1) never collide with them, regardless of how many an instance has.
@@ -41,12 +41,13 @@ export const instanceLayout = <T extends string>(
 
 export interface MeshPass {
   /** Upload `count` instances from `data`, from the `first` on, and draw them
-   * into `pass`. */
+   * into `pass`: the whole mesh, or only these spans of it. */
   draw(
     pass: GPURenderPassEncoder,
     data: Float32Array,
     count: number,
     first?: number,
+    spans?: readonly Span[],
   ): void;
   /** Swap the geometry and keep the pipeline. Same vertex layout and constants only. */
   setMesh(mesh: Mesh): void;
@@ -162,7 +163,7 @@ export const createMeshPass = <T extends string>(
   });
 
   return {
-    draw(pass, data, count, first = 0) {
+    draw(pass, data, count, first = 0, spans = [[0, vertexCount]]) {
       if (count === 0 || vertexCount === 0) return;
       device.queue.writeBuffer(
         instanceBuffer,
@@ -175,7 +176,8 @@ export const createMeshPass = <T extends string>(
       pass.setBindGroup(0, bindGroup);
       pass.setVertexBuffer(0, instanceBuffer);
       pass.setVertexBuffer(1, meshBuffer);
-      pass.draw(vertexCount, count, 0, first);
+      for (const [from, vertices] of spans)
+        pass.draw(vertices, count, from, first);
     },
     setMesh(next) {
       ({ vertexCount } = next);

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { makePilotMesh } from "~/hull/bake";
 import { ENGINES, RECIPES, SHIP_CLASSES } from "~/hull/catalog";
-import { GEAR_CHANNELS, gearFlux, pilotParts } from "~/hull/gear";
+import { GEAR_CHANNELS, gearFlux, pilotParts, shownSpans } from "~/hull/gear";
 import { meshStride } from "~/render/mesh";
 import { createOverlay } from "~/render/overlay";
 import {
@@ -10,6 +10,7 @@ import {
   type LightCycle,
   MAX_WEAPON,
   type MatchConfig,
+  pathsOf,
   update,
 } from "~/world";
 import { growGear } from "~/world/gear";
@@ -130,6 +131,29 @@ test("each path of a hull has parts of its own at every stage of the gun", () =>
       expect(Math.min(...levels)).toBeLessThanOrEqual(1);
       expect(levels).toContain(MAX_WEAPON);
     }
+});
+
+test("only the parts that show are drawn, and every one of them", () => {
+  for (const cls of SHIP_CLASSES) {
+    const { spans, vertexCount } = makePilotMesh(cls);
+    const drawn = (g: ReturnType<typeof growGear>) =>
+      shownSpans(cls, spans, g).reduce((n, [, count]) => n + count, 0);
+    const [pathA, pathB] = pathsOf(cls);
+    const bare = growGear(pilot(), { weapon: 1 }, 1);
+    expect(drawn(bare)).toBeLessThan(vertexCount / 2);
+    // Halfway through the choice the old body still folds as the new one grows.
+    const turned = growGear(pilot(), { weapon: 1, path: pathA }, 1);
+    const halfway = { ...bare, pathA: 0.5 };
+    expect(drawn(halfway)).toBeGreaterThan(drawn(bare));
+    expect(drawn(halfway)).toBeGreaterThan(drawn(turned));
+    // A full gun shows more, on either path.
+    const all = [pathA, pathB].map((path) =>
+      growGear(pilot({ level: 5 }), { weapon: MAX_WEAPON, path }, 1),
+    );
+    for (const g of all) expect(drawn(g)).toBeGreaterThan(drawn(bare));
+    const last = spans.at(-1);
+    expect((last?.[0] ?? 0) + (last?.[1] ?? 0)).toBe(vertexCount);
+  }
 });
 
 test("the piloted ship is drawn once, in its own mesh", () => {

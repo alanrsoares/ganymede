@@ -19,6 +19,9 @@ export interface Mesh {
   readonly constants?: Record<string, number>;
 }
 
+/** A stretch of a mesh: its first vertex, and how many. */
+export type Span = readonly [first: number, count: number];
+
 /** Three vec4 at MESH_RIG_LOC (mesh-pass.ts). */
 export const RIG_FLOATS = 12;
 

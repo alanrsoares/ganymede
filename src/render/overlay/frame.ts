@@ -5,7 +5,7 @@
 // carry, and how each record packs) — the GPU pipeline consumes them.
 
 import type { ShipClass } from "~/hull/catalog";
-import { GEAR_CHANNELS } from "~/hull/gear";
+import { GEAR_CHANNELS, type Gear } from "~/hull/gear";
 import type { HullId } from "~/hull/ids";
 import { instanceLayout } from "~/render/mesh-pass";
 import type { SceneView } from "~/render/scenery";
@@ -124,9 +124,11 @@ export interface ShipBuckets {
   counts: Record<HullId, number[]>;
   /** How each limb of the horrors is bent. */
   limbs: Limbs;
-  /** The piloted ship's one instance, and the class it flies this frame. */
+  /** The piloted ship's one instance, the class it flies this frame, and what
+   * that hull has grown. */
   pilot: Float32Array<ArrayBuffer>;
   pilotClass: ShipClass | null;
+  pilotGear: Gear | null;
   /** Its first sprite and its first jet. Both draw over every other hull. */
   pilotSprites: number;
   pilotPlumes: number;

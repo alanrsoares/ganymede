@@ -24,10 +24,10 @@ import {
   type ShipClass,
   TIER_LEVELS,
 } from "~/hull/catalog";
-import { GEAR_CHANNELS } from "~/hull/gear";
+import { GEAR_CHANNELS, type Gear, shownSpans } from "~/hull/gear";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
 import { HULL_IDS, type HullId, isHorror } from "~/hull/ids";
-import { type Mesh, meshStride } from "~/render/mesh";
+import { type Mesh, meshStride, type Span } from "~/render/mesh";
 import {
   createMeshPass,
   type InstanceLayout,
@@ -149,8 +149,7 @@ const drawPass = async (
   passObj: MeshPass,
   colorTex: GPUTexture,
   depthTex: GPUTexture,
-  instances: Float32Array,
-  count: number,
+  { instances, count, spans }: Tile,
 ): Promise<Uint8Array> => {
   const enc = device.createCommandEncoder();
   const rp = enc.beginRenderPass({
@@ -169,7 +168,7 @@ const drawPass = async (
       depthStoreOp: "store",
     },
   });
-  passObj.draw(rp, instances, count);
+  passObj.draw(rp, instances, count, 0, spans);
   rp.end();
 
   const staging = device.createBuffer({
@@ -263,6 +262,8 @@ interface Tile {
   readonly instances: Float32Array;
   readonly count: number;
   readonly pose?: AngleSpec["pose"];
+  /** Unset, the whole mesh. */
+  readonly spans?: readonly Span[];
 }
 interface Row {
   readonly name: string;
@@ -344,7 +345,12 @@ const packPilot = (
 
 const pilotRow = (cls: ShipClass, path?: PathId): Row => {
   const at = [MIDDLE, PILOT_RADIUS] as const;
-  const one = (instances: Float32Array): Tile => ({ instances, count: 1 });
+  const mesh = makePilotMesh(cls);
+  const one = (instances: Float32Array): Tile => {
+    const held = GEAR_CHANNELS.map((c) => [c, instances[PILOT_LAYOUT.idx[c]]]);
+    const gear: Gear = Object.fromEntries(held);
+    return { instances, count: 1, spans: shownSpans(cls, mesh.spans, gear) };
+  };
   const [above, hero, bank] = ANGLES;
   const strip = GROWN.flatMap((grown, i) => [
     ...packPilot(
@@ -358,7 +364,7 @@ const pilotRow = (cls: ShipClass, path?: PathId): Row => {
     name: path ?? cls,
     cls,
     level: LAST.level,
-    mesh: makePilotMesh(cls),
+    mesh,
     layout: PILOT_LAYOUT,
     tiles: [
       ...GROWN.map((grown) => one(packPilot(at, above, grown, path))),
@@ -453,14 +459,7 @@ for (const [r, row] of rows.entries()) {
     const cx = PAD + c * (CELL + PAD);
     fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
     bendLimbs(row.cls, row.level, tile.pose);
-    const image = await drawPass(
-      device,
-      pass,
-      colorTex,
-      depthTex,
-      tile.instances,
-      tile.count,
-    );
+    const image = await drawPass(device, pass, colorTex, depthTex, tile);
     blitRgba(sheet, sheetW, sheetH, image, CELL, CELL, cx, cy);
   }
 }

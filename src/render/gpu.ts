@@ -9,6 +9,7 @@ import {
   makePlumeMesh,
 } from "~/hull/bake";
 import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
+import { type Gear, shownSpans } from "~/hull/gear";
 import { HULL_IDS, type HullId, isHorror, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
@@ -229,7 +230,7 @@ interface MeshPasses {
   basePass: MeshPass;
   centerPadPass: MeshPass;
   shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, MeshPass>;
+  pilotPasses: Record<ShipClass, DrawPilot>;
   plumePass: MeshPass;
 }
 
@@ -378,18 +379,28 @@ const createShipPasses = (
   return passes;
 };
 
-// One hull per class for the piloted ship, with everything it can grow.
+type DrawPilot = (
+  pass: GPURenderPassEncoder,
+  row: Float32Array,
+  gear: Gear,
+) => void;
+
+// One hull per class for the piloted ship, with everything it can grow. Only
+// the parts that show are drawn.
 const createPilotPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
-): Record<ShipClass, MeshPass> =>
+): Record<ShipClass, DrawPilot> =>
   Object.fromEntries(
-    SHIP_CLASSES.map((cls) => [
-      cls,
-      createHullPass(device, format, ub, makePilotMesh(cls), PILOT_LAYOUT, 1),
-    ]),
-  ) as Record<ShipClass, MeshPass>;
+    SHIP_CLASSES.map((cls) => {
+      const mesh = makePilotMesh(cls);
+      const hull = createHullPass(device, format, ub, mesh, PILOT_LAYOUT, 1);
+      const draw: DrawPilot = (pass, row, gear) =>
+        hull.draw(pass, row, 1, 0, shownSpans(cls, mesh.spans, gear));
+      return [cls, draw];
+    }),
+  ) as Record<ShipClass, DrawPilot>;
 
 const createMeshPasses = (
   device: GPUDevice,
@@ -469,7 +480,7 @@ interface ScenePassInput {
   basePass: MeshPass;
   centerPadPass: MeshPass;
   shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, MeshPass>;
+  pilotPasses: Record<ShipClass, DrawPilot>;
   plumePass: MeshPass;
   frame: FrameInstances;
 }
@@ -490,9 +501,10 @@ const drawFleet = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
 };
 
 const drawPilot = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
-  const { pilot, pilotClass, plumes, plumeCount, pilotPlumes } =
+  const { pilot, pilotClass, pilotGear, plumes, plumeCount, pilotPlumes } =
     input.frame.ships;
-  if (pilotClass) input.pilotPasses[pilotClass].draw(pass, pilot, 1);
+  if (pilotClass && pilotGear)
+    input.pilotPasses[pilotClass](pass, pilot, pilotGear);
   input.plumePass.draw(pass, plumes, plumeCount - pilotPlumes, pilotPlumes);
 };
 
@@ -582,7 +594,7 @@ interface RenderFnDeps {
   basePass: MeshPass;
   centerPadPass: MeshPass;
   shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, MeshPass>;
+  pilotPasses: Record<ShipClass, DrawPilot>;
   plumePass: MeshPass;
   bloomPass: BloomPassManager;
   getView: () => ViewProj;

@@ -4,7 +4,7 @@
 // the shader lets bloom), the engine plume strip, and ray picking for the
 // drydock editor. Built once on CPU (like mesh.ts) and instanced per ship.
 
-import { type Mesh, RIG_FLOATS } from "~/render/mesh";
+import { type Mesh, RIG_FLOATS, type Span } from "~/render/mesh";
 import {
   boundPrim,
   CLASS_SLOT,
@@ -863,14 +863,21 @@ export const makeHullMesh = (id: HullId, level = 1): Mesh => {
   return isHorror(id) ? mesh : inHide(id, mesh);
 };
 
-/** The pilot's hull: the class plus everything it can grow. */
-export const makePilotMesh = (cls: ShipClass): Mesh => ({
-  ...inHide(
-    cls,
-    assemble(
-      pilotParts(cls).flatMap((p) => bakeTris(p, gearRow)),
-      true,
-    ),
-  ),
-  entry: "vsPilot",
-});
+/** The pilot's hull: the class plus everything it can grow, and the span of
+ * each part, in the order of `pilotParts`. */
+export const makePilotMesh = (
+  cls: ShipClass,
+): Mesh & { readonly spans: readonly Span[] } => {
+  const parts = pilotParts(cls).map((p) => bakeTris(p, gearRow));
+  let first = 0;
+  const spans = parts.map((tris): Span => {
+    const { vertexCount } = assemble(tris, true);
+    first += vertexCount;
+    return [first - vertexCount, vertexCount];
+  });
+  return {
+    ...inHide(cls, assemble(parts.flat(), true)),
+    entry: "vsPilot",
+    spans,
+  };
+};

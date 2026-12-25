@@ -4,6 +4,7 @@
 // (render/gpu.ts), and only the pilot flies it: the fleet keeps the plain
 // recipes in catalog.ts. The parts of each hull have a file in pilot/.
 
+import type { Span } from "~/render/mesh";
 import type { ShipClass } from "./catalog";
 import { FIGHTER } from "./pilot/fighter";
 import { HEAVY } from "./pilot/heavy";
@@ -41,6 +42,36 @@ const PARTS: Readonly<Record<ShipClass, readonly GearPart[]>> = {
 
 /** Every part the pilot of a class can ever wear, in any form. */
 export const pilotParts = (cls: ShipClass): readonly GearPart[] => PARTS[cls];
+
+/** If any of a part shows now. Mirror of the growth in ship.wgsl `vsPilot`. */
+const shows = ({ gear, worn }: GearPart, held: Gear): boolean => {
+  if (gear) {
+    const { channel, from, until } = gear;
+    if (held[channel] <= from) return false;
+    if (until !== undefined && held[channel] >= until) return false;
+  }
+  const { pathA: a, pathB: b } = held;
+  const share = { stock: 1 - a - b, a, b };
+  return !worn || worn.some((by) => share[by] > 0);
+};
+
+/** What to draw of a pilot's mesh, out of the spans of its parts. Most of what
+ * a hull can grow is not there at any one time. */
+export const shownSpans = (
+  cls: ShipClass,
+  spans: readonly Span[],
+  held: Gear,
+): readonly Span[] => {
+  const shown: [number, number][] = [];
+  pilotParts(cls).forEach((part, i) => {
+    if (!shows(part, held)) return;
+    const [first, count] = spans[i];
+    const last = shown.at(-1);
+    if (last && last[0] + last[1] === first) last[1] += count;
+    else shown.push([first, count]);
+  });
+  return shown;
+};
 
 /** 0 when every part is settled, 1 at the height of a change. A stack is whole
  * when its channel is, so the fraction is what is still growing. */
