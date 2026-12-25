@@ -45,6 +45,11 @@ test("it flies with the hull, the gun and the path that the name asks for", () =
   expect(flyTo("scout-2/1:60", WIDE).world.run?.path).toBeUndefined();
 });
 
+test("it stops where a hull must choose its path", () => {
+  const { offer } = flyTo("heavy-4/3:choice", WIDE).world.run ?? {};
+  expect(offer).toEqual(["furnace", "reef"]);
+});
+
 test("it flies to the last breath of a boss, before the stage is clear", () => {
   const { boss, winner } = flyTo("1:clear", WIDE).world;
   expect(boss?.dying).toBeDefined();

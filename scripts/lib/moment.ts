@@ -24,11 +24,12 @@ const MAX_GENS = 30_000;
 /** Gens for a boss to come in, or to change to the form of its hit points. */
 const SETTLE = 260;
 
-/** `<stage>:<moment>`, where a moment is a number of ticks, `halt`, `fight`,
- * `boss`, `boss@<share of its hit points>` or `clear`, the boss's last breath.
+/** `<stage>:<moment>`, where a moment is a number of ticks, `choice` (of a
+ * path), `halt`, `fight`, `boss`, `boss@<share of its hit points>` or `clear`,
+ * the boss's last breath.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+|halt|fight|clear|boss(@[\d.]+)?)$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+|choice|halt|fight|clear|boss(@[\d.]+)?)$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -59,6 +60,7 @@ const grown = (
 };
 
 const reached = (when: string, world: World, bossGens: number): boolean => {
+  if (when === "choice") return isPath(world.run?.offer?.[0] ?? "");
   if (when === "halt")
     return world.flip?.phase === "halt" && world.flip.gens > 18;
   if (when === "fight")

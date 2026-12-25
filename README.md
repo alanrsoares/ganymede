@@ -205,6 +205,8 @@ bun test           # sim characterization tests
 bun run check      # lint, types, shaders and tests
 bun run shots      # draw every asset and boss fight, compare with test/shots/ (--update accepts)
 bun run look 1:boss elder    # photograph a stage moment, an exhibit or the title on the real GPU → dist/look/
+bun run look maw-5/3:boss    # the same with a hull or path, and the level of its gun
+bun run hull:sheet --pilot   # draw what each hull of the pilot grows, on both paths → /tmp/hull-sheet.png
 bun run replay f   # fly a run again, from the file that Pause → "Save this run" gives a player
 bun run pad D D A  # walk the menus with a pretend controller, and print what has focus
 bun run cost main~3  # ms for one frame now against an older commit, on this machine's GPU
