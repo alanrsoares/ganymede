@@ -460,7 +460,7 @@ export const STAGE_TWO: StageScript = {
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
   radio: "CONTROL: Do not listen to it. Go down.",
-  length: 2360,
+  length: 2330,
   structures: [
     { at: 120, x: 330, kind: "star" },
     { at: 1260, x: 130, kind: "star" },
@@ -506,8 +506,9 @@ export const STAGE_TWO: StageScript = {
     wave(1900, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
     wave(1990, 95, ENEMY_SEER),
     wave(2030, 385, ENEMY_SEER),
-    wave(2170, 130, ENEMY_REAPER),
-    wave(2210, 350, ENEMY_REAPER),
+    wave(2100, 130, ENEMY_REAPER),
+    wave(2150, 350, ENEMY_REAPER),
+    wave(2240, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
   ],
   flips: [
     {
