@@ -18,7 +18,7 @@ const Lives = ({ c, lives }: { c: CockpitHud; lives: number }) => (
   <div
     role="img"
     aria-label={`${lives} ${lives === 1 ? "life" : "lives"} left`}
-    className="flex items-center gap-1"
+    className="hud-lives flex items-center gap-1"
     style={{ color: c.color }}
   >
     {Array.from({ length: Math.min(lives, MAX_LIFE_ICONS) }, (_, i) => (
@@ -27,14 +27,17 @@ const Lives = ({ c, lives }: { c: CockpitHud; lives: number }) => (
         key={i}
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className="size-4 fill-current drop-shadow-[0_0_3px_currentColor]"
+        className="size-4 shrink-0 fill-current drop-shadow-[0_0_3px_currentColor]"
       >
         <path d={hullSilhouettePath(c.archetype)} />
       </svg>
     ))}
-    {lives > MAX_LIFE_ICONS && (
-      <span className="text-xs font-bold tabular-nums">×{lives}</span>
-    )}
+    <span
+      className="text-xs font-bold tabular-nums"
+      hidden={lives <= MAX_LIFE_ICONS}
+    >
+      ×{lives}
+    </span>
   </div>
 );
 

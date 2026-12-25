@@ -311,6 +311,8 @@ const LobbyView = ({
           value={selected}
           choices={HULLS}
           onSelect={setSelected}
+          // Two in a row, while the longest name fits.
+          className="grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]"
         />
       </MenuSection>
       {shape !== "daily" && (

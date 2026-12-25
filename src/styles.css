@@ -214,6 +214,24 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
         display: none;
       }
     }
+    /* No room for a row of ships: one, and the count. */
+    @container (max-width: 9rem) {
+      .hud-lives > svg:nth-of-type(n + 2) {
+        display: none;
+      }
+      .hud-lives > span {
+        display: inline;
+      }
+    }
+    /* The buttons hold the right side, so a toast keeps to the left. */
+    .hud-toast {
+      max-width: min(17rem, calc(100vw - 11rem));
+    }
+    @media (max-height: 700px) {
+      .hud-toast {
+        top: calc(var(--edge-top) + 12.5rem);
+      }
+    }
     .hud-cockpit > :nth-child(2) {
       width: 100%;
     }

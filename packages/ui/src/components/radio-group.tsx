@@ -28,7 +28,7 @@ export const ChoiceCard = tw
   .withProps({ type: "button", "data-slot": "choice-card" });
 
 export const ChoiceCardTitle = tw.span`
-  block truncate text-2xs font-bold tracking-[0.06em] uppercase sm:text-xs
+  block truncate text-2xs font-bold uppercase sm:text-xs sm:tracking-[0.06em]
   short:text-2xs short:tracking-normal
 `;
 

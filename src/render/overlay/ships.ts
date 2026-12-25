@@ -559,17 +559,16 @@ function drawShipShieldSubBar(
 ): number {
   if (cycle.maxShield <= 0) return stackY;
   const sfrac = clamp01(cycle.shield / cycle.maxShield);
-  const y = stackY + subH / 2 + 0.5 * cellPy;
-  push(scx, y, barW / 2, subH / 2, 0, SHAPE.rect, [0.04, 0.06, 0.1, 0.7]);
-  const shFillW = barW * sfrac;
+  const y = stackY + subH / 2 + 0.25 * cellPy;
   push(
-    scx - barW / 2 + shFillW / 2,
+    scx,
     y,
-    shFillW / 2,
+    barW / 2,
     subH / 2,
     0,
-    SHAPE.rect,
-    either([0.35, 0.7, 1.0, 0.95], [0.2, 0.5, 1.0, 0.95]),
+    SHAPE.gauge,
+    either([0.25, 0.8, 1.0, 1], [0.2, 0.5, 1.0, 1]),
+    sfrac,
   );
   return y + subH / 2;
 }
@@ -585,15 +584,9 @@ function drawShipFuelSubBar(
   cellPy: number,
 ) {
   const ffrac = clamp01(cycle.fuel / cycle.maxFuel);
-  const y = stackY + subH / 2 + 0.5 * cellPy;
-  push(scx, y, barW / 2, subH / 2, 0, SHAPE.rect, [0.08, 0.06, 0.03, 0.7]);
-  const fFillW = barW * ffrac;
-  push(scx - barW / 2 + fFillW / 2, y, fFillW / 2, subH / 2, 0, SHAPE.rect, [
-    1.0,
-    0.35 + 0.4 * ffrac,
-    0.1,
-    0.95,
-  ]);
+  const y = stackY + subH / 2 + 0.25 * cellPy;
+  const amber: Rgba = [1.0, 0.35 + 0.37 * ffrac, 0.1 + 0.14 * ffrac, 1];
+  push(scx, y, barW / 2, subH / 2, 0, SHAPE.gauge, amber, ffrac);
 }
 
 // Team indicator: a filled ship silhouette in the team color, left of the HP bar.
@@ -656,33 +649,25 @@ function drawShipHpBar(
 ) {
   const frac = v.hpFrac;
   const barW = v.size * 2.2 * cellPx;
-  const barH = 1.3 * cellPy;
+  const barH = 1.7 * cellPy;
   const barY = v.scy - (v.size * 1.4 + 3.5) * cellPy; // clear of the nose
-  // Backing track.
+  // The cockpit's hull colour, and red as it goes. To red-green blind sight a
+  // red one is dark, so there the length alone tells it.
   push(
     v.scx,
     barY,
     barW / 2,
     barH / 2,
     0,
-    SHAPE.rect,
-    [0.05, 0.05, 0.08, 0.75],
-  );
-  // Filled portion, left-aligned, green -> red as HP drops.
-  const fillW = barW * frac;
-  push(
-    v.scx - barW / 2 + fillW / 2,
-    barY,
-    fillW / 2,
-    barH / 2,
-    0,
-    SHAPE.rect,
-    // The safe hull is white: to red-green blind sight, green is the amber
-    // of the fuel bar.
-    either([1 - frac, 0.2 + 0.75 * frac, 0.15, 0.95], [0.95, 0.97, 1, 0.95]),
+    SHAPE.gauge,
+    either(
+      [1 - 0.17 * frac, 0.25 + 0.71 * frac, 0.2 + 0.7 * frac, 1],
+      [0.95, 0.97, 1, 1],
+    ),
+    frac,
   );
   // Stacked sub-bars under the HP bar: shield (blue) then fuel (amber).
-  const subH = 1.0 * cellPy;
+  const subH = 1.2 * cellPy;
   const stackY = drawShipShieldSubBar(
     push,
     cycle,

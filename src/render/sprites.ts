@@ -281,6 +281,7 @@ export const SHAPE = {
   relic: 13.0, // pickup sac; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  gauge: 21.0, // rounded bar on a dark track; layer = how full it is (0..1)
   seal: 20.0, // the seal of a caller; layer = share of the rite done (0..1), or 1 + age as it flares
   pulsar: 19.0, // the pulsar, beams along x; layer = share of its size that is the star
   gate: 18.0, // the elder gate; layer = 1 once its light is spent

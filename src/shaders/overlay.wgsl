@@ -710,11 +710,26 @@ fn talons(p: vec2f, px: f32) -> f32 {
     return max(claw * (0.75 + 0.6 * body), max(glow, line)) * (1.0 - smoothstep(0.96, 1.0, r));
 }
 
+// A bar with round ends, one pixel of dark rim, and a lit upper edge. Sizes come
+// from the quad's own pixels, so the ends stay round however long the bar is.
+fn gauge(p: vec2f, full: f32, tint: vec3f, pixel: vec2f) -> vec4f {
+    let half = 1.0 / max(pixel, vec2f(0.0001));
+    let q = p * half;
+    let d = length(vec2f(max(abs(q.x) - half.x + half.y, 0.0), q.y)) - half.y;
+    let inside = clamp(0.5 - d, 0.0, 1.0);
+    let core = clamp(-0.5 - d, 0.0, 1.0);
+    let lit = core * clamp((full * 2.0 - 1.0 - p.x) * half.x + 0.5, 0.0, 1.0);
+    let fill = tint * (1.0 - 0.28 * smoothstep(-0.4, 0.9, p.y));
+    let rgb = mix(tint * 0.1 + vec3f(0.01, 0.02, 0.03), fill, lit);
+    return vec4f(rgb, inside * mix(0.78, 1.0, lit));
+}
+
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
     var alpha = in.color.a;
     let d = length(in.local);
-    let px = fwidth(in.local.x) + fwidth(in.local.y);
+    let pixel = vec2f(fwidth(in.local.x), fwidth(in.local.y));
+    let px = pixel.x + pixel.y;
 
     // Sample the sprite atlas in uniform control flow. WGSL forbids textureSample
     // inside branches that depend on a non-uniform value (in.shape), so hoist it
@@ -726,7 +741,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 19.5 {
+    if in.shape > 20.5 {
+        let bar = gauge(in.local, in.layer, in.color.rgb, pixel);
+        return vec4f(bar.rgb, bar.a * in.color.a);
+    } else if in.shape > 19.5 {
         let rite = seal(in.local, in.layer, u.time, in.color.rgb, px);
         if rite.a < 0.004 { discard; }
         return vec4f(rite.rgb, rite.a * in.color.a);

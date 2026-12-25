@@ -42,6 +42,7 @@ import {
   useDialogOpen,
 } from "./dialog";
 import { earnedFeats, FEATS, featName } from "./feats";
+import { isTouchPrimary } from "./mobileControls";
 import { PadHints, usePrompt } from "./padPrompts";
 import { metControl } from "./progress";
 import {
@@ -572,7 +573,9 @@ const CodexPanel = ({ store }: { store: DialogStore }) => {
   const [page, setPage] = useState<Page>("ships");
   const lb = usePrompt("", BTN.LB);
   const rb = usePrompt("", BTN.RB);
-  const tip = lb ? `${lb} / ${rb} change class` : "←/→ change rank";
+  // A finger has the rank buttons, and no arrow keys.
+  const keys = isTouchPrimary() ? "" : " ←/→ change rank.";
+  const tip = lb ? ` ${lb} / ${rb} change class.` : keys;
   useRankKeys(open && page === "ships", setLvl);
 
   return (
@@ -582,7 +585,7 @@ const CodexPanel = ({ store }: { store: DialogStore }) => {
           <DialogTitle>Codex</DialogTitle>
           <DialogDescription>
             {PAGE_NOTE[page]}
-            {page === "ships" && ` ${tip}.`}
+            {page === "ships" && tip}
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap justify-between gap-2 pb-3">
