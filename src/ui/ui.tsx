@@ -225,6 +225,10 @@ export const Hud = ({
   );
 };
 
+/** Room for the reference panels to start open without covering the field. */
+const roomy = (): boolean =>
+  !window.matchMedia("(max-width: 900px), (max-height: 560px)").matches;
+
 const GRID = "grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5";
 
 // A labelled range with a live value readout. `shown` is purely local render
@@ -449,7 +453,7 @@ const Controls = ({
   directOn: Signal<boolean>;
   simKnobsHidden: Signal<boolean>;
 }) => {
-  const [controlsOpen, setControlsOpen] = useState(true);
+  const [controlsOpen, setControlsOpen] = useState(roomy);
   return (
     <HudPanel className="hud-controls absolute bottom-4 left-4 bg-deep/75 px-3.5 py-3 text-[11px] text-frost [touch-action:manipulation]">
       <div
@@ -832,6 +836,8 @@ const ManualActions = ({ s }: { s: LightCycle }) => {
   );
 };
 
+// The settings button and the controls tab share the bottom row, so this panel
+// sits above both.
 // Manual control HUD panel shown when a ship is under player control. Reads
 // exactly one field (`controlledShip`) — van's original derive read the same
 // single state.
@@ -844,13 +850,13 @@ const ManualPanel = memo(function ManualPanel({
   // Collapsed, the panel is just its title bar: the stats and the ability list
   // are reference material, and on a scroll stage they sit over the corridor
   // the pilot is flying into.
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(roomy);
   return (
     <HudPanel
       accent="amber"
-      className={`hud-manual absolute bottom-4 right-4 bg-deep/85 px-4 py-3 text-[11px] text-gold-ink transition-opacity duration-200 ${s ? "opacity-100 block" : "opacity-0 hidden"}`}
+      className={`hud-manual absolute bottom-[4.5rem] right-4 bg-deep/85 px-4 py-3 text-[11px] text-gold-ink transition-opacity duration-200 ${s ? "opacity-100 block" : "opacity-0 hidden"}`}
       style={{
-        width: 270,
+        width: open ? 270 : undefined,
         boxShadow: "0 0 15px rgba(255, 184, 63, 0.15)",
         pointerEvents: "none",
       }}
