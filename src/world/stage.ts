@@ -704,7 +704,7 @@ const comeThrough = (s: LightCycle, it: Called): LightCycle => ({
   ...s,
   calls: undefined,
   called: it.name,
-  skin: skinFor(s.archetype, it.emitter),
+  skin: it.skin,
   emitter: it.emitter,
   bodyRadius: it.radius,
   hp: it.hp,

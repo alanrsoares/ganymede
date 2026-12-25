@@ -90,7 +90,7 @@ test("every class carries every channel, and its whole recipe", () => {
       expect(p.maxLevel).toBeUndefined();
     const mesh = makePilotMesh(cls);
     expect(mesh.entry).toBe("vsPilot");
-    expect(meshStride(mesh)).toBe(17);
+    expect(meshStride(mesh)).toBe(21);
   }
 });
 

@@ -45,6 +45,7 @@ struct RigIn {
   // carries +8 on a part this form sprouts, +16 on one it casts off.
   @location(9) root: vec4f,
   @location(10) play: vec4f, // [phase, swing, grip, lag]
+  @location(12) arm: vec4f, // [heading, curl, length or 0 for a blade, _]
 }
 
 // heading about Z (screen plane, y-down), tilt about X, roll about Y (the
@@ -81,20 +82,42 @@ fn spineDeform(y: f32, phase: f32, curve: f32, art: vec4f) -> vec2f {
 // Limb bend at this vertex. Two detuned waves run root to tip so the cycle
 // never visibly repeats; drag trails the limb behind the body's own motion;
 // clench coils it ahead of a shot and throws it open as the shot leaves.
-// A tentacle (a long lag; a wing has a short one) also has a will: it curls in
-// quickly and lets go slowly, its tip coils last, and it rests between stirs.
 fn limbAngle(rig: RigIn, clock: f32, dir: vec2f) -> f32 {
   let r = rig.root.z;
   let a = clock + rig.play.x - rig.play.w * r;
   let b = clock * 0.43 + rig.play.x * 2.1 - rig.play.w * 0.6 * r;
-  let will = smoothstep(1.5, 2.5, rig.play.w);
-  let inward = select(-1.0, 1.0, rig.play.z >= 0.0);
-  let stir = mix(1.0, 0.35 + 0.65 * smoothstep(-0.6, 0.7, sin(clock * 0.19 + rig.play.x * 1.7 - r)), will);
-  let stroke = mix(sin(a), inward * sin(a + 0.35 * sin(a)), will);
-  let coil = will * inward * r * r * (0.5 - 0.5 * cos(a - 0.9));
-  let wave = rig.play.y * stir * (stroke + 0.4 * sin(b) + coil);
+  let wave = rig.play.y * (sin(a) + 0.4 * sin(b));
   let pull = dir.y * rig.state.x - dir.x * rig.state.y;
   return r * (wave * (1.0 - 0.6 * abs(rig.state.z))) + r * r * (pull + rig.play.z * rig.state.z);
+}
+
+// What an arm is doing: how far it is coiled, how hard it reaches, and where on
+// it the bend is. An octopus reaches by curling the arm up from its tip, then
+// sending one bend from root to tip: behind the bend the arm is straight, ahead
+// of it the arm is still coiled. The bend starts and ends slowly.
+struct Stroke { coil: f32, reach: f32, bend: f32 }
+
+fn armStroke(rig: RigIn, clock: f32) -> Stroke {
+  let u = fract(clock * 0.045 + rig.play.x * 0.618);
+  return Stroke(
+    smoothstep(0.0, 0.30, u) * (1.0 - smoothstep(0.42, 0.80, u)),
+    smoothstep(0.30, 0.42, u) * (1.0 - smoothstep(0.80, 0.98, u)),
+    smoothstep(0.34, 0.82, u) * 1.15);
+}
+
+// How far the centre line has turned from rest at `s`, in radians toward the
+// arm's own curl. No joints: every term is smooth along the arm.
+fn armTurn(rig: RigIn, clock: f32, k: Stroke, power: f32, s: f32) -> f32 {
+  let own = rig.play.x;
+  let inward = select(-1.0, 1.0, rig.arm.y >= 0.0);
+  let ahead = max(s - k.bend, 0.0);
+  let coil = 2.8 * k.coil * ahead * ahead;
+  let bend = 1.2 * k.reach * sin(3.1416 * clamp(k.bend, 0.0, 1.0)) * smoothstep(k.bend - 0.14, k.bend + 0.14, s);
+  let straight = abs(rig.arm.y) * pow(min(s, k.bend), 1.35) * 0.7 * k.reach;
+  let idle = 0.17 * sin(clock + own - 4.4 * s) + 0.08 * sin(clock * 0.43 + own * 2.1 - 2.6 * s);
+  let pull = sin(rig.arm.x) * rig.state.y - cos(rig.arm.x) * rig.state.x;
+  return power * (inward * (coil + bend - straight) + s * idle * (1.0 - 0.6 * k.reach))
+    + s * s * (pull - rig.play.z * rig.state.z);
 }
 
 @vertex
@@ -110,7 +133,29 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let late = fract(abs(rig.play.x) * 0.73) * 0.4;
   let k = smoothstep(late, late + 0.6, 1.0 - rig.change.x);
   let limb = kind < 0.5 && rig.root.z > 0.0;
-  if (limb) {
+  if (limb && rig.arm.z > 0.0) {
+    // Follow the centre line at rest and as posed, and carry the skin across.
+    let stroke = armStroke(rig, clock);
+    let power = min(abs(rig.play.y) / 0.42, 1.2);
+    let furl = (sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2) * select(-1.0, 1.0, rig.arm.y >= 0.0);
+    // Muscle keeps its volume: an arm that stretches thins, one that coils swells.
+    let long = 1.0 + power * (0.16 * stroke.reach - 0.07 * stroke.coil) - 0.08 * clamp(rig.state.z, -1.0, 1.0);
+    let ds = rig.root.z / 8.0;
+    var rest = rig.root.xy;
+    var posed = rig.root.xy;
+    for (var i = 0; i < 8; i++) {
+      let s = ds * (f32(i) + 0.5);
+      let a = rig.arm.x + rig.arm.y * pow(s, 1.35);
+      let b = a + armTurn(rig, clock, stroke, power, s) + furl * s;
+      rest += vec2f(sin(a), cos(a)) * ds * rig.arm.z;
+      posed += vec2f(sin(b), cos(b)) * ds * rig.arm.z * long;
+    }
+    let turn = armTurn(rig, clock, stroke, power, rig.root.z) + furl * rig.root.z;
+    let c = cos(turn); let s = sin(turn);
+    let m = mat2x2f(c, -s, s, c);
+    moved.pos = vec3f(posed + m * (in.pos.xy - rest) / sqrt(long), in.pos.z);
+    moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
+  } else if (limb) {
     // A new limb uncoils like a fern; an old one curls up as it withers.
     let furl = (sprouts * (1.0 - k) * 3.4 + sheds * k * 2.2) * select(-1.0, 1.0, rig.play.z >= 0.0);
     let th = limbAngle(rig, clock, arm / max(length(arm), 0.001)) + rig.root.z * furl;

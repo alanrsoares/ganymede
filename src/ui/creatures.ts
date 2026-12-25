@@ -53,6 +53,18 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Cantor",
     note: "It has no eyes and no weapon. It sings until something hears.",
   },
+  shoggoth: {
+    name: "Shoggoth",
+    note: "It makes eyes when it wants to look, and mouths when it is near.",
+  },
+  darkyoung: {
+    name: "Dark Young",
+    note: "It stands like a tree. There are no trees here.",
+  },
+  byakhee: {
+    name: "Byakhee",
+    note: "It flies where there is no air. Somebody once rode one.",
+  },
   nightgaunt: {
     name: "Night-gaunt",
     note: "It has no face. It hates what sleeps below, so it hunts beside you.",

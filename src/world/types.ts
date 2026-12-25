@@ -204,6 +204,7 @@ export interface StageEntry {
 /** A great creature that a caller brings. It takes the caller's place. */
 export interface Called {
   readonly name: string;
+  readonly skin: HorrorId;
   readonly emitter: Emitter;
   readonly path: StagePathKind;
   readonly hp: number;

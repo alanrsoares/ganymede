@@ -10,7 +10,7 @@ import { type Mesh, meshStride } from "./mesh";
 // (0..N-1) never collide with them, regardless of how many an instance has.
 const MESH_POS_LOC = 6;
 const MESH_NRM_LOC = 7;
-const MESH_RIG_LOC = 9; // and 10: two vec4 (meshes with `rigged`)
+const MESH_RIG_LOC = [9, 10, 12]; // one vec4 each (meshes with `rigged`)
 const MESH_COL_LOC = 8; // optional per-vertex rgb (meshes with `hasColor`)
 
 /**
@@ -78,8 +78,8 @@ const meshVertexBufferLayout = (mesh: Mesh): GPUVertexBufferLayout => ({
         ]
       : []),
     ...(mesh.rigged
-      ? [0, 1].map((i) => ({
-          shaderLocation: MESH_RIG_LOC + i,
+      ? MESH_RIG_LOC.map((shaderLocation, i) => ({
+          shaderLocation,
           offset: 36 + i * 16,
           format: "float32x4" as const,
         }))

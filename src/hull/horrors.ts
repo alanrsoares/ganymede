@@ -83,6 +83,7 @@ const limb = (l: Limb): PartDef[] => {
       // Coil further the way it already curls.
       grip: (curl > 0 ? -1 : 1) * (0.6 + ((Math.abs(heading) * 0.031) % 0.5)),
       lag: 3.3, // over half a wave from root to tip: an S, not a pendulum
+      arm: { heading: heading * RAD, curl, length: length * 1.08 },
       ...(l.paired ? {} : { stagger: 1.3 }),
     },
     ...extra(l),
@@ -906,7 +907,7 @@ const SERAPH: PartDef[] = [
       heading: h,
       curl: -8 + k * 3,
       joints: 6,
-      length: 1.75 - k * 0.25,
+      length: 1.3 - k * 0.2,
       width: 0.27,
       color: k ? "carapace" : "bone",
       tip: "ichor",
@@ -1013,13 +1014,13 @@ const DREAMER: PartDef[] = [
     }),
   ),
   // Last form: a crown of horns on the dome, each lit at its root.
-  ...[128, 152, 175].flatMap((h, i) => [
+  ...[112, 138, 164].flatMap((h, i) => [
     ...limb({
       at: [Math.sin(h * RAD) * 0.4, -0.46 + Math.cos(h * RAD) * 0.5, 0.1],
       heading: h,
       curl: 9 - i * 6,
       joints: 4,
-      length: 0.5 + i * 0.16,
+      length: 0.44 + i * 0.05,
       width: 0.24,
       lift: 0.05,
       color: "bone",
@@ -1093,45 +1094,24 @@ const onSpoke = (h: number, r: number, side = 0): readonly [number, number] => [
   Math.cos(h * RAD) * r - Math.sin(h * RAD) * side,
 ];
 
-/** The star head: five warty arms, an eye on each, round a beak that chews. */
+/** The star head: five smooth pale arms, an eye on each, round a beak that
+ * chews. Nothing else grows on it, so the star reads before the body does. */
 const ELDER_HEAD: PartDef[] = [
-  ...STAR.flatMap((h, i) => [
-    ...[0.14, 0.3, 0.45, 0.59, 0.71].map((r, k) => {
-      const [x, y] = onSpoke(h, r, k % 2 ? 0.02 : -0.02);
-      const d = 0.36 - k * 0.045;
-      return orb([x, y, 0.02], [d, d, 0.34 - k * 0.035], "fang");
-    }),
-    // Feelers bristle along each arm.
-    ...[-1, 1].flatMap((side) =>
-      [0.34, 0.52, 0.7].flatMap((r, k) => {
-        const [x, y] = onSpoke(h, r, side * 0.08);
-        return limb({
-          at: [x, y, 0.04],
-          heading: h + side * (72 - k * 22),
-          curl: side * -12,
-          joints: 3,
-          length: 0.27 + k * 0.03,
-          width: 0.05,
-          color: "bone",
-          tip: "flesh",
-          phase: i * 1.3 + k * 0.7,
-        });
-      }),
-    ),
-    ...eye(...onSpoke(h, 0.76), 0.14, 0.15, { pupil: "round" }),
-    ...eye(...onSpoke(h, 0.62, 0.09), 0.17, 0.08, { pupil: "round" }),
+  ...STAR.flatMap((h) => [
+    spoke(ORB, [0.46, 1.02, 0.34], h, 0.04, "fang", { z: 0.04 }),
+    spoke(HEX(0.3), [0.07, 0.62, 0.08], h, 0.24, "bone", { z: 0.2 }),
+    ...eye(...onSpoke(h, 0.86), 0.18, 0.17, { pupil: "round" }),
     // Second form: two more open behind each one.
     ...[-1, 1].flatMap((side) =>
-      eye(...onSpoke(h, 0.42 + side * 0.06, side * 0.1), 0.2, 0.085, {
+      eye(...onSpoke(h, 0.52, side * 0.13), 0.2, 0.09, {
         pupil: "round",
         minLevel: 3,
       }),
     ),
   ]),
-  throat(0, 0, 0.16, 0.22),
-  ...radial(5, 36, (h) => [tooth(h, 0.28, 0.24, 0.32, 0.13, 0.45, 0)]),
+  throat(0, 0, 0.2, 0.25),
   ...radial(10, 18, (h) => [
-    tooth(h, 0.2, 0.2, 0.13, 0.06, 0.5, 2 + h * RAD * 2),
+    tooth(h, 0.26, 0.24, 0.2, 0.09, 0.5, 2 + h * RAD * 2),
   ]),
 ];
 
@@ -1659,14 +1639,16 @@ const CHAOS: PartDef[] = [
     HAUNT,
     -10,
   ),
+  // The one pale thing on it, so the face is found first.
+  orb([0, -0.42, 0.06], [0.74, 0.78, 0.3], "bone", HAUNT),
   ...trefoil(-0.42, 0.22, 0.2, HAUNT),
-  ...[5, 15, 27, 42, 60, 150, 168].flatMap((h, i) =>
+  ...[8, 27, 50, 160].flatMap((h, i) =>
     limb({
       at: [Math.sin(h * RAD) * 0.18, Math.cos(h * RAD) * 0.56, -0.12],
       heading: h,
       curl: i % 2 ? 27 : -10, // the thick ones coil
       joints: 7,
-      length: [1.4, 1.25, 1.5, 1.35, 1.4, 0.95, 0.7][i],
+      length: [1.35, 1.3, 1.4, 0.8][i],
       width: i % 2 ? 0.22 : 0.13,
       barbs: 0,
       color: "pitch",
@@ -1711,9 +1693,9 @@ const CHAOS: PartDef[] = [
   ...limb({
     at: [0, -0.78, 0.12],
     heading: 188,
-    curl: 29,
+    curl: 38,
     joints: 8,
-    length: 2.7,
+    length: 2.2,
     width: 0.3,
     barbs: 0,
     color: "blood",
@@ -1806,6 +1788,153 @@ const CHAOS: PartDef[] = [
   ),
 ];
 
+// --- what the cantors call --------------------------------------------------------
+
+/** Shoggoth: a heap that makes eyes and mouths where it needs them. */
+const SHOGGOTH: PartDef[] = [
+  orb([0, 0, 0], [1.3, 1.16, 0.7], "kelp"),
+  orb([0.44, 0.3, 0.08], [0.78, 0.7, 0.6], "brine"),
+  orb([-0.5, 0.16, 0.04], [0.74, 0.86, 0.56], "kelp"),
+  orb([-0.2, -0.46, 0.06], [0.86, 0.66, 0.58], "brine"),
+  orb([0.5, -0.36, 0.02], [0.62, 0.68, 0.5], "kelp"),
+  ...(
+    [
+      [-0.12, 0.34, 0.24],
+      [0.44, -0.3, 0.15],
+      [-0.52, -0.2, 0.13],
+    ] as const
+  ).flatMap(([x, y, r], i) => [
+    throat(x, y, 0.36, r),
+    ...radial(8, 20 * i, (h) => [
+      tooth(h, r, 0.4, r * 0.9, 0.08, 0.4, i * 2 + h * RAD, [x, y]),
+    ]),
+  ]),
+  ...(
+    [
+      [0.4, 0.42, 0.15],
+      [0.64, 0.14, 0.09],
+      [-0.56, 0.3, 0.12],
+      [0.06, -0.12, 0.13],
+      [-0.2, -0.56, 0.11],
+      [0.16, -0.5, 0.07],
+      [-0.3, 0.02, 0.07],
+    ] as const
+  ).flatMap(([x, y, r]) => eye(x, y, 0.42, r, { pupil: "round" })),
+  ...[20, 74, 118, 163, 214, 262, 318].flatMap((h, i) =>
+    limb({
+      at: [Math.sin(h * RAD) * 0.5, Math.cos(h * RAD) * 0.46, -0.04],
+      heading: h,
+      curl: i % 2 ? 17 : -15,
+      joints: 5,
+      length: 0.62 + (i % 3) * 0.1,
+      width: 0.27,
+      barbs: 0,
+      color: i % 2 ? "brine" : "kelp",
+      tip: "flesh",
+      swing: 0.4,
+    }),
+  ),
+];
+
+/** Dark Young: a trunk on three hooves, with a crown of ropes for branches. */
+const DARK_YOUNG: PartDef[] = [
+  orb([0, 0.02, 0], [0.74, 1.06, 0.62], "sinew"),
+  orb([0, -0.42, 0.04], [0.92, 0.54, 0.6], "carapace"),
+  ...[-34, 0, 34].flatMap((h, i) => {
+    const leg: Limb = {
+      at: [Math.sin(h * RAD) * 0.26, 0.36, -0.06],
+      heading: h,
+      curl: 0 - h * 0.2,
+      joints: 3,
+      length: 0.66,
+      width: 0.27,
+      barbs: 0,
+      color: "carapace",
+      swing: 0.12,
+      phase: i * 2.1,
+    };
+    const [x, y, z] = alongLimb(leg, 1);
+    return [
+      ...limb(leg),
+      carried(leg, 1, [x, y, z], [0.24, 0.2, 0.24], "bone"),
+    ];
+  }),
+  ...[112, 134, 154, 180, 206, 226, 248].flatMap((h, i) =>
+    limb({
+      at: [Math.sin(h * RAD) * 0.34, -0.44 + Math.cos(h * RAD) * 0.1, 0.08],
+      heading: h,
+      curl: [-15, 13, -12, 14, 12, -13, 15][i],
+      joints: 7,
+      length: [0.95, 1.05, 0.9, 1.0, 0.9, 1.05, 0.95][i],
+      width: 0.2,
+      color: i % 2 ? "flesh" : "carapace",
+      tip: "bone",
+      swing: 0.42,
+    }),
+  ),
+  ...(
+    [
+      [0, 0.12, 0.22],
+      [-0.2, -0.36, 0.12],
+      [0.24, -0.32, 0.1],
+    ] as const
+  ).flatMap(([x, y, r], i) => [
+    throat(x, y, 0.32, r),
+    ...radial(9, 0, (h) => [
+      tooth(h, r, 0.36, r * 0.8, 0.08, 0.45, i * 1.7 + h * RAD, [x, y]),
+    ]),
+  ]),
+];
+
+/** Byakhee: neither crow nor wasp. A beak, a thin waist and a hooked sting. */
+const BYAKHEE: PartDef[] = [
+  ...batWings({
+    at: [-0.12, 0.08, -0.12],
+    heading: 246,
+    span: 1.3,
+    fingers: 4,
+    spread: 70,
+    torn: 0.25,
+    swing: 0.34,
+  }),
+  orb([0, 0.16, 0], [0.42, 0.56, 0.42], "flesh"),
+  orb([0, 0.56, 0.06], [0.34, 0.4, 0.34], "bone"),
+  spoke(HEX(0.05), [0.17, 0.5, 0.17], 0, 0.66, "fang", { z: 0.06 }),
+  ...eye(0.13, 0.6, 0.18, 0.1, { mirror: true, iris: "ichor" }),
+  ...[0, 1, 2, 3].map((i) =>
+    orb(
+      [0, -0.2 - i * 0.19, 0],
+      [0.34 - i * 0.05, 0.25, 0.32 - i * 0.04],
+      i % 2 ? "bone" : "flesh",
+    ),
+  ),
+  ...limb({
+    at: [0, -0.82, 0],
+    heading: 180,
+    curl: 24,
+    joints: 5,
+    length: 0.62,
+    width: 0.13,
+    color: "carapace",
+    tip: "fang",
+    swing: 0.3,
+  }),
+  ...[38, 78].flatMap((h, i) =>
+    limb({
+      at: [0.14, 0.24 - i * 0.2, 0.1],
+      heading: h,
+      curl: -26,
+      joints: 4,
+      length: 0.56,
+      width: 0.09,
+      color: "bone",
+      tip: "fang",
+      swing: 0.2,
+      mirror: true,
+    }),
+  ),
+];
+
 export const HORRORS = {
   mite: MITE,
   gaunt: GAUNT,
@@ -1818,6 +1947,9 @@ export const HORRORS = {
   leech: LEECH,
   seer: SEER,
   cantor: CANTOR,
+  shoggoth: SHOGGOTH,
+  darkyoung: DARK_YOUNG,
+  byakhee: BYAKHEE,
   nightgaunt: NIGHTGAUNT,
   seraph: SERAPH,
   dreamer: DREAMER,
@@ -1864,6 +1996,9 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   leech: sway(0.22, 1.5, 0.7),
   seer: sway(0.14, 0.7, 0),
   cantor: sway(0.08, 0.6, 0.3),
+  shoggoth: sway(0.1, 0.6, 0),
+  darkyoung: sway(0.06, 0.5, 0.2),
+  byakhee: sway(0.12, 1.1, 0.1),
   nightgaunt: sway(0.12, 1.1, 0.1),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),

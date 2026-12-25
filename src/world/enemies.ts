@@ -236,9 +236,10 @@ export const ENEMY_CALLER: EnemyBlueprint = {
   holdGens: RITE_GENS,
 };
 
-// What callers bring: a known body grown great, so its shots are known too.
+// What callers bring: a body of its own, but shots that the pilot already knows.
 export const SHOGGOTH: Called = {
   name: "Shoggoth",
+  skin: "shoggoth",
   emitter: "cross",
   path: "strafe",
   hp: 14,
@@ -246,6 +247,7 @@ export const SHOGGOTH: Called = {
 };
 export const DARK_YOUNG: Called = {
   name: "Dark Young",
+  skin: "darkyoung",
   emitter: "shotgun",
   path: "strafe",
   hp: 16,
@@ -253,6 +255,7 @@ export const DARK_YOUNG: Called = {
 };
 export const BYAKHEE: Called = {
   name: "Byakhee",
+  skin: "byakhee",
   emitter: "sweep",
   path: "strafe",
   hp: 14,

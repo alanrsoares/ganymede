@@ -11,7 +11,7 @@ export interface Mesh {
   readonly vertexCount: number;
   /** True when each vertex carries a trailing rgb colour (see mesh-pass). */
   readonly hasColor?: boolean;
-  /** True when each vertex also carries 8 rig floats (hull/bake.ts). */
+  /** True when each vertex also carries 12 rig floats (hull/bake.ts). */
   readonly rigged?: boolean;
   /** Vertex entry point, when the shape alone does not decide it. */
   readonly entry?: string;
@@ -19,9 +19,12 @@ export interface Mesh {
   readonly constants?: Record<string, number>;
 }
 
+/** Three vec4 at MESH_RIG_LOC (mesh-pass.ts). */
+export const RIG_FLOATS = 12;
+
 /** Floats per vertex. */
 export const meshStride = (m: Mesh): number =>
-  (m.hasColor ? 9 : 6) + (m.rigged ? 8 : 0);
+  (m.hasColor ? 9 : 6) + (m.rigged ? RIG_FLOATS : 0);
 
 type V3 = [number, number, number];
 

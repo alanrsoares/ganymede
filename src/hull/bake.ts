@@ -4,7 +4,7 @@
 // the shader lets bloom), the engine plume strip, and ray picking for the
 // drydock editor. Built once on CPU (like mesh.ts) and instanced per ship.
 
-import type { Mesh } from "~/render/mesh";
+import { type Mesh, RIG_FLOATS } from "~/render/mesh";
 import {
   boundPrim,
   CLASS_SLOT,
@@ -564,7 +564,11 @@ const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
 const formRow: RowOf<FormPart> = (def, mx, v, reach, centre) =>
   moultRow(def, rigRow(def.rig, mx, v, reach), centre);
 
-/** The 8 floats ship.wgsl `vsRigged` reads: see RigIn there. */
+/** The rest curve of a boneless arm; nothing for a part that turns as a blade. */
+const armRow = ({ arm }: RigDef, mx: number): number[] =>
+  arm ? [arm.heading * mx, arm.curl * mx, arm.length] : [];
+
+/** The floats ship.wgsl `vsRigged` reads: see RigIn there. */
 const rigRow = (
   rig: RigDef | undefined,
   mx: number,
@@ -585,6 +589,7 @@ const rigRow = (
     (rig.swing ?? 0) * mx,
     (rig.grip ?? 0) * (rig.kind === "limb" ? mx : 1),
     rig.lag ?? 0,
+    ...armRow(rig, mx),
   ];
 };
 
@@ -681,7 +686,7 @@ const writeTri = (
   let at = o;
   for (let i = 0; i < 3; i++) {
     const row = [...tri[i], ...(normals?.[i] ?? flat), ...colors[i]];
-    if (rigged) row.push(...rig[i]);
+    if (rigged) for (let k = 0; k < RIG_FLOATS; k++) row.push(rig[i][k] ?? 0);
     data.set(row, at);
     at += row.length;
   }
@@ -700,7 +705,7 @@ export const assembleShipMesh = (parts: readonly PartDef[]): Mesh =>
   );
 
 const assemble = (baked: Baked[], rigged: boolean): Mesh => {
-  const stride = rigged ? 17 : 9;
+  const stride = rigged ? 9 + RIG_FLOATS : 9;
   const data = new Float32Array(baked.length * 3 * stride);
   let o = 0;
   for (const b of baked) {

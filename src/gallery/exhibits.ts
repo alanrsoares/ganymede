@@ -32,7 +32,6 @@ import {
   type StageScript,
   type StageStructure,
   setOrbitPhase,
-  skinFor,
   TEAM_BASES,
   type World,
 } from "~/world";
@@ -303,7 +302,7 @@ const SUMMONS: readonly Exhibit[] = [
       const it = CALLED[stop(p.dial, CALLED.length)];
       return at0(
         oneShip(TEAM_BASES[1].name, p, {
-          skin: skinFor("heavy", it.emitter),
+          skin: it.skin,
           angle: 0,
           level: 3,
           bodyRadius: it.radius,

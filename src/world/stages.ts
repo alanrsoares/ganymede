@@ -428,7 +428,7 @@ export const STAGE_ONE: StageScript = {
     radius: 24,
     hp: 60,
     shield: 20,
-    holdY: 78,
+    holdY: 86,
     phases: [
       { emitter: "spread", hpFraction: 1.0, path: "prowl" },
       {
@@ -541,7 +541,7 @@ export const STAGE_TWO: StageScript = {
     radius: 28,
     hp: 75,
     shield: 25,
-    holdY: 78,
+    holdY: 92,
     phases: [
       { emitter: "cross", hpFraction: 1.0, path: "stalk" },
       {
@@ -679,7 +679,7 @@ export const STAGE_THREE: StageScript = {
     radius: 30,
     hp: 90,
     shield: 30,
-    holdY: 78,
+    holdY: 94,
     phases: [
       { emitter: "spiral", hpFraction: 1.0, path: "orbit" },
       {

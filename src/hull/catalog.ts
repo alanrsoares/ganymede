@@ -105,6 +105,9 @@ export interface RigDef {
   lag?: number;
   /** Extra phase for the mirrored copy; unset keeps a pair in step. */
   stagger?: number;
+  /** limb: the rest curve of a boneless arm, so the shader can bend its centre
+   * line. `heading` and `curl` in radians. Unset: the part turns as a blade. */
+  arm?: { heading: number; curl: number; length: number };
 }
 
 export interface PartDef {
