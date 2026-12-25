@@ -208,8 +208,8 @@ test("boss phase transition switches path to strafe and summons phase escorts", 
 
 // --- Stage 2 & lobby config invariants --------------------------------------
 
-test("all 3 crafted stages are sorted, fit inside stage length, and wire into buildRunConfig", () => {
-  expect(STAGES).toHaveLength(3);
+test("all crafted stages are sorted, fit inside stage length, and wire into buildRunConfig", () => {
+  expect(STAGES).toHaveLength(4);
   expect(STAGE_TWO.boss?.name).toBe("HYPERION-02");
   expect(STAGE_TWO.boss?.phases).toHaveLength(4);
   expect(STAGE_THREE.boss?.name).toBe("NEMESIS-03");

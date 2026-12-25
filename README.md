@@ -32,8 +32,9 @@ Or pilot one ship through escalating enemy waves.
   score up to ×5. Let an enemy bolt pass close to your hull and the graze gives
   you fuel. Feats are goals that last between runs; the codex lists them.
 - **Arcade stages**: a descent into the moon, which is alive and asleep. A vertical
-  shmup run through three authored stages, each
-  with an all-range brawl halfway and a boss at the end. Score, lives, pilot
+  shmup run through four authored stages, each with
+  a boss at the end. The first three have an all-range brawl halfway; the last is
+  short and belongs to Nyarlathotep, which changes its whole body with every mask. Score, lives, pilot
   level and augments carry from stage to stage. Pick any stage to start from. Stage runs
   keep their own best-run board.
 

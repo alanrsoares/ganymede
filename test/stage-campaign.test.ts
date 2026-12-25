@@ -18,8 +18,8 @@ import {
   DEFAULT_GRID_W,
   initArcadeWorld,
   nextStage,
+  STAGE_FOUR,
   STAGE_ONE,
-  STAGE_THREE,
   STAGE_TWO,
   type StageScript,
   setGridBounds,
@@ -116,7 +116,7 @@ test("rank grades the deaths on this stage, not on earlier ones", () => {
 test("there is no next stage mid-run, after a loss, or past the last boss", () => {
   const live = initArcadeWorld(7, buildRunConfig("heavy", "normal", "stage"));
   const lost = { ...cleared(STAGE_ONE), winner: null };
-  for (const w of [live, lost, cleared(STAGE_THREE)]) {
+  for (const w of [live, lost, cleared(STAGE_FOUR)]) {
     expect(nextStage(w)).toBeNull();
     expect(update({ kind: "nextStage" }, w)).toBe(w);
   }
@@ -124,9 +124,9 @@ test("there is no next stage mid-run, after a loss, or past the last boss", () =
 
 test("only the end of a stage run is banked, on its own board", () => {
   expect(runScore(cleared(STAGE_ONE))).toBeNull();
-  expect(runScore(cleared(STAGE_THREE), 42)).toEqual({
+  expect(runScore(cleared(STAGE_FOUR), 42)).toEqual({
     board: "stage-normal",
-    entry: { score: 4200, wave: 3, kills: 31, archetype: "heavy", at: 42 },
+    entry: { score: 4200, wave: 4, kills: 31, archetype: "heavy", at: 42 },
   });
   const lost = { ...cleared(STAGE_TWO), winner: null };
   expect(runScore(lost)?.entry.wave).toBe(2);
@@ -165,7 +165,7 @@ test("the runtime flies the next stage, and opens the results after the last", (
   expect(mid.state.resetScheduled).toBe(false);
   expect(mid.resultsShown()).toBe(0);
 
-  const last = runtime(STAGE_THREE);
+  const last = runtime(STAGE_FOUR);
   last.end();
   last.end();
   expect(last.resultsShown()).toBe(0); // the last blast plays out first
@@ -174,12 +174,12 @@ test("the runtime flies the next stage, and opens the results after the last", (
 });
 
 test("the results tell a win from a loss, and a best from a repeat", () => {
-  const won = closeRun(cleared(STAGE_THREE));
+  const won = closeRun(cleared(STAGE_FOUR));
   expect(won).toMatchObject({ score: 4200, best: 0, newBest: true });
   expect(won.story).toContain("Ganymede wakes.");
   expect(won.grade).not.toBeNull();
   // The same score again only ties, and a loss has no grade.
-  const lost = closeRun({ ...cleared(STAGE_THREE), winner: null });
+  const lost = closeRun({ ...cleared(STAGE_FOUR), winner: null });
   expect(lost).toMatchObject({ best: 4200, newBest: false, grade: null });
 });
 

@@ -286,7 +286,7 @@ export interface StageBossState {
 }
 
 /** The place a stage flies through, drawn behind the play plane. */
-export type Scenery = "boneyard" | "trench" | "womb";
+export type Scenery = "boneyard" | "trench" | "womb" | "court";
 
 /** A whole stage: entries in ascending `at` order. */
 export interface StageScript {

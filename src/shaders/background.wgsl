@@ -383,6 +383,91 @@ fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   return mix(col * (1.0 - 0.55 * socket), eye.rgb, eye.a);
 }
 
+// One obelisk per cell down each side of the aisle. rgb = stone, a = coverage.
+fn obelisks(auv: vec2f, aspect: f32, shift: f32, period: f32, size: f32, inset: f32) -> vec4f {
+  let right = auv.x > aspect * 0.5;
+  let side = min(auv.x, aspect - auv.x);
+  let y = auv.y + shift;
+  let id = floor(y / period);
+  // Foot at the bottom of its cell, point at the top.
+  let up = (1.0 - fract(y / period)) * period / size;
+  let x = (side - inset) / size;
+  let body = 0.105 - 0.036 * up;
+  let point = (1.0 - up) * 0.62;
+  let half = min(body, point);
+  if (up > 1.0 || abs(x) > half) { return vec4f(0.0); }
+  // Two faces meet at an edge; the aisle side takes the light.
+  let lit = smoothstep(-0.012, 0.012, x - half * 0.15);
+  var stone = mix(vec3f(0.010, 0.008, 0.016), vec3f(0.085, 0.056, 0.050), lit);
+  stone *= 0.7 + 0.5 * fbmd(vec2f(x * 14.0, up * 9.0) + id * 7.0, 3).x;
+  // The capstone still has its gold.
+  stone = mix(stone, vec3f(0.24, 0.135, 0.040) * (0.4 + 0.6 * lit), step(0.84, up));
+  // A column of signs, and a light that reads down it.
+  let row = floor(up * 17.0);
+  let g = vec2f((x + half * 0.42) / 0.030, (fract(up * 17.0) - 0.5) * 2.0);
+  let pick = hash21(vec2f(row + id * 31.0, select(2.0, 5.0, right)));
+  let bar = min(abs(g.x), abs(g.y - (pick - 0.5)));
+  let ring = abs(length(g) - 0.55);
+  let glyph = smoothstep(0.26, 0.12, select(bar, ring, pick > 0.55)) * step(max(abs(g.x), abs(g.y)), 0.9);
+  let read = pow(0.5 + 0.5 * sin(up * 5.0 + u.time * 0.7 + id * 2.0), 6.0);
+  stone += vec3f(0.26, 0.105, 0.022) * glyph * step(up, 0.80) * step(0.10, up) * (0.25 + 0.75 * read);
+  return vec4f(stone, smoothstep(0.0, 0.006, half - abs(x)));
+}
+
+// The three-lobed eye, hung over the pyramid. It is gone when the pilot
+// arrives: it has come down.
+fn burningEye(q: vec2f, open: f32) -> vec3f {
+  var fire = 0.0;
+  var slit = 1.0;
+  for (var i = 0; i < 3; i++) {
+    let a = f32(i) * 2.0944 + 1.5708;
+    let l = q - vec2f(cos(a), sin(a)) * 0.062;
+    let r = length(l);
+    fire += smoothstep(0.060, 0.030, r) + 0.35 * exp(-r * 15.0);
+    slit *= smoothstep(0.7, 1.3, length(l * vec2f(1.0, 0.26)) / 0.0085);
+  }
+  let lick = 0.75 + 0.5 * fbmd(q * 16.0 + vec2f(0.0, u.time * 0.5), 3).x;
+  return vec3f(0.40, 0.125, 0.026) * min(fire, 1.3) * slit * lick * open;
+}
+
+// Outside: a black pyramid under a sky with no stars left in it.
+fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let near = obelisks(auv, aspect, par.y * PAR_SCENE_NEAR, 1.25, 0.92, 0.10);
+  if (near.a >= 1.0) { return near.rgb; }
+  let far = obelisks(auv, aspect, par.y * PAR_SCENE_FAR + 0.4, 0.62, 0.42, 0.25);
+
+  // The sky turns slowly round the apex, as if it drained there.
+  let rise = mix(0.0, 0.07, progress);
+  let apex = vec2f(aspect * 0.5, 0.34 - rise);
+  let q = auv - apex;
+  let r = length(q);
+  let ang = atan2(q.y, q.x);
+  let swirl = ang + 0.55 / (r + 0.22) + u.time * 0.010;
+  let cloud = fbmd(vec2f(cos(swirl), sin(swirl)) * (1.2 + r * 2.6) + r * 1.5, 5);
+  var col = mix(vec3f(0.010, 0.006, 0.022), vec3f(0.105, 0.040, 0.075), cloud.x * cloud.x * 1.5);
+  col += vec3f(0.150, 0.052, 0.022) * exp(-r * 3.4) * (0.5 + cloud.x);
+
+  // Two faces, laid in courses. Its foot is below the window.
+  let wide = 0.66 * (q.y);
+  let edge = wide - abs(q.x);
+  if (q.y > 0.0 && edge > 0.0) {
+    let ridge = q.x + q.y * 0.17;
+    let lit = smoothstep(-0.004, 0.004, 0.0 - ridge);
+    let course = fract(q.y * 26.0);
+    let worn = fbmd(q * vec2f(13.0, 30.0), 3).x;
+    var stone = mix(vec3f(0.008, 0.007, 0.014), vec3f(0.060, 0.038, 0.044), lit);
+    stone *= (0.55 + 0.75 * worn) * mix(0.55, 1.0, smoothstep(0.0, 0.22, course));
+    // Haze climbs it, so it stands far away.
+    stone = mix(stone, vec3f(0.036, 0.017, 0.030), smoothstep(0.1, 0.75, q.y) * 0.65);
+    stone += vec3f(0.20, 0.085, 0.025) * exp(-q.y * 16.0);
+    col = mix(col, stone, smoothstep(0.0, 0.003, edge));
+  }
+  let open = smoothstep(0.12, 0.45, progress) * smoothstep(1.0, 0.86, progress);
+  col += burningEye(q + vec2f(0.0, 0.15), open);
+  col = mix(col, mix(vec3f(0.040, 0.020, 0.034), far.rgb, 0.55), far.a);
+  return mix(col, near.rgb, near.a);
+}
+
 @fragment
 fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   let uv = fragCoord.xy / u.resolution;
@@ -396,6 +481,7 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   var col = vec3f(0.0);
   if (place == 2.0) { col = trench(auv, par, aspect, u.scene.y); }
   else if (place == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
+  else if (place == 4.0) { col = court(auv, par, aspect, u.scene.y); }
   else if (place == 1.0) { col = boneyard(auv, par, aspect, u.scene.y); }
   else { col = sky(auv, par, airOf(0.0)); }
 

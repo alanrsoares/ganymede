@@ -1202,6 +1202,206 @@ const ELDER: PartDef[] = [
   ),
 ];
 
+// --- the crawling chaos ---------------------------------------------------------
+
+const MASK: Extra = { maxLevel: 2 };
+const BARE: Extra = { minLevel: 3 };
+const HOWL: Extra = { minLevel: 5 };
+
+/** Half width of the headcloth at each seam, from the crown to the shoulder. */
+const NEMES = [
+  0.4, 0.5, 0.56, 0.61, 0.66, 0.71, 0.76, 0.82, 0.88, 0.94, 0.84,
+] as const;
+const PLEAT = 0.115;
+
+/** The three lobes of the burning eye, one toward the pilot. */
+const trefoil = (y: number, z: number, r: number, e: Extra): PartDef[] =>
+  [0, 120, 240].flatMap((h) =>
+    eye(Math.sin(h * RAD) * r * 1.12, y + Math.cos(h * RAD) * r * 1.12, z, r, {
+      ...e,
+      iris: "ichor",
+    }),
+  );
+
+/** The arm of the last mask, bent toward the pilot. */
+const REACHING: Limb = {
+  at: [0.3, -0.02, 0.1],
+  heading: 98,
+  curl: -15,
+  joints: 6,
+  length: 1.3,
+  width: 0.27,
+  barbs: 0,
+  color: "pitch",
+  mirror: true,
+  paired: true,
+  swing: 0.16,
+  ...HOWL,
+};
+
+/** Claws at the end of an arm. Cones, because a rigged tube carries its own bend
+ * and would not follow the arm. */
+const claws = (arm: Limb): PartDef[] => {
+  const [x, y, z] = alongLimb(arm, 0.95);
+  const far = Math.hypot(x - arm.at[0], y - arm.at[1]);
+  const out = arm.heading + arm.curl * arm.joints;
+  return [-48, -16, 16, 48].map((h) => {
+    const a = (out + h) * RAD;
+    return {
+      prim: HEX(0.08),
+      scale: [0.12, 0.42, 0.12],
+      rot: [0, 0, 0 - a],
+      pos: [x + Math.sin(a) * 0.18, y + Math.cos(a) * 0.18, z],
+      color: "bone",
+      rig: { ...(limb(arm)[0].rig as RigDef), length: far },
+      ...extra(arm),
+    };
+  });
+};
+
+/** Nyarlathotep: a thousand masks, and the fight tears off three. Each is a
+ * whole new outline: a black king under a gold headcloth, then a burning eye
+ * between wings, then a thing with a red tongue where its head should be. */
+const CHAOS: PartDef[] = [
+  // The Pharaoh. One headcloth, pleated in gold and blue: flush seams, so its
+  // outline is a king's and not a pile of rings.
+  orb([0, -0.6, 0], [0.84, 0.62, 0.5], "gold", MASK),
+  ...NEMES.slice(1).map(
+    (w, i): PartDef => ({
+      prim: SLAB(w / NEMES[i], 1),
+      scale: [NEMES[i] * 2, PLEAT, 0.44 - (i % 2) * 0.03],
+      pos: [0, -0.6 + i * PLEAT, 0],
+      color: i % 2 ? "lapis" : "gold",
+      ...MASK,
+    }),
+  ),
+  // Its two tails hang to the chest.
+  ...[0, 1, 2, 3, 4].map(
+    (i): PartDef => ({
+      prim: SLAB(0.93, 1),
+      scale: [0.36 * 0.93 ** i, PLEAT, 0.3 - (i % 2) * 0.03],
+      pos: [0.5 - i * 0.012, 0.55 + i * PLEAT, 0.06],
+      color: i % 2 ? "lapis" : "gold",
+      mirror: true,
+      ...MASK,
+    }),
+  ),
+  // Under it, no face: black, and two lidded embers.
+  orb([0, 0.06, 0.3], [0.76, 1.02, 0.52], "pitch", MASK),
+  {
+    ...orb([0, -0.36, 0.38], [0.8, 0.13, 0.3], "gold", MASK),
+  },
+  ...eye(0.17, 0, 0.5, 0.15, { ...MASK, mirror: true, iris: "ichor" }),
+  // The false beard and the cobra on the brow.
+  ...limb({
+    at: [0, 0.5, 0.36],
+    heading: 0,
+    curl: 3,
+    joints: 3,
+    length: 0.5,
+    width: 0.2,
+    barbs: 0,
+    color: "gold",
+    tip: "lapis",
+    swing: 0.06,
+    ...MASK,
+  }),
+  ...limb({
+    at: [0, -0.4, 0.5],
+    heading: 180,
+    curl: 18,
+    joints: 4,
+    length: 0.55,
+    width: 0.2,
+    barbs: 0,
+    lift: 0.05,
+    color: "gold",
+    tip: "ichor",
+    swing: 0.2,
+    ...MASK,
+  }),
+  // The robe does not hide what it is made of.
+  ...[62, 88, 114, 140, 164].flatMap((h, i) =>
+    limb({
+      at: [0.34, 0.1 - i * 0.1, -0.3],
+      heading: h,
+      curl: i % 2 ? 13 : -13,
+      joints: 6,
+      length: 1.25 - i * 0.04,
+      width: 0.26,
+      color: "pitch",
+      tip: "blood",
+      mirror: true,
+      swing: 0.24,
+      ...MASK,
+    }),
+  ),
+
+  // The Haunter: wings, and the eye with three lobes.
+  ...batWings({
+    at: [-0.2, 0, -0.4],
+    heading: 236,
+    span: 2.05,
+    fingers: 5,
+    spread: 88,
+    torn: 0.5,
+    swing: 0.12,
+    minLevel: 3,
+  }),
+  orb([0, -0.04, -0.1], [1, 1.06, 0.7], "pitch", BARE),
+  ...trefoil(-0.04, 0.34, 0.33, { minLevel: 3, maxLevel: 4 }),
+  ...[8, 26, 44, 62, 80, 100, 122, 144, 166].flatMap((h, i) =>
+    limb({
+      at: [Math.sin(h * RAD) * 0.36, Math.cos(h * RAD) * 0.4, -0.12],
+      heading: h,
+      curl: i % 2 ? 17 : -15,
+      joints: 6,
+      length: [0.95, 0.7, 1.05][i % 3],
+      width: 0.2,
+      color: "pitch",
+      tip: "blood",
+      mirror: true,
+      swing: 0.3,
+      ...BARE,
+    }),
+  ),
+  // What is left of the mask orbits it.
+  ...[30, 75, 118, 160].map(
+    (h, i): PartDef => ({
+      prim: SLAB(0.15, 0.6),
+      scale: [0.15, 0.36 - i * 0.03, 0.08],
+      rot: [0, 0, 0 - (h + 35) * RAD],
+      pos: [Math.sin(h * RAD) * 0.72, Math.cos(h * RAD) * 0.72, 0.26],
+      color: i % 2 ? "lapis" : "gold",
+      mirror: true,
+      ...BARE,
+    }),
+  ),
+
+  // The Howler: no head, one long red tongue, and hands. The eye is in its chest.
+  ...trefoil(0.08, 0.36, 0.17, HOWL),
+  orb([0, -0.42, 0.14], [0.66, 0.62, 0.6], "pitch", HOWL),
+  ...[0, 1, 2].flatMap((i) =>
+    limb({
+      at: [0, -0.42, 0.4 - i * 0.02],
+      heading: [238, 130, 215][i],
+      curl: [-33, -20, 20][i],
+      joints: 8,
+      length: [2.3, 0.85, 0.8][i],
+      width: [0.4, 0.17, 0.17][i],
+      barbs: 0,
+      color: "blood",
+      tip: i ? "blood" : "flesh",
+      // It arches over the head, so the boss bar never hides it.
+      lift: i ? 0 : 0.05,
+      swing: [0.42, 0.3, 0.3][i],
+      ...HOWL,
+    }),
+  ),
+  ...limb(REACHING),
+  ...claws(REACHING),
+];
+
 export const HORRORS = {
   mite: MITE,
   gaunt: GAUNT,
@@ -1216,6 +1416,7 @@ export const HORRORS = {
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: ELDER,
+  chaos: CHAOS,
 } as const satisfies Record<string, PartDef[]>;
 
 export type HorrorId = keyof typeof HORRORS;
@@ -1226,6 +1427,7 @@ export const GREAT_HORRORS: readonly HorrorId[] = [
   "seraph",
   "dreamer",
   "elder",
+  "chaos",
 ];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
@@ -1258,4 +1460,5 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),
+  chaos: sway(0.06, 0.45, 0.1),
 };

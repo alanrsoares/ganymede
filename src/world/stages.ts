@@ -681,10 +681,91 @@ export const STAGE_THREE: StageScript = {
   },
 };
 
+/**
+ * Stage 4 ("The Black Court"): what the lock held. A short procession with no
+ * all-range beat, then the 5-phase final boss CONTROL, which changes its whole
+ * body and its whole attack with every mask.
+ */
+export const STAGE_FOUR: StageScript = {
+  name: "The Black Court",
+  scenery: "court",
+  subtitle: "The lock is open. You were ordered to open it.",
+  length: 1180,
+  entries: [
+    // --- The procession: ranks in step, both sides of the aisle --------------
+    wave(30, 110, ENEMY_LANCER),
+    wave(30, 370, ENEMY_LANCER),
+    wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),
+    wave(230, 90, ENEMY_WASP, {
+      path: "swoop-right",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+    wave(260, 390, ENEMY_WASP, {
+      path: "swoop-left",
+      level: 2,
+      emitter: "aimed-fan",
+    }),
+
+    // --- The priests: a brain on each side, a wheel between them -------------
+    wave(380, 100, ENEMY_SEER),
+    wave(380, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
+    wave(500, 240, ENEMY_CYCLONE),
+    wave(610, 75, ENEMY_LEECH),
+    wave(650, 405, ENEMY_LEECH),
+
+    // --- The gate: one last wall, and it pays for what comes next ------------
+    wave(770, 140, ENEMY_BASTION),
+    wave(770, 340, ENEMY_BASTION, { drop: DRONE_KIND }),
+    wave(900, 240, ENEMY_REAPER),
+    wave(980, 240, ENEMY_LOTUS, { drop: SHIELD_KIND }),
+    wave(1080, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+  ],
+  boss: {
+    name: "CONTROL",
+    forms: ["Pharaoh", "Haunter", "Howler"],
+    trueName: "Nyarlathotep",
+    omens: [
+      "It has a thousand masks. That was the kind one.",
+      "It was never a voice on your radio. It was in your head.",
+    ],
+    hull: "heavy",
+    level: 5,
+    skin: "chaos",
+    radius: 22,
+    hp: 90,
+    shield: 30,
+    holdY: 88,
+    phases: [
+      // The Pharaoh gives orders: slow, exact, from the throne.
+      { emitter: "cross", hpFraction: 1.0, path: "prowl" },
+      {
+        emitter: "curtain",
+        hpFraction: 0.82,
+        path: "stalk",
+        escort: {
+          x: 240,
+          shape: "line",
+          count: 2,
+          hull: "fighter",
+          level: 2,
+          path: "pincer",
+        },
+      },
+      // The Haunter turns and burns.
+      { emitter: "vortex", hpFraction: 0.6, path: "orbit" },
+      { emitter: "sweep", hpFraction: 0.4, path: "stalk" },
+      // The Howler has no patience left.
+      { emitter: "shotgun", hpFraction: 0.2, path: "lunge" },
+    ],
+  },
+};
+
 export const STAGES: readonly StageScript[] = [
   STAGE_ONE,
   STAGE_TWO,
   STAGE_THREE,
+  STAGE_FOUR,
 ];
 
 /**

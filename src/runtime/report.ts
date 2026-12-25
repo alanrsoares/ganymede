@@ -43,7 +43,7 @@ export const closeRun = (world: World): RunReport => {
   return {
     title: won ? "The last lock is broken" : "The dark has you",
     story: won
-      ? "They were not guarding the light. They were keeping it asleep. Ganymede wakes."
+      ? "They kept the light asleep, and you were told to break them. The voice has what it wanted. Ganymede wakes."
       : "It keeps what falls. It will let you try again.",
     score,
     best,

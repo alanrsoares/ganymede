@@ -109,6 +109,12 @@ export const FEATS: readonly Feat[] = [
     note: `Clear ${STAGES[2].name}.`,
     done: (w) => clearedStage(w, 3),
   },
+  {
+    id: "radio-silence",
+    name: "Radio silence",
+    note: `Clear ${STAGES[3].name}.`,
+    done: (w) => clearedStage(w, 4),
+  },
 ];
 
 const KEY = "ganymede.feats.v1";

@@ -28,15 +28,16 @@ test("horror recipes are serializable, coloured from the palette and in bounds",
   }
 });
 
-test("each boss wears its own body and grows parts in every form", () => {
+test("each boss wears its own body and brings something new in every form", () => {
   const skins = STAGES.map((s) => s.boss?.skin);
   expect(new Set(skins).size).toBe(STAGES.length);
   for (const id of GREAT_HORRORS) {
-    const [a, b, c] = HULL_TIERS.map(
-      (t) => hullParts(id, TIER_LEVELS[t]).length,
+    // Growth or a change of mask: either way a form is not the last one again.
+    const forms = HULL_TIERS.map((t) =>
+      hullParts(id, TIER_LEVELS[t]).map((p) => JSON.stringify(p)),
     );
-    expect(b).toBeGreaterThan(a);
-    expect(c).toBeGreaterThan(b);
+    for (const i of [1, 2])
+      expect(forms[i].some((p) => !forms[i - 1].includes(p))).toBe(true);
   }
 });
 

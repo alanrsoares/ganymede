@@ -61,4 +61,8 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "NEMESIS-03",
     note: "No fleet ever launched a ship with this number.",
   },
+  chaos: {
+    name: "CONTROL",
+    note: "The voice that gave you your orders. Nobody remembers its face.",
+  },
 };

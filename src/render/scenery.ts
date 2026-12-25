@@ -4,7 +4,12 @@ import type { Scenery, World } from "~/world";
 import { stageTravelled } from "~/world/stage";
 
 /** Order is the shader's scene id, offset by one: 0 is open space. */
-export const SCENERY: readonly Scenery[] = ["boneyard", "trench", "womb"];
+export const SCENERY: readonly Scenery[] = [
+  "boneyard",
+  "trench",
+  "womb",
+  "court",
+];
 
 export interface SceneView {
   readonly id: number;
