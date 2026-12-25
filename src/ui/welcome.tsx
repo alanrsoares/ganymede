@@ -14,7 +14,7 @@ import type { CSSProperties } from "react";
 import { forwardRef, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { clamp01, lerp } from "~/engine/physics";
-import { type AppOffer, acceptOffer, appOffer } from "~/pwa/app";
+import { type AppOffer, acceptOffer, appOffer, isDesktop } from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
 import { trapTab } from "./a11y";
 import { PadHints } from "./padPrompts";
@@ -186,24 +186,32 @@ const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
   update: "New version · reload",
 };
 
-// Install or update, offered here only: a reload must never cost a run.
+const OFFER_LOOK = "font-mono text-[11px] tracking-[0.12em] text-[#8fe6ff]";
+const LineButton = tw
+  .button([
+    "min-h-11 cursor-pointer border-0 bg-transparent px-4 underline underline-offset-4",
+    OFFER_LOOK,
+  ])
+  .withProps({ type: "button" });
+
+// Install or update, offered here only: a reload must never cost a run. The
+// desktop app has no window frame to close, so it gets a way out instead.
 const AppOfferLine = () => {
   const offer = useSignal(appOffer);
+  if (isDesktop())
+    return <LineButton onClick={() => window.close()}>Quit game</LineButton>;
   if (offer === "none") return null;
   const text = OFFER_TEXT[offer];
-  const look = "font-mono text-[11px] tracking-[0.12em] text-[#8fe6ff]";
-  if (offer === "ios") return <p className={`m-0 ${look}`}>{text}</p>;
+  if (offer === "ios") return <p className={`m-0 ${OFFER_LOOK}`}>{text}</p>;
   return (
-    <button
-      type="button"
-      className={`min-h-11 cursor-pointer border-0 bg-transparent px-4 underline underline-offset-4 ${look}`}
+    <LineButton
       onClick={(e) => {
         e.stopPropagation();
         void acceptOffer();
       }}
     >
       {text}
-    </button>
+    </LineButton>
   );
 };
 
