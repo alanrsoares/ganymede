@@ -7,6 +7,7 @@ import { SPRITE_URLS } from "~/render/sprites";
 const APP = "assets/app";
 const MUSIC = "assets/audio/music";
 const SFX = "assets/audio/sfx";
+const VOICE = "assets/audio/voice";
 
 const icon = (file: string, size: number, purpose = "any") => ({
   src: `${APP}/${file}`,
@@ -87,6 +88,7 @@ export const buildPwa = async (out: string): Promise<void> => {
     ...root,
     ...new Set(SPRITE_URLS),
     ...(await list(out, SFX)),
+    ...(await list(out, VOICE)),
     ...MANIFEST.icons.map((i) => i.src),
   ];
   const music = await list(out, MUSIC);

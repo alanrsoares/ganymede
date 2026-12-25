@@ -104,7 +104,7 @@ test("a cleared wave slows time and holds its offer back for the beat", () => {
   const state = initLoopState();
   const chimes: string[] = [];
   const juice = createJuice({
-    audio: { chime: (id) => chimes.push(id) },
+    audio: { chime: (id) => chimes.push(id), cry: () => {} },
     pops: { show: () => {} },
     state,
     announce: () => {},

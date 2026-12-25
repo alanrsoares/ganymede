@@ -16,6 +16,7 @@ import {
   NOVA_FUEL_COST,
 } from "~/world/tuning";
 import { ABILITIES, type AbilityState } from "./abilities";
+import { orderFor } from "./orders";
 
 export interface CockpitHud {
   readonly archetype: Archetype;
@@ -181,9 +182,6 @@ const structureNote = (world: World): string => {
   return near ? STRUCTURE_NOTES[near.kind] : "";
 };
 
-/** Cells of a stage the opening order stays up for: about six seconds. */
-const RADIO_CELLS = 120;
-
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
@@ -193,7 +191,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     note:
       world.flip?.phase === "fight"
         ? world.flip.banner.toLowerCase()
-        : (flown < RADIO_CELLS && stage.radio) ||
+        : orderFor(world)?.text ||
           riteNote(world) ||
           fortNote(world) ||
           structureNote(world),

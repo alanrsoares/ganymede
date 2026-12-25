@@ -1,7 +1,12 @@
 // The conductor: takes the cues of a frame (rewards.ts) and plays each one on
 // every channel it has. One place, so a kill can not chime without its points.
 
-import type { Audio, ChimeId } from "~/runtime/audio";
+import {
+  type Audio,
+  type ChimeId,
+  CRIES,
+  type CryMoment,
+} from "~/runtime/audio";
 import type { LoopState } from "~/runtime/frame";
 import { type Cue, pilotOf, readCues } from "~/runtime/rewards";
 import type { Callout } from "~/ui/events";
@@ -131,8 +136,14 @@ const popFor = (pops: Pops, cue: Cue, world: World) => {
   }
 };
 
+const cryFor = (audio: Pick<Audio, "cry">, when: CryMoment, world: World) => {
+  const skin = world.config.run?.stage?.boss?.skin;
+  const boss = CRIES.find((id) => id === skin);
+  if (boss) audio.cry(boss, when);
+};
+
 export interface JuiceDeps {
-  readonly audio: Pick<Audio, "chime">;
+  readonly audio: Pick<Audio, "chime" | "cry">;
   readonly pops: Pops;
   readonly state: LoopState;
   readonly announce: (callout: CalloutSpec) => void;
@@ -154,6 +165,7 @@ export const createJuice = (deps: JuiceDeps): Juice => {
   const play = (cue: Cue, world: World, now: number) => {
     const chime = CHIME_FOR[cue.kind];
     if (chime) deps.audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
+    if (cue.kind === "boss") cryFor(deps.audio, cue.when, world);
     popFor(deps.pops, cue, world);
     bend(deps.state, cue, now);
     const callout = calloutFor(cue);

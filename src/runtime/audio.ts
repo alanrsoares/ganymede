@@ -7,6 +7,8 @@
 // Everything hangs off one AudioContext, suspended until the first user gesture
 // (autoplay policy). The mixer UI drives per-bus levels + mute (also `M`); every
 // choice persists to localStorage.
+
+import type { Order } from "~/ui/orders";
 import {
   BURST_ARC,
   BURST_COUNTER,
@@ -21,6 +23,7 @@ import {
   type World,
 } from "~/world";
 import { createMusic, fetchDecode, type Scene } from "./music";
+import { createVoice } from "./voice";
 
 const MUTE_KEY = "ganymede.muted";
 const SFX_DIR = "assets/audio/sfx";
@@ -29,7 +32,7 @@ const SFX_DIR = "assets/audio/sfx";
 const MUZZLE_PER_FRAME = 2;
 const OTHER_PER_FRAME = 6;
 
-export type Bus = "master" | "music" | "sfx";
+export type Bus = "master" | "music" | "sfx" | "voice";
 
 // User-facing 0..1 fader per bus. `master` doubles as the pre-limiter ceiling;
 // music sits under SFX by default.
@@ -37,8 +40,9 @@ export interface Levels {
   master: number;
   music: number;
   sfx: number;
+  voice: number;
 }
-const DEFAULT_LEVELS: Levels = { master: 0.6, music: 0.42, sfx: 1 };
+const DEFAULT_LEVELS: Levels = { master: 0.6, music: 0.42, sfx: 1, voice: 0.8 };
 const LEVEL_KEY = (b: Bus) => `ganymede.vol.${b}`;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -49,7 +53,12 @@ const loadLevels = (): Levels => {
     const v = Number(raw);
     return Number.isFinite(v) ? clamp01(v) : DEFAULT_LEVELS[b];
   };
-  return { master: read("master"), music: read("music"), sfx: read("sfx") };
+  return {
+    master: read("master"),
+    music: read("music"),
+    sfx: read("sfx"),
+    voice: read("voice"),
+  };
 };
 
 export interface Audio {
@@ -64,6 +73,10 @@ export interface Audio {
   skip(): void;
   /** Play a reward or menu sound. `chain` picks the note of a kill. */
   chime(id: ChimeId, chain?: number): void;
+  /** A boss cries out. It is slower and deeper as it dies. */
+  cry(boss: CryId, when: CryMoment): void;
+  /** The order on the radio now, each frame. It is spoken once. */
+  order(order: Order | null): void;
 }
 
 // Rewards and menus speak in one minor scale, in semitones above A3, so any two
@@ -149,6 +162,14 @@ const SAMPLE: Record<number, { file: string; gain: number }> = {
   [BURST_RITE]: { file: "detonation", gain: 0.8 },
 };
 
+/** Bosses with a cry of their own, by skin: `sfx/cry-<skin>.ogg`. */
+export const CRIES = ["seraph", "dreamer", "elder", "chaos"] as const;
+export type CryId = (typeof CRIES)[number];
+/** How fast the one clip plays at each moment of the fight. */
+const CRY_RATE = { arrive: 0.9, change: 1.12, death: 0.68 };
+export type CryMoment = keyof typeof CRY_RATE;
+const CRY_GAIN = 0.8;
+
 interface Kit {
   ctx: AudioContext;
   bus: GainNode;
@@ -204,11 +225,16 @@ const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
 
 // Fire a baked sample one-shot. Pitched down (with jitter) so the marquee hits
 // land heavy and doom-slow rather than tinny; the bus reverb does the rest.
-const playSample = (k: Kit, buf: AudioBuffer, gain: number) => {
+const playSample = (
+  k: Kit,
+  buf: AudioBuffer,
+  gain: number,
+  rate = 0.8 + Math.random() * 0.08,
+) => {
   const src = k.ctx.createBufferSource();
   const g = k.ctx.createGain();
   src.buffer = buf;
-  src.playbackRate.value = 0.8 + Math.random() * 0.08;
+  src.playbackRate.value = rate;
   g.gain.value = gain;
   src.connect(g).connect(k.bus);
   src.start(k.ctx.currentTime);
@@ -264,6 +290,9 @@ interface Engine {
   musicBus: GainNode;
   music: ReturnType<typeof createMusic>;
   samples: Map<number, AudioBuffer>;
+  cries: Map<CryId, AudioBuffer>;
+  voiceBus: GainNode;
+  voice: ReturnType<typeof createVoice>;
 }
 
 // Construct the whole graph on the first gesture (autoplay policy): sfxBus +
@@ -329,14 +358,57 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
     void fetchDecode(ctx, `${SFX_DIR}/${SAMPLE[kind].file}.ogg`).then((b) =>
       samples.set(Number(kind), b),
     );
-  const music = createMusic(ctx, musicBus);
+  const cries = new Map<CryId, AudioBuffer>();
+  for (const id of CRIES)
+    void fetchDecode(ctx, `${SFX_DIR}/cry-${id}.ogg`).then((b) =>
+      cries.set(id, b),
+    );
+  // Its own gain, so the music can give way without moving its fader.
+  const duck = ctx.createGain();
+  duck.connect(musicBus);
+  const music = createMusic(ctx, duck);
+  const voiceBus = ctx.createGain();
+  voiceBus.gain.value = levels.voice;
+  voiceBus.connect(master);
+  const voice = createVoice(ctx, voiceBus, duck);
   music.setScene(scene);
-  return { kit: { ctx, bus }, master, musicBus, music, samples };
+  return {
+    kit: { ctx, bus },
+    master,
+    musicBus,
+    music,
+    samples,
+    cries,
+    voiceBus,
+    voice,
+  };
+};
+
+const playCry = (eng: Engine | null, boss: CryId, when: CryMoment) => {
+  const buf = eng?.cries.get(boss);
+  if (!eng || !buf || eng.kit.ctx.state !== "running") return;
+  playSample(eng.kit, buf, CRY_GAIN, CRY_RATE[when]);
+};
+
+const speak = (eng: Engine | null, order: Order | null) => {
+  if (eng?.kit.ctx.state === "running") eng.voice.hear(order);
+};
+
+const sleepAll = (eng: Engine | null, on: boolean) => {
+  const ctx = eng?.kit.ctx;
+  void (on ? ctx?.suspend() : ctx?.resume());
 };
 
 // The gain node behind each bus, once the graph exists.
 const busNode = (eng: Engine | null, b: Bus): GainNode | undefined =>
-  b === "master" ? eng?.master : b === "music" ? eng?.musicBus : eng?.kit.bus;
+  eng
+    ? {
+        master: eng.master,
+        music: eng.musicBus,
+        sfx: eng.kit.bus,
+        voice: eng.voiceBus,
+      }[b]
+    : undefined;
 
 // The imperative audio port. Holds mute + level + playback state; the graph is
 // built lazily by `buildEngine` the first time `resume` runs under a gesture.
@@ -371,10 +443,6 @@ export const createAudio = (): Audio => {
     eng ??= buildEngine(levels, muted, scene);
     void eng.kit.ctx.resume();
   };
-  const sleep = (on: boolean) => {
-    const ctx = eng?.kit.ctx;
-    void (on ? ctx?.suspend() : ctx?.resume());
-  };
   const setScene = (s: Scene) => {
     scene = s;
     eng?.music.setScene(s);
@@ -393,7 +461,7 @@ export const createAudio = (): Audio => {
 
   return {
     resume,
-    sleep,
+    sleep: (on) => sleepAll(eng, on),
     frame,
     setScene,
     toggleMute,
@@ -401,5 +469,7 @@ export const createAudio = (): Audio => {
     getLevels,
     skip: () => eng?.music.skip(),
     chime: (id, chain = 1) => playChime(eng?.kit, id, chain),
+    cry: (boss, when) => playCry(eng, boss, when),
+    order: (o) => speak(muted ? null : eng, o),
   };
 };

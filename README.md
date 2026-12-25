@@ -140,11 +140,17 @@ Larger hits use pre-rendered OGG samples; frequent effects such as gunfire and
 impacts are synthesized to avoid exhausting audio voices. The menu, the arena,
 each stage, the bosses, the last boss, a win and a loss have their own music, and
 the tracks crossfade with the game state. The pause menu and the title screen
-control master, music, and SFX levels, plus mute; settings persist. Each kill of a
+control master, music, SFX, and voice levels, plus mute; settings persist. Each kill of a
 chain sounds one note higher than the last.
 
 - **SFX** are procedural. Regenerate them with `bun run scripts/gen-audio.ts`
   (needs `ffmpeg`).
+  Name some to bake only those: `bun run gen-audio cry-elder`. Each boss has one
+  cry, played at a different speed as it arrives, changes and dies.
+- **Voice** is CONTROL on the radio, on stage 1 so far. `src/ui/orders.ts` holds
+  the lines, and the HUD shows each one. `bun run gen-voice` records them with
+  yappr over ssh and adds the radio sound. The voice model, Breeze TTS 2, is for
+  non-commercial use only: record the lines again before the game is sold.
 - **Music** is in `src/assets/audio/music/*.ogg`, made with
   [Suno](https://suno.com) v6.1 on a Pro plan. Its terms allow commercial use of
   songs that were downloaded on that plan, and forbid hiding where they came from.

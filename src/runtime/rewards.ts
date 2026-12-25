@@ -37,7 +37,11 @@ export type Cue =
       readonly y: number;
     }
   | { readonly kind: "life" }
-  | { readonly kind: "best" };
+  | { readonly kind: "best" }
+  | {
+      readonly kind: "boss";
+      readonly when: "arrive" | "change" | "death";
+    };
 
 export const pilotOf = (world: World): LightCycle | undefined =>
   world.ships.items.find((s) => s.id === world.controlledShipId);
@@ -99,6 +103,23 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
   return cues;
 };
 
+const isMoulting = (world: World): boolean =>
+  world.ships.items.some(
+    (s) => s.id === world.boss?.shipId && s.moult !== undefined,
+  );
+
+const bossCues = (prev: World, next: World): Cue[] => {
+  if (!next.boss) return [];
+  if (!prev.boss) return [{ kind: "boss", when: "arrive" }];
+  if (next.boss.dying !== undefined)
+    return prev.boss.dying === undefined
+      ? [{ kind: "boss", when: "death" }]
+      : [];
+  return isMoulting(next) && !isMoulting(prev)
+    ? [{ kind: "boss", when: "change" }]
+    : [];
+};
+
 const pointCues = (prev: World, next: World, run: RunState): Cue[] =>
   next.bursts.items.flatMap((b) =>
     b.points && b.id >= prev.bursts.nextId
@@ -128,6 +149,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...runCues(a, b),
     ...pickupCues(prev, next),
     ...calledCues(prev, next),
+    ...bossCues(prev, next),
     ...(passed ? [{ kind: "best" } as const] : []),
   ];
 };

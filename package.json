@@ -45,6 +45,7 @@
     "hull:audit": "bun run scripts/hull-audit.ts",
     "hull:sheet": "bun run scripts/hull-sheet.ts",
     "gen-audio": "bun run scripts/gen-audio.ts",
+    "gen-voice": "bun run scripts/gen-voice.ts",
     "cut-music": "bun run scripts/cut-music.ts",
     "gen-music": "bun run scripts/gen-music.ts",
     "test": "bun test",

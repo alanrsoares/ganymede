@@ -49,6 +49,7 @@ import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue } from "~/ui/events";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
+import { orderFor } from "~/ui/orders";
 import { createPadNav } from "~/ui/padNav";
 import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
@@ -459,6 +460,7 @@ const presentFrame = (
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
   c.audio.frame(c.sim.world, now);
+  c.audio.order(c.flow.inMatch() ? orderFor(c.sim.world) : null);
 };
 
 /** World cells to CSS pixels: the inverse of the pointer's mapping. */

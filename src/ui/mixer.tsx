@@ -1,4 +1,4 @@
-// Audio mixer: per-bus faders (master / music / sfx), a sound switch and a
+// Audio mixer: per-bus faders (master / music / sfx / voice), a sound switch and a
 // track-skip. Pure view over the imperative `Audio` port — every change calls
 // straight through to it (which persists + smooths the gain).
 //
@@ -17,6 +17,7 @@ const BUSES: readonly { bus: Bus; label: string }[] = [
   { bus: "master", label: "Master" },
   { bus: "music", label: "Music" },
   { bus: "sfx", label: "Effects" },
+  { bus: "voice", label: "Voice" },
 ];
 
 export const AudioSettings = ({ audio }: { audio: Audio }) => {
@@ -26,6 +27,7 @@ export const AudioSettings = ({ audio }: { audio: Audio }) => {
     master: init.master,
     music: init.music,
     sfx: init.sfx,
+    voice: init.voice,
   });
 
   const setBus = (bus: Bus) => (v: number) => {

@@ -4,6 +4,9 @@
 // them anywhere ffmpeg is on PATH. The dense/cheap sounds (muzzle, impact) stay
 // synthesised live in the runtime; only these six are baked for extra body.
 //
+// Name voices to bake only those: `bun run gen-audio cry-elder`. The noise is
+// random, so baking all of them changes every file.
+//
 // Music loops are NOT baked here — they're trimmed from external source tracks;
 // see README (Audio) for that one-off recipe.
 import { $ } from "bun";
@@ -37,6 +40,33 @@ class Clip {
     for (let i = 0; i < n; i++) {
       lp += a * (Math.random() * 2 - 1 - lp);
       this.buf[i] += lp * (1 - i / n) ** 2 * gain;
+    }
+  }
+  // Something with a throat: a glide through `path` (Hz), a wavering pitch, and a
+  // flutter `rasp` times a second that roughens it.
+  throat(
+    path: readonly number[],
+    gain: number,
+    { type = "saw", waver = 0, rasp = 0 } = {},
+  ) {
+    const n = this.buf.length;
+    let phase = 0;
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      const s = i / SR;
+      const at = t * (path.length - 1);
+      const k = Math.min(path.length - 2, Math.floor(at));
+      const f = path[k] * (path[k + 1] / path[k]) ** (at - k);
+      phase +=
+        (2 * Math.PI * f * (1 + waver * Math.sin(2 * Math.PI * 5.5 * s))) / SR;
+      const flutter = rasp
+        ? 0.35 + 0.65 * Math.abs(Math.sin(Math.PI * rasp * s))
+        : 1;
+      const env = Math.min(1, t / 0.08) * (1 - t) ** 1.3;
+      // An open mouth darkens as it closes.
+      lp += (0.05 + 0.2 * (1 - t)) * (osc(type, phase) - lp);
+      this.buf[i] += lp * env * flutter * gain;
     }
   }
   // Cheap feedback-delay tail so hits ring out instead of clicking off.
@@ -96,6 +126,49 @@ const VOICES: Record<string, () => Clip> = {
     c.tail(0.03, 0.35);
     return c;
   },
+  // A choir of glass, falling.
+  "cry-seraph"() {
+    const c = new Clip(1.3);
+    for (const [ratio, gain] of [
+      [1, 0.4],
+      [1.19, 0.3],
+      [1.51, 0.25],
+      [2.02, 0.15],
+    ])
+      c.throat([620 * ratio, 880 * ratio, 410 * ratio], gain, {
+        type: "triangle",
+        waver: 0.018,
+      });
+    c.noise(0.5, 0.2, 5000);
+    c.tail(0.09, 0.4);
+    return c;
+  },
+  // A whale under the ice.
+  "cry-dreamer"() {
+    const c = new Clip(1.5);
+    c.throat([95, 190, 130, 70], 0.7, { waver: 0.03 });
+    c.throat([143, 283, 197, 104], 0.35, { type: "triangle", waver: 0.04 });
+    c.tail(0.13, 0.45);
+    return c;
+  },
+  // Dry and slow, more a door than a mouth.
+  "cry-elder"() {
+    const c = new Clip(1.4);
+    c.throat([78, 62, 88, 48], 0.8, { rasp: 26 });
+    c.throat([233, 187, 262, 140], 0.3, { type: "square", rasp: 13 });
+    c.noise(1.2, 0.35, 1500);
+    c.tail(0.07, 0.35);
+    return c;
+  },
+  // Three masks howl, never quite together.
+  "cry-chaos"() {
+    const c = new Clip(1.5);
+    c.throat([180, 520, 610, 210], 0.5, { waver: 0.03, rasp: 17 });
+    c.throat([127, 370, 455, 139], 0.5, { waver: 0.02, rasp: 11 });
+    c.throat([90, 246, 322, 71], 0.5, { waver: 0.04 });
+    c.tail(0.11, 0.42);
+    return c;
+  },
   counter() {
     const c = new Clip(0.3);
     c.tone(760, 1520, 0.16, 0.22, "triangle");
@@ -137,7 +210,9 @@ const toWav = (f32: Float32Array): Uint8Array => {
 };
 
 await $`mkdir -p ${OUT}`;
+const asked = process.argv.slice(2);
 for (const [name, make] of Object.entries(VOICES)) {
+  if (asked.length && !asked.includes(name)) continue;
   const wav = `${OUT}/${name}.wav`;
   await Bun.write(wav, toWav(make().buf));
   await $`ffmpeg -y -v error -i ${wav} -c:a libopus -b:a 96k ${OUT}/${name}.ogg`;
