@@ -37,13 +37,13 @@ import {
 /**
  * Stage 1 ("Approach"): brisk Blue Revolver–paced vertical corridor (~90-110s)
  * with choreographed formations, distinct bullet emitters, and bullet-cancel
- * anchor kills, split by the mid-stage ALL-RANGE MODE flip and closed by the
+ * anchor kills, split by the mid-stage all-range flip and closed by the
  * multi-phase boss VALKYRIE-01.
  */
 export const STAGE_ONE: StageScript = {
   name: "Approach",
   scenery: "boneyard",
-  subtitle: "Outer perimeter · sweepers & spread anchors",
+  subtitle: "The first fleets died here. Their bones still drift.",
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
@@ -364,7 +364,7 @@ export const STAGE_ONE: StageScript = {
   flips: [
     {
       at: 1200,
-      banner: "ALL-RANGE MODE",
+      banner: "LOST PATROL · ALL RANGE",
       maxGens: 2640,
       offer: true,
       spawns: [
@@ -391,6 +391,11 @@ export const STAGE_ONE: StageScript = {
   boss: {
     name: "VALKYRIE-01",
     forms: ["Shrouded", "Lidless", "Burning"],
+    trueName: "The Seraph",
+    omens: [
+      "The callsign was a mask. It was always watching.",
+      "It burns to keep something in the dark.",
+    ],
     hull: "heavy",
     level: 5,
     skin: "seraph",
@@ -426,7 +431,7 @@ export const STAGE_ONE: StageScript = {
 export const STAGE_TWO: StageScript = {
   name: "Orbital Trench",
   scenery: "trench",
-  subtitle: "Fortified corridor · cross-grids, snipers & pinwheels",
+  subtitle: "Cut into the ice by something with many hands.",
   length: 2360,
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
@@ -476,7 +481,7 @@ export const STAGE_TWO: StageScript = {
   flips: [
     {
       at: 1180,
-      banner: "INTERCEPTOR WING",
+      banner: "THE HOLLOW WING",
       maxGens: 2640,
       offer: true,
       spawns: [
@@ -496,6 +501,11 @@ export const STAGE_TWO: StageScript = {
   boss: {
     name: "HYPERION-02",
     forms: ["Sleeper", "Waker", "Crowned"],
+    trueName: "The Dreamer",
+    omens: [
+      "The runes said: do not wake it.",
+      "It dreams so that the moon will not.",
+    ],
     hull: "heavy",
     level: 5,
     skin: "dreamer",
@@ -532,7 +542,7 @@ export const STAGE_TWO: StageScript = {
 export const STAGE_THREE: StageScript = {
   name: "Ganymede Core",
   scenery: "womb",
-  subtitle: "Inner sanctum · dual fortresses & 5-phase finale",
+  subtitle: "There is no core. Only an eye, half asleep.",
   length: 2310,
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
@@ -597,7 +607,7 @@ export const STAGE_THREE: StageScript = {
   flips: [
     {
       at: 1180,
-      banner: "ACE SQUADRON",
+      banner: "THE LAST SQUADRON",
       maxGens: 2640,
       offer: true,
       spawns: [
@@ -624,6 +634,11 @@ export const STAGE_THREE: StageScript = {
   boss: {
     name: "NEMESIS-03",
     forms: ["Furled", "Open", "Alight"],
+    trueName: "The Elder",
+    omens: [
+      "It is older than the moon. It knows your name.",
+      "It is not the master here. It is the lock.",
+    ],
     hull: "heavy",
     level: 5,
     skin: "elder",

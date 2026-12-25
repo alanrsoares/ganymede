@@ -47,6 +47,19 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   from the same tuning the sim spawns from, so the hover card and codex never
   drift from the sim (or each other).
 
+## Story
+
+The theme is cosmic horror: doom, not victory. Keep new text to this canon.
+
+- Ganymede is a thing asleep, not a moon. The light in its core is its dream.
+- Four fleets fight over that light. A ship that stays too long is grown over.
+  This is why hulls are bone, why upgrades grow, and why fleet ships return as
+  enemies in the mid-stage brawls.
+- The fleets know each boss by a callsign. Its first change of form shows its
+  true name (`trueName`) and an omen (`omens`).
+- The three bosses are locks that keep Ganymede asleep. The pilot learns this
+  too late: the last kill wakes it. The codex must not reveal this.
+
 ## Conventions
 
 - Randomness is threaded as a `Seed` through the model — never `Math.random` in

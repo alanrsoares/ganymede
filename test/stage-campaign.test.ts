@@ -169,8 +169,8 @@ test("the runtime flies the next stage, and reopens the lobby after the last", (
 
   const last = runtime(STAGE_THREE);
   last.end();
-  expect(last.ui.banner.val).toContain("ALL STAGES CLEAR");
-  jest.advanceTimersByTime(4000);
+  expect(last.ui.banner.val).toContain("Ganymede wakes.");
+  jest.advanceTimersByTime(9000);
   expect(last.lobbyShown()).toBe(1);
 });
 

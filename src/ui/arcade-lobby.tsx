@@ -126,13 +126,13 @@ const SHAPES: readonly {
 ];
 
 const HULLS: readonly HullBlurb[] = [
-  { key: "scout", title: "Recon Dart", blurb: "Fastest · light armor" },
+  { key: "scout", title: "Scout", blurb: "Fastest · light armor" },
   {
     key: "fighter",
-    title: "Line Fighter",
+    title: "Fighter",
     blurb: "Balanced · rapid fire",
   },
-  { key: "heavy", title: "Carrier", blurb: "Armored · mines · fuel support" },
+  { key: "heavy", title: "Heavy", blurb: "Armored · mines · fuel support" },
   {
     key: "interceptor",
     title: "Interceptor",
@@ -203,10 +203,8 @@ const ScoreBoard = ({
   );
 
 const stageBlurb = (st: StageScript): string => {
-  const boss = st.boss
-    ? `${st.boss.name} (${st.boss.phases.length}P)`
-    : `${st.entries.length} waves`;
-  return st.subtitle ? `${st.subtitle} · ${boss}` : boss;
+  const boss = st.boss?.name ?? `${st.entries.length} waves`;
+  return st.subtitle ? `${st.subtitle} ${boss}` : boss;
 };
 
 const StagePicker = ({
@@ -315,7 +313,7 @@ const LobbyView = ({
       store={store}
       label="Arcade setup"
       title="Arcade"
-      subtitle="Pilot one ship. Hold the arena against rising waves, or fly the stages to the last boss."
+      subtitle="Pilot one ship. Hold the arena against rising waves, or fly down into the moon."
       onClose={close}
       footer={<Cta label="Start run" onClick={start} />}
       wide

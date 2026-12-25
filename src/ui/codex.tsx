@@ -24,8 +24,11 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
+import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { ARCHETYPES, type Archetype, MAX_LEVEL } from "~/world";
+import { CREATURES, PREMISE } from "./creatures";
 import { mountReactDialog } from "./dialog";
 import { HudButton } from "./hud";
 import {
@@ -116,7 +119,15 @@ const CORNERS = [
   "bottom-0 right-0 border-b border-r",
 ];
 
-const GlyphBadge = ({ a, tint }: { a: Archetype; tint: string }) => {
+const GlyphBadge = ({
+  a,
+  tint,
+  facing = "up",
+}: {
+  a: HullId;
+  tint: string;
+  facing?: "up" | "down";
+}) => {
   const hull = useMemo(() => hullSilhouettePath(a), [a]);
   return (
     <div className="relative grid h-11 w-11 shrink-0 place-items-center rounded bg-white/[0.03]">
@@ -129,13 +140,18 @@ const GlyphBadge = ({ a, tint }: { a: Archetype; tint: string }) => {
       ))}
       <svg
         viewBox="0 0 24 24"
-        className="h-7 w-7"
+        className={`h-7 w-7 ${facing === "down" ? "rotate-180" : ""}`}
         fill="none"
         strokeLinejoin="round"
         strokeLinecap="round"
         aria-hidden="true"
       >
-        <path d={hull} fill={`${tint}26`} stroke={tint} strokeWidth="1.4" />
+        <path
+          d={hull}
+          fill={`${tint}26`}
+          stroke={tint}
+          strokeWidth={facing === "down" ? "0.6" : "1.4"}
+        />
       </svg>
     </div>
   );
@@ -490,18 +506,87 @@ const ClassTabs = ({
   </TabList>
 );
 
+// --- Creatures --------------------------------------------------------------
+const CREATURE_TINT = "#b79cff";
+const BOSS_TINT = "#ffb545";
+
+const CreatureRow = ({ id }: { id: HorrorId }) => {
+  const tint = GREAT_HORRORS.includes(id) ? BOSS_TINT : CREATURE_TINT;
+  return (
+    <div className="flex items-center gap-3">
+      {/* Creatures come at the pilot nose down. */}
+      <GlyphBadge a={id} tint={tint} facing="down" />
+      <VStack gap={0}>
+        <Text size="sm" weight="bold" style={{ color: tint }}>
+          {CREATURES[id].name}
+        </Text>
+        <Text size="2xs" color="secondary">
+          {CREATURES[id].note}
+        </Text>
+      </VStack>
+    </div>
+  );
+};
+
+const CreaturePage = () => (
+  <>
+    <Text size="sm">{PREMISE}</Text>
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {HORROR_IDS.map((id) => (
+        <CreatureRow key={id} id={id} />
+      ))}
+    </div>
+  </>
+);
+
+type Page = "ships" | "creatures";
+
+const PageControl = ({
+  page,
+  setPage,
+}: {
+  page: Page;
+  setPage: (p: Page) => void;
+}) => (
+  <SegmentedControl
+    value={page}
+    onChange={(v) => setPage(v as Page)}
+    label="Codex page"
+    size="sm"
+  >
+    <SegmentedControlItem value="ships" label="Ships" />
+    <SegmentedControlItem value="creatures" label="Creatures" />
+  </SegmentedControl>
+);
+
+const ShipPage = ({ lvl }: { lvl: number }) => {
+  const [active, setActive] = useState<Archetype>("fighter");
+  return (
+    <>
+      <ClassTabs active={active} onChange={setActive} />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <div className="flex-1">
+          <ClassCard a={active} lvl={lvl} />
+        </div>
+        <CounterWeb active={active} onSelect={setActive} />
+      </div>
+      <Progression lvl={lvl} />
+    </>
+  );
+};
+
 // --- Panel ------------------------------------------------------------------
 const CodexPanel = ({ store }: { store: CodexStore }) => {
   const open = useSyncExternalStore(store.subscribe, store.getOpen);
   const [lvl, setLvl] = useState(3);
-  const [active, setActive] = useState<Archetype>("fighter");
+  const [page, setPage] = useState<Page>("ships");
 
   // ←/→ cycles rank from anywhere while the codex is up. Captured on `document`
   // (capture phase) so it fires — and is swallowed — before the rank
   // SegmentedControl's own segment navigation, which otherwise double-steps
   // (its roving focus opens on L1, not the selected rank).
   useEffect(() => {
-    if (!open) return;
+    if (!open || page !== "ships") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       // When a rank pill holds focus, defer to the SegmentedControl's own
@@ -518,7 +603,7 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open]);
+  }, [open, page]);
 
   return (
     <Dialog
@@ -530,7 +615,7 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
       maxHeight="var(--menu-h)"
       padding={5}
       purpose="info"
-      aria-label="Ship codex"
+      aria-label="Codex"
     >
       {/* astryx wraps Dialog children in an overflow-hidden flex column, so the
           codex owns its own scroll: fill the bounded wrapper (flex-1 + min-h-0)
@@ -539,17 +624,20 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 outline-none focus:outline-none focus-visible:outline-none">
         <HStack justify="between" vAlign="center" className="flex-wrap gap-3">
           <VStack gap={0}>
-            <Heading level={3}>Ship Codex</Heading>
+            <Heading level={3}>Codex</Heading>
             <Text
               size="3xs"
               color="secondary"
               className="uppercase tracking-[0.2em]"
             >
-              4 classes · counter cycle · ←/→ change rank
+              {page === "ships"
+                ? "4 classes · counter cycle · ←/→ change rank"
+                : "what lives in the moon"}
             </Text>
           </VStack>
-          <HStack gap={2} vAlign="center">
-            <RankControl lvl={lvl} setLvl={setLvl} />
+          <HStack gap={2} vAlign="center" className="flex-wrap">
+            {page === "ships" && <RankControl lvl={lvl} setLvl={setLvl} />}
+            <PageControl page={page} setPage={setPage} />
             <IconButton
               icon="✕"
               label="Close codex"
@@ -559,14 +647,7 @@ const CodexPanel = ({ store }: { store: CodexStore }) => {
             />
           </HStack>
         </HStack>
-        <ClassTabs active={active} onChange={setActive} />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <div className="flex-1">
-            <ClassCard a={active} lvl={lvl} />
-          </div>
-          <CounterWeb active={active} onSelect={setActive} />
-        </div>
-        <Progression lvl={lvl} />
+        {page === "ships" ? <ShipPage lvl={lvl} /> : <CreaturePage />}
       </div>
     </Dialog>
   );
@@ -585,7 +666,7 @@ const CodexOpener = ({ store }: { store: CodexStore }) => {
       onClick={() => store.open()}
       className="hud-codex-open fixed left-4 top-4 z-30 bg-deep/75 px-3 py-1.5 text-[11px] backdrop-blur-[4px]"
     >
-      ◈ Ships (C)
+      ◈ Codex (C)
     </HudButton>
   );
 };

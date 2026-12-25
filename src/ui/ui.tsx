@@ -101,6 +101,8 @@ export interface BossHudState {
   readonly marks: readonly number[];
   /** Changing now, and past harm until it is done. */
   readonly moulting: boolean;
+  /** What the change reveals, shown while it changes. */
+  readonly omen?: string;
 }
 
 export interface ScrollHudState {
@@ -699,9 +701,10 @@ const ScoreBox = ({
 // Center win/draw banner, shown when `banner` is non-empty.
 const Banner = memo(function Banner({ banner }: { banner: Signal<string> }) {
   const val = useSignal(banner);
+  const [title, ...story] = val.split("\n");
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-1/3 text-center font-mono ${
+      className={`pointer-events-none absolute inset-x-0 top-1/3 z-40 text-center font-mono ${
         val ? "block" : "hidden"
       }`}
     >
@@ -709,7 +712,15 @@ const Banner = memo(function Banner({ banner }: { banner: Signal<string> }) {
         className="inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[28px] font-bold uppercase tracking-[0.2em] text-mint [text-shadow:0_0_16px_#3fd8ff] backdrop-blur-[4px]"
         style={{ animation: "scorePop 0.5s ease-out" }}
       >
-        {val}
+        {title}
+        {story.map((line) => (
+          <span
+            key={line}
+            className="mt-2 block text-[14px] font-normal normal-case tracking-[0.04em]"
+          >
+            {line}
+          </span>
+        ))}
       </span>
     </div>
   );
@@ -1002,6 +1013,11 @@ const BossBar = memo(function BossBar({
           />
         ))}
       </div>
+      {b.omen && (
+        <p className="mt-1.5 mb-0 text-center text-[11px]! leading-snug! text-mint">
+          {b.omen}
+        </p>
+      )}
     </HudPanel>
   );
 });

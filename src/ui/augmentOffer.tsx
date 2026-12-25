@@ -74,7 +74,7 @@ const OfferView = ({
       aria-label="Choose an augment"
     >
       <DialogHeader
-        title="Wave cleared"
+        title="Your hull is growing"
         subtitle="Choose one. It lasts until the run ends."
       />
       <div className="-mx-1 flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto px-1 py-1">

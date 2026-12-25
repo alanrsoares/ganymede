@@ -159,8 +159,11 @@ const stageClearBanner = (world: World, a: RunState): string => {
   const pts = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
   const chain = a.maxChain ?? 0;
   const next = nextStage(world);
+  const title = next
+    ? "STAGE CLEAR"
+    : "THE LAST LOCK IS BROKEN\nThey were not guarding the light. They were keeping it asleep.\nGanymede wakes.\n";
   return (
-    `${next ? "STAGE CLEAR" : "ALL STAGES CLEAR"} · RANK ${stageRank(world)} · ${pts} pts` +
+    `${title}${next ? " · " : ""}RANK ${stageRank(world)} · ${pts} pts` +
     (chain > 0 ? ` · max chain ${chain}` : "") +
     (next ? ` · NEXT: ${next.name}` : "")
   );
@@ -183,6 +186,9 @@ const arcadeEndBanner = (
   );
 };
 
+const END_BANNER_MS = 3600;
+const ENDING_HOLD_MS = 9000; // time to read how it ends
+
 // Arcade run end: the pilot burned their last life or cleared the stage. Show
 // the end banner once, then fly the next stage if there is one, else reopen the
 // lobby. Mirrors handleMatchEnd's latch.
@@ -201,6 +207,8 @@ export const handleArcadeEnd = (
     const result = runScore(world);
     const rank = result ? recordScore(result.board, result.entry) : null;
     ui.banner.val = arcadeEndBanner(world, a, result, rank);
+    const ending = world.winner != null && !nextStage(world);
+    const hold = ending ? ENDING_HOLD_MS : END_BANNER_MS;
     setTimeout(() => {
       // A restart under the banner already launched a new run: leave it alone.
       if (!state.resetScheduled) return;
@@ -211,7 +219,7 @@ export const handleArcadeEnd = (
       } else {
         lobby.show();
       }
-    }, 3600);
+    }, hold);
   }
 };
 
@@ -376,7 +384,7 @@ export const updateScreenShake = (
 const stageProgressTag = (world: World): string => {
   const stage = world.config.run?.stage;
   if (!stage) return "";
-  if (world.boss) return `${stage.name} · BOSS ${world.boss.name} · `;
+  if (world.boss) return `${stage.name} · BOSS · `;
   if (world.flip?.phase === "fight") {
     return `${stage.name} · ${world.flip.banner.toLowerCase()} · `;
   }
@@ -411,21 +419,24 @@ const getHudPhaseText = (world: World): string => {
     : "no reinforcements";
 };
 
-const readBossHud = (world: World) => {
+export const readBossHud = (world: World) => {
   const boss = world.boss;
   const spec = world.config.run?.stage?.boss;
   if (!boss || !spec || world.run?.over) return null;
   const ship = world.ships.items.find((s) => s.id === boss.shipId);
   if (!ship) return null;
+  const form = ship.form ?? 0;
+  const moulting = ship.moult !== undefined;
   return {
-    name: boss.name,
+    name: form > 0 ? (spec.trueName ?? boss.name) : boss.name,
     hp: ship.hp + ship.shield,
     maxHp: boss.maxHp,
     phase: boss.phase,
     phases: spec.phases.length,
-    form: spec.forms?.[ship.form ?? 0],
+    form: spec.forms?.[form],
     marks: formMarks(spec),
-    moulting: ship.moult !== undefined,
+    moulting,
+    omen: moulting && form > 0 ? spec.omens?.[form - 1] : undefined,
   };
 };
 

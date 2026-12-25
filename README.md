@@ -26,7 +26,8 @@ Or pilot one ship through escalating enemy waves.
   Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. Your five best runs per difficulty persist in the
   browser and show in the arcade lobby.
-- **Arcade stages**: a vertical shmup run through three authored stages, each
+- **Arcade stages**: a descent into the moon, which is alive and asleep. A vertical
+  shmup run through three authored stages, each
   with an all-range brawl halfway and a boss at the end. Score, lives, pilot
   level and augments carry from stage to stage. Pick any stage to start from. Stage runs
   keep their own best-run board.

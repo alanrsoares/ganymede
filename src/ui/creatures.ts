@@ -1,0 +1,61 @@
+// What the codex says about the things from the moon. It gives the bosses only
+// their fleet callsigns: the fight itself reveals what they are.
+
+import type { HorrorId } from "~/hull/horrors";
+
+export const PREMISE =
+  "Ganymede is not a moon. It is a thing asleep, and the light in its core is its dream. Four fleets came to fight over that light. The ones that stayed too long were grown over. Your own hull is already bone.";
+
+export interface Creature {
+  readonly name: string;
+  readonly note: string;
+}
+
+export const CREATURES: Record<HorrorId, Creature> = {
+  mite: { name: "Mite", note: "An eye that grew a tail. It comes in swarms." },
+  gaunt: {
+    name: "Gaunt",
+    note: "A jaw on a spine. It stops, spits three times, then dives.",
+  },
+  fanshell: {
+    name: "Fanshell",
+    note: "Five throats in one shell. It lays its breath across the lane.",
+  },
+  mantle: {
+    name: "Mantle",
+    note: "Two torn wings. It crosses above you and rains.",
+  },
+  bloom: {
+    name: "Bloom",
+    note: "Ten petals round a throat of teeth. It opens in rings.",
+  },
+  whorl: {
+    name: "Whorl",
+    note: "It turns the wrong way, and its fire turns with it.",
+  },
+  cairn: {
+    name: "Cairn",
+    note: "Four pilots, one skull. They fire in a cross.",
+  },
+  gullet: {
+    name: "Gullet",
+    note: "A mouth that learned to fly. Do not let it come close.",
+  },
+  leech: { name: "Leech", note: "It swims down the lane, mouth first." },
+  seer: {
+    name: "Seer",
+    note: "A brain under a crown of eyes. It aims where you are.",
+  },
+  seraph: {
+    name: "VALKYRIE-01",
+    note: "First ship to reach the ice. It still answers to its callsign.",
+  },
+  dreamer: {
+    name: "HYPERION-02",
+    note: "Sent to find the first. Its last report was a lullaby.",
+  },
+  elder: {
+    name: "NEMESIS-03",
+    note: "No fleet ever launched a ship with this number.",
+  },
+};

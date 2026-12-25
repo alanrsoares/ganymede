@@ -1,4 +1,4 @@
-// Hull silhouette: derive a 2D top-down outline path for a ship class straight
+// Hull silhouette: derive a 2D top-down outline path for a hull straight
 // from the catalog geometry, so the codex glyphs never drift from the real
 // hulls. Bakes the recipe to triangles (hull/bake.ts), projects them onto the
 // XY plane (ship-local nose is +Y, +Z faces the viewer — exactly the gameplay
@@ -7,8 +7,9 @@
 // fits it into a square viewBox with the nose pointing up. Pure + memoized:
 // no GPU, no DOM — safe to call from any React view.
 
+import { meshStride } from "~/render/mesh";
 import { assembleShipMesh } from "./bake";
-import { recipeForLevel, type ShipClass } from "./catalog";
+import { type HullId, hullParts } from "./ids";
 
 // Rasterization resolution across the hull's longer axis. Higher = crisper
 // outline before simplification; 140 keeps sub-pixel steps at a 24px glyph.
@@ -36,19 +37,21 @@ interface Bounds {
 }
 
 // --- projection -------------------------------------------------------------
-// Read baked positions (stride 9: pos3, normal3, rgb3) and drop Z. Faces that
+// Read baked positions (position leads each vertex) and drop Z. Faces that
 // project to a sliver contribute no area to the union, so they're skipped.
-const projectTris = (cls: ShipClass): Tri2[] => {
-  const { data, vertexCount } = assembleShipMesh(recipeForLevel(cls, 1));
+const projectTris = (cls: HullId): Tri2[] => {
+  const mesh = assembleShipMesh(hullParts(cls, 1));
+  const { data, vertexCount } = mesh;
+  const stride = meshStride(mesh); // creatures carry rig data, ships do not
   const tris: Tri2[] = [];
   for (let v = 0; v + 3 <= vertexCount; v += 3) {
-    const o = v * 9;
+    const o = v * stride;
     const ax = data[o];
     const ay = data[o + 1];
-    const bx = data[o + 9];
-    const by = data[o + 10];
-    const cx = data[o + 18];
-    const cy = data[o + 19];
+    const bx = data[o + stride];
+    const by = data[o + stride + 1];
+    const cx = data[o + 2 * stride];
+    const cy = data[o + 2 * stride + 1];
     const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
     if (Math.abs(area) < 1e-7) continue;
     tris.push({ ax, ay, bx, by, cx, cy });
@@ -313,13 +316,13 @@ const emitPath = (pts: Pt[]): string => {
 };
 
 // --- public api -------------------------------------------------------------
-const cache = new Map<ShipClass, string>();
+const cache = new Map<HullId, string>();
 
 /**
  * Top-down silhouette outline of a hull class as an SVG path string, fitted to
  * a 24×24 viewBox with the nose pointing up. Cached per class.
  */
-export const hullSilhouettePath = (cls: ShipClass): string => {
+export const hullSilhouettePath = (cls: HullId): string => {
   const hit = cache.get(cls);
   if (hit !== undefined) return hit;
 
