@@ -105,3 +105,10 @@ describe("createGovernor stability", () => {
     expect(third).toBeGreaterThan(second);
   });
 });
+
+test("a slow screen that drops no frames keeps its tier", () => {
+  for (const hz of [50, 49.95, 48]) {
+    const g = createGovernor();
+    for (let i = 0; i < hz * 20; i++) expect(g.sample(1000 / hz)).toBe("hold");
+  }
+});
