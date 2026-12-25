@@ -55,7 +55,7 @@ export const boundPrim = (p: PrimDef): PrimDef => {
 
 // --- palette ------------------------------------------------------------------
 // Bone carapace over void-purple sinew, acid-green emissives (values > 1 mark
-// emissive surfaces), iridescent magenta eye. Team tint multiplies on top in
+// emissive surfaces), one cold eye. Team tint multiplies on top in
 // the shader (same k=0.55 near-white multiply as sprite hulls used).
 
 export const PALETTE = {
@@ -64,10 +64,16 @@ export const PALETTE = {
   sinew: [0.28, 0.2, 0.34],
   fang: [0.88, 0.85, 0.72],
   acid: [1.4, 2.4, 0.5], // emissive portal green
-  eye: [2.2, 0.5, 2.0], // emissive magenta iris
+  // The cold light of the creatures' eyes, never the magenta of a shot.
+  // base.wgsl finds a base's eye by its blue.
+  eye: [0.6, 1.9, 2.4],
   maw: [0.1, 0.06, 0.12],
-  // Horror tissue (hull/horrors.ts). ship.wgsl reads flesh by its red bias.
+  // Horror tissue (hull/horrors.ts). Each body has its own, see `dye` there.
   flesh: [0.56, 0.2, 0.34],
+  liver: [0.58, 0.25, 0.2],
+  pallor: [0.74, 0.54, 0.5],
+  slate: [0.37, 0.43, 0.5],
+  hide: [0.56, 0.42, 0.27], // tanned, like old leather
   brine: [0.26, 0.6, 0.48], // the Dreamer: drowned green
   kelp: [0.16, 0.36, 0.34],
   pitch: [0.12, 0.09, 0.15], // Nyarlathotep: black, and what it wears over it
@@ -221,7 +227,7 @@ const SCOUT: PartDef[] = [
   }),
   // Gill engines, half sunk in the fins.
   part(ORB, [0.31, 0.2, 0.05], [0.18, 0.66, 0.2], "sinew", PAIR),
-  part(HEX(0.8), [0.31, -0.13, 0.05], [0.13, 0.13, 0.13], "acid", PAIR),
+  part(ORB, [0.31, -0.13, 0.05], [0.15, 0.25, 0.15], "acid", PAIR),
   // Veteran: barbels that taste ahead, and a leading spur.
   horn([0.15, 0.72, 0.02], 34, [0.52, 0.09, -40], "sinew", {
     ...L3,
@@ -231,7 +237,7 @@ const SCOUT: PartDef[] = [
   // Ace: tail flukes round a third engine.
   horn([0.03, -0.72, 0], 128, [0.5, 0.24, 50], "bone", { ...L5, flat: 0.36 }),
   part(ORB, [0, -0.72, 0.1], [0.17, 0.4, 0.17], "sinew", { minLevel: 5 }),
-  part(HEX(0.8), [0, -0.94, 0.1], [0.11, 0.12, 0.11], "acid", { minLevel: 5 }),
+  part(ORB, [0, -0.94, 0.1], [0.13, 0.23, 0.13], "acid", { minLevel: 5 }),
 ];
 
 /** fighter "Ossuary": a winged ribcage behind a beaked skull. */
@@ -263,14 +269,14 @@ const FIGHTER: PartDef[] = [
     }),
   ),
   part(ORB, [0.17, -0.74, 0], [0.22, 0.66, 0.24], "sinew", PAIR),
-  part(HEX(0.8), [0.17, -1.06, 0], [0.15, 0.14, 0.15], "acid", PAIR),
+  part(ORB, [0.17, -1.06, 0], [0.17, 0.27, 0.17], "acid", PAIR),
   // Veteran: horns on the skull and spurs at the wing roots.
   horn([0.14, 0.52, 0.12], 142, [0.5, 0.15, -34], "fang", { ...L3, lift: 0.1 }),
   horn([0.66, 0.5, 0.03], 20, [0.4, 0.14, 40], "fang", L3),
   // Ace: a second engine pair under a tail fan.
   horn([0.1, -0.5, 0.02], 142, [0.72, 0.28, 30], "bone", { ...L5, flat: 0.36 }),
   part(ORB, [0.4, -0.5, 0.02], [0.18, 0.5, 0.2], "sinew", L5),
-  part(HEX(0.8), [0.4, -0.76, 0.02], [0.12, 0.13, 0.12], "acid", L5),
+  part(ORB, [0.4, -0.76, 0.02], [0.14, 0.25, 0.14], "acid", L5),
 ];
 
 /** heavy "Leviathan": overlapping domes, tusks, and a gun slung on each flank. */
@@ -296,15 +302,15 @@ const HEAVY: PartDef[] = [
     ...PAIR,
     flat: 0.42,
   }),
-  part(HEX(0.8), [0, -1.1, -0.02], [0.27, 0.2, 0.24], "acid"),
-  part(HEX(0.8), [0.24, -0.96, 0], [0.16, 0.2, 0.16], "acid", PAIR),
+  part(ORB, [0, -1.1, -0.02], [0.31, 0.38, 0.28], "acid"),
+  part(ORB, [0.24, -0.96, 0], [0.18, 0.38, 0.18], "acid", PAIR),
   // Veteran: a row of back spines.
   ...[0.3, 0, -0.3].map((y) =>
     horn([0.2, y, 0.2], 150, [0.36, 0.16, -20], "fang", { ...L3, lift: 0.16 }),
   ),
   // Ace: shoulder horns, and the guns gain engines of their own.
   horn([0.78, 0.26, 0.04], 38, [0.6, 0.24, -50], "fang", L5),
-  part(HEX(0.8), [0.72, -0.56, 0], [0.18, 0.18, 0.18], "acid", L5),
+  part(ORB, [0.72, -0.56, 0], [0.21, 0.34, 0.21], "acid", L5),
 ];
 
 /** interceptor "Stinger": a mantis. Lance first, scythes reaching past it. */
@@ -332,7 +338,7 @@ const INTERCEPTOR: PartDef[] = [
     flat: 0.42,
   }),
   part(ORB, [0.15, -0.74, 0], [0.15, 0.44, 0.17], "sinew", PAIR),
-  part(HEX(0.8), [0.15, -0.98, 0], [0.12, 0.13, 0.12], "acid", PAIR),
+  part(ORB, [0.15, -0.98, 0], [0.14, 0.25, 0.14], "acid", PAIR),
   // Veteran: barbs along the scythes.
   horn([0.42, -0.02, 0], 152, [0.42, 0.2, 40], "fang", L3),
   horn([0.76, -0.02, 0], 122, [0.38, 0.17, 40], "fang", L3),
@@ -343,7 +349,7 @@ const INTERCEPTOR: PartDef[] = [
     tip: "fang",
   }),
   part(ORB, [0, -0.86, 0.13], [0.15, 0.5, 0.18], "sinew", { minLevel: 5 }),
-  part(HEX(0.8), [0, -1.13, 0.13], [0.13, 0.14, 0.13], "acid", { minLevel: 5 }),
+  part(ORB, [0, -1.13, 0.13], [0.15, 0.27, 0.15], "acid", { minLevel: 5 }),
 ];
 
 export const RECIPES = {

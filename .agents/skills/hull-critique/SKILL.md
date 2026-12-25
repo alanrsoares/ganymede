@@ -42,7 +42,7 @@ The historical failure mode. A hull reads "boxy" when:
 
 ## 3. Palette + emissives
 
-- [ ] Exactly one `eye` (emissive magenta), centred at `x = 0`.
+- [ ] Exactly one `eye` (emissive cold blue), centred at `x = 0`.
 - [ ] `acid` only where light sources make sense (nozzles, sacs); every
       nozzle part has a matching `ENGINES` anchor (mirrored pairs = two
       anchors).

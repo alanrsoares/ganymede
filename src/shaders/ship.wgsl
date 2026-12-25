@@ -491,14 +491,15 @@ fn gullet(in: VSOut) -> vec3f {
   return wall + ember;
 }
 
-// Horror skin: ink with a colour drowned in it. The form comes from a violet
-// sheen and from amber light behind the body, never from flat paint, so the
-// silhouette stays black and its edge stays lit.
+// Horror skin: ink with a colour drowned in it. The form comes from a sheen of
+// that colour and from amber light behind the body, never from flat paint, so
+// the silhouette stays black and its edge stays lit. Bone is dry, skin is wet.
 fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   let limb = step(0.001, in.look.w);
   let p = in.localPos;
   // Squaring drowns every tone but keeps their order: bone, then flesh, then ink.
-  let pigment = in.baseCol * in.baseCol * 0.36 + vec3f(0.014, 0.009, 0.026);
+  let own = mix(vec3f(dot(in.baseCol, vec3f(0.3, 0.59, 0.11))), in.baseCol, 0.78);
+  let pigment = own * own * 0.36 + vec3f(0.013, 0.010, 0.018);
   let blotch = 0.72 + 0.9 * noise3D(p * 4.3 + vec3f(9.0));
   let sunk = mix(1.0, mix(0.3, 1.2, smoothstep(0.0, 0.4, in.look.w)), limb);
   let key = max(dot(N, L), 0.0);
@@ -506,8 +507,12 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
 
   let H = normalize(L + vec3f(0.0, 0.0, 1.0));
   let nh = max(dot(N, H), 0.0);
-  col += vec3f(0.13, 0.09, 0.36) * pow(nh, 7.0) * 0.5 * sunk;
-  col += vec3f(0.62, 0.66, 0.95) * pow(nh, 64.0) * 0.42;
+  let hue = mix(vec3f(0.62), in.baseCol / max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b), 0.7);
+  let dry = smoothstep(0.55, 0.70, dot(in.baseCol, vec3f(0.3, 0.59, 0.11)));
+  col += hue * hue * pow(nh, mix(6.0, 3.0, dry)) * mix(0.17, 0.09, dry) * sunk;
+  // A wet skin breaks the light into beads; a smooth one looks like plastic.
+  let beads = smoothstep(0.35, 0.75, noise3D(p * 17.0));
+  col += mix(vec3f(0.7), hue, 0.5) * pow(nh, 40.0) * 0.34 * beads * (1.0 - dry);
 
   // Engraved: ink lines thicken as the form turns from the light. They run
   // round a limb and along the skin, and fade out where a hull is too small.
@@ -586,7 +591,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     // Grown light is hot iron: white at the core, ember where it turns away.
     let core = max(baseN.z, 0.0);
     let iron = in.baseCol * mix(0.2, 0.62, core * core) + vec3f(0.55, 0.6, 0.5) * pow(core, 5.0);
-    return vec4f(mix(in.baseCol * tint, iron, organic) * pulse * heat, in.color.a);
+    // A hull is lit by its own lamps, so they burn hotter than a creature's.
+    let spark = vec3f(0.9, 1.0, 0.8) * pow(core, 3.0) * (1.0 - organic) * 0.35;
+    return vec4f((iron * mix(tint, vec3f(1.0), organic) + spark) * pulse * heat, in.color.a);
   }
 
   if (organic > 0.5) {

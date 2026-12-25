@@ -250,7 +250,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if (core.a < 0.5) { discard; }
         return vec4f(core.rgb, 1.0);
     }
-    if (in.vcol.r > 2.0) { return vec4f(eyeCore(in.turned.xy / 0.39, facing, tint, damage), 1.0); }
+    if (in.vcol.b > 2.0) { return vec4f(eyeCore(in.turned.xy / 0.39, facing, tint, damage), 1.0); }
     let ember = vec3f(1.0, 0.36, 0.08);
     if (in.vcol.g > 2.0) { // a lamp, which goes out as its plate comes loose
         let glow = mix(tint, vec3f(1.0), 0.45 * facing * facing) * 1.3;

@@ -45,7 +45,7 @@ Prims (`PrimDef`):
 - `{ kind: "slab", tx, tz }` — tapered box along Y: base quad at y=−0.5,
   nose quad at y=+0.5 scaled by (tx, tz). `tx=tz=1` is a box; near-zero tapers
   to a spike. The workhorse: hull masses, plates, fins, fangs.
-- `{ kind: "hex", taper }` — tapered hex prism along Y: engine polyps, barrels,
+- `{ kind: "hex", taper }` — tapered hex prism along Y: barrels,
   pods, eye stalks.
 - `{ kind: "orb" }` — subdivided octahedron sphere (r=0.5): eyes, sacs, domes.
 - `{ kind: "tube", length, width, curl, lift, from, to }` — a horn that grows
@@ -98,7 +98,7 @@ them bloom.
 | `sinew`    | dark connective           | stalks, engine polyps, joins     |
 | `fang`     | pale ivory                | spikes, barbs, teeth             |
 | `acid`     | **emissive** portal green | engine nozzles, mine sacs        |
-| `eye`      | **emissive** magenta      | the cyclopean eye — one per hull |
+| `eye`      | **emissive** cold blue    | the cyclopean eye — one per hull |
 | `maw`      | near-black                | mouths, intakes, negative space  |
 
 ## Art direction

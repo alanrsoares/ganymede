@@ -1013,14 +1013,15 @@ const DREAMER: PartDef[] = [
       minLevel: 3,
     }),
   ),
-  // Last form: a crown of horns on the dome, each lit at its root.
-  ...[112, 138, 164].flatMap((h, i) => [
+  // Last form: a crown of horns, each lit at its root. They sweep out and
+  // forward: a horn straight back would leave the top of the window.
+  ...[96, 122, 148].flatMap((h, i) => [
     ...limb({
       at: [Math.sin(h * RAD) * 0.4, -0.46 + Math.cos(h * RAD) * 0.5, 0.1],
       heading: h,
-      curl: 9 - i * 6,
+      curl: -13,
       joints: 4,
-      length: 0.44 + i * 0.05,
+      length: 0.58 - i * 0.09,
       width: 0.24,
       lift: 0.05,
       color: "bone",
@@ -1935,25 +1936,37 @@ const BYAKHEE: PartDef[] = [
   ),
 ];
 
+/** The same body in other pigments, so that a kind is known by its colour too.
+ * Magenta stays out: it is the colour of a shot. */
+const dye = (
+  parts: PartDef[],
+  to: Partial<Record<PaletteKey, PaletteKey>>,
+): PartDef[] =>
+  parts.map((p) => ({
+    ...p,
+    color: to[p.color] ?? p.color,
+    ...(p.tip ? { tip: to[p.tip] ?? p.tip } : {}),
+  }));
+
 export const HORRORS = {
-  mite: MITE,
+  mite: dye(MITE, { flesh: "liver", carapace: "liver" }),
   gaunt: GAUNT,
-  fanshell: FANSHELL,
-  mantle: MANTLE,
-  bloom: BLOOM,
-  whorl: WHORL,
-  cairn: CAIRN,
-  gullet: GULLET,
-  leech: LEECH,
-  seer: SEER,
-  cantor: CANTOR,
+  fanshell: dye(FANSHELL, { flesh: "brine" }),
+  mantle: dye(MANTLE, { flesh: "slate", carapace: "slate" }),
+  bloom: dye(BLOOM, { flesh: "liver", carapace: "hide" }),
+  whorl: dye(WHORL, { flesh: "carapace" }),
+  cairn: dye(CAIRN, { flesh: "slate" }),
+  gullet: dye(GULLET, { flesh: "liver" }),
+  leech: dye(LEECH, { flesh: "kelp", carapace: "kelp" }),
+  seer: dye(SEER, { flesh: "pallor" }),
+  cantor: dye(CANTOR, { carapace: "hide" }),
   shoggoth: SHOGGOTH,
-  darkyoung: DARK_YOUNG,
-  byakhee: BYAKHEE,
-  nightgaunt: NIGHTGAUNT,
+  darkyoung: dye(DARK_YOUNG, { flesh: "hide", carapace: "hide" }),
+  byakhee: dye(BYAKHEE, { flesh: "hide", carapace: "liver" }),
+  nightgaunt: dye(NIGHTGAUNT, { flesh: "slate", carapace: "slate" }),
   seraph: SERAPH,
   dreamer: DREAMER,
-  elder: ELDER,
+  elder: dye(ELDER, { flesh: "liver" }),
   chaos: CHAOS,
 } as const satisfies Record<string, PartDef[]>;
 
