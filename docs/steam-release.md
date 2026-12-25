@@ -10,9 +10,10 @@ below need an account or a decision of the owner, in this order.
    certificate. Without it, macOS blocks the app.
 3. Get a Windows code signing certificate or a cloud signing service. Without it,
    Windows warns before the first start.
-4. Settle the rights: the plan that the Suno tracks were made on must allow
-   commercial use, and the elder sign in `src/render/elder-sign.ts` is traced
-   from a picture, so it needs permission or a new drawing.
+4. Settle the rights: the elder sign in `src/render/elder-sign.ts` is traced from a
+   picture, so it needs permission or a new drawing. The music was made with Suno
+   on a Pro plan, which allows commercial use. Steam asks for AI content to be
+   declared in its content survey.
 5. Try the Linux build on a Steam Deck, and the Windows build on a real computer.
 
 ## Then, in this repository

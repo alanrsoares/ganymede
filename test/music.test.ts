@@ -1,87 +1,162 @@
-import { afterEach, expect, test } from "bun:test";
-import { createMusic } from "~/runtime/audio";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { createMusic, sceneFor, TRACKS } from "~/runtime/music";
+import type { World } from "~/world";
+import { STAGE_FOUR, STAGE_TWO } from "~/world";
 
 const realFetch = globalThis.fetch;
+const LONG = 200;
+let asked: string[] = [];
+let missing = new Set<string>();
+
+beforeEach(() => {
+  asked = [];
+  missing = new Set();
+  globalThis.fetch = (async (url: string) => {
+    const track = url.split("/").at(-1)?.replace(".ogg", "") ?? "";
+    asked.push(track);
+    if (missing.has(track)) throw new Error("offline");
+    return new Response(track);
+  }) as unknown as typeof fetch;
+});
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-/** An audio context that only notes what was started, and each fade's goal. */
-const fakeContext = () => {
-  const starts: string[] = [];
-  const goals: number[][] = [];
-  const context = {
-    currentTime: 0,
+/** A player on an audio context that only notes what starts and what stops. */
+const setUp = () => {
+  const log: string[] = [];
+  const clock = { currentTime: 0 };
+  const context = Object.assign(clock, {
     decodeAudioData: async (bytes: ArrayBuffer) => ({
-      duration: 100,
+      duration: LONG,
       track: new TextDecoder().decode(bytes),
     }),
-    createGain: () => {
-      const seen: number[] = [];
-      goals.push(seen);
-      const node = {
-        gain: {
-          value: 1,
-          setTargetAtTime: (v: number) => seen.push(v),
-          setValueCurveAtTime: () => {},
-          cancelScheduledValues: () => {},
-        },
-        connect: (to: unknown) => to,
-      };
-      return node;
-    },
+    createGain: () => ({
+      gain: { setValueCurveAtTime: () => {} },
+      connect: (to: unknown) => to,
+    }),
     createBufferSource: () => {
       const src = {
         buffer: null as { track: string } | null,
         connect: (to: unknown) => to,
-        start: () => starts.push(src.buffer?.track ?? ""),
-        stop: () => {},
+        start: (at: number) =>
+          log.push(`${src.buffer?.track} from ${Math.round(at)}`),
+        stop: (at: number) =>
+          log.push(`${src.buffer?.track} until ${Math.round(at)}`),
       };
       return src;
     },
+  });
+  const music = createMusic(
+    context as unknown as AudioContext,
+    {} as unknown as GainNode,
+  );
+  const goTo = async (time: number) => {
+    clock.currentTime = time;
+    music.pump();
+    await Bun.sleep(1); // the track loads
+    music.pump();
   };
-  return { context, starts, goals };
+  return { music, log, goTo };
 };
 
-test("the old scene plays until the new track is there, and a boss starts over", async () => {
-  const waiting = new Map<string, () => void>();
-  globalThis.fetch = ((url: string) =>
-    new Promise((done) => {
-      const track = url.split("/").at(-1) ?? "";
-      waiting.set(track, () => done(new Response(track)));
-    })) as unknown as typeof fetch;
-  const arrive = async (track: string) => {
-    waiting.get(track)?.();
-    await Bun.sleep(1);
-  };
+test("a scene takes its tracks in turn, and loads each one only when it is due", async () => {
+  const { music, log, goTo } = setUp();
+  music.setScene("battle");
+  await goTo(0);
+  await goTo(100);
+  expect(asked).toEqual(["battle-1"]);
+  await goTo(180);
+  expect(asked).toEqual(["battle-1", "battle-2"]);
+  expect(log).toEqual(["battle-1 from 0"]);
+  await goTo(197.4);
+  expect(log.slice(1)).toEqual(["battle-1 until 200", "battle-2 from 198"]);
+});
 
-  const { context, starts, goals } = fakeContext();
-  const ctx = context as unknown as AudioContext;
-  const music = createMusic(ctx, {} as GainNode);
-  const [, , arcade, boss] = goals; // one gain for each scene comes first
-  const pump = () => {
-    music.pump();
-    music.pump();
-  };
+test("a scene of one track loops it without a second download", async () => {
+  const { music, log, goTo } = setUp();
+  music.setScene("menu");
+  await goTo(0);
+  await goTo(180);
+  await goTo(197.4);
+  expect(asked).toEqual(["menu-1"]);
+  expect(log.at(-1)).toBe("menu-1 from 198");
+});
 
-  music.setScene("arcade");
-  await arrive("arcade-1.ogg");
-  pump();
-  expect(starts).toEqual(["arcade-1.ogg"]);
-
+test("the old track plays until the new one has loaded", async () => {
+  const { music, log, goTo } = setUp();
+  music.setScene("stage-1");
+  await goTo(0);
   music.setScene("boss");
-  pump();
-  expect(arcade?.at(-1)).toBe(1); // nothing to play yet: no fade
-  await arrive("boss-1.ogg");
-  pump();
-  expect([arcade?.at(-1), boss?.at(-1)]).toEqual([0, 1]);
-  expect(starts).toEqual(["arcade-1.ogg", "boss-1.ogg"]);
+  music.pump();
+  expect(log).toEqual(["stage-1 from 0"]);
+  await goTo(10);
+  expect(log.slice(1)).toEqual(["stage-1 until 12", "boss-1 from 10"]);
+});
 
-  music.setScene("arcade");
-  pump();
-  expect(starts.length).toBe(2); // the arcade track never stopped
+test("a dead boss brings silence, and the end piece plays once", async () => {
+  const { music, log, goTo } = setUp();
+  music.setScene("final");
+  await goTo(0);
+  music.setScene("hush");
+  await goTo(5);
+  music.skip();
+  await goTo(50);
+  expect(log).toEqual(["final-1 from 0", "final-1 until 2"]);
+  music.setScene("victory");
+  await goTo(60);
+  await goTo(250);
+  await goTo(500);
+  expect(log.slice(2)).toEqual(["victory-1 from 60"]);
+});
+
+test("a track that does not load gives way to the next one", async () => {
+  const { music, log, goTo } = setUp();
+  missing.add("boss-1");
   music.setScene("boss");
-  pump();
-  expect(starts.at(-1)).toBe("boss-1.ogg");
-  expect(starts.length).toBe(3);
+  await goTo(1);
+  expect(log).toEqual([]);
+  await goTo(7);
+  expect(log).toEqual(["boss-2 from 7"]);
+});
+
+test("each moment of a run has its scene", () => {
+  const run = { over: false };
+  const waves = { config: { format: "waves" }, run, winner: null };
+  const at = (stage: object, more: object = {}) =>
+    sceneFor(
+      {
+        ...waves,
+        config: { format: "scroll", run: { stage } },
+        ...more,
+      } as unknown as World,
+      "match",
+    );
+  const world = waves as unknown as World;
+  expect(sceneFor(world, "menu")).toBe("menu");
+  expect(sceneFor({ ...world, run: null }, "match")).toBe("battle");
+  expect(sceneFor(world, "match")).toBe("arcade");
+  expect(
+    sceneFor(
+      { ...world, run: { ...run, over: true } } as unknown as World,
+      "results",
+    ),
+  ).toBe("over");
+  expect(at(STAGE_TWO, { scroll: null })).toBe("stage-2");
+  expect(at(STAGE_TWO, { flip: {} })).toBe("battle");
+  expect(at(STAGE_TWO, { boss: {} })).toBe("boss");
+  expect(at(STAGE_FOUR, { boss: {} })).toBe("final");
+  expect(at(STAGE_FOUR, { boss: { dying: 3 } })).toBe("hush");
+  expect(at(STAGE_FOUR, { run: { over: true }, winner: "cyan" })).toBe(
+    "victory",
+  );
+});
+
+test("the files and the list of tracks agree", () => {
+  const files = readdirSync("src/assets/audio/music").filter((f) =>
+    f.endsWith(".ogg"),
+  );
+  const listed = Object.values(TRACKS).flat();
+  expect(files.sort()).toEqual(listed.map((t) => `${t}.ogg`).sort());
 });

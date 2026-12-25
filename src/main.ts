@@ -18,7 +18,7 @@ import {
 } from "~/render/quality";
 import { createGovernor, type Governor } from "~/render/quality-governor";
 import { fieldViewport, worldToScreen } from "~/render/view";
-import { type Audio, createAudio, type Scene } from "~/runtime/audio";
+import { type Audio, createAudio } from "~/runtime/audio";
 import {
   buildAndRender,
   createResizeSync,
@@ -38,6 +38,7 @@ import {
 import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { createJuice, type Juice } from "~/runtime/juice";
+import { sceneFor } from "~/runtime/music";
 import { createRecorder, type Recorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
@@ -80,17 +81,6 @@ const ATTRACT_CONFIG: MatchConfig = {
 };
 
 const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
-
-// Soundtrack scene from game state: pre-game screens → menu bed, a live match →
-// battle or arcade, and a boss has its own until it dies. The flip beat (#31) takes the battle bed regardless of the
-// run it is inside: act two *is* the all-range game, and the crossfade
-// `setScene` already does is the audio half of the gear change — the corridor's
-// bed pulls back as the scroll brakes and comes back when it resumes.
-const sceneFor = (world: World, inMatch: boolean): Scene => {
-  if (!inMatch) return "menu";
-  if (world.flip || !world.run) return "battle";
-  return world.boss && world.boss.dying === undefined ? "boss" : "arcade";
-};
 
 // Acquire the GPU device/context and build the renderer, again if the device is
 // ever lost (driver crash, tab backgrounded too long).
@@ -164,6 +154,7 @@ interface PreGameFlow {
   keepRun: () => void;
   /** True once a mode was chosen and no pre-game dialog is covering the sim. */
   inMatch: () => boolean;
+  looksAt: () => "menu" | "match" | "results";
 }
 
 // Game input is gated while any full-screen surface covers the sim: the pre-game
@@ -313,11 +304,14 @@ const wirePreGame = (
       else revealForMode(mode, lobby, setup);
     });
   wireBegun(welcome);
+  const inMatch = () =>
+    begun && !setup.isOpen() && !lobby.isOpen() && !results.isOpen();
   return {
     ...screens,
     welcomeRef,
-    inMatch: () =>
-      begun && !setup.isOpen() && !lobby.isOpen() && !results.isOpen(),
+    inMatch,
+    looksAt: () =>
+      inMatch() ? "match" : results.isOpen() ? "results" : "menu",
   };
 };
 
@@ -463,7 +457,7 @@ const presentFrame = (
   updateHud(c.ui, c.sim.world, c.loopState.best);
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
-  c.audio.setScene(sceneFor(c.sim.world, c.flow.inMatch()));
+  c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
   c.audio.frame(c.sim.world, now);
 };
 

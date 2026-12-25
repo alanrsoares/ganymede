@@ -137,18 +137,19 @@ countered ship deals less damage and keeps its distance.
 Audio follows the deterministic sim. Combat events such as muzzle flashes,
 explosions, and EMP blasts become sounds without a separate gameplay state.
 Larger hits use pre-rendered OGG samples; frequent effects such as gunfire and
-impacts are synthesized to avoid exhausting audio voices. Menu, battle, arcade,
-and boss tracks crossfade with the game state and loop without a gap. The pause
-menu and the title screen control master, music, and SFX levels, plus mute;
-settings persist. Each kill of a chain sounds one note higher than the last.
+impacts are synthesized to avoid exhausting audio voices. The menu, the arena,
+each stage, the bosses, the last boss, a win and a loss have their own music, and
+the tracks crossfade with the game state. The pause menu and the title screen
+control master, music, and SFX levels, plus mute; settings persist. Each kill of a
+chain sounds one note higher than the last.
 
 - **SFX** are procedural. Regenerate them with `bun run scripts/gen-audio.ts`
   (needs `ffmpeg`).
-- **Music** is in `src/assets/audio/music/*.ogg`. The menu, arcade and boss tracks
-  come from the free plan of [Suno](https://suno.com), which is for
-  non-commercial use: check the licence before the game is sold. The battle
-  tracks are synthwave from [ACE-Step](https://github.com/ace-step/ACE-Step).
-  `bun run cut-music <song> <scene>-<n>` trims a new track and sets its loudness;
+- **Music** is in `src/assets/audio/music/*.ogg`, made with
+  [Suno](https://suno.com) v6.1 on a Pro plan. Its terms allow commercial use of
+  songs that were downloaded on that plan, and forbid hiding where they came from.
+  `src/runtime/music.ts` says which track belongs to which moment.
+  `bun run cut-music <song> <track>` trims a new one and sets its loudness;
   `scripts/gen-music.ts` is a dependency-free procedural fallback.
 
 ## Install
