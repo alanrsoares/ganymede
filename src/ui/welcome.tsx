@@ -184,6 +184,7 @@ const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
   install: "Install · play offline",
   ios: "To install: share, then add to home screen",
   update: "New version · reload",
+  pad: "To use a controller here, update your browser",
 };
 
 const OFFER_LOOK = "font-mono text-[11px] tracking-[0.12em] text-[#8fe6ff]";
@@ -202,7 +203,8 @@ const AppOfferLine = () => {
     return <LineButton onClick={() => window.close()}>Quit game</LineButton>;
   if (offer === "none") return null;
   const text = OFFER_TEXT[offer];
-  if (offer === "ios") return <p className={`m-0 ${OFFER_LOOK}`}>{text}</p>;
+  if (offer === "ios" || offer === "pad")
+    return <p className={`m-0 ${OFFER_LOOK}`}>{text}</p>;
   return (
     <LineButton
       onClick={(e) => {

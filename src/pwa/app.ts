@@ -3,7 +3,7 @@
 
 import { signal } from "~/ui/signal";
 
-export type AppOffer = "none" | "install" | "ios" | "update";
+export type AppOffer = "none" | "install" | "ios" | "update" | "pad";
 
 /** What the title screen should offer now. */
 export const appOffer = signal<AppOffer>("none");
@@ -31,9 +31,18 @@ const isIos = (): boolean =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+/** macOS sends a controller only to the app in front. An installed web app is
+ * not the browser that reads the pad, and Chromium asked for that input only
+ * from version 153. Before that no pad can reach the game. */
+export const padIsDeaf = (userAgent: string): boolean => {
+  const version = /Macintosh.*Chrome\/(\d+)/.exec(userAgent)?.[1];
+  return version !== undefined && Number(version) < 153;
+};
+
 const refresh = () => {
   if (waiting) appOffer.val = "update";
-  else if (isInstalled()) appOffer.val = "none";
+  else if (isInstalled())
+    appOffer.val = padIsDeaf(navigator.userAgent) ? "pad" : "none";
   else if (installPrompt) appOffer.val = "install";
   else appOffer.val = isIos() ? "ios" : "none";
 };

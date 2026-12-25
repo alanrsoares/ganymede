@@ -128,6 +128,10 @@ from the share menu. The whole game then runs offline, music included. A new
 version waits on the title screen until you accept it, so it never ends a run.
 The service worker is in `src/pwa/`, and only a production build has it.
 
+On a Mac, a controller works in the installed app only from Chromium 153. The
+title screen says so on an older one; a browser tab and the desktop app are not
+affected.
+
 ## Desktop app
 
 `desktop/` wraps the production build in Electron, which has WebGPU on Windows,
