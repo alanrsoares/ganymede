@@ -71,7 +71,9 @@ export const PALETTE = {
   brine: [0.26, 0.6, 0.48], // the Dreamer: drowned green
   kelp: [0.16, 0.36, 0.34],
   pitch: [0.12, 0.09, 0.15], // Nyarlathotep: black, and what it wears over it
-  gold: [1, 0.74, 0.26],
+  // ship.wgsl squares a skin colour, so a yellow starts paler than it looks.
+  gold: [1, 0.93, 0.5],
+  robe: [0.9, 0.78, 0.1],
   lapis: [0.12, 0.3, 0.86],
   blood: [0.98, 0.1, 0.12],
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green

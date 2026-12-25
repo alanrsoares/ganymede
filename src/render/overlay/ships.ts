@@ -59,6 +59,8 @@ const BOSS_DRAG = 0.05; // limbs trail behind a sideways move
 // Limbs reach past the body they grow from, so a horror draws wider than its
 // hitbox: only the core takes hits.
 const HORROR_SIZE_MULT = 1.5;
+// A great horror fills the window: the pilot fights at the feet of it.
+const GREAT_SIZE_MULT = 4;
 
 /** Hull mesh for a ship: archetype = class, unknown archetypes fly the scout. */
 const hullClass = (archetype: string): ShipClass =>
@@ -74,7 +76,7 @@ const hullOf = (cycle: LightCycle): HullId =>
 const drawnSize = (cycle: LightCycle): number =>
   (cycle.bodyRadius ?? shipSize(cycle.level)) *
   (cycle.droneShip ? MUSTER_DRONE_SIZE_MULT : 1) *
-  (cycle.skin ? HORROR_SIZE_MULT : 1);
+  (cycle.skin ? (cycle.bodyRadius ? GREAT_SIZE_MULT : HORROR_SIZE_MULT) : 1);
 
 export interface ShipVisual {
   scx: number;
@@ -122,9 +124,9 @@ export function computeShipVisual(
   // exhaust, shield, hull) scales together so the escort reads as a wingman,
   // not a fifth hero. Sim hitbox (shipRadius) is unchanged.
   const boss = cycle.bodyRadius !== undefined;
-  // A boss breathes, faster as it mutates.
+  // A boss breathes, slowly for its size, and faster as it mutates.
   const breath = boss
-    ? 1 + 0.035 * Math.sin(now * (0.002 + 0.0012 * (cycle.form ?? 0)))
+    ? 1 + 0.035 * Math.sin(now * (0.0012 + 0.0007 * (cycle.form ?? 0)))
     : 1;
   const size = drawnSize(cycle) * breath * moultScale(cycle);
 
@@ -820,7 +822,7 @@ export const dyingBody = (world: World): LightCycle | null => {
   };
 };
 
-const SIGIL_REACH = 2.3; // page radius, in drawn half-lengths
+const SIGIL_REACH = 1.5; // page radius, in drawn half-lengths
 
 /** The lit page a boss stands against; it goes out with the body. */
 export const drawBossPage = (

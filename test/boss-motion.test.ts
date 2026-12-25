@@ -69,7 +69,7 @@ test("lunge plunges and returns, and never leaves the field", () => {
   const t = fly("lunge", 120);
   const ys = t.map((q) => q.y);
   expect(Math.max(...ys)).toBeGreaterThan(110);
-  expect(Math.min(...ys)).toBeLessThan(58);
+  expect(Math.min(...ys)).toBeLessThan(70);
   expect(Math.max(...ys)).toBeLessThan(ARENA.h - 40);
 });
 

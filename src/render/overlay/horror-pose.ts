@@ -35,7 +35,7 @@ export const clenchFor = (fireCooldown: number): number => {
 
 /** A boss reloads twice a second in some forms, so coiling fully for each shot
  * reads as a spasm. It heaves on its own slow clock; a shot only kicks it. */
-const HEAVE = 0.0017; // radians per ms: one heave in about 3.7 s
+const HEAVE = 0.001; // radians per ms: one heave in about 6 s, for its weight
 const KICK = 0.08;
 export const bossClench = (now: number, fireCooldown: number): number =>
   0.42 * Math.sin(now * HEAVE) + KICK * clenchFor(fireCooldown);

@@ -415,10 +415,10 @@ export const STAGE_ONE: StageScript = {
     hull: "heavy",
     level: 5,
     skin: "seraph",
-    radius: 16,
+    radius: 24,
     hp: 60,
     shield: 20,
-    holdY: 66,
+    holdY: 78,
     phases: [
       { emitter: "spread", hpFraction: 1.0, path: "prowl" },
       {
@@ -523,10 +523,10 @@ export const STAGE_TWO: StageScript = {
     hull: "heavy",
     level: 5,
     skin: "dreamer",
-    radius: 19,
+    radius: 28,
     hp: 75,
     shield: 25,
-    holdY: 66,
+    holdY: 78,
     phases: [
       { emitter: "cross", hpFraction: 1.0, path: "stalk" },
       {
@@ -655,10 +655,10 @@ export const STAGE_THREE: StageScript = {
     hull: "heavy",
     level: 5,
     skin: "elder",
-    radius: 22,
+    radius: 30,
     hp: 90,
     shield: 30,
-    holdY: 66,
+    holdY: 78,
     phases: [
       { emitter: "spiral", hpFraction: 1.0, path: "orbit" },
       {
@@ -745,10 +745,10 @@ export const STAGE_FOUR: StageScript = {
     hull: "heavy",
     level: 5,
     skin: "chaos",
-    radius: 22,
+    radius: 24,
     hp: 90,
     shield: 30,
-    holdY: 88,
+    holdY: 98,
     phases: [
       // The Pharaoh gives orders: slow, exact, from the throne.
       { emitter: "cross", hpFraction: 1.0, path: "prowl" },

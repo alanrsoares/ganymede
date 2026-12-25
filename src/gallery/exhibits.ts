@@ -123,7 +123,7 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
     id: skin,
     group: great ? "Great horrors" : "Creatures",
     name: title(skin),
-    span: great ? 130 : 30,
+    span: great ? 160 : 30,
     hittable: true,
     ...(great ? { dial: { label: "Form", steps: 3 } } : {}),
     pose: (p) =>
