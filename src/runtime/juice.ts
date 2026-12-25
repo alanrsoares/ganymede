@@ -1,0 +1,148 @@
+// The conductor: takes the cues of a frame (rewards.ts) and plays each one on
+// every channel it has. One place, so a kill can not chime without its points.
+
+import type { Audio, ChimeId } from "~/runtime/audio";
+import type { LoopState } from "~/runtime/frame";
+import { type Cue, pilotOf, readCues } from "~/runtime/rewards";
+import type { Callout } from "~/ui/events";
+import { createFeatLog, type Feat } from "~/ui/feats";
+import type { Pops } from "~/ui/pops";
+import type { World } from "~/world";
+
+/** How long the world hangs in slow motion before the growth offer opens. */
+export const WAVE_BEAT_MS = 900;
+const DEATH_BEAT_MS = 520;
+
+// A chain is something waking up, and each step of the multiplier says so.
+const TIER_WORDS: Record<number, string> = {
+  2: "Stirring",
+  3: "Waking",
+  4: "Ravenous",
+  5: "Unbound",
+};
+
+// By pickup kind (world/types.ts). An XP orb is too common to name.
+const PICKUP_WORDS: readonly string[] = [
+  "Repair",
+  "Shield",
+  "Boost",
+  "Overcharge",
+  "EMP missile",
+  "Rank up",
+  "Cloak",
+  "Force field",
+  "Fuel",
+  "Muster",
+  "Drones",
+];
+
+type CalloutSpec = Omit<Callout, "id">;
+
+/** The big line for a cue, if it earns one. A higher `weight` wins the slot. */
+export const calloutFor = (cue: Cue): CalloutSpec | null => {
+  switch (cue.kind) {
+    case "wave":
+      return {
+        text: `Wave ${cue.wave} clear`,
+        note: `+${cue.points.toLocaleString()}`,
+        tone: "gold",
+        weight: 4,
+      };
+    case "best":
+      return { text: "New best", note: "", tone: "gold", weight: 3 };
+    case "tier":
+      return {
+        text: `×${cue.mult}`,
+        note: TIER_WORDS[cue.mult] ?? "",
+        tone: "mint",
+        weight: 2,
+      };
+    case "rank":
+      return { text: `Rank ${cue.level}`, note: "", tone: "cyan", weight: 2 };
+    default:
+      return null;
+  }
+};
+
+const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
+  kill: "kill",
+  graze: "graze",
+  tier: "tier",
+  chainLost: "chainLost",
+  wave: "wave",
+  rank: "rank",
+  pickup: "pickup",
+  life: "life",
+  best: "best",
+};
+
+const slow = (state: LoopState, now: number, ms: number, rate: number) => {
+  state.slowUntil = now + ms;
+  state.slowRate = rate;
+};
+
+const bend = (state: LoopState, cue: Cue, now: number) => {
+  if (cue.kind === "wave") {
+    slow(state, now, WAVE_BEAT_MS, 0.35);
+    state.offerAt = now + WAVE_BEAT_MS;
+  }
+  if (cue.kind === "life") slow(state, now, DEATH_BEAT_MS, 0.25);
+};
+
+const popFor = (pops: Pops, cue: Cue, world: World) => {
+  if (cue.kind === "points") {
+    pops.show(cue.x, cue.y, `+${cue.points}`, `pop-${cue.mult}`);
+  } else if (cue.kind === "pickup" && PICKUP_WORDS[cue.pickup]) {
+    pops.show(cue.x, cue.y, PICKUP_WORDS[cue.pickup], "pop-word");
+  } else if (cue.kind === "graze") {
+    const p = pilotOf(world);
+    if (p) pops.show(p.x, p.y, "graze", "pop-graze");
+  }
+};
+
+export interface JuiceDeps {
+  readonly audio: Pick<Audio, "chime">;
+  readonly pops: Pops;
+  readonly state: LoopState;
+  readonly announce: (callout: CalloutSpec) => void;
+  readonly onFeat: (feat: Feat) => void;
+}
+
+export interface Juice {
+  /** Play what changed since the last frame. */
+  frame(world: World, now: number, best: number): void;
+  /** Feats earned since this run began. */
+  feats(): readonly Feat[];
+}
+
+export const createJuice = (deps: JuiceDeps): Juice => {
+  const log = createFeatLog();
+  let prev: World | null = null;
+  let earned: Feat[] = [];
+
+  const play = (cue: Cue, world: World, now: number) => {
+    const chime = CHIME_FOR[cue.kind];
+    if (chime) deps.audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
+    popFor(deps.pops, cue, world);
+    bend(deps.state, cue, now);
+    const callout = calloutFor(cue);
+    if (callout) deps.announce(callout);
+  };
+
+  return {
+    frame(world, now, best) {
+      const last = prev;
+      prev = world;
+      if (!last || last === world) return;
+      // A fresh run, but not the next stage of the same one.
+      if (world.age < last.age && !world.run?.kills) earned = [];
+      for (const cue of readCues(last, world, best)) play(cue, world, now);
+      for (const feat of log.check(world)) {
+        earned.push(feat);
+        deps.audio.chime("feat");
+        deps.onFeat(feat);
+      }
+    },
+    feats: () => earned,
+  };
+};

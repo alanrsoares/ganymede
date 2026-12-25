@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
-import { readBossHud } from "~/runtime/frame";
+import { readBossHud } from "~/ui/hudState";
 import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,

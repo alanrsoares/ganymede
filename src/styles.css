@@ -65,157 +65,388 @@ body {
   height: 100%;
 }
 
-/* Touch-only pause toggle: top-left, tucked under the codex opener (`◈ Ships`)
-   so it shares that safe-area column and never meets the top-right status
-   readout. Only mounted on touch devices, so safe-area insets are always apt. */
-.hud-mobile-pause {
+/* --- HUD layout --------------------------------------------------------------
+   Everything hangs off four edges: menu and score in the top corners, the
+   objective between them, the cockpit at the bottom. A phone gives the bottom
+   corners to the thumbs, so there the reserves move up beside the menu button
+   and the objective takes a second row. */
+body {
+  --edge-top: max(0.75rem, env(safe-area-inset-top));
+  --edge-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  --edge-left: max(0.75rem, env(safe-area-inset-left));
+  --edge-right: max(0.75rem, env(safe-area-inset-right));
+}
+.hud-menu,
+.hud-score,
+.hud-objective,
+.hud-boss,
+.hud-cockpit,
+.hud-controls,
+.hud-coach,
+.hud-callout,
+.hud-toast {
   position: fixed;
-  z-index: 30;
-  left: max(0.75rem, env(safe-area-inset-left));
-  top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.75rem);
-  pointer-events: auto;
+  z-index: 20;
+}
+.hud-menu {
+  z-index: 45;
+  top: var(--edge-top);
+  left: var(--edge-left);
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.hud-score {
+  top: var(--edge-top);
+  right: var(--edge-right);
+  min-width: 8rem;
+}
+.hud-objective,
+.hud-boss {
+  top: var(--edge-top);
+  left: 50%;
+  translate: -50%;
+}
+.hud-objective {
+  min-width: 11rem;
+  max-width: calc(100vw - 1.5rem);
+}
+.hud-boss {
+  width: min(28rem, calc(100vw - 25rem));
+}
+.hud-cockpit {
+  bottom: var(--edge-bottom);
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.875rem;
+}
+.hud-cockpit > :nth-child(2) {
+  width: 11rem;
+}
+.hud-controls {
+  bottom: var(--edge-bottom);
+  left: var(--edge-left);
+}
+.hud-settings {
+  right: var(--edge-right);
+  bottom: var(--edge-bottom);
+}
+/* The corner belongs to the title, not to a menu that opens over it. */
+body:has([role="dialog"]) .hud-settings {
+  display: none;
+}
+.hud-coach,
+.hud-callout {
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  pointer-events: none;
+  text-align: center;
+  font-family: var(--font-mono);
+  text-shadow:
+    0 0 10px #04070a,
+    0 0 3px #04070a;
+}
+.hud-coach {
+  bottom: calc(var(--edge-bottom) + 6.25rem);
+  padding: 0.375rem 0.875rem;
+  border-radius: 0.5rem;
+  background: rgb(4 10 14 / 0.72);
+  animation: hud-in 0.4s ease-out;
+}
+.hud-callout {
+  top: 22%;
+}
+.hud-toast {
+  top: calc(var(--edge-top) + 3.5rem);
+  left: var(--edge-left);
+  max-width: 17rem;
+  animation: toast 3.6s ease-out forwards;
 }
 
-/* --- Mobile / touch HUD reflow ---------------------------------------------
-   The in-match chrome is positioned for a wide viewport; on a phone the top
-   and bottom clusters pile up and run under a notch / home-indicator. These
-   rules reflow the fixed/absolute chrome by its stable `hud-*` hooks and fold
-   in the safe-area insets. Wide, fine-pointer desktops are untouched. */
+/* A window too narrow for one row: the objective drops below the corners. */
 @media (max-width: 700px) {
-  /* Top row: codex opener stays top-left, status readout hugs top-right and
-     stays narrow so the two never meet in the middle. */
-  .hud-status {
-    max-width: 46vw;
-    right: max(0.5rem, env(safe-area-inset-right));
-    top: max(0.5rem, env(safe-area-inset-top));
-    font-size: 10px;
-    text-align: right;
-  }
-  .hud-codex-open {
-    left: max(0.75rem, env(safe-area-inset-left));
-    top: max(0.75rem, env(safe-area-inset-top));
-  }
-  /* On a phone the scoreboard sits at the right, under the status readout it
-     belongs with — not centered over the play area. */
-  .hud-score {
-    left: auto;
-    right: max(0.5rem, env(safe-area-inset-right));
-    /* Tailwind v4 sets `-translate-x-1/2` via the `translate` property, so this
-       (not `transform`) is what cancels the desktop centering. */
-    translate: none;
-    top: calc(env(safe-area-inset-top) + 5.75rem);
-  }
-  /* When the status readout is hidden, slide the scoreboard up to reclaim the
-     top-right corner (leaving room for the compact lives strip while piloting). */
-  body[data-status-hidden="1"] .hud-score {
-    top: max(0.5rem, env(safe-area-inset-top));
-  }
-  body[data-piloting="1"][data-status-hidden="1"] .hud-score {
-    top: calc(env(safe-area-inset-top) + 2.5rem);
-  }
-  /* Bottom clusters clear the home-indicator. */
-  .hud-controls {
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    left: max(1rem, env(safe-area-inset-left));
-  }
-  .hud-settings {
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    right: max(0.75rem, env(safe-area-inset-right));
-  }
-}
-
-/* Stage chrome on an upright phone: the boss bar drops below the status readout,
-   and the Break gauge takes the space above the stick, left of the buttons. */
-@media (max-width: 700px) and (min-height: 501px), (max-width: 473px) {
-  .hud-boss {
-    top: calc(env(safe-area-inset-top) + 11rem);
-  }
-  .hud-break {
-    bottom: calc(env(safe-area-inset-bottom) + 16rem);
-    left: max(0.75rem, env(safe-area-inset-left));
-    translate: none;
-    max-width: 13rem;
+  .hud-cockpit {
     flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+@media (max-width: 700px) and (min-height: 501px) {
+  .hud-objective,
+  .hud-boss {
+    top: calc(var(--edge-top) + 6.25rem);
+  }
+  .hud-toast {
+    top: calc(var(--edge-top) + 17rem);
+  }
+  .hud-boss {
+    width: calc(100vw - 1.5rem);
+  }
+  .hud-callout {
+    top: calc(var(--edge-top) + 12.5rem);
   }
 }
 
-/* Touch-primary only. The keyboard-oriented panels carry no value here — the
-   guide lists keys, the manual panel is a display-only status readout — and
-   the on-screen stick/fire/abilities replace them. */
+/* Thumbs own the bottom corners, unless a pad is in use. */
 @media (hover: none) and (pointer: coarse) {
-  .hud-guide,
-  .hud-manual {
-    display: none;
+  body:not([data-input="pad"]) {
+    .hud-cockpit {
+      top: var(--edge-top);
+      bottom: auto;
+      left: calc(var(--edge-left) + 3.25rem);
+      translate: none;
+      width: min(11rem, calc(100vw - 13.5rem));
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0.375rem;
+      padding: 0.375rem 0.625rem;
+    }
+    .hud-cockpit > :nth-child(2) {
+      width: 100%;
+    }
+    .hud-cockpit-rank,
+    .hud-cockpit-slots {
+      display: none;
+    }
+    .hud-coach {
+      top: calc(var(--edge-top) + 9.25rem);
+      bottom: auto;
+    }
   }
-  /* Cockpit mode: while piloting, the sticks own the bottom corners. Clear the
-     tempo/hp panel and park the settings button between them at bottom-center. */
-  body[data-piloting="1"] .hud-controls {
-    display: none;
-  }
-  body[data-piloting="1"] .hud-settings {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
-  /* Safe-area gutters for the touch-control root. */
   [data-mobile-controls] {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     padding-left: max(1rem, env(safe-area-inset-left));
     padding-right: max(1rem, env(safe-area-inset-right));
   }
 }
-
-/* A tablet or small window has no room for a centred boss bar beside the
-   status readout, so it takes the gap between the codex opener and the
-   readout. */
-@media (min-width: 701px) and (max-width: 1100px) {
-  .hud-boss {
-    left: calc(env(safe-area-inset-left) + 8.5rem);
-    translate: none;
-    width: min(15.5rem, calc(100vw - 37rem));
+/* A phone on its side has one row to spare. The middle of the HUD stacks in the
+   gap between the cockpit and the score, above the thumbs' buttons. */
+@media (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  body:not([data-input="pad"]) {
+    .hud-objective,
+    .hud-boss,
+    .hud-coach,
+    .hud-callout {
+      left: calc(var(--edge-left) + 14.75rem);
+      right: calc(var(--edge-right) + 8.5rem);
+      translate: none;
+      margin-inline: auto;
+      max-width: none;
+    }
+    .hud-objective,
+    .hud-coach {
+      width: fit-content;
+    }
+    .hud-boss {
+      width: auto;
+      max-width: 28rem;
+    }
+    .hud-coach {
+      top: calc(var(--edge-top) + 2.875rem);
+      font-size: 0.75rem;
+    }
+    .hud-callout {
+      top: calc(var(--edge-top) + 6.5rem);
+      width: auto;
+    }
+    .hud-toast {
+      top: calc(var(--edge-top) + 6.25rem);
+    }
   }
 }
 
-/* Where the boss bar sits beside the codex opener, the key guide drops below
-   the bar. */
-@media (min-width: 701px) and (max-width: 1100px),
-  (max-height: 500px) and (min-width: 474px) {
-  .hud-guide {
-    top: 5rem;
+/* --- HUD motion --------------------------------------------------------------
+   Rewards move once and leave. Only a hull about to go keeps moving. */
+@keyframes hud-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes callout {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+    letter-spacing: 0.3em;
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: normal;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes pop-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -80%) scale(1.15);
+  }
+  30% {
+    transform: translate(-50%, -100%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%);
+  }
+}
+@keyframes badge-land {
+  0% {
+    transform: scale(1.9);
+  }
+  60% {
+    transform: scale(0.94);
+  }
+}
+@keyframes danger {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes special-ready {
+  50% {
+    box-shadow: 0 0 16px #ffb83f;
   }
 }
 
-/* Landscape phone: the action buttons reach most of the way up the right edge.
-   Keep the status readout small enough to sit above them, and the boss bar in
-   the gap between the codex opener and the readout. 474px is the narrowest
-   screen that fits the stick beside the six-across ability row. */
-@media (max-height: 500px) and (min-width: 474px) {
-  .hud-status {
-    top: 0.5rem;
-    max-width: 46vw;
-    font-size: 10px;
-  }
-  .hud-boss {
-    left: calc(env(safe-area-inset-left) + 8.5rem);
-    translate: none;
-    width: calc(
-      54vw -
-      10rem -
-      env(safe-area-inset-left) -
-      env(safe-area-inset-right)
-    );
-  }
+.callout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  animation: callout 1.5s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+.banner {
+  animation: hud-in 0.4s ease-out;
+}
+.hud-pops {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.hud-pops > span {
+  position: absolute;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: #ffe08a;
+  text-shadow:
+    0 0 6px #04070a,
+    0 0 2px #04070a;
+}
+.hud-pops > .pop {
+  animation: pop-rise 0.9s ease-out forwards;
+}
+.hud-pops > .pop-2 {
+  font-size: 1rem;
+}
+.hud-pops > .pop-3 {
+  font-size: 1.125rem;
+  color: #ffc24d;
+}
+.hud-pops > .pop-4 {
+  font-size: 1.25rem;
+  color: #ff9d3f;
+}
+.hud-pops > .pop-5 {
+  font-size: 1.5rem;
+  color: #ff6f61;
+}
+.hud-pops > .pop-word {
+  color: #d3f5e9;
+}
+.hud-pops > .pop-graze {
+  font-size: 0.75rem;
+  color: #3fd8ff;
+}
+.chain-badge {
+  display: inline-block;
+  color: #ffe08a;
+  animation: badge-land 0.28s ease-out;
+}
+.chain-3 {
+  color: #ffc24d;
+}
+.chain-4 {
+  color: #ff9d3f;
+}
+.chain-5 {
+  color: #ff6f61;
+}
+.special-ready {
+  animation: special-ready 1s ease-in-out infinite;
+}
+.results-best {
+  animation: badge-land 0.4s ease-out;
+}
+.hud-danger {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  box-shadow: inset 0 0 16vmin rgba(255, 60, 70, 0.5);
+  animation: danger 1.1s ease-in-out infinite;
 }
 
-/* The shortest phones (320px tall): every spare pixel goes to keeping the
-   buttons off the status readout without shrinking a touch target. */
-@media (max-height: 380px) and (min-width: 474px) {
-  .hud-status {
-    top: 0.25rem;
+/* Less motion: the same words, held still and then gone. */
+@keyframes hold-then-go {
+  0%,
+  80% {
+    opacity: 1;
   }
-  [data-mobile-controls] {
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .callout,
+  .hud-toast {
+    animation-name: hold-then-go;
+  }
+  .hud-pops > .pop {
+    animation-name: hold-then-go;
+    transform: translate(-50%, -100%);
+  }
+  .banner,
+  .hud-coach,
+  .chain-badge,
+  .results-best,
+  .special-ready,
+  .hud-danger {
+    animation: none;
   }
 }
 

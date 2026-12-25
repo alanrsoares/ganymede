@@ -15,35 +15,52 @@ import { GraphicsSettings } from "./graphics";
 import { AudioSettings } from "./mixer";
 import { type Signal, useSignal } from "./signal";
 
-export interface SettingsPanelProps extends GraphicsPanelProps {
-  audio: Audio;
+export interface HudSwitches {
   statusOn: Signal<boolean>;
+  hpOn: Signal<boolean>;
+  shakeOn: Signal<boolean>;
+  /** Only in a match: each format opens on its own stick. */
+  directOn?: Signal<boolean>;
 }
 
-export const HudStatusToggle = ({
-  statusOn,
-}: {
-  statusOn: Signal<boolean>;
-}) => (
+export interface SettingsPanelProps extends GraphicsPanelProps {
+  audio: Audio;
+  hud: HudSwitches;
+  /** The corner shows with the title screen; the pause menu has it in a match. */
+  shown: Signal<boolean>;
+}
+
+const Toggle = ({ label, on }: { label: string; on: Signal<boolean> }) => (
   <SwitchLabel>
-    Status readout
+    {label}
     <Switch
-      checked={useSignal(statusOn)}
+      checked={useSignal(on)}
       onCheckedChange={(next) => {
-        statusOn.val = next;
+        on.val = next;
       }}
     />
   </SwitchLabel>
+);
+
+export const HudSettings = ({ hud }: { hud: HudSwitches }) => (
+  <>
+    <Toggle label="Score and objective" on={hud.statusOn} />
+    <Toggle label="Health bars on ships" on={hud.hpOn} />
+    <Toggle label="Screen shake" on={hud.shakeOn} />
+    {hud.directOn && <Toggle label="Direct stick" on={hud.directOn} />}
+  </>
 );
 
 const SettingsPanel = ({
   audio,
   quality,
   frameMs,
-  statusOn,
+  hud,
+  shown,
 }: SettingsPanelProps) => {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  if (!useSignal(shown)) return null;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: only catches Escape from the controls inside.
     <div
@@ -63,8 +80,8 @@ const SettingsPanel = ({
           <MenuSection title="Graphics">
             <GraphicsSettings quality={quality} frameMs={frameMs} />
           </MenuSection>
-          <MenuSection title="HUD">
-            <HudStatusToggle statusOn={statusOn} />
+          <MenuSection title="Display">
+            <HudSettings hud={hud} />
           </MenuSection>
         </Card>
       )}

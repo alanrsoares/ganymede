@@ -8,7 +8,8 @@ import {
   initLoopState,
   type Sim,
 } from "~/runtime/frame";
-import { buildRunConfig, type Lobby } from "~/ui/arcade-lobby";
+import { closeRun } from "~/runtime/report";
+import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
 import { signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
@@ -137,41 +138,49 @@ const runtime = (stage: StageScript) => {
   const ui = {
     banner: signal(""),
     directOn: signal(false),
-    activeTeamCount: signal(0),
-    hudTitle: signal(""),
-    setSimKnobsHidden: () => {},
-    setScoreHidden: () => {},
   } as unknown as Ui;
   const state = initLoopState();
-  let lobbyShown = 0;
-  const lobby: Lobby = {
-    show: () => {
-      lobbyShown += 1;
-    },
-    hide: () => {},
-    isOpen: () => false,
-  };
+  let shown = 0;
   const end = () =>
-    handleArcadeEnd(sim.world, ui, state, lobby, (msg) => {
-      sim.world = update(msg, sim.world);
-    });
-  return { sim, ui, state, end, lobbyShown: () => lobbyShown };
+    handleArcadeEnd(
+      sim.world,
+      ui,
+      state,
+      (msg) => {
+        sim.world = update(msg, sim.world);
+      },
+      () => () => {
+        shown += 1;
+      },
+    );
+  return { sim, ui, state, end, resultsShown: () => shown };
 };
 
-test("the runtime flies the next stage, and reopens the lobby after the last", () => {
+test("the runtime flies the next stage, and opens the results after the last", () => {
   const mid = runtime(STAGE_ONE);
   mid.end();
-  expect(mid.ui.banner.val).toContain(`NEXT: ${STAGE_TWO.name}`);
+  expect(mid.ui.banner.val).toContain(`Next: ${STAGE_TWO.name}`);
   jest.advanceTimersByTime(4000);
   expect(mid.sim.world.config.run?.stage).toBe(STAGE_TWO);
   expect(mid.state.resetScheduled).toBe(false);
-  expect(mid.lobbyShown()).toBe(0);
+  expect(mid.resultsShown()).toBe(0);
 
   const last = runtime(STAGE_THREE);
   last.end();
-  expect(last.ui.banner.val).toContain("Ganymede wakes.");
-  jest.advanceTimersByTime(9000);
-  expect(last.lobbyShown()).toBe(1);
+  last.end();
+  expect(last.resultsShown()).toBe(0); // the last blast plays out first
+  jest.advanceTimersByTime(4000);
+  expect(last.resultsShown()).toBe(1);
+});
+
+test("the results tell a win from a loss, and a best from a repeat", () => {
+  const won = closeRun(cleared(STAGE_THREE));
+  expect(won).toMatchObject({ score: 4200, best: 0, newBest: true });
+  expect(won.story).toContain("Ganymede wakes.");
+  expect(won.grade).not.toBeNull();
+  // The same score again only ties, and a loss has no grade.
+  const lost = closeRun({ ...cleared(STAGE_THREE), winner: null });
+  expect(lost).toMatchObject({ best: 4200, newBest: false, grade: null });
 });
 
 test("a restart under the clear banner is not overwritten by the next stage", () => {

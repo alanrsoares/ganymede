@@ -15,6 +15,7 @@ import {
   stepTier,
 } from "~/render/quality";
 import { createGovernor, type Governor } from "~/render/quality-governor";
+import { fieldViewport, worldToScreen } from "~/render/view";
 import { type Audio, createAudio, type Scene } from "~/runtime/audio";
 import {
   buildAndRender,
@@ -33,33 +34,33 @@ import {
 } from "~/runtime/frame";
 import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
+import { createJuice, type Juice } from "~/runtime/juice";
+import { closeRun } from "~/runtime/report";
 import { createSession, type Session } from "~/runtime/session";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
+import { createCoach } from "~/ui/coach";
+import { createAnnouncer, createFeatQueue } from "~/ui/events";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { createPadNav } from "~/ui/padNav";
 import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
+import { mountPops } from "~/ui/pops";
+import { mountResults, type Results } from "~/ui/results";
 import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
-import { rgbCss } from "~/ui/shipStats";
 import { mountUi, type Ui } from "~/ui/ui";
+import { wireUiSound } from "~/ui/uiSound";
 import { mountWelcome, type Welcome } from "~/ui/welcome";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import {
+  ARENA,
   initWorld,
   type MatchConfig,
   type Msg,
-  TEAMS,
   update,
   type World,
 } from "./world";
-
-// Team colors (0..1 rgb) → CSS strings for the scoreboard.
-const TEAM_SWATCHES = TEAMS.map((t) => ({
-  name: t.name,
-  css: rgbCss(t.rgb),
-}));
 
 // The backdrop behind the welcome/setup screens: a lively endless 4-team swarm
 // so the title screen shows a dense, colourful fleet flocking the centre core.
@@ -101,54 +102,47 @@ const initGpu = async (
   return createRenderer(gpu, canvas, textureView, sampler, quality);
 };
 
-// Reveal the pre-game screen for the chosen mode + all persistent chrome.
+// Reveal the pre-game screen for the chosen mode.
 const revealForMode = (
   mode: "arcade" | "autobattle",
   lobby: Lobby,
   setup: ReturnType<typeof mountSetup>,
-  ui: Ui,
-  codex: ReturnType<typeof wireInput>,
 ) => {
   (mode === "arcade" ? lobby : setup).show();
-  ui.setChromeHidden(false);
-  codex.setChromeHidden(false);
 };
 
-// Wire the post-init runtime: the world port, the two pre-game screens (gated
-// behind the welcome splash), input, and the fixed-timestep loop.
-const wireTouchControls = (
-  dispatch: (msg: Msg) => void,
-  ui: Ui,
-  onPause: (paused: boolean) => void,
-) =>
+const wireTouchControls = (dispatch: (msg: Msg) => void, ui: Ui) =>
   mountMobileControls({
     controlledShip: ui.controlledShip,
-    scrollHud: ui.scrollHud,
+    cockpit: ui.cockpit,
     onKeys: (k) => dispatch({ kind: "controlKeys", ...k }),
     onAction: (id) => dispatch({ kind: "action", actionId: id }),
     onCycle: (dir) => dispatch({ kind: "cycleTarget", dir }),
-    onPause,
   });
 
-// Surface a real pause as an on-screen touch button (no-op on pointer devices)
-// and return the loop's "is the sim frozen?" predicate. The codex already pauses
-// while open (and has its own opener button); `paused` is a separate freeze.
-const wirePause = (
-  codex: ReturnType<typeof wireInput>,
-  pause: PauseMenu,
-  dispatch: (msg: Msg) => void,
-  ui: Ui,
-): (() => boolean) => {
-  const paused = { on: false };
-  wireTouchControls(dispatch, ui, (p) => {
-    paused.on = p;
-  });
-  return () => codex.isOpen() || paused.on || pause.isOpen();
-};
+/** What the wires below share. */
+interface Core {
+  renderer: Renderer;
+  overlay: Overlay;
+  ui: Ui;
+  sim: Sim;
+  audio: Audio;
+  quality: QualityStore;
+  governor: Governor;
+}
+
+interface Runtime extends Core {
+  /** The single port from the pure world into the runtime. */
+  dispatch: (msg: Msg) => void;
+  loopState: ReturnType<typeof initLoopState>;
+  /** A growth offer is on screen, past the beat of the wave that earned it. */
+  offerUp: () => boolean;
+}
 
 interface PreGameFlow {
   setup: Setup;
   lobby: Lobby;
+  results: Results;
   codex: ReturnType<typeof wireInput>;
   /** Desktop ESC pause menu; its `isOpen()` freezes the sim. */
   pause: PauseMenu;
@@ -163,73 +157,89 @@ interface PreGameFlow {
 // pending arcade augment offer (so ESC can't raise the pause menu over the
 // forced pick).
 const chromeGate =
-  (setup: Setup, lobby: Lobby, welcomeRef: { up: boolean }, sim: Sim) => () =>
-    setup.isOpen() ||
-    lobby.isOpen() ||
-    welcomeRef.up ||
-    sim.world.run?.offer != null;
+  (
+    screens: readonly { isOpen: () => boolean }[],
+    welcomeRef: { up: boolean },
+    offerUp: () => boolean,
+  ) =>
+  () =>
+    welcomeRef.up || offerUp() || screens.some((s) => s.isOpen());
+
+// Every full-screen surface of the game. `quit` leads back to the title from
+// all of them.
+const mountScreens = (
+  rt: Runtime,
+  welcomeRef: { up: boolean },
+  starters: ReturnType<typeof createStarters>,
+  quit: () => void,
+) => {
+  // Replays the last launch (same starter + config) for Restart and Fly again;
+  // both starters reinit sim.world, so a replay is a true restart.
+  let replayLast: (() => void) | null = null;
+  const again = () => replayLast?.();
+  const remember =
+    (start: (config: MatchConfig) => void) => (config: MatchConfig) => {
+      replayLast = () => start(config);
+      rt.ui.chromeHidden.val = false;
+      start(config);
+    };
+  const dialogOpts = { startHidden: true, onClose: quit };
+  const setup = mountSetup(remember(starters.startMatch), dialogOpts);
+  const lobby = mountArcadeLobby(
+    remember(starters.startArcadeMatch),
+    dialogOpts,
+  );
+  const results = mountResults({
+    onAgain: again,
+    onLobby: () => lobby.show(),
+    onQuit: quit,
+  });
+  const pause = mountPauseMenu({
+    onRestart: again,
+    onQuit: quit,
+    onCodex: () => codex.toggle(),
+    audio: rt.audio,
+    quality: rt.quality,
+    frameMs: () => rt.governor.frameMs(),
+    hud: rt.ui,
+    chromeHidden: rt.ui.chromeHidden,
+  });
+  const codex = wireInput(
+    canvas,
+    rt.renderer,
+    rt.dispatch,
+    rt.ui,
+    () => rt.sim.world,
+    chromeGate([setup, lobby, results], welcomeRef, rt.offerUp),
+    rt.audio,
+    pause,
+  );
+  return { setup, lobby, results, pause, codex };
+};
 
 // Pre-game surfaces and their lifecycle: welcome splash → mode dialog →
 // launch. Closing a dialog (✕ / Escape / backdrop) returns to a freshly
 // mounted welcome splash (the old one removed itself); the ref keeps the
 // render loop pointed at the live splash's camera across remounts.
 const wirePreGame = (
-  renderer: Renderer,
-  dispatch: (msg: Msg) => void,
-  ui: Ui,
-  sim: Sim,
-  audio: Audio,
+  rt: Runtime,
   session: Session,
   welcome: Welcome,
-  startMatch: (config: MatchConfig) => void,
-  startArcadeMatch: (config: MatchConfig) => void,
-  quality: QualityStore,
-  governor: Governor,
 ): PreGameFlow => {
+  const { ui, sim } = rt;
+  const starters = createStarters(sim, ui, rt.loopState);
   const welcomeRef = { current: welcome, up: true };
   let begun = false;
-  // Replays the last launch (same starter + config) for the pause-menu
-  // Restart; both starters reinit sim.world, so a replay is a true restart.
-  let replayLast: (() => void) | null = null;
-  const remember =
-    (start: (config: MatchConfig) => void) => (config: MatchConfig) => {
-      replayLast = () => start(config);
-      start(config);
-    };
-  const onDialogClose = () => {
+  const screens = mountScreens(rt, welcomeRef, starters, () => {
     begun = false;
-    ui.setChromeHidden(true);
-    codex.setChromeHidden(true);
+    ui.chromeHidden.val = true;
+    // A dead run makes a poor title backdrop: bring the swarm back.
+    if (sim.world.run) starters.startMatch(ATTRACT_CONFIG);
     welcomeRef.current = mountWelcome();
     welcomeRef.up = true;
     wireBegun(welcomeRef.current);
-  };
-  const dialogOpts = { startHidden: true, onClose: onDialogClose };
-  const setup = mountSetup(remember(startMatch), dialogOpts);
-  const lobby = mountArcadeLobby(remember(startArcadeMatch), dialogOpts);
-  // ESC pause menu; Restart replays the last launch, quitting to title reuses
-  // the dialog-close flow (back to the welcome splash).
-  const pause = mountPauseMenu({
-    onRestart: () => replayLast?.(),
-    onQuit: onDialogClose,
-    onCodex: () => codex.toggle(),
-    audio,
-    quality,
-    frameMs: () => governor.frameMs(),
-    statusOn: ui.statusOn,
   });
-  const codex = wireInput(
-    canvas,
-    renderer,
-    dispatch,
-    ui,
-    () => sim.world,
-    chromeGate(setup, lobby, welcomeRef, sim),
-    audio,
-    pause,
-  );
-  // Keep the welcome splash clean; reveal all chrome together on launch.
-  codex.setChromeHidden(true);
+  const { setup, lobby, results } = screens;
   // The welcome CTA is the first user gesture — the only moment the browser
   // lets us start the AudioContext.
   const wireBegun = (w: Welcome) =>
@@ -237,16 +247,14 @@ const wirePreGame = (
       begun = true;
       welcomeRef.up = false;
       session.begin();
-      revealForMode(mode, lobby, setup, ui, codex);
+      revealForMode(mode, lobby, setup);
     });
   wireBegun(welcome);
   return {
-    setup,
-    lobby,
-    codex,
-    pause,
+    ...screens,
     welcomeRef,
-    inMatch: () => begun && !setup.isOpen() && !lobby.isOpen(),
+    inMatch: () =>
+      begun && !setup.isOpen() && !lobby.isOpen() && !results.isOpen(),
   };
 };
 
@@ -263,45 +271,40 @@ const adaptQuality = (
   quality.setAutoTier(stepTier(quality.tier(), verdict === "up" ? 1 : -1));
 };
 
-// The two surfaces that freeze a live match: the pause menu (together with the
-// codex and the mobile pause button, via `wirePause`) and a pending arcade
-// augment offer. Returns the offer's dialog handle plus the single predicate
-// the loop asks before advancing anything.
-const wireFreeze = (
-  flow: PreGameFlow,
-  dispatch: (msg: Msg) => void,
-  ui: Ui,
-  sim: Sim,
-) => {
+// What freezes a live match: the pause menu, the codex, and a growth offer.
+// Returns the offer's dialog handle plus the single predicate the loop asks
+// before advancing anything.
+const wireFreeze = (rt: Runtime, flow: PreGameFlow) => {
   const augmentOffer = mountAugmentOffer((id) =>
-    dispatch({ kind: "pickAugment", id }),
+    rt.dispatch({ kind: "pickAugment", id }),
   );
-  const pausedBase = wirePause(flow.codex, flow.pause, dispatch, ui);
   return {
     augmentOffer,
-    isPaused: () => pausedBase() || sim.world.run?.offer != null,
+    isPaused: () => flow.codex.isOpen() || flow.pause.isOpen() || rt.offerUp(),
   };
 };
 
 const wireGamepad = (
+  rt: Runtime,
   flow: PreGameFlow,
-  dispatch: (msg: Msg) => void,
-  sim: Sim,
-  ui: Ui,
   session: Session,
   isPaused: () => boolean,
   pauseMatch: () => void,
 ) => {
   watchInputMode();
   return createGamepadPoller({
-    dispatch,
-    getWorld: () => sim.world,
-    isMenuOpen: chromeGate(flow.setup, flow.lobby, flow.welcomeRef, sim),
+    dispatch: rt.dispatch,
+    getWorld: () => rt.sim.world,
+    isMenuOpen: chromeGate(
+      [flow.setup, flow.lobby, flow.results],
+      flow.welcomeRef,
+      rt.offerUp,
+    ),
     isPaused,
     pause: flow.pause,
     codex: flow.codex,
     onToggleDirect: () => {
-      ui.directOn.val = !ui.directOn.val;
+      rt.ui.directOn.val = !rt.ui.directOn.val;
     },
     menu: createPadNav(padInUse),
     onUse: (id) => {
@@ -317,16 +320,23 @@ const wireGamepad = (
   });
 };
 
-interface LiveCtx {
-  sim: Sim;
-  dispatch: (msg: Msg) => void;
+interface LiveCtx extends Runtime {
   advanceSim: (dt: number) => number;
-  loopState: ReturnType<typeof initLoopState>;
-  ui: Ui;
   flow: PreGameFlow;
-  quality: QualityStore;
-  governor: Governor;
+  juice: Juice;
+  coach: ReturnType<typeof createCoach>;
 }
+
+const hands = () =>
+  inputMode.val === "keys" && isTouchPrimary() ? "touch" : inputMode.val;
+
+// Bank the run now; open its results once the last blast has played out.
+const closeAndShow = (c: LiveCtx) => (world: World) => {
+  const report = closeRun(world);
+  return () => {
+    if (c.flow.inMatch()) c.flow.results.show(report, c.juice.feats());
+  };
+};
 
 const stepLive = (c: LiveCtx, dt: number, now: number) => {
   adaptQuality(c.quality, c.governor, dt);
@@ -335,8 +345,15 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   const reinforceRate =
     c.loopState.deployRemaining > 0 ? 0 : c.sim.reinforceRate;
   stepSimulation(c.advanceSim, c.dispatch, dt, now, reinforceRate, c.loopState);
+  c.ui.hint.val = c.coach(c.sim.world, hands());
   if (c.sim.world.run)
-    handleArcadeEnd(c.sim.world, c.ui, c.loopState, c.flow.lobby, c.dispatch);
+    handleArcadeEnd(
+      c.sim.world,
+      c.ui,
+      c.loopState,
+      c.dispatch,
+      closeAndShow(c),
+    );
   else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
 };
 
@@ -353,97 +370,104 @@ const rumble = (pad: Pad, shake: number, inMatch: boolean) => {
 
 const presentFrame = (
   c: LiveCtx,
-  renderer: Renderer,
-  overlay: Overlay,
-  audio: Audio,
   augmentOffer: AugmentOffer,
   gamepad: Pad,
   now: number,
 ) => {
   const gfx = c.quality.settings();
+  const shake = c.ui.shakeOn.val ? gfx.shake : 0;
+  // First, so a wave cleared on this frame holds its offer back.
+  c.juice.frame(c.sim.world, now, c.loopState.best);
   buildAndRender(
-    overlay,
-    renderer,
+    c.overlay,
+    c.renderer,
     canvas,
     c.sim.world,
     now,
-    c.ui.hpOn.val,
+    c.ui.hpOn.val && !c.ui.chromeHidden.val,
     c.flow.welcomeRef.current.camera,
     gfx.detail,
   );
-  updateScreenShake(canvas, c.sim.world, now, c.loopState, gfx.shake, () =>
-    rumble(gamepad, gfx.shake, c.flow.inMatch()),
+  updateScreenShake(canvas, c.sim.world, now, c.loopState, shake, () =>
+    rumble(gamepad, shake, c.flow.inMatch()),
   );
-  updateHud(c.ui, c.sim.world);
+  updateHud(c.ui, c.sim.world, c.loopState.best);
   handleFlipBanner(c.sim.world, c.ui, c.loopState);
-  augmentOffer.sync(c.sim.world.run?.offer ?? null);
-  audio.setScene(sceneFor(c.sim.world, c.flow.inMatch()));
-  audio.frame(c.sim.world, now);
+  augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
+  c.audio.setScene(sceneFor(c.sim.world, c.flow.inMatch()));
+  c.audio.frame(c.sim.world, now);
 };
 
-const startRuntime = (
-  renderer: Renderer,
-  overlay: Overlay,
-  ui: Ui,
-  welcome: Welcome,
-  sim: Sim,
-  audio: Audio,
-  quality: QualityStore,
-  governor: Governor,
-) => {
-  // The single port from the pure world into the runtime: swap in the next world.
-  const dispatch = (msg: Msg) => {
-    sim.world = update(msg, sim.world);
-  };
-  const advanceSim = createAccumulator(() => sim.simRate);
-  const loopState = initLoopState();
-  const { startMatch, startArcadeMatch } = createStarters(sim, ui, loopState);
+/** World cells to CSS pixels: the inverse of the pointer's mapping. */
+const fieldToScreen = (renderer: Renderer) => (x: number, y: number) => {
+  const { scale } = fieldViewport(
+    canvas.width,
+    canvas.height,
+    ARENA.w,
+    ARENA.h,
+  );
+  return worldToScreen(
+    renderer.view(),
+    x * scale,
+    y * scale,
+    canvas.clientWidth,
+    canvas.clientHeight,
+  );
+};
 
+const wireJuice = ({ renderer, ui, audio, loopState }: Runtime) =>
+  createJuice({
+    audio,
+    state: loopState,
+    pops: mountPops(fieldToScreen(renderer)),
+    announce: createAnnouncer(ui.callout),
+    onFeat: createFeatQueue(ui.feat),
+  });
+
+const createRuntime = (core: Core): Runtime => {
+  const { sim } = core;
+  const loopState = initLoopState();
+  return {
+    ...core,
+    loopState,
+    dispatch: (msg) => {
+      sim.world = update(msg, sim.world);
+    },
+    offerUp: () => {
+      const run = sim.world.run;
+      if (run?.offer == null || run.over) return false;
+      return performance.now() >= loopState.offerAt;
+    },
+  };
+};
+
+const startRuntime = (core: Core, welcome: Welcome) => {
+  const { sim, ui, audio } = core;
+  const rt = createRuntime(core);
   const pauseMatch = () => {
     if (flow.inMatch() && !isPaused()) flow.pause.open();
   };
   const session = createSession({ audio, onHide: pauseMatch });
-  const flow = wirePreGame(
-    renderer,
-    dispatch,
-    ui,
-    sim,
-    audio,
-    session,
-    welcome,
-    startMatch,
-    startArcadeMatch,
-    quality,
-    governor,
-  );
-  const { augmentOffer, isPaused } = wireFreeze(flow, dispatch, ui, sim);
-  const gamepad = wireGamepad(
-    flow,
-    dispatch,
-    sim,
-    ui,
-    session,
-    isPaused,
-    pauseMatch,
-  );
+  const flow = wirePreGame(rt, session, welcome);
+  wireTouchControls(rt.dispatch, ui);
+  wireUiSound(audio);
+  const { augmentOffer, isPaused } = wireFreeze(rt, flow);
+  const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch);
   const live: LiveCtx = {
-    sim,
-    dispatch,
-    advanceSim,
-    loopState,
-    ui,
+    ...rt,
+    advanceSim: createAccumulator(() => sim.simRate),
     flow,
-    quality,
-    governor,
+    juice: wireJuice(rt),
+    coach: createCoach(),
   };
-  const syncCanvasSize = createResizeSync(renderer, canvas);
+  const syncCanvasSize = createResizeSync(core.renderer, canvas);
   const loop = createLoop((dt, now) => {
     syncCanvasSize();
     // Poll gamepad every frame (even while paused): it also drives the menus.
     gamepad.poll(now);
     session.sync(flow.inMatch() && !isPaused());
     if (!isPaused()) stepLive(live, dt, now);
-    presentFrame(live, renderer, overlay, audio, augmentOffer, gamepad, now);
+    presentFrame(live, augmentOffer, gamepad, now);
   });
   loop.start();
 };
@@ -468,7 +492,6 @@ const main = async () => {
     reinforceRate: ATTRACT_CONFIG.reinforceRate,
   };
   const ui = mountUi({
-    teams: TEAM_SWATCHES,
     onTempo: (v) => {
       sim.simRate = v;
     },
@@ -476,12 +499,12 @@ const main = async () => {
       sim.reinforceRate = v;
     },
   });
-  ui.setChromeHidden(true); // keep the welcome splash clean; revealed on launch
   mountSettings({
     audio,
     quality,
     frameMs: () => governor.frameMs(),
-    statusOn: ui.statusOn,
+    hud: { statusOn: ui.statusOn, hpOn: ui.hpOn, shakeOn: ui.shakeOn },
+    shown: ui.chromeHidden,
   });
 
   try {
@@ -489,7 +512,10 @@ const main = async () => {
     // GPU init done → the browser has settled the client layout sizing.
     updateGridDimensions(canvas);
     sim.world = initWorld(Date.now(), ATTRACT_CONFIG);
-    startRuntime(renderer, overlay, ui, welcome, sim, audio, quality, governor);
+    startRuntime(
+      { renderer, overlay, ui, sim, audio, quality, governor },
+      welcome,
+    );
     const shortcut = takeShortcut();
     if (shortcut) welcome.begin(shortcut);
   } catch (e: unknown) {

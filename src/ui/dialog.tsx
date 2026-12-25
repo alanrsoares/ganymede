@@ -93,13 +93,16 @@ export const MenuSection = ({
 export const ChoiceText = ({
   title,
   blurb,
+  className,
 }: {
   title: string;
   blurb: string;
+  /** For the blurb. */
+  className?: string;
 }) => (
   <span className="min-w-0 flex-1">
     <ChoiceCardTitle>{title}</ChoiceCardTitle>
-    <ChoiceCardDescription>{blurb}</ChoiceCardDescription>
+    <ChoiceCardDescription className={className}>{blurb}</ChoiceCardDescription>
   </span>
 );
 
@@ -137,7 +140,8 @@ export const ChoiceGroup = <T extends string>({
     {choices.map((c) => (
       <RadioCard key={c.value} value={c.value} style={tint(c.tint)}>
         {c.icon}
-        <ChoiceText title={c.title} blurb={c.blurb} />
+        {/* A short screen keeps the names and drops the notes. */}
+        <ChoiceText title={c.title} blurb={c.blurb} className="short:hidden" />
       </RadioCard>
     ))}
   </RadioGroup>
@@ -159,7 +163,14 @@ export interface DialogShellProps {
   /** Flow the sections in columns on any screen with the width for it, not
    * only on a short one. */
   wide?: boolean;
+  /** Ms to ignore the pad after it opens, for a menu that opens mid-fight. */
+  padArm?: number;
+  /** Start on the main action, for a menu that asks "again?" first. */
+  focusAction?: boolean;
 }
+
+const primaryAction = () =>
+  document.querySelector<HTMLElement>("[role=dialog] [data-pad-primary]");
 
 /** The panel of a menu. `store` drives its visibility; ✕, Escape and a press on
  * the backdrop go through `onClose`. */
@@ -173,6 +184,8 @@ export const DialogShell = ({
   action,
   padStart,
   wide = false,
+  padArm,
+  focusAction = false,
 }: DialogShellProps) => (
   <Dialog
     open={useDialogOpen(store)}
@@ -181,7 +194,11 @@ export const DialogShell = ({
       onClose();
     }}
   >
-    <DialogContent $size={wide ? "wide" : "default"}>
+    <DialogContent
+      $size={wide ? "wide" : "default"}
+      data-pad-arm={padArm}
+      initialFocus={focusAction ? primaryAction : undefined}
+    >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription className="max-[474px]:hidden [@media(max-height:700px)]:hidden">

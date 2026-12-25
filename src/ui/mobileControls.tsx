@@ -8,8 +8,10 @@
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { type Signal, signal, useSignal } from "~/ui/signal";
-import type { ScrollHudState } from "~/ui/ui";
 import type { LightCycle } from "~/world";
+import { ABILITIES, type Ability, type AbilityState } from "./abilities";
+import { TargetIcon } from "./gameIcons";
+import type { CockpitHud } from "./hudState";
 
 // Live boolean set the stick + fire button write into; mirrors World.controlKeys.
 export interface Keys {
@@ -32,14 +34,10 @@ export interface ValCell<T> {
 
 export interface MobileControlsOpts {
   controlledShip: ValCell<LightCycle | null>;
-  scrollHud: Signal<ScrollHudState | null>; // non-null only on a live stage
+  cockpit: Signal<CockpitHud | null>;
   onKeys: (k: Keys) => void;
   onAction: (id: number) => void;
   onCycle: (dir: 1 | -1) => void;
-  // Touch has no keyboard, so surface a real pause toggle. `onPause` receives
-  // the new paused state; the loop reads it. (The codex already has its own
-  // on-screen opener, so it needs no button here.)
-  onPause: (paused: boolean) => void;
 }
 
 // Touch-primary device: no hover, coarse pointer. Desktops (incl. touchscreen
@@ -47,15 +45,6 @@ export interface MobileControlsOpts {
 export const isTouchPrimary = (): boolean =>
   typeof matchMedia === "function" &&
   matchMedia("(hover: none) and (pointer: coarse)").matches;
-
-const ABILITIES: readonly { id: number; label: string; icon: string }[] = [
-  { id: 2, label: "Mine", icon: "💣" },
-  { id: 3, label: "Missile", icon: "🚀" },
-  { id: 4, label: "Boost", icon: "⚡" },
-  { id: 5, label: "Shield", icon: "🛡" },
-  { id: 6, label: "Cloak", icon: "👁" },
-  { id: 7, label: "Field", icon: "⬡" },
-];
 
 const STICK = 132; // base diameter (px)
 const KNOB = 58; // knob diameter (px)
@@ -178,26 +167,54 @@ const Fire = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
   );
 };
 
+const ABILITY_LOOK = {
+  ready: "border-signal/50 bg-deep/70 text-mint",
+  dry: "border-white/15 bg-deep/60 text-frost/45",
+  locked: "border-dashed border-white/15 bg-deep/45 text-frost/25",
+} satisfies Record<AbilityState, string>;
+
 // One tap = one ability trigger (the sim gates cooldown/fuel itself).
 const AbilityButton = ({
   ability,
+  state,
   onAction,
 }: {
-  ability: { id: number; label: string; icon: string };
+  ability: Ability;
+  state: AbilityState;
   onAction: (id: number) => void;
 }) => (
   <button
     type="button"
-    aria-label={ability.label}
-    className="pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-lg border border-signal/35 bg-deep/70 text-mint-soft [touch-action:manipulation] active:bg-signal/20"
+    aria-disabled={state !== "ready"}
+    className={`pointer-events-auto flex size-12 flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
     onClick={() => onAction(ability.id)}
   >
-    <span className="text-[15px] leading-none">{ability.icon}</span>
-    <span className="mt-0.5 text-[7px] uppercase tracking-[0.08em] opacity-70">
-      {ability.label}
-    </span>
+    <ability.Icon className="size-5" />
+    <span className="text-[10px] leading-none">{ability.label}</span>
   </button>
 );
+
+const AbilityPad = ({
+  cockpit,
+  onAction,
+}: {
+  cockpit: Signal<CockpitHud | null>;
+  onAction: (id: number) => void;
+}) => {
+  const c = useSignal(cockpit);
+  return (
+    <div className="grid grid-cols-3 gap-1.5 [@media(max-height:500px)_and_(min-width:474px)]:grid-cols-6">
+      {ABILITIES.map((a, i) => (
+        <AbilityButton
+          key={a.id}
+          ability={a}
+          state={c?.abilities[i] ?? "dry"}
+          onAction={onAction}
+        />
+      ))}
+    </div>
+  );
+};
 
 // Hold for Focus. Releases on unmount too: a stage that ends under the thumb
 // takes the button away before any pointerup can arrive.
@@ -230,31 +247,35 @@ const FocusButton = ({ keys, emit }: { keys: Keys; emit: () => void }) => {
   );
 };
 
-// The stage-only half of the pilot kit: Focus (Shift / LB) and Break (R / Y).
-const StageButtons = ({
-  scrollHud,
+// The R / Y blast, and Focus (Shift / LB) where the format has it.
+const SpecialButtons = ({
+  cockpit,
   keys,
   emit,
   onAction,
 }: {
-  scrollHud: Signal<ScrollHudState | null>;
+  cockpit: Signal<CockpitHud | null>;
   keys: Keys;
   emit: () => void;
   onAction: (id: number) => void;
 }) => {
-  const g = useSignal(scrollHud);
-  if (!g) return null;
+  const special = useSignal(cockpit)?.special;
+  if (!special) return null;
+  const { name, charge } = special;
   return (
     <>
-      <FocusButton keys={keys} emit={emit} />
+      {name === "Break" && <FocusButton keys={keys} emit={emit} />}
       <button
         type="button"
-        aria-label="Break"
-        disabled={g.breakCharge < 100}
-        className="pointer-events-auto h-11 rounded-lg border border-[#ffd866]/70 bg-gold/20 px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:opacity-40"
+        disabled={charge < 100}
+        className="pointer-events-auto relative h-11 overflow-hidden rounded-lg border border-gold/70 px-3 text-xs font-bold text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55"
         onClick={() => onAction(9)}
       >
-        Break
+        <span
+          className="absolute inset-0 origin-left bg-gold/30"
+          style={{ transform: `scaleX(${charge / 100})` }}
+        />
+        <span className="relative">{name}</span>
       </button>
     </>
   );
@@ -268,38 +289,12 @@ const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
     className="pointer-events-auto flex h-11 items-center justify-center gap-1 rounded-lg border border-[#ff6b6b]/45 bg-deep/70 px-3 text-[11px] uppercase tracking-[0.1em] text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20"
     onClick={() => onCycle(1)}
   >
-    <span className="text-[14px] leading-none">🎯</span>
+    <TargetIcon className="size-4" />
     <span>Target</span>
   </button>
 );
 
-// Touch pause toggle — the sim has no other pause affordance and touch has no
-// keyboard. Positioned top-left under the existing codex opener (`◈ Ships`) via
-// the .hud-mobile-pause CSS hook, so it shares the safe-area column and never
-// collides with the top-right status readout. (The codex is already reachable
-// on touch through its own opener button, so it needs no duplicate here.)
-const PauseButton = ({ onPause }: { onPause: (paused: boolean) => void }) => {
-  const pausedRef = useRef<Signal<boolean> | null>(null);
-  if (!pausedRef.current) pausedRef.current = signal(false);
-  const paused = pausedRef.current;
-  const isPaused = useSignal(paused);
-  return (
-    <button
-      type="button"
-      aria-label={isPaused ? "Resume" : "Pause"}
-      aria-pressed={isPaused}
-      className="hud-mobile-pause flex h-10 w-10 items-center justify-center rounded-full border border-signal/35 bg-deep/75 text-[16px] text-mint-soft backdrop-blur-[4px] [touch-action:manipulation] active:bg-signal/20"
-      onClick={() => {
-        paused.val = !paused.val;
-        onPause(paused.val);
-      }}
-    >
-      {isPaused ? "▶" : "⏸"}
-    </button>
-  );
-};
-
-// Piloting flag drives the "cockpit mode" CSS that clears rival chrome, and
+// Shows the controls while there is a ship to fly, and
 // guarantees keys don't stick when control is dropped mid-press. Polled on a
 // rAF loop rather than pushed: `controlledShip` is only a structural `.val`
 // cell (see `ValCell`), since pre-T4 `ui.ts` still hands in a plain vanjs
@@ -319,7 +314,6 @@ const useVisibility = (
     const tick = () => {
       const on = controlledShip.val !== null;
       visible.val = on;
-      document.body.dataset.piloting = on ? "1" : "0";
       const anyKeyDown =
         keys.up ||
         keys.down ||
@@ -343,11 +337,10 @@ const useVisibility = (
 
 const MobileControls = ({
   controlledShip,
-  scrollHud,
+  cockpit,
   onKeys,
   onAction,
   onCycle,
-  onPause,
 }: MobileControlsOpts) => {
   const keysRef = useRef<Keys>({
     up: false,
@@ -362,33 +355,26 @@ const MobileControls = ({
   const on = useVisibility(controlledShip, keys, emit);
 
   return (
-    <>
-      <div
-        className={`pointer-events-none fixed inset-x-0 z-40 flex items-end justify-between gap-4 px-4 ${on ? "flex" : "hidden"}`}
-        style={{ bottom: 0 }}
-        data-mobile-controls="1"
-      >
-        <Stick keys={keys} emit={emit} />
-        <div className="flex flex-col items-end gap-2 [@media(max-height:380px)_and_(min-width:474px)]:gap-1">
-          <div className="flex flex-wrap justify-end gap-1.5">
-            <StageButtons
-              scrollHud={scrollHud}
-              keys={keys}
-              emit={emit}
-              onAction={onAction}
-            />
-            <CycleButton onCycle={onCycle} />
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 [@media(max-height:380px)_and_(min-width:474px)]:grid-cols-6">
-            {ABILITIES.map((a) => (
-              <AbilityButton key={a.id} ability={a} onAction={onAction} />
-            ))}
-          </div>
-          <Fire keys={keys} emit={emit} />
+    <div
+      className={`pointer-events-none fixed inset-x-0 z-40 flex items-end justify-between gap-4 px-4 ${on ? "flex" : "hidden"}`}
+      style={{ bottom: 0 }}
+      data-mobile-controls="1"
+    >
+      <Stick keys={keys} emit={emit} />
+      <div className="flex flex-col items-end gap-2 [@media(max-height:380px)_and_(min-width:474px)]:gap-1">
+        <div className="flex flex-wrap justify-end gap-1.5">
+          <SpecialButtons
+            cockpit={cockpit}
+            keys={keys}
+            emit={emit}
+            onAction={onAction}
+          />
+          <CycleButton onCycle={onCycle} />
         </div>
+        <AbilityPad cockpit={cockpit} onAction={onAction} />
+        <Fire keys={keys} emit={emit} />
       </div>
-      <PauseButton onPause={onPause} />
-    </>
+    </div>
   );
 };
 

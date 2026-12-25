@@ -1,0 +1,108 @@
+// What the HUD announces: the big line of a wave or a chain, a feat earned, and
+// the first-flight hints. Each shows one thing at a time.
+import { HudPanel } from "@ganymede/ui/components/hud";
+import { memo } from "react";
+import type { Feat } from "./feats";
+import { type Signal, useSignal } from "./signal";
+
+export interface Callout {
+  readonly id: number;
+  readonly text: string;
+  readonly note: string;
+  readonly tone: "gold" | "mint" | "cyan";
+  readonly weight: number;
+}
+
+/** How long a line holds its slot against a lighter one. */
+const HOLD_MS = 1100;
+
+/** Writes callouts into the slot. A lighter line never cuts a heavier one. */
+export const createAnnouncer = (slot: Signal<Callout | null>) => {
+  let id = 0;
+  let until = 0;
+  return (next: Omit<Callout, "id">, now = performance.now()): void => {
+    if (now < until && next.weight < (slot.val?.weight ?? 0)) return;
+    id += 1;
+    until = now + HOLD_MS;
+    slot.val = { ...next, id };
+  };
+};
+
+const FEAT_MS = 3600;
+
+/** Shows feats one after another, so two at once are both read. */
+export const createFeatQueue = (slot: Signal<Feat | null>) => {
+  const waiting: Feat[] = [];
+  const next = () => {
+    slot.val = waiting.shift() ?? null;
+    if (slot.val) setTimeout(next, FEAT_MS);
+  };
+  return (feat: Feat): void => {
+    waiting.push(feat);
+    if (!slot.val) next();
+  };
+};
+
+const TONE = {
+  gold: "text-gold",
+  mint: "text-mint",
+  cyan: "text-signal",
+} satisfies Record<Callout["tone"], string>;
+
+export const CalloutLine = memo(function CalloutLine({
+  callout,
+}: {
+  callout: Signal<Callout | null>;
+}) {
+  const c = useSignal(callout);
+  if (!c) return null;
+  return (
+    <div className="hud-callout" aria-live="polite">
+      <div key={c.id} className={`callout ${TONE[c.tone]}`}>
+        <span className="text-[clamp(22px,min(4.4vw,6vh),40px)] leading-none font-bold tracking-[0.08em] uppercase">
+          {c.text}
+        </span>
+        {c.note && (
+          <span className="text-[clamp(12px,1.8vw,17px)] tracking-[0.24em] uppercase">
+            {c.note}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});
+
+export const FeatToast = memo(function FeatToast({
+  feat,
+}: {
+  feat: Signal<Feat | null>;
+}) {
+  const f = useSignal(feat);
+  if (!f) return null;
+  return (
+    <HudPanel
+      key={f.id}
+      $accent="amber"
+      role="status"
+      className="hud-toast pointer-events-none px-3.5 py-2.5"
+    >
+      <p className="text-[11px] text-gold">Feat earned</p>
+      <p className="text-sm font-bold text-gold-ink">{f.name}</p>
+      <p className="text-xs text-frost">{f.note}</p>
+    </HudPanel>
+  );
+});
+
+export const CoachLine = memo(function CoachLine({
+  hint,
+}: {
+  hint: Signal<string>;
+}) {
+  const text = useSignal(hint);
+  if (!text) return null;
+  return (
+    <p key={text} role="status" className="hud-coach text-sm text-mint">
+      {text}
+    </p>
+  );
+});

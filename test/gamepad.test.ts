@@ -74,7 +74,6 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
   const codex = {
     isOpen: () => s.codexOpen,
     toggle: () => {},
-    setChromeHidden: () => {},
   } as unknown as Codex;
 
   const poller = createGamepadPoller({

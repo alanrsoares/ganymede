@@ -1,0 +1,204 @@
+// What the HUD says about the world, as plain values. The loop reads these each
+// frame and writes only the ones that changed, so a still HUD costs no render.
+import { rgbCss } from "~/ui/shipStats";
+import { type Archetype, type RunState, TEAMS, type World } from "~/world";
+import { augmentTier } from "~/world/augments";
+import { formMarks } from "~/world/stage";
+import {
+  BREAK_MAX_CHARGE,
+  CHAIN_WINDOW_GENS,
+  CHAIN_WINDOW_WAVE_GENS,
+  chainMultiplier,
+  NOVA_FUEL_COST,
+} from "~/world/tuning";
+import { ABILITIES, type AbilityState } from "./abilities";
+
+export interface CockpitHud {
+  readonly archetype: Archetype;
+  readonly color: string;
+  readonly level: number;
+  /** Growths held past the last rank. */
+  readonly mk: number;
+  /** Null outside a run. */
+  readonly lives: number | null;
+  /** Percent of each reserve. A ship with no shield reads null. */
+  readonly hull: number;
+  readonly shield: number | null;
+  readonly fuel: number;
+  readonly mines: number;
+  /** In the order of `ABILITIES`. */
+  readonly abilities: readonly AbilityState[];
+  readonly special: SpecialHud | null;
+}
+
+/** The R / Y blast: Break on a stage, Nova in the arena once it has grown. */
+export interface SpecialHud {
+  readonly name: "Break" | "Nova";
+  readonly charge: number;
+}
+
+export interface RunHud {
+  readonly score: number;
+  readonly best: number;
+  readonly chain: number;
+  readonly mult: number;
+  /** Percent of the chain window left. */
+  readonly chainLeft: number;
+}
+
+export interface ObjectiveHud {
+  readonly title: string;
+  readonly note: string;
+  /** Percent of the stage flown, where there is a length to fly. */
+  readonly progress: number | null;
+}
+
+export interface TeamHud {
+  readonly name: string;
+  readonly color: string;
+  readonly ships: number;
+  readonly score: number;
+}
+
+export interface BossHudState {
+  readonly name: string;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly phase: number;
+  readonly phases: number;
+  /** Name of the body it wears, if its forms are named. */
+  readonly form?: string;
+  /** Shares of the bar at which it changes body. */
+  readonly marks: readonly number[];
+  /** Changing now, and past harm until it is done. */
+  readonly moulting: boolean;
+  /** What the change reveals, shown while it changes. */
+  readonly omen?: string;
+}
+
+// A sliver of hull must not read as none, so round up.
+const percent = (value: number, max: number): number =>
+  max > 0 ? Math.min(100, Math.max(0, Math.ceil((value / max) * 100))) : 0;
+
+const readSpecial = (world: World, fuel: number): SpecialHud | null => {
+  const run = world.run;
+  if (!run) return null;
+  if (world.config.format === "scroll") {
+    return {
+      name: "Break",
+      charge: percent(run.breakCharge ?? 0, BREAK_MAX_CHARGE),
+    };
+  }
+  return run.augments.nova
+    ? { name: "Nova", charge: percent(fuel, NOVA_FUEL_COST) }
+    : null;
+};
+
+export const readCockpit = (world: World): CockpitHud | null => {
+  const s = world.ships.items.find((x) => x.id === world.controlledShipId);
+  if (!s || world.run?.over) return null;
+  return {
+    archetype: s.archetype,
+    color: rgbCss(s.color),
+    level: s.level,
+    mk: augmentTier(world.run?.augments ?? {}),
+    lives: world.run?.lives ?? null,
+    hull: percent(s.hp, s.maxHp),
+    shield: s.maxShield > 0 ? percent(s.shield, s.maxShield) : null,
+    fuel: percent(s.fuel, s.maxFuel),
+    mines: s.mines,
+    abilities: ABILITIES.map((a) => a.state(s)),
+    special: readSpecial(world, s.fuel),
+  };
+};
+
+const chainWindow = (run: RunState): number =>
+  run.waves ? CHAIN_WINDOW_WAVE_GENS : CHAIN_WINDOW_GENS;
+
+export const readRunHud = (world: World, best: number): RunHud | null => {
+  const run = world.run;
+  if (!run || run.over) return null;
+  const chain = run.chain ?? 0;
+  return {
+    score: world.score[world.config.run?.playerTeam ?? ""] ?? 0,
+    best,
+    chain,
+    mult: chainMultiplier(chain),
+    chainLeft: chain > 0 ? percent(run.chainTimer ?? 0, chainWindow(run)) : 0,
+  };
+};
+
+const waveObjective = (run: RunState): ObjectiveHud | null => {
+  const w = run.waves;
+  if (!w) return null;
+  const left = w.waveRemaining + w.pending;
+  return {
+    title: `Wave ${w.wave}`,
+    note: left > 0 ? `${left} left` : "Something comes",
+    progress: null,
+  };
+};
+
+const stageObjective = (world: World): ObjectiveHud | null => {
+  const stage = world.config.run?.stage;
+  if (!stage) return null;
+  return {
+    title: stage.name,
+    note: world.flip?.phase === "fight" ? world.flip.banner.toLowerCase() : "",
+    progress: stage.length
+      ? percent(Math.max(0, -world.scrollY), stage.length)
+      : null,
+  };
+};
+
+const battleObjective = (world: World): ObjectiveHud | null => {
+  if (world.winner) return null;
+  const { format, reinforceGens, tempo } = world.config;
+  if (format === "endless")
+    return { title: "", note: "Endless", progress: null };
+  const left = Math.ceil((reinforceGens - world.age) / tempo);
+  return {
+    title: "",
+    note: left > 0 ? `Reinforcements stop in ${left} s` : "No reinforcements",
+    progress: null,
+  };
+};
+
+export const readObjective = (world: World): ObjectiveHud | null => {
+  const run = world.run;
+  if (!run) return battleObjective(world);
+  if (run.over) return null;
+  return waveObjective(run) ?? stageObjective(world);
+};
+
+/** The sides of an autobattle. A run has one pilot, so it has no table. */
+export const readTeams = (world: World): readonly TeamHud[] | null =>
+  world.run
+    ? null
+    : TEAMS.slice(0, world.config.teams).map(({ name, rgb }) => ({
+        name,
+        color: rgbCss(rgb),
+        ships: world.ships.items.filter((s) => s.colorName === name).length,
+        score: world.score[name] ?? 0,
+      }));
+
+export const readBossHud = (world: World): BossHudState | null => {
+  const boss = world.boss;
+  const spec = world.config.run?.stage?.boss;
+  if (!boss || !spec || world.run?.over) return null;
+  const ship = world.ships.items.find((s) => s.id === boss.shipId);
+  if (!ship) return null;
+  const form = ship.form ?? 0;
+  const moulting = ship.moult !== undefined;
+  return {
+    name: form > 0 ? (spec.trueName ?? boss.name) : boss.name,
+    hp: ship.hp + ship.shield,
+    maxHp: boss.maxHp,
+    phase: boss.phase,
+    phases: spec.phases.length,
+    form: spec.forms?.[form],
+    marks: formMarks(spec),
+    moulting,
+    omen: moulting && form > 0 ? spec.omens?.[form - 1] : undefined,
+  };
+};

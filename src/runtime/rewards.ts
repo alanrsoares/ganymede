@@ -1,0 +1,115 @@
+// What just happened to the pilot, read by comparing the world of the last
+// frame with this one. The sim stays silent about feedback: sound, pops, slow
+// motion, callouts and feats all come from this one list (see juice.ts).
+
+import { within } from "~/world/math";
+import {
+  chainMultiplier,
+  PICKUP_RADIUS,
+  shipRadius,
+  waveClearScore,
+} from "~/world/tuning";
+import type { LightCycle, RunState, World } from "~/world/types";
+
+export type Cue =
+  | { readonly kind: "kill"; readonly chain: number }
+  | {
+      readonly kind: "points";
+      readonly x: number;
+      readonly y: number;
+      readonly points: number;
+      readonly mult: number;
+    }
+  | { readonly kind: "graze" }
+  | { readonly kind: "tier"; readonly mult: number }
+  | { readonly kind: "chainLost"; readonly chain: number }
+  | { readonly kind: "wave"; readonly wave: number; readonly points: number }
+  | { readonly kind: "rank"; readonly level: number }
+  | {
+      readonly kind: "pickup";
+      readonly pickup: number;
+      readonly x: number;
+      readonly y: number;
+    }
+  | { readonly kind: "life" }
+  | { readonly kind: "best" };
+
+export const pilotOf = (world: World): LightCycle | undefined =>
+  world.ships.items.find((s) => s.id === world.controlledShipId);
+
+export const runScoreOf = (world: World): number =>
+  world.score[world.config.run?.playerTeam ?? ""] ?? 0;
+
+// A bubble is pulled in and taken between two frames, so look a little wider
+// than the reach that takes it.
+const TAKE_SLACK = 12;
+
+const pickupCues = (prev: World, next: World): Cue[] => {
+  const pilot = pilotOf(next);
+  if (!pilot) return [];
+  const left = new Set(next.pickups.items.map((p) => p.id));
+  const reach = shipRadius(pilot.level) + PICKUP_RADIUS + TAKE_SLACK;
+  return prev.pickups.items
+    .filter((p) => !left.has(p.id) && within(p.x, p.y, pilot.x, pilot.y, reach))
+    .map((p) => ({ kind: "pickup", pickup: p.kind, x: p.x, y: p.y }));
+};
+
+const chainCues = (a: RunState, b: RunState): Cue[] => {
+  const [was, is] = [a.chain ?? 0, b.chain ?? 0];
+  const cues: Cue[] = [];
+  if (b.kills > a.kills) cues.push({ kind: "kill", chain: is });
+  if (chainMultiplier(is) > chainMultiplier(was)) {
+    cues.push({ kind: "tier", mult: chainMultiplier(is) });
+  }
+  if (is === 0 && chainMultiplier(was) > 1) {
+    cues.push({ kind: "chainLost", chain: was });
+  }
+  if ((b.grazes ?? 0) > (a.grazes ?? 0)) cues.push({ kind: "graze" });
+  return cues;
+};
+
+const runCues = (a: RunState, b: RunState): Cue[] => {
+  const cues: Cue[] = [];
+  if (a.waves && b.waves && b.waves.wave > a.waves.wave) {
+    const { wave, woundedWave } = a.waves;
+    const points = waveClearScore(wave, !woundedWave);
+    cues.push({ kind: "wave", wave, points });
+  }
+  if (b.lives < a.lives) cues.push({ kind: "life" });
+  else if (b.playerLevel > a.playerLevel) {
+    cues.push({ kind: "rank", level: b.playerLevel });
+  }
+  return cues;
+};
+
+const pointCues = (prev: World, next: World, run: RunState): Cue[] =>
+  next.bursts.items.flatMap((b) =>
+    b.points && b.id >= prev.bursts.nextId
+      ? [
+          {
+            kind: "points" as const,
+            x: b.x,
+            y: b.y,
+            points: b.points,
+            mult: chainMultiplier(run.chain ?? 0),
+          },
+        ]
+      : [],
+  );
+
+/** The cues between two frames of one run. A new run starts silent. */
+export const readCues = (prev: World, next: World, best: number): Cue[] => {
+  const [a, b] = [prev.run, next.run];
+  if (!a || !b || a.over || prev === next) return [];
+  // A new run, or the next stage of this one, rewinds the clock.
+  if (next.age < prev.age) return [];
+  const passed =
+    best > 0 && runScoreOf(prev) <= best && runScoreOf(next) > best;
+  return [
+    ...pointCues(prev, next, b),
+    ...chainCues(a, b),
+    ...runCues(a, b),
+    ...pickupCues(prev, next),
+    ...(passed ? [{ kind: "best" } as const] : []),
+  ];
+};

@@ -171,8 +171,8 @@ const CtaButton = tw
     {
       variants: {
         $primary: {
-          true: "border-signal/65 bg-signal/15 hover:bg-signal/25",
-          false: "border-signal/35 bg-signal/6 opacity-90 hover:bg-signal/15",
+          true: "border-signal/65 bg-[#0d2c38]/92 hover:bg-[#143d4d]",
+          false: "border-signal/35 bg-[#081820]/88 hover:bg-[#0d2c38]",
         },
       },
       defaultVariants: { $primary: false },

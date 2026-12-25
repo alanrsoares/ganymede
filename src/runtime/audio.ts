@@ -62,7 +62,80 @@ export interface Audio {
   setLevel(bus: Bus, v: number): void;
   getLevels(): Levels & { muted: boolean };
   skip(): void;
+  /** Play a reward or menu sound. `chain` picks the note of a kill. */
+  chime(id: ChimeId, chain?: number): void;
 }
+
+// Rewards and menus speak in one minor scale, in semitones above A3, so any two
+// of them that sound together still agree.
+interface Chime {
+  readonly notes: readonly number[];
+  /** Seconds from one note to the next. */
+  readonly gap: number;
+  readonly dur: number;
+  readonly gain: number;
+  readonly type: OscillatorType;
+}
+
+const CHIMES = {
+  kill: { notes: [], gap: 0, dur: 0.22, gain: 0.09, type: "triangle" },
+  graze: { notes: [43], gap: 0, dur: 0.06, gain: 0.035, type: "triangle" },
+  tier: {
+    notes: [12, 19, 24],
+    gap: 0.06,
+    dur: 0.35,
+    gain: 0.1,
+    type: "square",
+  },
+  chainLost: { notes: [10, 3], gap: 0.1, dur: 0.3, gain: 0.05, type: "sine" },
+  wave: {
+    notes: [0, 7, 12, 15, 19, 24],
+    gap: 0.075,
+    dur: 0.6,
+    gain: 0.1,
+    type: "triangle",
+  },
+  rank: {
+    notes: [12, 15, 19, 24],
+    gap: 0.055,
+    dur: 0.45,
+    gain: 0.09,
+    type: "triangle",
+  },
+  pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.07, type: "sine" },
+  life: {
+    notes: [0, -5, -12],
+    gap: 0.15,
+    dur: 0.7,
+    gain: 0.08,
+    type: "sawtooth",
+  },
+  best: {
+    notes: [12, 15, 19, 24, 27, 31],
+    gap: 0.08,
+    dur: 0.7,
+    gain: 0.09,
+    type: "triangle",
+  },
+  feat: { notes: [7, 12, 19], gap: 0.12, dur: 0.8, gain: 0.08, type: "sine" },
+  focus: { notes: [31], gap: 0, dur: 0.04, gain: 0.02, type: "sine" },
+  confirm: { notes: [19, 26], gap: 0.03, dur: 0.1, gain: 0.04, type: "sine" },
+} satisfies Record<string, Chime>;
+
+export type ChimeId = keyof typeof CHIMES;
+
+const PENTATONIC = [0, 3, 5, 7, 10];
+const TOP_STEP = 14;
+
+/** Each kill of a chain sounds one step higher, up to three octaves. */
+export const chainNote = (chain: number): number => {
+  const step = Math.min(TOP_STEP, Math.max(0, chain - 1));
+  return (
+    12 +
+    PENTATONIC[step % PENTATONIC.length] +
+    12 * Math.floor(step / PENTATONIC.length)
+  );
+};
 
 // Which burst kinds play a baked sample, and its relative mix level.
 const SAMPLE: Record<number, { file: string; gain: number }> = {
@@ -111,6 +184,28 @@ const noiseHit = (
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(bq).connect(g).connect(k.bus);
   src.start(t);
+};
+
+// One plucked note: a sharp start and a soft tail, never a click.
+const pluck = (k: Kit, semitone: number, at: number, c: Chime) => {
+  const osc = k.ctx.createOscillator();
+  const g = k.ctx.createGain();
+  osc.type = c.type;
+  osc.frequency.value = 220 * 2 ** (semitone / 12);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(c.gain, at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + c.dur);
+  osc.connect(g).connect(k.bus);
+  osc.start(at);
+  osc.stop(at + c.dur + 0.02);
+};
+
+const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
+  if (k?.ctx.state !== "running") return;
+  const c: Chime = CHIMES[id];
+  const notes = id === "kill" ? [chainNote(chain)] : c.notes;
+  const t = k.ctx.currentTime;
+  for (const [i, n] of notes.entries()) pluck(k, n, t + i * c.gap, c);
 };
 
 // Fire a baked sample one-shot. Pitched down (with jitter) so the marquee hits
@@ -423,7 +518,6 @@ export const createAudio = (): Audio => {
     scene = s;
     eng?.music.setScene(s);
   };
-  const skip = () => eng?.music.skip();
   const frame = (world: World, _now: number) => {
     const e = eng;
     if (!e) return;
@@ -444,6 +538,7 @@ export const createAudio = (): Audio => {
     toggleMute,
     setLevel,
     getLevels,
-    skip,
+    skip: () => eng?.music.skip(),
+    chime: (id, chain = 1) => playChime(eng?.kit, id, chain),
   };
 };

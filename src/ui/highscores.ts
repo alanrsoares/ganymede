@@ -126,6 +126,19 @@ export const recordScore = (
   return rank;
 };
 
+// Arena runs and stage runs pay on different scales, so each has its own board.
+const boardOf = (world: World): Board | null => {
+  const difficulty = world.config.run?.difficulty;
+  if (!world.run || !difficulty) return null;
+  return world.run.waves ? difficulty : `stage-${difficulty}`;
+};
+
+/** The score to beat on this world's board; 0 when nobody has flown it. */
+export const bestScore = (world: World, kv: Kv = defaultKv): number => {
+  const board = boardOf(world);
+  return board ? (topScores(board, kv)[0]?.score ?? 0) : 0;
+};
+
 /**
  * The finished run as a table entry. Every run banks its points onto the player
  * team's scoreboard already, so the score is just that team's total. `null`
@@ -141,9 +154,10 @@ export const runScore = (
   if (!run?.over || !config || nextStage(world)) return null;
   const wave =
     run.waves?.wave ?? (config.stage ? STAGES.indexOf(config.stage) + 1 : 0);
-  if (wave === 0) return null;
+  const board = boardOf(world);
+  if (wave === 0 || !board) return null;
   return {
-    board: run.waves ? config.difficulty : `stage-${config.difficulty}`,
+    board,
     entry: {
       score: world.score[config.playerTeam] ?? 0,
       wave,
