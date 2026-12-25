@@ -134,7 +134,7 @@ export function initWorld(
   };
 }
 
-const NO_KEYS = {
+export const NO_KEYS = {
   up: false,
   down: false,
   left: false,

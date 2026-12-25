@@ -5,7 +5,7 @@ export {
   setGridBounds,
   syncField,
 } from "./field";
-export { initArcadeWorld, initWorld } from "./init";
+export { initArcadeWorld, initWorld, NO_KEYS } from "./init";
 export {
   advanceScroll,
   FLIP_HALT_GENS,

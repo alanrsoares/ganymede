@@ -22,13 +22,22 @@ const build =
     await $`git describe --tags --always --dirty`.nothrow().quiet().text()
   ).trim() || "unknown";
 
+// The git hash of the sim's folder: a build that leaves the sim alone can still
+// open a run that an older build saved.
+const sim =
+  (await $`git rev-parse HEAD:src/world`.nothrow().quiet().text()).trim() ||
+  build;
+
 const result = await Bun.build({
   entrypoints: ["src/index.html"],
   outdir: OUT,
   plugins: [tailwind],
   minify: true,
   sourcemap: "linked",
-  define: { __BUILD__: JSON.stringify(build) },
+  define: {
+    __BUILD__: JSON.stringify(build),
+    __SIM__: JSON.stringify(sim),
+  },
 });
 
 if (!result.success) {

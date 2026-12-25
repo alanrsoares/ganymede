@@ -397,8 +397,10 @@ export const createResizeSync = (
   };
 };
 
-// The two match launchers, sharing the runtime's mutable Sim + loop state. Both
-// swap in a fresh world and reset the per-match rates; autobattle musters its
+const RESUME_SLOW_MS = 1800;
+
+// The match launchers, sharing the runtime's mutable Sim + loop state. They
+// swap in a world and reset the per-match rates; autobattle musters its
 // fleet in staggered (stepDeploy), arcade spawns the controlled pilot outright.
 export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
   const reset = (cfg: MatchConfig) => {
@@ -417,12 +419,21 @@ export const createStarters = (sim: Sim, ui: Ui, loopState: LoopState) => {
     loopState.deployRemaining = cfg.initialShips;
     loopState.deployTimer = DEPLOY_INTERVAL_S;
   };
-  const startArcadeMatch = (cfg: MatchConfig) => {
-    sim.world = initArcadeWorld(Date.now(), cfg);
+  const fly = (world: World) => {
+    sim.world = world;
     sim.reinforceRate = 0;
-    reset(cfg);
+    reset(world.config);
     loopState.deployRemaining = 0;
     loopState.deployTimer = 0;
   };
-  return { startMatch, startArcadeMatch };
+  const startArcadeMatch = (cfg: MatchConfig) =>
+    fly(initArcadeWorld(Date.now(), cfg));
+  /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
+  const resumeRun = (world: World) => {
+    fly(world);
+    loopState.prevAge = Number.POSITIVE_INFINITY; // forget the last world's blasts
+    loopState.slowUntil = performance.now() + RESUME_SLOW_MS;
+    loopState.slowRate = 0.25;
+  };
+  return { startMatch, startArcadeMatch, resumeRun };
 };

@@ -37,6 +37,7 @@ import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { createJuice, type Juice } from "~/runtime/juice";
 import { closeRun } from "~/runtime/report";
+import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
@@ -152,6 +153,8 @@ interface PreGameFlow {
   pause: PauseMenu;
   /** Live welcome splash across remounts; `up` gates game input under it. */
   welcomeRef: { current: Welcome; up: boolean };
+  /** Keep the run in progress for later. Does nothing when there is none. */
+  keepRun: () => void;
   /** True once a mode was chosen and no pre-game dialog is covering the sim. */
   inMatch: () => boolean;
 }
@@ -169,6 +172,42 @@ const chromeGate =
   () =>
     welcomeRef.up || offerUp() || screens.some((s) => s.isOpen());
 
+// What starts a match, and what a later restart or save needs to know of it.
+const wireLaunches = (
+  rt: Runtime,
+  starters: ReturnType<typeof createStarters>,
+  quit: () => void,
+) => {
+  // Replays the last launch (same starter + config) for Restart and Fly again;
+  // both starters reinit sim.world, so a replay is a true restart.
+  let replayLast: (() => void) | null = null;
+  let launched: MatchConfig | null = null;
+  const again = () => replayLast?.();
+  const launch = (
+    start: (config: MatchConfig) => void,
+    config: MatchConfig,
+  ) => {
+    replayLast = () => start(config);
+    launched = config;
+    rt.ui.chromeHidden.val = false;
+  };
+  const remember =
+    (start: (config: MatchConfig) => void) => (config: MatchConfig) => {
+      launch(start, config);
+      start(config);
+    };
+  const resumeRun = () => {
+    const saved = loadRun();
+    if (!saved) return quit();
+    launch(starters.startArcadeMatch, saved.launched);
+    starters.resumeRun(saved.world);
+  };
+  const keepRun = () => {
+    if (launched) saveRun({ world: rt.sim.world, launched });
+  };
+  return { again, remember, resumeRun, keepRun };
+};
+
 // Every full-screen surface of the game. `quit` leads back to the title from
 // all of them.
 const mountScreens = (
@@ -177,16 +216,11 @@ const mountScreens = (
   starters: ReturnType<typeof createStarters>,
   quit: () => void,
 ) => {
-  // Replays the last launch (same starter + config) for Restart and Fly again;
-  // both starters reinit sim.world, so a replay is a true restart.
-  let replayLast: (() => void) | null = null;
-  const again = () => replayLast?.();
-  const remember =
-    (start: (config: MatchConfig) => void) => (config: MatchConfig) => {
-      replayLast = () => start(config);
-      rt.ui.chromeHidden.val = false;
-      start(config);
-    };
+  const { again, remember, resumeRun, keepRun } = wireLaunches(
+    rt,
+    starters,
+    quit,
+  );
   const dialogOpts = { startHidden: true, onClose: quit };
   const setup = mountSetup(remember(starters.startMatch), dialogOpts);
   const lobby = mountArcadeLobby(
@@ -201,6 +235,7 @@ const mountScreens = (
   const pause = mountPauseMenu({
     onRestart: again,
     onQuit: quit,
+    keepsRun: () => rt.sim.world.run?.over === false,
     onCodex: () => codex.toggle(),
     onControls: rt.controls.open,
     audio: rt.audio,
@@ -220,7 +255,7 @@ const mountScreens = (
     pause,
     rt.controls,
   );
-  return { setup, lobby, results, pause, codex };
+  return { setup, lobby, results, pause, codex, resumeRun, keepRun };
 };
 
 // Pre-game surfaces and their lifecycle: welcome splash → mode dialog →
@@ -253,7 +288,8 @@ const wirePreGame = (
       begun = true;
       welcomeRef.up = false;
       session.begin();
-      revealForMode(mode, lobby, setup);
+      if (mode === "resume") screens.resumeRun();
+      else revealForMode(mode, lobby, setup);
     });
   wireBegun(welcome);
   return {
@@ -343,6 +379,7 @@ const hands = () =>
 // Bank the run now; open its results once the last blast has played out.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
   const report = closeRun(world);
+  clearRun();
   return () => {
     if (c.flow.inMatch()) c.flow.results.show(report, c.juice.feats());
   };
@@ -458,7 +495,14 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     if (flow.inMatch() && !isPaused()) flow.pause.open();
   };
   core.renderer.onLost(pauseMatch);
-  const session = createSession({ audio, onHide: pauseMatch });
+  const session = createSession({
+    audio,
+    // The app can be closed from here on, and no frame runs before that.
+    onHide: () => {
+      flow.keepRun();
+      pauseMatch();
+    },
+  });
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);
   const { augmentOffer, isPaused } = wireFreeze(rt, flow);
@@ -476,12 +520,16 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     coach: createCoach(),
   };
   const syncCanvasSize = createResizeSync(core.renderer, canvas);
+  let wasPaused = false;
   const loop = createLoop((dt, now) => {
     syncCanvasSize();
     // Poll gamepad every frame (even while paused): it also drives the menus.
     gamepad.poll(now);
-    session.sync(flow.inMatch() && !isPaused());
-    if (!isPaused()) stepLive(live, dt, now);
+    const paused = isPaused();
+    if (paused && !wasPaused) flow.keepRun();
+    wasPaused = paused;
+    session.sync(flow.inMatch() && !paused);
+    if (!paused) stepLive(live, dt, now);
     presentFrame(live, augmentOffer, gamepad, now);
   });
   loop.start();

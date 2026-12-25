@@ -23,6 +23,8 @@ declare global {
   // Build label inlined by the production bundler (`scripts/build.ts`) via
   // `define`; undefined under the dev server, where we fall back to "dev".
   var __BUILD__: string | undefined;
+  // Changes with the source of the sim only; a saved run is tied to it.
+  var __SIM__: string | undefined;
 }
 
 export {};

@@ -16,6 +16,8 @@ import { createRoot } from "react-dom/client";
 import { clamp01, lerp } from "~/engine/physics";
 import { type AppOffer, acceptOffer, appOffer, isDesktop } from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
+import { loadRun } from "~/runtime/savedRun";
+import type { World } from "~/world";
 import { trapTab } from "./a11y";
 import { PadHints } from "./padPrompts";
 import { useSignal } from "./signal";
@@ -27,14 +29,15 @@ const PIXEL = `"Press Start 2P", ui-monospace, monospace`;
 const MONO = "ui-monospace,'SF Mono',Menlo,monospace";
 
 // The entry path the player chose on the title screen.
-export type WelcomeMode = "arcade" | "autobattle";
+export type WelcomeMode = "arcade" | "autobattle" | "resume";
 
 export interface Welcome {
   // Mutated in place each frame; the render loop reads it to feed the
   // composite camera. Holds the identity view once the splash is dismissed.
   readonly camera: CameraView;
   // Resolves to the chosen mode when the player launches — the moment to
-  // reveal the arcade lobby (arcade) or the autobattle setup screen.
+  // reveal the arcade lobby (arcade) or the autobattle setup screen, or to fly
+  // the saved run on (resume).
   readonly begun: Promise<WelcomeMode>;
   /** Launch without a click, for an app shortcut. */
   begin(mode: WelcomeMode): void;
@@ -217,15 +220,18 @@ const AppOfferLine = () => {
   );
 };
 
-// Two entry paths side by side: Arcade (primary) and Autobattle.
+// Two entry paths side by side: Arcade (primary) and Autobattle. A saved run
+// goes before both.
 const CtaRow = ({
   onBegin,
+  saved,
   ctaRef,
-  arcadeBtnRef,
+  primaryRef,
 }: {
   onBegin: (mode: WelcomeMode) => void;
+  saved: boolean;
   ctaRef: React.Ref<HTMLDivElement>;
-  arcadeBtnRef: React.Ref<HTMLButtonElement>;
+  primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
   <div
     ref={ctaRef}
@@ -238,7 +244,16 @@ const CtaRow = ({
       flexWrap: "wrap",
     }}
   >
-    <CtaButton ref={arcadeBtnRef} $primary onClick={() => onBegin("arcade")}>
+    {saved && (
+      <CtaButton ref={primaryRef} $primary onClick={() => onBegin("resume")}>
+        Resume
+      </CtaButton>
+    )}
+    <CtaButton
+      ref={saved ? undefined : primaryRef}
+      $primary={!saved}
+      onClick={() => onBegin("arcade")}
+    >
       Arcade
     </CtaButton>
     <CtaButton onClick={() => onBegin("autobattle")}>Autobattle</CtaButton>
@@ -373,15 +388,27 @@ const TopGroup = ({
   </div>
 );
 
+interface SplashProps {
+  onBegin: (mode: WelcomeMode) => void;
+  /** The run that waits to be flown on. */
+  saved: World | null;
+}
+
+const savedLine = ({ config, run, score }: World): string => {
+  const at = config.run?.stage?.name ?? `Wave ${run?.waves?.wave ?? 1}`;
+  const points = score[config.run?.playerTeam ?? ""] ?? 0;
+  return `Saved run: ${at}, ${points.toLocaleString()} points. A new arcade run replaces it.`;
+};
+
 // Everything below the core: divider, tagline, CTA, and the launch hint.
 const BottomGroup = ({
   onBegin,
+  saved,
   ctaRef,
-  arcadeBtnRef,
-}: {
-  onBegin: (mode: WelcomeMode) => void;
+  primaryRef,
+}: SplashProps & {
   ctaRef: React.Ref<HTMLDivElement>;
-  arcadeBtnRef: React.Ref<HTMLButtonElement>;
+  primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
   <div
     className="splash-bottom"
@@ -404,39 +431,46 @@ const BottomGroup = ({
         color: "#a7d9cb",
       }}
     />
-    <CtaRow onBegin={onBegin} ctaRef={ctaRef} arcadeBtnRef={arcadeBtnRef} />
-    <Label
-      extra
-      text="pick a mode"
-      style={{
-        marginTop: "2px",
-        fontSize: "10px",
-        letterSpacing: ".24em",
-        textTransform: "uppercase",
-        color: "#5f9e8f",
-      }}
+    <CtaRow
+      onBegin={onBegin}
+      saved={saved !== null}
+      ctaRef={ctaRef}
+      primaryRef={primaryRef}
     />
+    {saved ? (
+      <p className="m-0 rounded-lg bg-deep/75 px-3 py-1.5 font-mono text-[11px] text-[#8fe6ff]">
+        {savedLine(saved)}
+      </p>
+    ) : (
+      <Label
+        extra
+        text="pick a mode"
+        style={{
+          marginTop: "2px",
+          fontSize: "10px",
+          letterSpacing: ".24em",
+          textTransform: "uppercase",
+          color: "#5f9e8f",
+        }}
+      />
+    )}
     <AppOfferLine />
     <PadHints className="rounded-full bg-deep/75 px-4 py-2" />
   </div>
 );
-
-interface SplashProps {
-  onBegin: (mode: WelcomeMode) => void;
-}
 
 // Run the once-on-mount entrance: focus the primary button, then play the
 // letter/CTA reveal animation.
 const useSplashEntrance = (
   lettersRef: React.MutableRefObject<(HTMLSpanElement | null)[]>,
   ctaRef: React.RefObject<HTMLDivElement | null>,
-  arcadeBtnRef: React.RefObject<HTMLButtonElement | null>,
+  primaryRef: React.RefObject<HTMLButtonElement | null>,
 ) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount only; refs are stable identities.
   useEffect(() => {
-    // Land focus on the primary (Arcade) button; Enter/Space then activate
+    // Land focus on the primary button; Enter/Space then activate
     // it natively, so no global key hijack is needed.
-    queueMicrotask(() => arcadeBtnRef.current?.focus());
+    queueMicrotask(() => primaryRef.current?.focus());
     const letters = lettersRef.current.filter(
       (el): el is HTMLSpanElement => el !== null,
     );
@@ -447,50 +481,53 @@ const useSplashEntrance = (
 // Full overlay tree. `ref` exposes the root node so `mountWelcome` can drive
 // the launch fade/scale WAAPI animation on it (mirrors the old direct-`root`
 // closure). Entrance animation + initial focus run once on mount.
-const Splash = forwardRef<HTMLDivElement, SplashProps>(({ onBegin }, ref) => {
-  const lettersRef = useRef<(HTMLSpanElement | null)[]>([]);
-  const ctaRef = useRef<HTMLDivElement>(null);
-  const arcadeBtnRef = useRef<HTMLButtonElement>(null);
-  useSplashEntrance(lettersRef, ctaRef, arcadeBtnRef);
+const Splash = forwardRef<HTMLDivElement, SplashProps>(
+  ({ onBegin, saved }, ref) => {
+    const lettersRef = useRef<(HTMLSpanElement | null)[]>([]);
+    const ctaRef = useRef<HTMLDivElement>(null);
+    const primaryRef = useRef<HTMLButtonElement>(null);
+    useSplashEntrance(lettersRef, ctaRef, primaryRef);
 
-  return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Ganymede welcome"
-      data-pad-root="title"
-      // The browser shows a pad on its first press, and that press may launch.
-      data-pad-arm={0}
-      tabIndex={-1}
-      style={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 50,
-        overflow: "hidden",
-        cursor: "pointer",
-        color: MINT,
-      }}
-      onKeyDown={(e) => trapTab(e.currentTarget, e.nativeEvent)}
-    >
-      <Scrim />
-      <LiveBadge />
-      <CornerTag
-        pos={{
-          bottom: "max(22px, env(safe-area-inset-bottom))",
-          left: "max(24px, env(safe-area-inset-left))",
+    return (
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ganymede welcome"
+        data-pad-root="title"
+        // The browser shows a pad on its first press, and that press may launch.
+        data-pad-arm={0}
+        tabIndex={-1}
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 50,
+          overflow: "hidden",
+          cursor: "pointer",
+          color: MINT,
         }}
-        text={BUILD_LABEL}
-      />
-      <TopGroup lettersRef={lettersRef} />
-      <BottomGroup
-        onBegin={onBegin}
-        ctaRef={ctaRef}
-        arcadeBtnRef={arcadeBtnRef}
-      />
-    </div>
-  );
-});
+        onKeyDown={(e) => trapTab(e.currentTarget, e.nativeEvent)}
+      >
+        <Scrim />
+        <LiveBadge />
+        <CornerTag
+          pos={{
+            bottom: "max(22px, env(safe-area-inset-bottom))",
+            left: "max(24px, env(safe-area-inset-left))",
+          }}
+          text={BUILD_LABEL}
+        />
+        <TopGroup lettersRef={lettersRef} />
+        <BottomGroup
+          onBegin={onBegin}
+          saved={saved}
+          ctaRef={ctaRef}
+          primaryRef={primaryRef}
+        />
+      </div>
+    );
+  },
+);
 
 // --- Camera director --------------------------------------------------------
 // Each phase is a small pure-ish mutator over the shared `camera`, kept
@@ -652,7 +689,8 @@ export const mountWelcome = (): Welcome => {
     anim.oncancel = () => finish(mode);
   };
 
-  reactRoot.render(<Splash ref={splashRef} onBegin={begin} />);
+  const saved = loadRun()?.world ?? null;
+  reactRoot.render(<Splash ref={splashRef} onBegin={begin} saved={saved} />);
 
   return { camera: director.camera, begun, begin };
 };

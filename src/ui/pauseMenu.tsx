@@ -45,6 +45,8 @@ export interface PauseMenuOpts {
   onRestart: () => void;
   /** Abandon the match and return to the title splash. */
   onQuit: () => void;
+  /** True when the run waits on the title screen after a quit. */
+  keepsRun: () => boolean;
   /** Raise the codex above this menu. */
   onCodex: () => void;
   /** Raise the controls menu above this menu. */
@@ -102,6 +104,7 @@ const PauseView = ({
   store,
   onRestart,
   onQuit,
+  keepsRun,
   onCodex,
   audio,
   quality,
@@ -140,7 +143,7 @@ const PauseView = ({
           Restart game
         </Button>
         <Button $variant="outline" $size="lg" onClick={leaveTo(onQuit)}>
-          Quit to title
+          {open && keepsRun() ? "Save and quit" : "Quit to title"}
         </Button>
       </div>
       <MenuSection title="Sound">
