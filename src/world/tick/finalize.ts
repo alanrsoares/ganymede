@@ -187,6 +187,11 @@ const isCleanScrollCorridor = (world: World): boolean =>
   world.config.run?.stage !== undefined &&
   world.flip?.phase !== "fight";
 
+/** A stage's brawl gets its pickups once. They come to a pilot who holds fire,
+ * so an endless pool of them won the brawl for one who did nothing. */
+const pickupTarget = ({ flip }: World): number =>
+  flip && flip.gens > 0 ? 0 : NUM_PICKUPS;
+
 const commitScenery = (
   ctx: TickCtx,
   motion: MotionState,
@@ -235,7 +240,7 @@ const commitScenery = (
   const [refilled, seed] = refillPool(
     poolPickups,
     world.pickups.nextId,
-    NUM_PICKUPS,
+    pickupTarget(world),
     sRocks,
     (sd, id) => rollPickup(sd, id, pickupKinds),
   );

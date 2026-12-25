@@ -319,3 +319,10 @@ test("a stuttering frame winds back up over the same distance", () => {
   expect(stutter.flip).toBeNull();
   expect(stutter.scrollY).toBeCloseTo(clean.scrollY, 9);
 });
+
+test("the fight gives its pickups once", () => {
+  const open = flyToFight(flipWorld());
+  expect(open.pickups.items.length).toBeGreaterThan(0);
+  const taken: World = { ...open, pickups: { ...open.pickups, items: [] } };
+  expect(tick(taken, 60, 16).pickups.items).toHaveLength(0);
+});
