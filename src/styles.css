@@ -348,6 +348,20 @@ body:has(.hud-banner) .hud-callout {
   top: calc(anchor(--plate bottom, 54%) + 0.5rem);
 }
 
+/* A thumb needs 44 px. */
+@media (hover: none) and (pointer: coarse) {
+  .hud-settings > button,
+  [data-slot="button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  [data-slot="choice-card"],
+  [data-slot="radio-segment"],
+  [data-slot="switch-label"] {
+    min-height: 44px;
+  }
+}
+
 /* An order can take two lines on a phone, so the hint hangs from the panel. In a
    narrow window with a pad it is the cockpit that takes them. */
 @supports (anchor-name: --a) {
