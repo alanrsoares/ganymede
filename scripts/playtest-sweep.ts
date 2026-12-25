@@ -4,6 +4,7 @@
 //   bun run sweep --window=210x400    # any flag of playtest-stage.ts
 //
 // Run it before and after a change to the sim: one stage flown once says little.
+// "center-hold" holds fire and never steers, so it should not come far.
 
 import { availableParallelism } from "node:os";
 import { ARCHETYPES, STAGES } from "~/world";
@@ -20,6 +21,8 @@ interface Tally {
   clears: number;
   secs: number;
   kills: number;
+  /** Lives lost before the halfway fight, in it, after it, and to the boss. */
+  lost: readonly number[];
 }
 /** Every empty stretch and boss phase of one stage, over all flights, and the
  * enemy shots that the pilot could not see start. */
@@ -28,6 +31,7 @@ interface Pace {
   shots: number;
   gaps: Map<number, number[]>;
   phases: number[][];
+  fights: number[];
 }
 const tallies = new Map<string, Tally>();
 const paces = STAGES.map(
@@ -36,6 +40,7 @@ const paces = STAGES.map(
     shots: 0,
     gaps: new Map(),
     phases: [],
+    fights: [],
   }),
 );
 const NEAR = 60; // cells: gaps this close are one hole in the script
@@ -43,10 +48,12 @@ const NEAR = 60; // cells: gaps this close are one hole in the script
 /** The second line of a scorecard: `… | boss[P1:7.2s …] | gaps[1174:4.9s]`. */
 const pace = (stage: number, line: string) => {
   const of = paces[stage - 1];
-  const { gaps, phases } = of;
+  const { gaps, phases, fights } = of;
   const [, blind, shots] = line.match(/blind (\d+)\/(\d+)/) ?? [];
   of.blind += Number(blind);
   of.shots += Number(shots);
+  const fight = Number(line.match(/fight ([\d.]+)s/)?.[1]);
+  if (fight > 0) fights.push(fight);
   for (const [, n, secs] of line.matchAll(/P(\d):([\d.]+)s/g)) {
     phases[Number(n) - 1] ??= [];
     phases[Number(n) - 1].push(Number(secs));
@@ -61,19 +68,28 @@ const pace = (stage: number, line: string) => {
 const mean = (all: readonly number[]): string =>
   (all.reduce((a, b) => a + b, 0) / all.length).toFixed(1);
 
-/** One scorecard line of playtest-stage.ts: `casual | CLEAR | 176.2s | …`. */
-const count = (stage: number, line: string) => {
+/** The two lines of one scorecard: `casual | CLEAR | 176.2s | …` and its pace. */
+const count = (stage: number, line: string, pacing: string) => {
   const [, bot, outcome, secs] =
-    line.match(/^(casual|skilled)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
-  if (line.startsWith("  pacing:")) pace(stage, line);
-  if (!bot) return;
+    line.match(/^(\S+)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
+  pace(stage, pacing);
   const key = `stage ${stage} ${bot}`;
-  const t = tallies.get(key) ?? { flown: 0, clears: 0, secs: 0, kills: 0 };
+  const t = tallies.get(key) ?? {
+    flown: 0,
+    clears: 0,
+    secs: 0,
+    kills: 0,
+    lost: [0, 0, 0, 0],
+  };
+  const lost = [
+    ...(pacing.match(/deaths\((.*?)\)/)?.[1] ?? "").matchAll(/:(\d+)/g),
+  ];
   tallies.set(key, {
     flown: t.flown + 1,
     clears: t.clears + (outcome === "CLEAR" ? 1 : 0),
     secs: t.secs + Number(secs),
     kills: t.kills + Number(line.match(/kills:\s*(\d+)/)?.[1]),
+    lost: t.lost.map((n, i) => n + Number(lost[i]?.[1])),
   });
 };
 
@@ -83,7 +99,10 @@ await Promise.all(
       const { stage, hull, tier } = job;
       const out =
         await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --difficulty=${tier}`.text();
-      for (const line of out.split("\n")) count(stage, line);
+      for (const [, line, pacing] of out.matchAll(
+        /^(\S.*)\n( {2}pacing:.*)$/gm,
+      ))
+        count(stage, line, pacing);
     }
   }),
 );
@@ -91,13 +110,17 @@ await Promise.all(
 if (tallies.size === 0) throw new Error("no scorecard line was read");
 for (const [key, t] of [...tallies].sort(([a], [b]) => a.localeCompare(b)))
   console.log(
-    `${key.padEnd(16)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}`,
+    `${key.padEnd(20)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}  lives lost ${t.lost.map((n) => (n / t.flown).toFixed(1)).join(" ")}`,
   );
-paces.forEach(({ gaps, phases, blind, shots }, i) => {
+paces.forEach(({ gaps, phases, fights, blind, shots }, i) => {
   const holes = [...gaps]
     .sort(([a], [b]) => a - b)
     .map(([at, secs]) => `${at}: ${secs.length}x ${mean(secs)}s`);
   console.log(`stage ${i + 1} boss  ${phases.map(mean).join("s  ")}s`);
+  if (fights.length > 0)
+    console.log(
+      `stage ${i + 1} fight ${mean(fights)}s, shortest ${Math.min(...fights)}s`,
+    );
   console.log(`stage ${i + 1} blind ${blind} of ${shots} shots`);
   console.log(`stage ${i + 1} empty ${holes.join(" | ") || "nowhere"}`);
 });

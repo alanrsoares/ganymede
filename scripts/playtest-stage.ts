@@ -162,6 +162,8 @@ interface Tracker {
   breaks: number;
   forts: number;
   sawFlip: boolean;
+  /** Length of the halfway fight. */
+  fightGens: number;
   prevLives: number;
   deathsByAct: Record<ActKey, number>;
   bossPhaseGens: number[];
@@ -182,6 +184,7 @@ const makeTracker = (lives: number): Tracker => ({
   breaks: 0,
   forts: 0,
   sawFlip: false,
+  fightGens: 0,
   prevLives: lives,
   deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
   bossPhaseGens: [],
@@ -220,6 +223,7 @@ const recordShots = (t: Tracker, w: World): void => {
 const recordTick = (t: Tracker, w: World): void => {
   recordShots(t, w);
   if (w.flip) t.sawFlip = true;
+  if (w.flip?.phase === "fight") t.fightGens += 1;
   const lives = w.run?.lives ?? 0;
   if (lives < t.prevLives) {
     t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
@@ -289,6 +293,7 @@ interface RunMetrics {
   peakEnemyBullets: number;
   shots: number;
   blindShots: number;
+  fightSecs: number;
   deathsByAct: Record<ActKey, number>;
   bossPhaseSecs: number[];
 }
@@ -328,6 +333,7 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     peakEnemyBullets: t.peakEnemyBullets,
     shots: t.shots,
     blindShots: t.blindShots,
+    fightSecs: +(t.fightGens / TEMPO).toFixed(1),
     deathsByAct: t.deathsByAct,
     bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
   };
@@ -421,7 +427,7 @@ for (const stage of selectedStages) {
       `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
-      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
     );
   }
 }
