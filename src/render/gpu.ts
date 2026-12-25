@@ -474,10 +474,35 @@ interface ScenePassInput {
   frame: FrameInstances;
 }
 
+/** One instanced draw per class × tier mesh, over the sprite FX layer. */
+const drawFleet = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
+  const { instances, counts, plumes, pilotPlumes } = input.frame.ships;
+  for (const cls of HULL_IDS) {
+    for (const tier of tiersOf(cls)) {
+      input.shipPasses[cls][tier].draw(
+        pass,
+        instances[cls][tier],
+        counts[cls][tier],
+      );
+    }
+  }
+  input.plumePass.draw(pass, plumes, pilotPlumes);
+};
+
+const drawPilot = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
+  const { pilot, pilotClass, plumes, plumeCount, pilotPlumes } =
+    input.frame.ships;
+  if (pilotClass) input.pilotPasses[pilotClass].draw(pass, pilot, 1);
+  input.plumePass.draw(pass, plumes, plumeCount - pilotPlumes, pilotPlumes);
+};
+
+/** The front of the depth range is the pilot's own, so no hull hides it. */
+const PILOT_DEPTH = 0.1;
+
 // Pass 1: the scene, into the offscreen sceneTex (+depth for the rocks).
 // Background (behind, no depth) → 3D rocks/bases/pads (depth-tested) → sprites
-// (trails/exhaust/FX) → 3D ship hulls (over their own trails) → pickups,
-// shots and bursts → translucent shields (last, over the ships).
+// (trails/exhaust/FX) → 3D ship hulls (over their own trails) → the pilot →
+// pickups, shots and bursts → translucent shields (last, over the ships).
 const encodeScenePass = (
   encoder: GPUCommandEncoder,
   bloomPass: BloomPassManager,
@@ -499,6 +524,8 @@ const encodeScenePass = (
       depthStoreOp: "store",
     },
   });
+  const { size } = bloomPass.sceneTarget;
+  pass.setViewport(0, 0, ...size, PILOT_DEPTH, 1);
   pass.setPipeline(input.bgPipeline);
   pass.setBindGroup(0, input.bgBindGroup);
   pass.draw(3);
@@ -525,21 +552,14 @@ const encodeScenePass = (
   );
 
   // The rest of the overlay (actors, HUD, base/pad glow) over the 3D passes.
-  drawSprites(frame.topStart - frame.portalCount, frame.portalCount);
+  const { pilotSprites } = frame.ships;
+  drawSprites(pilotSprites - frame.portalCount, frame.portalCount);
 
-  // Ship hulls: one instanced draw per class × tier mesh, over the sprite FX layer.
-  for (const cls of HULL_IDS) {
-    for (const tier of tiersOf(cls)) {
-      input.shipPasses[cls][tier].draw(
-        pass,
-        frame.ships.instances[cls][tier],
-        frame.ships.counts[cls][tier],
-      );
-    }
-  }
-  const { pilotClass, pilot } = frame.ships;
-  if (pilotClass) input.pilotPasses[pilotClass].draw(pass, pilot, 1);
-  input.plumePass.draw(pass, frame.ships.plumes, frame.ships.plumeCount);
+  drawFleet(pass, input);
+  drawSprites(frame.topStart - pilotSprites, pilotSprites);
+  pass.setViewport(0, 0, ...size, 0, PILOT_DEPTH);
+  drawPilot(pass, input);
+  pass.setViewport(0, 0, ...size, PILOT_DEPTH, 1);
 
   // Shots and bursts over the hulls.
   drawSprites(frame.count - frame.topStart, frame.topStart);

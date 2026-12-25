@@ -5,6 +5,7 @@
 
 import { expect, test } from "bun:test";
 import { HULL_TIERS, SHIP_CLASSES } from "~/hull/catalog";
+import type { Gear } from "~/hull/gear";
 import { createOverlay } from "~/render/overlay";
 import {
   FLOATS_PER_INSTANCE,
@@ -23,6 +24,7 @@ import {
 } from "~/render/overlay/frame";
 import { fieldViewport } from "~/render/view";
 import { ARENA, initWorld, setOrbitPhase, update } from "~/world";
+import { growGear } from "~/world/gear";
 
 const NOW = 5000;
 
@@ -94,6 +96,33 @@ test("portals pack first so the renderer can draw them under the 3D passes", () 
   for (let i = 0; i < f.portalCount; i++) {
     expect(f.instances[i * FLOATS_PER_INSTANCE + 2]).toBeGreaterThan(0);
   }
+});
+
+test("the pilot packs after the other ships, so they can not cover it", () => {
+  const w = initWorld(7);
+  const [first, ...rest] = w.ships.items;
+  const at = (gear: Gear | undefined) => {
+    const { instances, topStart, ships } = createOverlay().build({
+      cellPx: 2,
+      now: NOW,
+      world: {
+        ...w,
+        controlledShipId: first.id,
+        ships: { ...w.ships, items: [{ ...first, gear }, ...rest] },
+      },
+      showHp: true,
+    });
+    return { ...ships, sprites: instances, topStart };
+  };
+  const flown = at(growGear(first, undefined, 1));
+  expect(flown.pilotSprites).toBeLessThan(flown.topStart);
+  expect(flown.pilotPlumes).toBeLessThan(flown.plumeCount);
+  const x = flown.sprites[flown.pilotSprites * FLOATS_PER_INSTANCE];
+  expect(Math.abs(x - first.x * 2)).toBeLessThan(10);
+  // With no hull of its own it is one of the others, and so are its sprites.
+  const bare = at(undefined);
+  expect(bare.pilotSprites).toBe(bare.topStart);
+  expect(bare.pilotPlumes).toBe(bare.plumeCount);
 });
 
 test("counted records carry real packed data", () => {

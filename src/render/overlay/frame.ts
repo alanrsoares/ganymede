@@ -127,6 +127,9 @@ export interface ShipBuckets {
   /** The piloted ship's one instance, and the class it flies this frame. */
   pilot: Float32Array<ArrayBuffer>;
   pilotClass: ShipClass | null;
+  /** Its first sprite and its first jet. Both draw over every other hull. */
+  pilotSprites: number;
+  pilotPlumes: number;
   plumes: Float32Array<ArrayBuffer>;
   plumeCount: number;
 }

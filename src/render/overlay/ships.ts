@@ -938,8 +938,19 @@ export const drawBossPage = (
     drawDeathLight(push, boss.body, boss.dying, cellPx, cellPy);
 };
 
+const emptyBuckets = (ships: ShipBuckets): void => {
+  for (const cls of HULL_IDS) {
+    for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
+  }
+  ships.limbs.begin();
+  ships.plumeCount = 0;
+  ships.pilotClass = null;
+};
+
+/** The pilot comes last, so nothing of it hides under another hull. */
 export function drawShips(
   push: PushFn,
+  getCount: () => number,
   shieldInstances: Float32Array<ArrayBuffer>,
   ships: ShipBuckets,
   cellPx: number,
@@ -950,12 +961,7 @@ export function drawShips(
 ): number {
   let shieldCount = 0;
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
-  for (const cls of HULL_IDS) {
-    for (const tier of tiersOf(cls)) ships.counts[cls][tier] = 0;
-  }
-  ships.limbs.begin();
-  ships.plumeCount = 0;
-  ships.pilotClass = null;
+  emptyBuckets(ships);
   const focusHeld = Boolean(world.controlKeys.focus);
   const corpse = dyingBody(world);
   const around = {
@@ -965,8 +971,14 @@ export function drawShips(
     rend: rendOf(world.boss?.dying ?? 0),
     pilotZoom: pilotZoom(world),
   };
-  const bodies = corpse ? [corpse, ...world.ships.items] : world.ships.items;
+  const others = world.ships.items.filter((s) => s !== pilot);
+  const markPilot = () => {
+    ships.pilotSprites = getCount();
+    ships.pilotPlumes = ships.plumeCount;
+  };
+  const bodies = [corpse, ...others, pilot].filter((s) => s != null);
   for (const cycle of bodies) {
+    if (cycle === pilot) markPilot();
     if (cycle.guards) {
       shieldCount = drawFortWard(
         shieldInstances,
@@ -995,5 +1007,7 @@ export function drawShips(
       around,
     );
   }
+  // Nobody flies, or not yet: a pilot has its own hull from its first tick.
+  if (!ships.pilotClass) markPilot();
   return shieldCount;
 }

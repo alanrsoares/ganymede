@@ -40,8 +40,14 @@ export const instanceLayout = <T extends string>(
 });
 
 export interface MeshPass {
-  /** Upload `count` instances from `data` and draw them into `pass`. */
-  draw(pass: GPURenderPassEncoder, data: Float32Array, count: number): void;
+  /** Upload `count` instances from `data`, from the `first` on, and draw them
+   * into `pass`. */
+  draw(
+    pass: GPURenderPassEncoder,
+    data: Float32Array,
+    count: number,
+    first?: number,
+  ): void;
   /** Swap the geometry and keep the pipeline. Same vertex layout and constants only. */
   setMesh(mesh: Mesh): void;
 }
@@ -156,20 +162,20 @@ export const createMeshPass = <T extends string>(
   });
 
   return {
-    draw(pass, data, count) {
+    draw(pass, data, count, first = 0) {
       if (count === 0 || vertexCount === 0) return;
       device.queue.writeBuffer(
         instanceBuffer,
-        0,
+        first * layout.floats * 4,
         data,
-        0,
+        first * layout.floats,
         count * layout.floats,
       );
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.setVertexBuffer(0, instanceBuffer);
       pass.setVertexBuffer(1, meshBuffer);
-      pass.draw(vertexCount, count);
+      pass.draw(vertexCount, count, 0, first);
     },
     setMesh(next) {
       ({ vertexCount } = next);
