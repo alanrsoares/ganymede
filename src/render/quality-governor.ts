@@ -13,7 +13,8 @@
 export type QualityVerdict = "up" | "down" | "hold";
 
 export interface GovernorOpts {
-  /** Smoothed frame time above this is "too slow". Default 20ms (~50fps). */
+  /** Smoothed frame time above this is "too slow". Default 22ms (~45fps):
+   *  clear of a 48 or 50Hz screen, where a perfect frame is 20 to 21ms. */
   downMs?: number;
   /** Smoothed frame time below this is "we have headroom". Default 11.5ms. */
   upMs?: number;
@@ -42,7 +43,7 @@ export interface Governor {
 
 export const createGovernor = (opts: GovernorOpts = {}): Governor => {
   const {
-    downMs = 20,
+    downMs = 22,
     upMs = 11.5,
     alpha = 0.1,
     settleFrames = 45,
