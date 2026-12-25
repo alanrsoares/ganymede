@@ -8,16 +8,22 @@ import {
   beginEdit,
   delPart,
   dirtyClasses,
+  hidden,
   hulls,
   isDirty,
+  isolate,
   redo,
   redoLabel,
   resetClass,
   revertClass,
   saveHulls,
   sel,
+  selectAll,
+  selection,
+  selectPart,
   setCls,
   stockHull,
+  toggleHidden,
   touchHull,
   undo,
   undoLabel,
@@ -121,11 +127,65 @@ describe("history", () => {
     expect(view.cls).toBe("scout");
   });
 
-  test("saving clears the history", () => {
+  test("an edit can be undone after a save, which makes the hull dirty", () => {
+    const before = hulls.scout.parts.length;
     addPart();
-    expect(undoLabel()).not.toBeNull();
     saveHulls();
-    expect(undoLabel()).toBeNull();
-    expect(redoLabel()).toBeNull();
+    expect(isDirty()).toBe(false);
+    undo();
+    expect(hulls.scout.parts.length).toBe(before);
+    expect(isDirty()).toBe(true);
+  });
+});
+
+describe("selection", () => {
+  const kinds = () => hulls.scout.parts.map((part) => part.prim.kind);
+
+  test("adding to the selection makes the new part active", () => {
+    selectPart(1);
+    selectPart(3, true);
+    expect(selection()).toEqual([1, 3]);
+    selectPart(3, true); // again: take it out
+    expect(selection()).toEqual([1]);
+    selectPart(5);
+    expect(selection()).toEqual([5]);
+  });
+
+  test("a wing comes as skin and bones, both selected", () => {
+    addPart("wing");
+    expect(kinds().slice(-2)).toEqual(["wing", "wing"]);
+    expect(selection().length).toBe(2);
+  });
+
+  test("delete takes the whole selection, but never the whole hull", () => {
+    const before = kinds().length;
+    selectPart(1);
+    selectPart(3, true);
+    delPart();
+    expect(kinds().length).toBe(before - 2);
+    expect(selection()).toEqual([]);
+    selectAll();
+    expect(selection().length).toBeLessThan(before - 2); // rank 1 shows a few
+    for (const i of kinds().keys())
+      if (!selection().includes(i)) selectPart(i, true);
+    delPart();
+    expect(hulls.scout.parts.length).toBe(before - 2);
+  });
+
+  test("hidden parts stay hidden when a part before them goes", () => {
+    const fifth = hulls.scout.parts[5];
+    toggleHidden(5);
+    selectPart(2);
+    delPart();
+    expect([...hidden].map((i) => hulls.scout.parts[i])).toEqual([fifth]);
+  });
+
+  test("isolate leaves only the selection, and undoes itself", () => {
+    selectPart(4);
+    isolate();
+    expect(hidden.size).toBe(hulls.scout.parts.length - 1);
+    expect(hidden.has(4)).toBe(false);
+    isolate();
+    expect(hidden.size).toBe(0);
   });
 });

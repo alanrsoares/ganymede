@@ -50,6 +50,23 @@ export const defaultPrim = (kind: PrimDef["kind"]): PrimDef => ({
   ...PRIM_DEFAULTS[kind],
 });
 
+/** What "add" puts on the hull. A wing takes two parts: its skin and its bones. */
+export const newParts = (kind: PrimDef["kind"]): PartDef[] => {
+  const size = hasTip(kind) ? 1 : 0.3;
+  const part: PartDef = {
+    prim: defaultPrim(kind),
+    scale: [size, size, size],
+    pos: [0, 0, 0],
+    color: "bone",
+  };
+  return part.prim.kind === "wing"
+    ? [
+        { ...part, color: "sinew" },
+        { ...structuredClone(part), prim: { ...part.prim, skin: false } },
+      ]
+    : [part];
+};
+
 /** Shapes that fade from `color` at the root to `tip` at the end. */
 export const hasTip = (kind: PrimDef["kind"]): boolean =>
   kind === "tube" || kind === "wing";

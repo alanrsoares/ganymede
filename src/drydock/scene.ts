@@ -1,52 +1,67 @@
 // Drydock scene: the WebGPU half of the tool, reusing the real engine pieces —
 // GPU context, mesh-pass, asteroid mesh, starfield background — so what you
-// see is what the game renders. One scene: a big inspector hull on the left
-// (drag to orbit, click a part to select it in the designer), a drifting
-// swarm at true gameplay scale (with two live rocks for the ship-vs-rock
-// read) on the right. Reads the shared store every frame; registers mesh
-// rebuild hooks so designer edits re-bake the hull.
+// see is what the game renders. Two looks: the studio, where the hull rests on
+// a grid to be edited, and flight, where it flies with a drifting swarm at true
+// gameplay scale. Reads the shared store every frame, and re-bakes the hull
+// whenever the store moves.
 
 import { spineOffset } from "~/hull/articulation";
-import { assembleShipMesh, makePlumeMesh, pickPart } from "~/hull/bake";
+import { assembleShipMesh, inHide, makePlumeMesh } from "~/hull/bake";
 import {
   type ArticulationDef,
-  activeAtLevel,
+  CLASS_SLOT,
   enginesForLevel,
   HULL_TIERS,
+  type HullTier,
   hullTierForLevel,
   type PartDef,
   partsForLevel,
   SHIP_CLASSES,
   type ShipClass,
   TIER_LEVELS,
+  type V3,
 } from "~/hull/catalog";
 import { acquireGpu } from "~/render/gpu-context";
-import { makeAsteroidMesh } from "~/render/mesh";
+import { type Mesh, makeAsteroidMesh } from "~/render/mesh";
 import {
   createMeshPass,
   instanceLayout,
   type MeshPass,
 } from "~/render/mesh-pass";
+import { PLUME_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
 import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
-import highlightWGSL from "~/shaders/highlight.wgsl" with { type: "text" };
+import gridWGSL from "~/shaders/drydock-grid.wgsl" with { type: "text" };
+import outlineWGSL from "~/shaders/drydock-outline.wgsl" with { type: "text" };
 import plumeWGSL from "~/shaders/plume.wgsl" with { type: "text" };
 import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { TEAMS } from "~/world/types";
-import { createGizmoOverlay, type GizmoOverlay } from "./gizmo";
-import { inspectorPose, mulV, shipMat, transpose } from "./projection";
+import { HOME, type Pose } from "./camera";
+import { outlineMesh } from "./outline";
 import {
+  getVersion,
   hulls,
-  registerRebuild,
+  isShown,
+  registerSwarmRebuild,
   sel,
-  selectPart,
-  stopSpinForDrag,
+  selection,
+  stepCamera,
   view,
+  viewPose,
 } from "./store";
 
 const DEPTH_FORMAT: GPUTextureFormat = "depth24plus";
 const DEPTH_SCALE = 0.0016; // same z compression as gpu.ts
+/** Hull units that must fit in the depth range, however far the zoom goes. */
+const DEPTH_REACH = 2.4;
+const STUDIO = { r: 0.137, g: 0.145, b: 0.161, a: 1 };
+const SPACE = { r: 0.016, g: 0.023, b: 0.043, a: 1 };
+/** Depth slices, near to far: outline mask, outline, then the hull. */
+const HULL_DEPTH = { studio: [0.1, 1], flight: [0, 0.45] } as const;
+const OUTLINE_PX = 2;
+const ACTIVE: V3 = [1, 0.62, 0.22];
+const PICKED: V3 = [0.86, 0.4, 0.12];
 const SHIP_LEVEL_SIZES = [4.5, 5.9, 7.0, 8.1, 9.2]; // overlay/ships.ts
 const MONO: readonly [number, number, number] = [0.72, 0.74, 0.78];
 const MAX_SHIPS = 64;
@@ -72,23 +87,15 @@ const SHIP_LAYOUT = instanceLayout([
   "alpha",
 ]);
 // prettier-ignore
-const PLUME_LAYOUT = instanceLayout([
+const OUTLINE_LAYOUT = instanceLayout([
   "cx",
   "cy",
   "radius",
   "roll",
   "heading",
   "tilt",
-  "throttle",
-  "phase",
-  "nx",
-  "ny",
-  "nz",
-  "w",
-  "r",
-  "g",
-  "b",
-  "alpha",
+  "width",
+  "_",
 ]);
 // prettier-ignore
 const ROCK_LAYOUT = instanceLayout([
@@ -135,42 +142,104 @@ interface Passes {
   shipPasses: Record<ShipClass, MeshPass[]>;
   rockPass: MeshPass;
   plumePass: MeshPass;
-  /** Selected-part glow shell; rebuilt on selection/edit, null when nothing selected. */
-  highlightPass: MeshPass | null;
+  /** The hull being edited, without its hidden parts. */
+  hullPass: Record<ShipClass, MeshPass>;
+  outlineMask: MeshPass;
+  outlinePass: MeshPass;
+  drawGrid: (pass: GPURenderPassEncoder, pose: Pose, dpr: number) => void;
 }
 
-const createShipPassesForClass = (
-  device: GPUDevice,
-  format: GPUTextureFormat,
-  uniformBuffer: GPUBuffer,
-  cls: ShipClass,
-): MeshPass[] =>
-  HULL_TIERS.map((tier) =>
-    createMeshPass(device, {
-      format,
-      uniformBuffer,
-      mesh: assembleShipMesh(
-        partsForLevel(hulls[cls].parts, TIER_LEVELS[tier]),
-      ),
-      shader: shipWGSL,
-      layout: SHIP_LAYOUT,
-      maxInstances: MAX_SHIPS,
-      depthFormat: DEPTH_FORMAT,
-      depthWrite: true,
-      depthCompare: "less",
-    }),
-  );
+const GLOW: GPUBlendState = {
+  color: { srcFactor: "one", dstFactor: "one" },
+  alpha: { srcFactor: "one", dstFactor: "one" },
+};
+const DEPTH_ONLY: GPUBlendState = {
+  color: { srcFactor: "zero", dstFactor: "one" },
+  alpha: { srcFactor: "zero", dstFactor: "one" },
+};
+const OVER: GPUBlendState = {
+  color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+  alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+};
 
-const createPasses = (
+// The drydock flies the plain hull, so a pasted rig must not change the vertex.
+const hullMesh = (parts: readonly PartDef[]): Mesh =>
+  assembleShipMesh(parts.map(({ rig: _, ...part }) => part));
+
+const tierMesh = (cls: ShipClass, tier: HullTier): Mesh =>
+  inHide(cls, hullMesh(partsForLevel(hulls[cls].parts, TIER_LEVELS[tier])));
+
+const editedMesh = (): Mesh =>
+  inHide(view.cls, hullMesh(hulls[view.cls].parts.filter(isShown)));
+
+const selectionMesh = (): Mesh => {
+  const { parts } = hulls[view.cls];
+  return outlineMesh(
+    view.design
+      ? selection()
+          .filter((i) => parts[i] && isShown(parts[i], i))
+          .map((i) => ({
+            part: parts[i],
+            color: i === sel.part ? ACTIVE : PICKED,
+          }))
+      : [],
+  );
+};
+
+/** The work plane has its own small uniform: it needs the hull's turn. */
+const createGrid = (
+  device: GPUDevice,
+  format: GPUTextureFormat,
+): Passes["drawGrid"] => {
+  const module = device.createShaderModule({ code: gridWGSL });
+  const pipeline = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module, entryPoint: "vs" },
+    fragment: {
+      module,
+      entryPoint: "fs",
+      targets: [{ format, blend: OVER }],
+    },
+    depthStencil: {
+      format: DEPTH_FORMAT,
+      depthWriteEnabled: false,
+      depthCompare: "less",
+    },
+  });
+  const buffer = device.createBuffer({
+    size: 80,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const bindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer } }],
+  });
+  return (pass, { cx, cy, radius, mat }, dpr) => {
+    device.queue.writeBuffer(
+      buffer,
+      0,
+      new Float32Array([
+        ...[cx, cy, radius, dpr],
+        ...[...mat.slice(0, 3), 0, ...mat.slice(3, 6), 0, ...mat.slice(6), 0],
+        ...[...HULL_DEPTH.studio, radius * depthScale(radius), 0],
+      ]),
+    );
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.draw(3);
+  };
+};
+
+const createSky = (
   device: GPUDevice,
   format: GPUTextureFormat,
   uniformBuffer: GPUBuffer,
-): Passes => {
-  const bgModule = device.createShaderModule({ code: backgroundWGSL });
+): Pick<Passes, "bgPipeline" | "bgBindGroup"> => {
+  const module = device.createShaderModule({ code: backgroundWGSL });
   const bgPipeline = device.createRenderPipeline({
     layout: "auto",
-    vertex: { module: bgModule, entryPoint: "vs" },
-    fragment: { module: bgModule, entryPoint: "fs", targets: [{ format }] },
+    vertex: { module, entryPoint: "vs" },
+    fragment: { module, entryPoint: "fs", targets: [{ format }] },
     depthStencil: {
       format: DEPTH_FORMAT,
       depthWriteEnabled: false,
@@ -181,74 +250,70 @@ const createPasses = (
     layout: bgPipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
-  const shipPasses = {} as Record<ShipClass, MeshPass[]>;
-  for (const cls of SHIP_CLASSES) {
-    shipPasses[cls] = createShipPassesForClass(
-      device,
-      format,
-      uniformBuffer,
-      cls,
-    );
-  }
-  const rockPass = createMeshPass(device, {
-    format,
-    uniformBuffer,
-    mesh: makeAsteroidMesh(2),
-    shader: rockWGSL,
-    layout: ROCK_LAYOUT,
-    maxInstances: 8,
-    depthFormat: DEPTH_FORMAT,
-    depthWrite: true,
-    depthCompare: "less",
-  });
-  // Additive plume cones: no depth write (glow), still occluded by hulls.
-  const plumePass = createMeshPass(device, {
-    format,
-    uniformBuffer,
-    mesh: makePlumeMesh(),
-    shader: plumeWGSL,
-    layout: PLUME_LAYOUT,
-    maxInstances: MAX_PLUMES,
-    depthFormat: DEPTH_FORMAT,
-    depthWrite: false,
-    depthCompare: "less",
-    blend: {
-      color: { srcFactor: "one", dstFactor: "one" },
-      alpha: { srcFactor: "one", dstFactor: "one" },
-    },
-  });
-  return {
-    bgPipeline,
-    bgBindGroup,
-    shipPasses,
-    rockPass,
-    plumePass,
-    highlightPass: null,
-  };
+  return { bgPipeline, bgBindGroup };
 };
 
-/** Additive glow shell for the currently selected part (design mode). */
-const createHighlightPass = (
+const createPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   uniformBuffer: GPUBuffer,
-  part: PartDef,
-): MeshPass =>
-  createMeshPass(device, {
+): Passes => {
+  const solid = {
     format,
     uniformBuffer,
-    mesh: assembleShipMesh([part]),
-    shader: highlightWGSL,
-    layout: SHIP_LAYOUT,
-    maxInstances: 1,
     depthFormat: DEPTH_FORMAT,
-    depthWrite: false,
-    depthCompare: "always", // glow through the hull: occluded parts stay findable
-    blend: {
-      color: { srcFactor: "one", dstFactor: "one" },
-      alpha: { srcFactor: "one", dstFactor: "one" },
-    },
-  });
+    depthWrite: true,
+    depthCompare: "less",
+  } as const;
+  const hullPass = (mesh: Mesh, maxInstances: number): MeshPass =>
+    createMeshPass(device, {
+      ...solid,
+      mesh,
+      shader: shipWGSL,
+      layout: SHIP_LAYOUT,
+      maxInstances,
+    });
+  const outline = {
+    ...solid,
+    mesh: selectionMesh(),
+    shader: outlineWGSL,
+    layout: OUTLINE_LAYOUT,
+    maxInstances: 1,
+  };
+  const shipPasses = {} as Record<ShipClass, MeshPass[]>;
+  for (const cls of SHIP_CLASSES)
+    shipPasses[cls] = HULL_TIERS.map((tier) =>
+      hullPass(tierMesh(cls, tier), MAX_SHIPS),
+    );
+  return {
+    ...createSky(device, format, uniformBuffer),
+    shipPasses,
+    rockPass: createMeshPass(device, {
+      ...solid,
+      mesh: makeAsteroidMesh(2),
+      shader: rockWGSL,
+      layout: ROCK_LAYOUT,
+      maxInstances: 8,
+    }),
+    // Additive engine jets: no depth write (glow), still occluded by hulls.
+    plumePass: createMeshPass(device, {
+      ...solid,
+      mesh: makePlumeMesh(),
+      shader: plumeWGSL,
+      layout: PLUME_LAYOUT,
+      maxInstances: MAX_PLUMES,
+      depthWrite: false,
+      blend: GLOW,
+    }),
+    // One for each class: a pipeline is compiled for one hide.
+    hullPass: Object.fromEntries(
+      SHIP_CLASSES.map((cls) => [cls, hullPass(tierMesh(cls, 0), 1)]),
+    ) as Record<ShipClass, MeshPass>,
+    outlineMask: createMeshPass(device, { ...outline, blend: DEPTH_ONLY }),
+    outlinePass: createMeshPass(device, outline),
+    drawGrid: createGrid(device, format),
+  };
+};
 
 // --- scene --------------------------------------------------------------------
 
@@ -292,8 +357,7 @@ interface ShipInstance {
   roll: number;
   heading: number;
   team: readonly [number, number, number];
-  /** Per-ship tilt override (inspector orbit); defaults to the slider. */
-  tilt?: number;
+  tilt: number;
   /** Engine output 0..1 — plume length/brightness. */
   throttle: number;
   /** Per-ship flicker phase so plumes never strobe in unison. */
@@ -313,7 +377,7 @@ const packShip = (data: Float32Array, i: number, ship: ShipInstance): void => {
   data[o + S.radius] = ship.radius;
   data[o + S.roll] = ship.roll;
   data[o + S.heading] = ship.heading;
-  data[o + S.tilt] = ship.tilt ?? (view.tiltDeg * Math.PI) / 180;
+  data[o + S.tilt] = ship.tilt;
   data[o + S.wavePhase] = ship.wavePhase;
   data[o + S.bendCurve] = ship.bendCurve;
   data[o + S.amp] = ship.art.amp;
@@ -345,19 +409,20 @@ const effArt = (
 const wavePhase = (a: ArticulationDef, flickerPhase: number): number =>
   view.t * 4 * a.speed + flickerPhase;
 
-const collectInspectorShip = (w: number, h: number): ShipInstance => {
-  const inspArt = effArt(view.cls, 0.85, view.design);
-  const pose = inspectorPose(w, h);
+const collectHull = (pose: Pose): ShipInstance => {
+  // In the studio the engines idle: a full flame hides the tail.
+  const throttle = view.design ? 0.1 : 0.85;
+  const art = effArt(view.cls, throttle, view.design);
   return {
     cls: view.cls,
     level: view.level,
     ...pose,
     team: teamTint(view.team),
-    throttle: 0.85,
+    throttle,
     phase: 1,
-    wavePhase: wavePhase(inspArt, 1),
+    wavePhase: wavePhase(art, 1),
     bendCurve: view.bank && !view.design ? Math.sin(view.t * 1.6) * 0.28 : 0,
-    art: inspArt,
+    art,
   };
 };
 
@@ -381,6 +446,7 @@ const collectSwarmShips = (
       radius: SHIP_LEVEL_SIZES[s.level - 1] * cellPx,
       roll: Math.sin(view.t * 1.3 + s.phase) * 0.3 + s.turn * 0.8,
       heading: s.heading,
+      tilt: HOME.pitch,
       team: teamTint(s.team),
       throttle,
       phase: s.phase * 7,
@@ -405,7 +471,7 @@ const packPlumes = (data: Float32Array, ships: ShipInstance[]): number => {
       data[o + P.radius] = ship.radius;
       data[o + P.roll] = ship.roll;
       data[o + P.heading] = ship.heading;
-      data[o + P.tilt] = ship.tilt ?? (view.tiltDeg * Math.PI) / 180;
+      data[o + P.tilt] = ship.tilt;
       data[o + P.throttle] = ship.throttle;
       data[o + P.phase] = ship.phase + count;
       // Tail-follow: the nozzle rides the spine's lateral offset at its y —
@@ -420,6 +486,9 @@ const packPlumes = (data: Float32Array, ships: ShipInstance[]): number => {
       data[o + P.g] = ship.team[1];
       data[o + P.b] = ship.team[2];
       data[o + P.alpha] = 1;
+      data[o + P.bend] = ship.bendCurve;
+      data[o + P.reach] = view.design ? 0 : 1 + 3.6 * ship.throttle;
+      data[o + P.drive] = CLASS_SLOT[ship.cls];
       count++;
     }
   }
@@ -447,51 +516,107 @@ const packRocks = (
   });
 };
 
-/** Selected-part glow rides the inspector's pose; design mode only. */
-const packHighlight = (
-  data: Float32Array,
-  w: number,
-  h: number,
-  passes: Passes,
-): Float32Array | null => {
-  if (!view.design || !passes.highlightPass) return null;
-  packShip(data, 0, {
-    cls: view.cls,
-    level: view.level,
-    ...inspectorPose(w, h),
-    team: MONO,
-    throttle: 0,
-    phase: 0,
-    // Design mode is rest pose (inspector amp is frozen to 0), so the glow
-    // shell packs a rigid spine too and stays glued to the picked part.
-    wavePhase: 0,
-    bendCurve: 0,
-    art: effArt(view.cls, 0, true),
-  });
-  return data;
+const packOutline = (data: Float32Array, pose: Pose, width: number): void => {
+  const { cx, cy, radius, roll, heading, tilt } = pose;
+  data.set([cx, cy, radius, roll, heading, tilt, width, 0]);
 };
 
 // --- render loop ----------------------------------------------------------------
 
-const encodeFrame = (
-  device: GPUDevice,
-  context: GPUCanvasContext,
-  passes: Passes,
-  depth: () => GPUTexture,
-  w: number,
-  h: number,
-  bufs: FrameBuffers,
-  swarmCounts: Record<ShipClass, number[]>,
-  swarmPlumeCount: number,
-  inspPlumeCount: number,
-  highlightData: Float32Array | null,
+interface FrameBuffers {
+  swarmBuf: Record<ShipClass, Float32Array[]>;
+  hullData: Float32Array;
+  rockData: Float32Array;
+  swarmPlumeData: Float32Array;
+  hullPlumeData: Float32Array;
+  maskData: Float32Array;
+  outlineData: Float32Array;
+}
+
+interface Stage {
+  readonly device: GPUDevice;
+  readonly context: GPUCanvasContext;
+  readonly canvas: HTMLCanvasElement;
+  readonly uniformBuffer: GPUBuffer;
+  readonly passes: Passes;
+  readonly bufs: FrameBuffers;
+  readonly swarm: SwarmShip[];
+  readonly depth: () => GPUTexture;
+}
+
+const pixelRatio = (): number => Math.min(devicePixelRatio || 1, 2);
+
+/** The starfield, two rocks and the swarm, behind the hull. */
+const drawFlight = (
+  pass: GPURenderPassEncoder,
+  { canvas: { width: w, height: h }, passes, bufs, swarm }: Stage,
 ): void => {
+  const cellPx = 3 * pixelRatio();
+  pass.setPipeline(passes.bgPipeline);
+  pass.setBindGroup(0, passes.bgBindGroup);
+  pass.draw(3);
+  pass.setViewport(0, 0, w, h, 0.55, 1);
+  packRocks(bufs.rockData, w, h, cellPx);
+  passes.rockPass.draw(pass, bufs.rockData, ROCKS.length);
+  const { counts, plumeCount } = packSwarm(
+    swarm,
+    w,
+    h,
+    cellPx,
+    bufs.swarmBuf,
+    bufs.swarmPlumeData,
+  );
+  for (const cls of SHIP_CLASSES)
+    for (const tier of HULL_TIERS)
+      passes.shipPasses[cls][tier].draw(
+        pass,
+        bufs.swarmBuf[cls][tier],
+        counts[cls][tier],
+      );
+  passes.plumePass.draw(pass, bufs.swarmPlumeData, plumeCount);
+};
+
+/** The grid under the hull, and a line round every selected part. */
+const drawStudio = (
+  pass: GPURenderPassEncoder,
+  { canvas: { width: w, height: h }, passes, bufs }: Stage,
+  pose: Pose,
+): void => {
+  const dpr = pixelRatio();
+  if (view.grid) {
+    pass.setViewport(0, 0, w, h, 0, 1); // the shader picks its own depth
+    passes.drawGrid(pass, pose, dpr);
+  }
+  packOutline(bufs.maskData, pose, 0);
+  packOutline(bufs.outlineData, pose, OUTLINE_PX * dpr);
+  pass.setViewport(0, 0, w, h, 0, 0.05);
+  passes.outlineMask.draw(pass, bufs.maskData, 1);
+  pass.setViewport(0, 0, w, h, 0.05, 0.1);
+  passes.outlinePass.draw(pass, bufs.outlineData, 1);
+};
+
+const drawHull = (
+  pass: GPURenderPassEncoder,
+  { canvas: { width: w, height: h }, passes, bufs }: Stage,
+  pose: Pose,
+): void => {
+  const ship = collectHull(pose);
+  packShip(bufs.hullData, 0, ship);
+  const plumes = packPlumes(bufs.hullPlumeData, [ship]);
+  const [near, far] = HULL_DEPTH[view.design ? "studio" : "flight"];
+  pass.setViewport(0, 0, w, h, near, far);
+  passes.hullPass[view.cls].draw(pass, bufs.hullData, 1);
+  passes.plumePass.draw(pass, bufs.hullPlumeData, plumes);
+};
+
+const encodeFrame = (stage: Stage, pose: Pose): void => {
+  const { device, context, depth } = stage;
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {
         view: context.getCurrentTexture().createView(),
-        clearValue: { r: 0.016, g: 0.023, b: 0.043, a: 1 },
+        clearValue: view.design ? STUDIO : SPACE,
         loadOp: "clear",
         storeOp: "store",
       },
@@ -503,54 +628,12 @@ const encodeFrame = (
       depthStoreOp: "store",
     },
   });
-
-  // Background starfield
-  pass.setPipeline(passes.bgPipeline);
-  pass.setBindGroup(0, passes.bgBindGroup);
-  pass.draw(3);
-
-  // Background scene (rocks, drifting swarm ships, swarm plumes) in depth range [0.55, 1.0]
-  pass.setViewport(0, 0, w, h, 0.55, 1.0);
-  passes.rockPass.draw(pass, bufs.rockData, ROCKS.length);
-  for (const cls of SHIP_CLASSES) {
-    for (const tier of HULL_TIERS) {
-      if (swarmCounts[cls][tier] > 0) {
-        passes.shipPasses[cls][tier].draw(
-          pass,
-          bufs.swarmBuf[cls][tier],
-          swarmCounts[cls][tier],
-        );
-      }
-    }
-  }
-  if (swarmPlumeCount > 0)
-    passes.plumePass.draw(pass, bufs.swarmPlumeData, swarmPlumeCount);
-
-  // Foreground inspector hull (selected ship, its plumes, highlight shell) in depth range [0.0, 0.45]
-  pass.setViewport(0, 0, w, h, 0.0, 0.45);
-  passes.shipPasses[view.cls][hullTierForLevel(view.level)].draw(
-    pass,
-    bufs.inspBuf,
-    1,
-  );
-  if (inspPlumeCount > 0)
-    passes.plumePass.draw(pass, bufs.inspPlumeData, inspPlumeCount);
-  if (highlightData && passes.highlightPass) {
-    passes.highlightPass.draw(pass, highlightData, 1);
-  }
-
+  if (!view.design) drawFlight(pass, stage);
+  drawHull(pass, stage, pose);
+  if (view.design) drawStudio(pass, stage, pose);
   pass.end();
   device.queue.submit([encoder.finish()]);
 };
-
-interface FrameBuffers {
-  swarmBuf: Record<ShipClass, Float32Array[]>;
-  inspBuf: Float32Array;
-  rockData: Float32Array;
-  swarmPlumeData: Float32Array;
-  inspPlumeData: Float32Array;
-  highlightData: Float32Array;
-}
 
 const createFrameBuffers = (): FrameBuffers => {
   const swarmBuf = {} as Record<ShipClass, Float32Array[]>;
@@ -561,11 +644,12 @@ const createFrameBuffers = (): FrameBuffers => {
   }
   return {
     swarmBuf,
-    inspBuf: new Float32Array(SHIP_LAYOUT.floats),
+    hullData: new Float32Array(SHIP_LAYOUT.floats),
     rockData: new Float32Array(8 * ROCK_LAYOUT.floats),
     swarmPlumeData: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),
-    inspPlumeData: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),
-    highlightData: new Float32Array(SHIP_LAYOUT.floats),
+    hullPlumeData: new Float32Array(MAX_PLUMES * PLUME_LAYOUT.floats),
+    maskData: new Float32Array(OUTLINE_LAYOUT.floats),
+    outlineData: new Float32Array(OUTLINE_LAYOUT.floats),
   };
 };
 
@@ -587,157 +671,83 @@ const packSwarm = (
   return { counts, plumeCount: packPlumes(swarmPlumeData, ships) };
 };
 
+/** Depth per pixel: the game's, or less when a close-up would not fit. */
+const depthScale = (radius: number): number =>
+  Math.min(DEPTH_SCALE, 0.5 / (radius * DEPTH_REACH));
+
 const writeUniforms = (
-  device: GPUDevice,
-  uniformBuffer: GPUBuffer,
-  w: number,
-  h: number,
-  t: number,
-): void => {
+  { device, uniformBuffer, canvas }: Stage,
+  scale: number,
+) => {
+  const { width: w, height: h } = canvas;
   const data = new Float32Array(24);
-  data.set([w, h, t, 0, ...orthoPixels(w, h, DEPTH_SCALE)]);
+  data.set([w, h, view.t, 0, ...orthoPixels(w, h, scale)]);
   device.queue.writeBuffer(uniformBuffer, 0, data);
 };
 
-const runLoop = (
-  device: GPUDevice,
-  context: GPUCanvasContext,
-  canvas: HTMLCanvasElement,
-  uniformBuffer: GPUBuffer,
-  passes: Passes,
-  depth: () => GPUTexture,
-  gizmo: GizmoOverlay,
-): void => {
-  const swarm = seedSwarm();
-  const bufs = createFrameBuffers();
+const advance = (swarm: SwarmShip[], dt: number): void => {
+  stepCamera(dt);
+  if (view.paused) return;
+  view.t += dt;
+  if (view.design) return;
+  if (view.spin) view.yaw += dt * 0.5;
+  stepSwarm(swarm, dt);
+};
 
+/** `afterFrame` lets the gizmo follow the hull in the same frame. */
+const runLoop = (stage: Stage, afterFrame: () => void): void => {
   let last = performance.now();
+  let baked = -1; // so the first frame bakes the hull on the stand
   const frame = (now: number): void => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    advance(stage.swarm, Math.min((now - last) / 1000, 0.1));
     last = now;
-    if (!view.paused) {
-      view.t += dt;
-      if (view.spin) view.spinPhase += dt * 0.5;
-      stepSwarm(swarm, dt);
+    if (baked !== getVersion()) {
+      baked = getVersion();
+      const outline = selectionMesh();
+      stage.passes.hullPass[view.cls].setMesh(editedMesh());
+      stage.passes.outlineMask.setMesh(outline);
+      stage.passes.outlinePass.setMesh(outline);
     }
-    const w = canvas.width;
-    const h = canvas.height;
-    const cellPx = 3 * Math.min(devicePixelRatio || 1, 2);
-    writeUniforms(device, uniformBuffer, w, h, view.t);
-
-    const { counts: swarmCounts, plumeCount: swarmPlumeCount } = packSwarm(
-      swarm,
-      w,
-      h,
-      cellPx,
-      bufs.swarmBuf,
-      bufs.swarmPlumeData,
-    );
-
-    const inspShip = collectInspectorShip(w, h);
-    packShip(bufs.inspBuf, 0, inspShip);
-    const inspPlumeCount = packPlumes(bufs.inspPlumeData, [inspShip]);
-
-    packRocks(bufs.rockData, w, h, cellPx);
-    const hlData = packHighlight(bufs.highlightData, w, h, passes);
-    gizmo.update(canvas);
-    encodeFrame(
-      device,
-      context,
-      passes,
-      depth,
-      w,
-      h,
-      bufs,
-      swarmCounts,
-      swarmPlumeCount,
-      inspPlumeCount,
-      hlData,
-    );
+    const pose = viewPose(stage.canvas.width, stage.canvas.height);
+    writeUniforms(stage, depthScale(pose.radius));
+    encodeFrame(stage, pose);
+    afterFrame();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 };
 
-// --- orbit drag + part picking ---------------------------------------------------
-// Drag anywhere on the canvas to orbit the inspector hull: x = yaw, y = pitch
-// (added on top of the tilt slider). Grabbing stops the auto-spin. In design
-// mode, a click (< 5px travel) on the inspector hull ray-picks the part under
-// the cursor and selects it in the designer panel.
-
-/** Screen px -> part index on the inspector hull, or null on miss. */
-const pickInspectorPart = (
+/** Keep the drawing buffer the size of the canvas; hands back its depth. */
+const fitCanvas = (
+  device: GPUDevice,
   canvas: HTMLCanvasElement,
-  clientX: number,
-  clientY: number,
-): number | null => {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  const px = clientX * dpr;
-  const py = clientY * dpr;
-  const pose = inspectorPose(canvas.width, canvas.height);
-  // Invert the orthographic instance transform: world = c + R·(local·radius),
-  // so local = Rᵀ·((world − c)/radius). The pick ray runs along +z (viewer).
-  const rt = transpose(shipMat(pose.heading, pose.tilt, pose.roll));
-  const origin = mulV(rt, [
-    (px - pose.cx) / pose.radius,
-    (py - pose.cy) / pose.radius,
-    0,
-  ]);
-  const dir = mulV(rt, [0, 0, 1]);
-  const allParts = hulls[view.cls].parts;
-  const activeIndices: number[] = [];
-  const activeParts: PartDef[] = [];
-  for (let i = 0; i < allParts.length; i++) {
-    if (activeAtLevel(allParts[i], view.level)) {
-      activeIndices.push(i);
-      activeParts.push(allParts[i]);
-    }
-  }
-  const hit = pickPart(activeParts, origin, dir);
-  return hit === null ? null : (activeIndices[hit] ?? null);
-};
-
-const wireOrbitDrag = (canvas: HTMLCanvasElement): void => {
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
-  let travel = 0;
-  canvas.style.cursor = "grab";
-  canvas.style.touchAction = "none";
-  canvas.onpointerdown = (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    travel = 0;
-    canvas.setPointerCapture(e.pointerId);
-    canvas.style.cursor = "grabbing";
+): (() => GPUTexture) => {
+  let depth: GPUTexture | undefined;
+  const fit = (): void => {
+    const dpr = pixelRatio();
+    canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
   };
-  canvas.onpointermove = (e) => {
-    if (!dragging) return;
-    travel += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
-    if (travel >= 5) {
-      stopSpinForDrag(); // a real drag takes over from auto-spin
-      view.orbitYaw += (e.clientX - lastX) * 0.008;
-      view.orbitPitch += (e.clientY - lastY) * 0.006;
+  fit();
+  new ResizeObserver(fit).observe(canvas);
+  return () => {
+    if (depth?.width !== canvas.width || depth.height !== canvas.height) {
+      depth?.destroy();
+      depth = device.createTexture({
+        size: [canvas.width, canvas.height],
+        format: DEPTH_FORMAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+      });
     }
-    lastX = e.clientX;
-    lastY = e.clientY;
+    return depth;
   };
-  const release = (e: PointerEvent): void => {
-    if (dragging && travel < 5 && view.design) {
-      const hit = pickInspectorPart(canvas, e.clientX, e.clientY);
-      if (hit !== null) selectPart(hit);
-    }
-    dragging = false;
-    canvas.releasePointerCapture(e.pointerId);
-    canvas.style.cursor = "grab";
-  };
-  canvas.onpointerup = release;
-  canvas.onpointercancel = release;
 };
 
 /** Boot the GPU scene on `canvas`. Rejects when WebGPU is unavailable. */
-export const startScene = async (canvas: HTMLCanvasElement): Promise<void> => {
+export const startScene = async (
+  canvas: HTMLCanvasElement,
+  afterFrame: () => void,
+): Promise<void> => {
   const { device, context, format } = await acquireGpu(canvas);
   const uniformBuffer = device.createBuffer({
     // resolution + time + pad (16) + viewProj mat4x4f (64) + camera + pad2 (16) = 96.
@@ -745,53 +755,21 @@ export const startScene = async (canvas: HTMLCanvasElement): Promise<void> => {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const passes = createPasses(device, format, uniformBuffer);
-  registerRebuild(
-    (cls) => {
-      passes.shipPasses[cls] = createShipPassesForClass(
-        device,
-        format,
-        uniformBuffer,
-        cls,
-      );
-    },
-    () => {
-      const part = hulls[view.cls].parts[sel.part];
-      passes.highlightPass = part
-        ? createHighlightPass(device, format, uniformBuffer, part)
-        : null;
-    },
-  );
-  const part = hulls[view.cls].parts[sel.part];
-  passes.highlightPass = part
-    ? createHighlightPass(device, format, uniformBuffer, part)
-    : null;
-
-  let depthTexture: GPUTexture | null = null;
-  const resize = (): void => {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-    canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
-    depthTexture?.destroy();
-    depthTexture = device.createTexture({
-      size: [canvas.width, canvas.height],
-      format: DEPTH_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT,
-    });
-  };
-  resize();
-  addEventListener("resize", resize);
-  wireOrbitDrag(canvas);
-  const gizmo = createGizmoOverlay();
+  registerSwarmRebuild((cls) => {
+    for (const tier of HULL_TIERS)
+      passes.shipPasses[cls][tier].setMesh(tierMesh(cls, tier));
+  });
   runLoop(
-    device,
-    context,
-    canvas,
-    uniformBuffer,
-    passes,
-    () => {
-      if (!depthTexture) throw new Error("depth texture missing");
-      return depthTexture;
+    {
+      device,
+      context,
+      canvas,
+      uniformBuffer,
+      passes,
+      bufs: createFrameBuffers(),
+      swarm: seedSwarm(),
+      depth: fitCanvas(device, canvas),
     },
-    gizmo,
+    afterFrame,
   );
 };

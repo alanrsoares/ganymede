@@ -1,43 +1,46 @@
-// Drydock UI root: astryx gothic theme over the floating panels. The WebGPU
-// canvas lives outside React (scene.ts owns it); panels overlay it.
+// The drydock window: a bar above, the viewport and the sidebar side by side,
+// and a line of help below. Nothing covers the hull.
 
+import { TooltipProvider } from "@ganymede/ui/components/tooltip";
 import type { ReactElement } from "react";
-import { AstryxRoot } from "~/astryx";
-import { toggleControlDeck, view } from "~/drydock/store";
-import { ControlPanel } from "./ControlPanel";
-import { DesignerPanel } from "./DesignerPanel";
+import { view } from "~/drydock/store";
+import { CommandPalette } from "./commands";
 import { useDrydock } from "./hooks";
+import { Outliner } from "./Outliner";
+import { Properties } from "./Properties";
+import { StatusBar } from "./StatusBar";
+import { TopBar } from "./TopBar";
+import { Viewport } from "./Viewport";
 
-export const App = (): ReactElement => {
+const NoGpu = ({ reason }: { reason: string }): ReactElement => (
+  <div className="grid h-dvh place-content-center gap-2 p-8 text-center text-sm">
+    <h1 className="text-base font-semibold">The drydock needs WebGPU</h1>
+    <p className="text-muted-foreground">
+      Open it in a current Chrome, Edge or Safari. The browser said: {reason}
+    </p>
+  </div>
+);
+
+/** `stage` holds the canvas and the gizmo, which the scene draws. */
+export const App = ({ stage }: { stage: HTMLElement }): ReactElement => {
   useDrydock();
-  const leftCollapsed = view.controlDeckCollapsed;
-  return view.gpuError ? (
-    <div className="err">
-      WebGPU is required for the drydock: {view.gpuError}
-    </div>
-  ) : (
-    <AstryxRoot>
-      <div
-        className={`panel panel-left${leftCollapsed ? " is-collapsed" : ""}`}
-      >
-        <button
-          type="button"
-          className="panel-collapse-toggle"
-          aria-label={
-            leftCollapsed ? "expand control deck" : "collapse control deck"
-          }
-          aria-expanded={!leftCollapsed}
-          onClick={toggleControlDeck}
-        >
-          <span aria-hidden="true">‹</span>
-        </button>
-        {!leftCollapsed && <ControlPanel />}
-      </div>
-      {view.design && (
-        <div className="panel panel-right">
-          <DesignerPanel />
+  if (view.gpuError) return <NoGpu reason={view.gpuError} />;
+  return (
+    <TooltipProvider delay={400}>
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <TopBar />
+        <div className="flex min-h-0 flex-1 gap-1 px-1">
+          <Viewport stage={stage} />
+          {view.sidebar && (
+            <aside className="flex w-80 shrink-0 flex-col gap-1">
+              <Outliner />
+              <Properties />
+            </aside>
+          )}
         </div>
-      )}
-    </AstryxRoot>
+        <StatusBar />
+      </div>
+      <CommandPalette />
+    </TooltipProvider>
   );
 };

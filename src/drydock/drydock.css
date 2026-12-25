@@ -1,0 +1,163 @@
+@import "../../packages/ui/src/styles.css";
+
+/* The drydock's skin on the design system: neutral graphite, so the hull is the
+   only thing with color, and orange for what is selected. Red, green and blue
+   mean X, Y and Z everywhere, and nothing else. */
+:root {
+  --radius: 0.625rem;
+  --background: #17181b;
+  --foreground: #e8e9ec;
+  --card: #232529;
+  --popover: #2b2d32;
+  --primary: #f0923c;
+  --primary-foreground: #1c1003;
+  --secondary: #2f3237;
+  --muted: #3a3d44;
+  --muted-foreground: #a4a8b1;
+  --accent: rgb(255 255 255 / 8%);
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 22%);
+  --input-fill: #34373d;
+
+  --axis-x: #ef5563;
+  --axis-y: #86c440;
+  --axis-z: #4f97f2;
+}
+
+@theme inline {
+  --color-axis-x: var(--axis-x);
+  --color-axis-y: var(--axis-y);
+  --color-axis-z: var(--axis-z);
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  background: var(--background);
+}
+
+/* Quieter than the arcade: no capitals on the buttons. */
+[data-slot="button"] {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* The hull stays in sight behind the command search. */
+[data-slot="dialog-backdrop"] {
+  background: rgb(0 0 0 / 30%);
+  backdrop-filter: none;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+#stage[data-dragging] {
+  cursor: grabbing;
+}
+
+#gpu-canvas,
+.gizmo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Only the handles take the pointer; the rest falls through to the view. */
+.gizmo {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gizmo path {
+  fill: none;
+}
+
+.gizmo-handle {
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.gizmo-handle.is-faded {
+  pointer-events: none;
+  opacity: 0.12;
+}
+
+.gizmo-line {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.gizmo .gizmo-tip {
+  fill: currentColor;
+}
+
+.gizmo-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+.gizmo-handle:hover .gizmo-line {
+  stroke-width: 4;
+}
+
+.gizmo-handle:hover {
+  filter: brightness(1.35);
+}
+
+.gizmo-guide {
+  stroke-width: 1;
+  opacity: 0.8;
+}
+
+.gizmo-tether {
+  stroke: var(--foreground);
+  stroke-dasharray: 4 4;
+}
+
+.gizmo-dot {
+  fill: var(--primary);
+  stroke: #000;
+}
+
+.gizmo-label {
+  fill: var(--foreground);
+  font-size: 11px;
+  text-anchor: middle;
+  opacity: 0.75;
+}
+
+.axis-stem {
+  stroke-width: 2;
+}
+
+.axis-ball g {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.axis-ball circle {
+  fill: currentColor;
+}
+
+.axis-ball .axis-neg circle {
+  fill: var(--card);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.axis-ball text {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--background);
+}
+
+.axis-ball g:hover {
+  filter: brightness(1.3);
+}
