@@ -356,7 +356,7 @@ const TopGroup = ({
   >
     <Label
       extra
-      text="▸ Jovian orbit · four-way war"
+      text="▸ Jovian orbit · the moon is dreaming"
       style={{
         fontSize: "11px",
         letterSpacing: ".42em",
@@ -392,7 +392,7 @@ const BottomGroup = ({
   >
     <Hairline />
     <Label
-      text="Arcade: fly one ship through enemy waves. Autobattle: tune the match and watch it fight."
+      text="Arcade: fly one ship against what the moon sends. Autobattle: tune the match and watch it fight."
       style={{
         fontSize: "clamp(11px,1.6vw,14px)",
         letterSpacing: ".14em",

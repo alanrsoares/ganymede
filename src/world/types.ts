@@ -257,6 +257,10 @@ export interface StageBossSpec {
   readonly name: string;
   /** What each of its three bodies is called. */
   readonly forms?: readonly [string, string, string];
+  /** What it is, once its first change has shown it. `name` is the callsign. */
+  readonly trueName?: string;
+  /** The line shown as it takes its second body, then its third. */
+  readonly omens?: readonly [string, string];
   readonly hull: Archetype;
   readonly level: number;
   readonly skin?: HorrorId;
@@ -288,7 +292,7 @@ export type Scenery = "boneyard" | "trench" | "womb";
 export interface StageScript {
   readonly name: string;
   readonly scenery?: Scenery;
-  /** Short tactical flavor blurb shown in the lobby stage picker. */
+  /** One line of story about the place, shown in the lobby stage picker. */
   readonly subtitle?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;

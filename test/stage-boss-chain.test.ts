@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
+import { readBossHud } from "~/runtime/frame";
 import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
@@ -343,4 +344,28 @@ test("STAGE_ONE defines a multi-phase boss with descending hpFractions", () => {
       boss.phases[i - 1].hpFraction,
     );
   }
+});
+
+test("a boss drops its callsign for its true name at the first change", () => {
+  const spec = STAGE_ONE.boss;
+  const w = makeWorld(STAGE_ONE);
+  const ship = w.ships.items[0];
+  const at = (over: object) =>
+    readBossHud({
+      ...w,
+      ships: { ...w.ships, items: [{ ...ship, ...over }] },
+      boss: {
+        shipId: ship.id,
+        name: spec?.name ?? "",
+        phase: 0,
+        maxHp: 1,
+        body: ship,
+      },
+    });
+  expect(at({})).toMatchObject({ name: spec?.name, omen: undefined });
+  expect(at({ form: 1, moult: 5 })).toMatchObject({
+    name: spec?.trueName,
+    omen: spec?.omens?.[0],
+  });
+  expect(at({ form: 2 })?.omen).toBeUndefined();
 });

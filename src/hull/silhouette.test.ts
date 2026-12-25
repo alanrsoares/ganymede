@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { SHIP_CLASSES } from "./catalog";
+import { HULL_IDS } from "./ids";
 import { hullSilhouettePath } from "./silhouette";
 
 // The pipeline (bake → project → rasterize → marching squares → RDP) is easy to
 // silently break into an empty/degenerate path. One check: every class yields a
 // closed, multi-point path whose coords sit inside the 24×24 viewBox.
-test("every hull class produces a valid nose-up silhouette path", () => {
-  for (const cls of SHIP_CLASSES) {
+test("every hull produces a valid nose-up silhouette path", () => {
+  for (const cls of HULL_IDS) {
     const d = hullSilhouettePath(cls);
     expect(d.startsWith("M")).toBe(true);
     expect(d.endsWith(" Z")).toBe(true);
@@ -18,4 +18,10 @@ test("every hull class produces a valid nose-up silhouette path", () => {
       expect(n).toBeLessThanOrEqual(24);
     }
   }
+});
+
+test("a rigged creature traces as finely as a ship", () => {
+  // Read with the wrong stride, its outline falls apart into a few corners.
+  const corners = (d: string) => d.split("L").length;
+  expect(corners(hullSilhouettePath("bloom"))).toBeGreaterThan(40);
 });

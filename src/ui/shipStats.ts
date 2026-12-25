@@ -43,19 +43,19 @@ export const CLASS_TINT: Record<Archetype, string> = {
 
 export const ARCHETYPE_INFO: Record<Archetype, ArchetypeInfo> = {
   scout: {
-    label: "Recon Dart",
+    label: "Scout",
     tagline: "fast · fragile · scout",
     blurb:
       "Fastest cruise and the lightest hull. No heavy weapons. Nearby allies share its base-raid progress.",
   },
   fighter: {
-    label: "Line Fighter",
+    label: "Fighter",
     tagline: "balanced · rapid fire · frontline",
     blurb:
       "The all-rounder. Average speed and hull, with the quickest guns among the base classes. Dependable firepower with no special trick.",
   },
   heavy: {
-    label: "Carrier",
+    label: "Heavy",
     tagline: "armored · mines · fuel support",
     blurb:
       "Slow, heavily armored support ship. Carries 1.5× hull, lays proximity mines from L3, and refuels nearby allies.",
