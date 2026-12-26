@@ -1,7 +1,7 @@
 // Capture the README hero straight from the live game — a real WebGPU frame,
-// not a mockup. Boots a headed Chromium (real Metal/Vulkan GPU, since headless
-// WebGPU is unreliable), drives the welcome splash into an Autobattle match,
-// lets the fleets engage, and screenshots the running scene.
+// not a mockup. Boots Chromium on the real GPU without a window, drives the
+// welcome splash into an Autobattle match, lets the fleets engage, and
+// screenshots the running scene.
 //
 //   bun run hero                       # -> docs/hero.png (default CHAOS match)
 //   CAP_PRESET=Standard bun run hero   # different preset
@@ -9,6 +9,7 @@
 //
 // Needs the dev server up (`bun run dev`) and `bunx playwright install chromium`.
 import { chromium } from "playwright";
+import { REAL_GPU } from "./lib/browser";
 
 const URL = process.env.CAP_URL ?? "http://localhost:3000/";
 const OUT = process.env.CAP_OUT ?? "docs/hero.png";
@@ -19,17 +20,7 @@ const STEP = Number(process.env.CAP_STEP ?? 2500); // ms between burst frames
 const W = 1920;
 const H = 1080;
 
-const browser = await chromium.launch({
-  headless: false,
-  args: [
-    "--enable-unsafe-webgpu",
-    "--enable-features=Vulkan,WebGPU",
-    "--use-angle=metal",
-    `--window-size=${W},${H}`,
-    "--window-position=-4000,0", // keep the window off the visible desktop
-    "--hide-scrollbars",
-  ],
-});
+const browser = await chromium.launch(REAL_GPU);
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 

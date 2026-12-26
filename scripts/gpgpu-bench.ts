@@ -1,28 +1,18 @@
 // GPGPU parity + bench driver. Serves the harness page (Bun bundles the .ts +
 // .wgsl text imports), drives a real-GPU headless Chromium via playwright, runs
-// window.__bench(), prints the JSON, tears down. Real GPU because headless
-// WebGPU is flaky — same launch recipe as scripts/capture-hero.ts.
+// window.__bench(), prints the JSON, tears down.
 //
 //   bun run scripts/gpgpu-bench.ts
 //
 // Needs `bunx playwright install chromium`.
 import { chromium } from "playwright";
 import index from "../src/gpgpu/bench/index.html";
+import { REAL_GPU } from "./lib/browser";
 
 const server = Bun.serve({ port: 0, routes: { "/": index } });
 const url = server.url.href;
 
-const browser = await chromium.launch({
-  headless: false,
-  args: [
-    "--enable-unsafe-webgpu",
-    "--enable-features=Vulkan,WebGPU",
-    "--use-angle=metal",
-    "--window-size=400,300",
-    "--window-position=-4000,0",
-    "--hide-scrollbars",
-  ],
-});
+const browser = await chromium.launch(REAL_GPU);
 const page = await browser.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 page.on("console", (m) => console.log("[console]", m.text()));

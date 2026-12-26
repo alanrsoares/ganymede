@@ -36,15 +36,18 @@ export const serve = async (path = "/", cwd = process.cwd()) => {
   throw new Error(`the dev server did not start on port ${port}`);
 };
 
-/** A window on the real GPU, off the visible desktop. */
+/** The real GPU without a window: a window would take the focus from whoever
+ * works on this machine. The channel matters, because Playwright's default
+ * for headless is a smaller browser that has no GPU. */
 export const REAL_GPU: LaunchOptions = {
   executablePath: process.env.CHROME,
-  headless: false,
+  channel: process.env.CHROME ? undefined : "chromium",
+  headless: true,
   args: [
     "--enable-unsafe-webgpu",
     "--enable-features=Vulkan,WebGPU",
     ...(process.platform === "darwin" ? ["--use-angle=metal"] : []),
-    "--window-position=-4000,0",
+    "--hide-scrollbars",
     "--mute-audio",
   ],
 };
