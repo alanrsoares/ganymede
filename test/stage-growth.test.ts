@@ -8,6 +8,7 @@ import { loadRun, saveRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
   ARCHETYPES,
+  ARENA,
   type Archetype,
   type Bullet,
   CORE_KIND,
@@ -19,6 +20,7 @@ import {
   PATH_IDS,
   PATHS,
   pathsOf,
+  SCROLL_FIELD_W,
   STAGE_ONE,
   STAGE_THREE,
   STAGE_TWO,
@@ -31,7 +33,7 @@ import {
 import { ARSENAL, type ShotTraits } from "~/world/arsenal";
 import { placePickup } from "~/world/factory";
 import { tick } from "~/world/tick";
-import { BREAK_MAX_CHARGE, levelUpScale } from "~/world/tuning";
+import { BREAK_MAX_CHARGE, COCKPIT_SHARE, levelUpScale } from "~/world/tuning";
 import { patchRun, runOf } from "./arcade-helpers";
 
 afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
@@ -201,6 +203,28 @@ test("the path replaces the gun of the hull", () => {
   expect(plain).toHaveLength(ARSENAL.scout[0].barrels.length);
   expect(maw).toHaveLength(ARSENAL.maw[4].barrels.length);
   expect(maw[0].look).toEqual({ arm: "maw", level: 5 });
+});
+
+test("a short bolt reaches each boss from the lowest place", () => {
+  for (const [w, h] of [
+    [SCROLL_FIELD_W, DEFAULT_GRID_H],
+    [210, 400],
+  ]) {
+    setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, { w, h });
+    for (const { boss } of STAGES.slice(2)) {
+      const low = ARENA.h * (1 - COCKPIT_SHARE) - 8;
+      const gap = low - (boss?.holdY ?? 0) - (boss?.radius ?? 0);
+      for (const path of ["maw", "reef"] as const) {
+        const ready = withPilot(launch(), { fireCooldown: 0 });
+        const [bolt] = tick(
+          update({ kind: "controlKeys", ...HELD }, patchRun(ready, { path })),
+          1,
+          16,
+        ).bullets.items;
+        expect(bolt.life * Math.hypot(bolt.vx, bolt.vy)).toBeGreaterThan(gap);
+      }
+    }
+  }
 });
 
 const HELD = {

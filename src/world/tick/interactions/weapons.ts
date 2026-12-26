@@ -25,6 +25,7 @@ import {
   ARC_MAX_LINKS,
   ARC_MIN_LEVEL,
   ARC_RANGE,
+  BULLET_SPEED,
   BURST_EMITTER_CD_MULT,
   BURST_EMITTER_GAP,
   BURST_EMITTER_SHOTS,
@@ -79,6 +80,7 @@ import {
   BURST_ARC,
   BURST_MUZZLE,
   type Bullet,
+  DEFAULT_GRID_H,
   type LightCycle,
   MAX_LEVEL,
   type Missile,
@@ -220,6 +222,11 @@ const RAD = Math.PI / 180;
 /** Gens a bolt flies in a corridor, enough to cross the window. */
 const CORRIDOR_LIFE = 110;
 
+/** A short bolt flies as many cells more as a tall window has: what hovers at
+ * its top edge is that much further from the pilot. */
+const shortLife = (life: number): number =>
+  Math.round(life + (ARENA.h - DEFAULT_GRID_H) / BULLET_SPEED);
+
 /** Fire each barrel of one volley of the stage gun. Returns the next bolt id. */
 const fireVolley = (
   ctx: TickCtx,
@@ -253,7 +260,7 @@ const fireVolley = (
       vx: bolt.vx * speed,
       vy: bolt.vy * speed,
       damage: power,
-      life: life ?? Math.max(bolt.life, least),
+      life: life ? shortLife(life) : Math.max(bolt.life, least),
       look,
       // The angles of the sim run against the clock on the screen, so a barrel
       // on the right turns back to the left with a positive one.
