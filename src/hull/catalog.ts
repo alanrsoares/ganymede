@@ -87,6 +87,10 @@ export const PALETTE = {
   ichor: [2.5, 0.95, 0.25], // emissive ember, never the player's acid green
   rune: [1.24, 0.92, 0.4], // emissive old gold, never the white of a shot: Nyarlathotep's wheel
   gleam: [0.6, 1.9, 2.4], // emissive cold light: eyes in the dark
+  // The pilot's grown hulls (hull/pilot). The cyan team tint halves a red, so
+  // both are redder than they look.
+  ember: [4.2, 0.6, 0.05], // emissive furnace light
+  membrane: [1, 0.4, 0.2], // thin skin between bones
 } as const satisfies Record<string, V3>;
 export type PaletteKey = keyof typeof PALETTE;
 export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
