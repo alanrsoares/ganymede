@@ -33,6 +33,8 @@ export const LUNGE = {
 } as const;
 const REAR_UP = 16;
 const PLUNGE_DEPTH = 84;
+/** Cells the last boss leaves over the pilot, for a body as wide as its own. */
+const PLUNGE_ROOM = 52;
 
 type Target = readonly [x: number, y: number, stiffness: number];
 
@@ -44,12 +46,13 @@ const lunge = (
   age: number,
   hold: number,
   px: number,
+  depth: number,
 ): Target => {
   const t = age % LUNGE.cycle;
   if (t < LUNGE.shadow) return [px, hold, STIFFNESS];
   // From here the column is committed, so a pilot who read the warning is safe.
   if (t < LUNGE.rear) return [s.x, hold - REAR_UP, STIFFNESS * 1.5];
-  if (t < LUNGE.plunge) return [s.x, hold + PLUNGE_DEPTH, STIFFNESS * 2.6];
+  if (t < LUNGE.plunge) return [s.x, hold + depth, STIFFNESS * 2.6];
   return [s.x, hold, STIFFNESS * 0.45];
 };
 
@@ -59,6 +62,7 @@ const targetFor = (
   age: number,
   hold: number,
   px: number,
+  depth: number,
 ): Target => {
   const mid = ARENA.x0 + ARENA.w / 2;
   const reach = ARENA.w / 2 - WALL;
@@ -79,7 +83,7 @@ const targetFor = (
     case "stalk": // hangs over the pilot, always a beat late
       return [px, hold + Math.sin(age * 0.05) * 9, STIFFNESS * 0.45];
     case "lunge":
-      return lunge(s, age, hold, px);
+      return lunge(s, age, hold, px, depth);
     case "moult": // sinks to the middle and hangs there while it changes
       return [mid, hold + 12, STIFFNESS * 0.7];
   }
@@ -102,7 +106,14 @@ export const bossVelocity = (
   const px = clampFieldX(pilot?.x ?? ARENA.x0 + ARENA.w / 2, WALL);
   const age = s.stagePath?.age ?? 0;
   const hold = s.stagePath?.holdY ?? 56;
-  const [tx, ty, k] = targetFor(kind, s, age, hold, px);
+  // The stone and the howl fill the lunge of the last boss, so its body must
+  // not fall on the pilot as well.
+  const room =
+    s.emitter === "ruin" && pilot
+      ? pilot.y - world.scrollY - PLUNGE_ROOM - hold
+      : PLUNGE_DEPTH;
+  const depth = Math.max(0, Math.min(PLUNGE_DEPTH, room));
+  const [tx, ty, k] = targetFor(kind, s, age, hold, px, depth);
 
   const drift = -scrollSpeed(world);
   const vx = s.vx + (tx - s.x) * k - s.vx * DAMPING;

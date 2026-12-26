@@ -144,7 +144,11 @@ export type Emitter =
   | "cross"
   | "curtain"
   | "vortex"
-  | "shotgun";
+  | "shotgun"
+  | CourtRite;
+
+/** The attacks of the last boss. They keep their own clock (court.ts). */
+export type CourtRite = "rank" | "flail" | "doors" | "teeth" | "ruin";
 
 /**
  * Choreographed corridor flight program for an authored stage formation.
@@ -326,6 +330,8 @@ export interface StageBossState {
   readonly body: LightCycle;
   /** Gens since the killing blow; unset while it lives. */
   readonly dying?: number;
+  /** Where the next stone of its ruin falls (court.ts). */
+  readonly mark?: { readonly x: number; readonly y: number };
 }
 
 /** The place a stage flies through, drawn behind the play plane. */
@@ -337,6 +343,26 @@ export interface StageStructure {
   readonly at: number;
   readonly x: number;
   readonly kind: "star" | "gate" | "pulsar";
+}
+
+/** The obelisks on one side fill with light, then send rows of shots across
+ * their half of the aisle (court.ts). */
+export interface ColumnVolley {
+  /** When they start to fill: cells of stage flown, or gens on a landing. */
+  readonly at: number;
+  readonly side: "left" | "right";
+  /** Gens that they fill, and then gens that they fire. */
+  readonly fill: number;
+  readonly fire: number;
+}
+
+/** A place where the window stops, with the field still a corridor. */
+export interface StageLanding {
+  /** Cells of stage flown when it starts to brake. */
+  readonly at: number;
+  /** Gens until it moves again. */
+  readonly gens: number;
+  readonly orders: readonly ColumnVolley[];
 }
 
 /** A whole stage: entries in ascending `at` order. */
@@ -354,6 +380,8 @@ export interface StageScript {
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];
+  readonly columns?: readonly ColumnVolley[];
+  readonly landing?: StageLanding;
   /** Cells travelled when a pilot without a path is asked for one (paths.ts). */
   readonly choice?: number;
   /** What a run that starts on this stage has already grown. */
@@ -937,6 +965,9 @@ export interface World {
   // How many flip beats the stage has already played: the index of the next one
   // still to open. Same cursor discipline as `stageCursor`.
   readonly flipCursor: number;
+  /** Gens since the window began to brake for the landing of the stage. Unset
+   * before it, and held at the end once the window is back up to rate. */
+  readonly landed?: number;
   // How far into the stage script the run has read: the index of the next
   // formation still to enter (#30). A cursor rather than a filter over `at`, so
   // a stage never re-spawns a formation it has already flown past.

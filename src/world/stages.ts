@@ -33,6 +33,7 @@ import {
 } from "./enemies";
 import {
   CORE_KIND,
+  type ColumnVolley,
   DRONE_KIND,
   type FortSpec,
   MUSTER_KIND,
@@ -718,56 +719,99 @@ export const STAGE_THREE: StageScript = {
   },
 };
 
+/** Rows from the obelisks of one side, at a place on the walk. */
+const columns = (at: number, side: ColumnVolley["side"]): ColumnVolley => ({
+  at,
+  side,
+  fill: 78,
+  fire: 60,
+});
+
 /**
- * Stage 4 ("The Black Court"): what the lock held. A short procession with no
- * all-range beat, then the 5-phase final boss CONTROL, which changes its whole
- * body and its whole attack with every mask.
+ * Stage 4 ("The Black Court"): what the lock held (docs/black-court.md). A
+ * procession with no all-range beat, a landing where CONTROL gives its last
+ * orders, then the 5-phase final boss CONTROL, which changes its whole body and
+ * its whole attack with every mask.
  */
 export const STAGE_FOUR: StageScript = {
   name: "The Black Court",
   scenery: "court",
   subtitle: "The lock is open. You were ordered to open it.",
-  length: 1180,
+  radio: "CONTROL: The lock is open. Walk.",
+  length: 2240,
   kit: { weapon: 4, rank: 4 },
   // For a run that starts here. A campaign has chosen on the stage before.
   choice: 12,
   entries: [
     // --- The procession: ranks in step, both sides of the aisle --------------
-    wave(30, 110, ENEMY_LANCER, { drop: CORE_KIND }),
-    wave(30, 370, ENEMY_LANCER),
-    wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),
+    wave(120, 110, ENEMY_LANCER, { drop: CORE_KIND }),
+    wave(120, 370, ENEMY_LANCER),
+    wave(220, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),
     // Rank 2 here took the first life of every scout.
-    wave(230, 90, ENEMY_WASP, {
+    wave(310, 90, ENEMY_WASP, {
       path: "swoop-right",
       count: 5,
       emitter: "aimed-fan",
     }),
-    wave(260, 390, ENEMY_WASP, {
+    wave(340, 390, ENEMY_WASP, {
       path: "swoop-left",
       count: 5,
       emitter: "aimed-fan",
     }),
+    wave(420, 110, ENEMY_LANCER),
+    wave(420, 370, ENEMY_LANCER),
 
     // --- The priests: a brain on each side, a wheel between them -------------
-    wave(380, 100, ENEMY_SEER),
-    wave(380, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
-    wave(500, 240, ENEMY_CYCLONE, { drop: CORE_KIND }),
+    wave(500, 100, ENEMY_SEER),
+    wave(500, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
+    wave(600, 240, ENEMY_CYCLONE, { drop: CORE_KIND }),
     // Their servants cross the aisle in front, so the middle is not a rest.
-    wave(560, 140, ENEMY_SEER, { count: 3, path: "swoop-right" }),
-    wave(610, 75, ENEMY_LEECH),
-    wave(620, 240, ENEMY_CALLER, { calls: BYAKHEE, drop: SHIELD_KIND }),
-    wave(650, 405, ENEMY_LEECH),
-    wave(700, 340, ENEMY_SEER, { count: 3, path: "swoop-left" }),
+    wave(670, 140, ENEMY_SEER, { count: 3, path: "swoop-right" }),
+    wave(720, 75, ENEMY_LEECH),
+    wave(740, 405, ENEMY_LEECH),
 
-    // --- The gate: one last wall, and it pays for what comes next ------------
-    wave(770, 140, ENEMY_BASTION),
-    wave(770, 340, ENEMY_BASTION, { drop: DRONE_KIND }),
-    wave(900, 240, ENEMY_REAPER, { count: 4 }),
-    wave(980, 240, ENEMY_LOTUS, { drop: SHIELD_KIND }),
-    wave(1080, 240, ENEMY_LANCER, { count: 5, shape: "vee", level: 3 }),
+    // --- The seal: a singer in the middle, and lines that cross in front -----
+    wave(850, 240, ENEMY_CALLER, { calls: BYAKHEE, drop: SHIELD_KIND }),
+    wave(890, 340, ENEMY_SEER, { count: 3, path: "swoop-left" }),
+    wave(980, 140, ENEMY_WASP, { count: 5, path: "swoop-right" }),
+
+    // --- The guard: a wall, while one side of the aisle fires at a time ------
+    wave(1180, 140, ENEMY_BASTION),
+    wave(1180, 340, ENEMY_BASTION, { drop: DRONE_KIND }),
+    wave(1390, 240, ENEMY_REAPER),
+    wave(1480, 240, ENEMY_WASP, { count: 5, path: "pincer" }),
+
+    // --- The last offering ---------------------------------------------------
+    wave(1570, 240, ENEMY_LOTUS, { drop: CORE_KIND }),
+    wave(1710, 240, ENEMY_LANCER, {
+      count: 5,
+      shape: "vee",
+      level: 3,
+      drop: SHIELD_KIND,
+    }),
   ],
-  // The last light before the boss.
-  structures: [{ at: 800, x: 240, kind: "gate" }],
+  // The last light, between the seal and the guard.
+  structures: [{ at: 1080, x: 240, kind: "gate" }],
+  columns: [
+    columns(1250, "left"),
+    columns(1330, "right"),
+    columns(1440, "left"),
+    columns(1520, "right"),
+  ],
+  landing: {
+    at: 1940,
+    gens: 1420,
+    orders: [
+      { at: 230, side: "right", fill: 78, fire: 60 },
+      { at: 430, side: "left", fill: 78, fire: 60 },
+      { at: 630, side: "right", fill: 78, fire: 60 },
+      // The lie: the voice says left.
+      { at: 830, side: "left", fill: 78, fire: 60 },
+      // No voice, and faster. Only the light is left.
+      { at: 1080, side: "right", fill: 56, fire: 40 },
+      { at: 1240, side: "left", fill: 56, fire: 40 },
+    ],
+  },
   boss: {
     name: "CONTROL",
     forms: ["Pharaoh", "Yellow Monk", "Howler"],
@@ -780,14 +824,14 @@ export const STAGE_FOUR: StageScript = {
     level: 5,
     skin: "chaos",
     radius: 24,
-    hp: 122,
-    shield: 35,
+    hp: 190,
+    shield: 40,
     holdY: 98,
     phases: [
       // The Pharaoh gives orders: slow and exact.
-      { emitter: "cross", hpFraction: 1.0, path: "prowl" },
+      { emitter: "rank", hpFraction: 1.0, path: "prowl" },
       {
-        emitter: "curtain",
+        emitter: "flail",
         hpFraction: 0.82,
         path: "stalk",
         escort: {
@@ -799,11 +843,12 @@ export const STAGE_FOUR: StageScript = {
           path: "pincer",
         },
       },
-      // The Yellow Monk turns and burns.
-      { emitter: "vortex", hpFraction: 0.6, path: "orbit" },
-      { emitter: "sweep", hpFraction: 0.4, path: "stalk" },
-      // The Howler has no patience left.
-      { emitter: "shotgun", hpFraction: 0.2, path: "lunge" },
+      // The Yellow Monk prays, and the light goes. It stays high: an orbit would
+      // bring its body down on a pilot who stands in the light.
+      { emitter: "doors", hpFraction: 0.6, path: "prowl" },
+      { emitter: "teeth", hpFraction: 0.4, path: "stalk" },
+      // The Howler gives no orders. It only ruins.
+      { emitter: "ruin", hpFraction: 0.2, path: "lunge" },
     ],
   },
 };

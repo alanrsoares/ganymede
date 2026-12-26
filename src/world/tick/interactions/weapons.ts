@@ -1,6 +1,7 @@
 import type { Seed } from "~/engine/rng";
 import { nextFloat } from "~/engine/rng";
 import { type Barrel, type Gun, gunFor, type Volley } from "~/world/arsenal";
+import { isRite } from "~/world/court";
 import {
   acquireTarget,
   spawnBullet,
@@ -601,7 +602,7 @@ export const fireWeapon = (
   }
   const { moved, removed } = ctx;
   if (!(s.fuel > 0 && s.fireCooldown <= 0)) return bulletId;
-  if (holdsFire(s) || isBehind(ctx, s)) return bulletId;
+  if (holdsFire(s) || isRite(s.emitter) || isBehind(ctx, s)) return bulletId;
 
   const range = aiFireRange(s);
   const target = acquireTarget(s, moved, range, removed);

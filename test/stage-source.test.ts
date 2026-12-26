@@ -23,21 +23,21 @@ test.each(STAGES.map((s) => [s.name, s] as const))(
 
 test("an item that passes another trades places with it, and nothing else changes", () => {
   const [first, second] = STAGE_FOUR.entries;
-  const entries = STAGE_FOUR.entries.with(0, { ...first, at: 135, x: 60 });
+  const entries = STAGE_FOUR.entries.with(0, { ...first, at: 225, x: 60 });
   const moves = movesOf(STAGE_FOUR, { ...STAGE_FOUR, entries });
   expect(moves).toEqual([
-    { list: "entries", index: 0, from: [30, 110], to: [135, 60] },
+    { list: "entries", index: 0, from: [120, 110], to: [225, 60] },
   ]);
-  expect(second.at).toBe(30);
+  expect(second.at).toBe(120);
   const lines = moveInSource(text, STAGE_FOUR.name, moves).split("\n");
   const was = text.split("\n");
   const at = was.indexOf(
-    "    wave(30, 110, ENEMY_LANCER, { drop: CORE_KIND }),",
+    "    wave(120, 110, ENEMY_LANCER, { drop: CORE_KIND }),",
   );
   expect(lines.slice(at, at + 3)).toEqual([
-    "    wave(30, 370, ENEMY_LANCER),",
-    "    wave(130, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),",
-    "    wave(135, 60, ENEMY_LANCER, { drop: CORE_KIND }),",
+    "    wave(120, 370, ENEMY_LANCER),",
+    "    wave(220, 240, ENEMY_VEIL, { drop: SHIELD_KIND }),",
+    "    wave(225, 60, ENEMY_LANCER, { drop: CORE_KIND }),",
   ]);
   expect(lines.toSpliced(at, 3)).toEqual(was.toSpliced(at, 3));
 });

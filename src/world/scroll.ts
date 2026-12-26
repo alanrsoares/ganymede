@@ -63,6 +63,51 @@ export const scrollFactor = (flip: FlipState | null): number => {
   }
 };
 
+/** Gens the window takes to stop on a landing: slower than for a flip, because
+ * nothing else changes and the pilot has to notice it. */
+export const LANDING_HALT_GENS = 90;
+
+/** Share of full rate on, and either side of, the landing of a stage. */
+const landingFactor = ({
+  landed,
+  config,
+}: Pick<World, "config" | "landed">): number => {
+  const stop = config.run?.stage?.landing;
+  if (landed === undefined || !stop) return 1;
+  return landed < stop.gens
+    ? 1 - smoothstep(Math.min(1, landed / LANDING_HALT_GENS))
+    : smoothstep(Math.min(1, (landed - stop.gens) / FLIP_RESUME_GENS));
+};
+
+/** Reach the landing, and count the gens on it. */
+export const landingStep = (world: World, steps: number): World => {
+  const stop = world.config.run?.stage?.landing;
+  if (!stop || world.boss || world.run?.over) return world;
+  if (world.landed === undefined)
+    return -world.scrollY < stop.at ? world : { ...world, landed: 0 };
+  const end = stop.gens + FLIP_RESUME_GENS;
+  return world.landed >= end
+    ? world
+    : { ...world, landed: Math.min(end, world.landed + steps) };
+};
+
+/** How many of a tick's `steps` fly at one rate. See `flipSlice`: the brake is a
+ * curve, so there it takes one gen at a time. */
+export const landingSlice = (
+  { config, landed, scrollY }: World,
+  steps: number,
+): number => {
+  const stop = config.run?.stage?.landing;
+  if (!stop || steps <= 1) return steps;
+  if (landed === undefined) {
+    const away = Math.floor((stop.at + scrollY) / SCROLL_RATE);
+    return Math.max(1, Math.min(steps, away));
+  }
+  if (landed >= stop.gens + FLIP_RESUME_GENS) return steps;
+  const still = landed >= LANDING_HALT_GENS && landed < stop.gens;
+  return still ? Math.min(steps, stop.gens - landed) : 1;
+};
+
 /**
  * Cells of stage the window climbs per generation, right now. The one answer
  * to "how fast is the world moving" — the camera follows the field origin, and
@@ -70,11 +115,11 @@ export const scrollFactor = (flip: FlipState | null): number => {
  * both have to read the same number or the stop drags the pilot with it.
  */
 export const scrollSpeed = (
-  world: Pick<World, "config" | "flip" | "boss">,
+  world: Pick<World, "config" | "flip" | "boss" | "landed">,
 ): number =>
   world.config.format !== "scroll" || world.boss != null
     ? 0
-    : SCROLL_RATE * scrollFactor(world.flip);
+    : SCROLL_RATE * scrollFactor(world.flip) * landingFactor(world);
 
 /**
  * Advance the stage. A beat in its fight phase holds position, the phases

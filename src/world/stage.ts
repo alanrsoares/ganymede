@@ -10,6 +10,7 @@ import { normalize } from "~/engine/physics";
 import type { HullTier } from "~/hull/catalog";
 import { bossVelocity, isBossPath } from "./boss-motion";
 import { CALLED_HOLD_GENS, riteShare } from "./calls";
+import { markFor } from "./court";
 import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
@@ -996,7 +997,10 @@ const advanceBoss = (
     return advanceMoult(world, boss, ship, spec, steps, now);
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
   const phase = bossPhaseIndex(spec, frac);
-  if (phase <= boss.phase) return { ...world, boss: { ...boss, body: ship } };
+  if (phase <= boss.phase) {
+    const mark = markFor(world, ship);
+    return { ...world, boss: { ...boss, body: ship, mark } };
+  }
   const form = bossForm(phase, spec.phases.length);
   const cancelled = cancelBullets(world, (b) => b.owner === boss.shipId);
   // The break knocks it back; the new behaviour starts from there.

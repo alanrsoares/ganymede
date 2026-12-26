@@ -8,6 +8,7 @@ import { readObjective } from "~/ui/hudState";
 import { ORDERS, type OrderId, orderFor } from "~/ui/orders";
 import {
   initArcadeWorld,
+  STAGE_FOUR,
   STAGE_ONE,
   STAGE_TWO,
   STAGES,
@@ -26,18 +27,34 @@ const boss = (world: World, dying?: number): World => ({
   boss: { dying } as World["boss"],
 });
 
+const four = start(STAGE_FOUR);
+const orders = STAGE_FOUR.landing?.orders ?? [];
+
 test("each order comes on, and the HUD shows what is said", () => {
-  const seen = new Set<OrderId | undefined>();
-  for (let c = 0; c < 2290; c += 10) {
-    const world = flown(one, c);
+  const cells = Array.from({ length: 229 }, (_, i) => i * 10);
+  const walks = [
+    ...cells.map((c) => flown(one, c)),
+    boss(flown(one, 2290), 150),
+    ...cells.map((c) => flown(four, c)),
+    ...cells.map((c) => ({ ...flown(four, 1958), landed: c })),
+  ];
+  const seen = new Set<OrderId>();
+  for (const world of walks) {
     const order = orderFor(world);
-    if (!order) continue;
+    if (!order?.id) continue;
     seen.add(order.id);
-    expect(readObjective(world)?.note).toBe(order.text);
+    if (!world.boss) expect(readObjective(world)?.note).toBe(order.text);
   }
-  const end = orderFor(boss(flown(one, 2290), 150));
-  seen.add(end?.id);
   expect([...seen].sort()).toEqual((Object.keys(ORDERS) as OrderId[]).sort());
+});
+
+test("CONTROL says where to stand as the columns fill, and lies once", () => {
+  const said = orders.map(({ at, side }) => {
+    const { text = "" } = orderFor({ ...four, landed: at }) ?? {};
+    const to = text.match(/left|right/i)?.[0].toLowerCase();
+    return to ? (to === side ? "lie" : "truth") : "silence";
+  });
+  expect(said.join(" ")).toBe("truth truth truth lie silence silence");
 });
 
 test("CONTROL is silent while a boss fights, and on a stage nobody recorded", () => {

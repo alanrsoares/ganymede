@@ -56,6 +56,11 @@ const EMITTER_SHOTS: Partial<Record<Emitter, number>> = {
   cross: BOLT_SPLINTER,
   shotgun: BOLT_TOOTH,
   "aimed-fan": BOLT_EYE,
+  rank: BOLT_SPLINTER,
+  flail: BOLT_BARB,
+  doors: BOLT_SCALE,
+  teeth: BOLT_TOOTH,
+  ruin: BOLT_SPORE,
 };
 
 /** The living shot a horror spits. It follows the emitter, like the body. */

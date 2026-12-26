@@ -445,6 +445,7 @@ export const finalizeTick = (
     scrollY: world.scrollY,
     flip: world.flip,
     flipCursor: world.flipCursor,
+    landed: world.landed,
     stageCursor: world.stageCursor,
     stageDrops: world.stageDrops,
     boss: world.boss ?? null,

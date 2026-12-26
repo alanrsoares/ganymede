@@ -1,10 +1,16 @@
 import { syncField } from "~/world/field";
 import { flipSlice, flipStep } from "~/world/flip";
-import { advanceScroll, scrollStep } from "~/world/scroll";
+import {
+  advanceScroll,
+  landingSlice,
+  landingStep,
+  scrollStep,
+} from "~/world/scroll";
 import { stageStep } from "~/world/stage";
 import type { World } from "~/world/types";
 import { arcadeStep } from "./arcade";
 import { createTickCtx } from "./context";
+import { resolveCourt } from "./court";
 import { finalizeTick } from "./finalize";
 import { resolveGrazes } from "./graze";
 import {
@@ -30,7 +36,10 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   // against a field that already reflects this tick's scroll position. The flip
   // beat (#31) is settled before the scroll moves, so a tick is either scrolled
   // or fought in the arena — a halted scroll simply has nowhere to advance to.
-  const scrolled = advanceScroll(flipStep(world, steps), steps);
+  const scrolled = advanceScroll(
+    landingStep(flipStep(world, steps), steps),
+    steps,
+  );
   syncField(scrolled);
   const ctx = createTickCtx(scrolled, steps, now);
   const motion = advanceMotion(ctx);
@@ -39,6 +48,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   const projectiles = createProjectileState();
 
   resolveStructures(ctx, motion);
+  resolveCourt(ctx, motion);
 
   // Ship×ship dogfights run through the spatial-hash broad-phase (candidate
   // pairs → live narrow-phase), bit-identical to the old nested loop but O(n)
@@ -63,14 +73,14 @@ const tickOnce = (world: World, steps: number, now: number): World => {
  *
  * A tick normally takes its whole batch in one pass — every rule below scales
  * linearly in `steps`, so a dropped frame costs nothing in fidelity. The flip
- * beat is the exception (see `flipSlice`): its brake is a curve and its phases
+ * beat, and a landing, are the exception (see `flipSlice`): its brake is a curve and its phases
  * have boundaries, so across one the batch is cut into slices that are each
  * exact, and the tick runs once per slice. Off a beat there is exactly one.
  */
 export const tick = (world: World, steps: number, now: number): World => {
   let w = world;
   for (let left = steps; left > 0; ) {
-    const slice = flipSlice(w, left);
+    const slice = landingSlice(w, flipSlice(w, left));
     w = tickOnce(w, slice, now);
     left -= slice;
   }
