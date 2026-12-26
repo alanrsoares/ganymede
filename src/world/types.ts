@@ -245,6 +245,7 @@ export type FormationSpec = Omit<StageEntry, "at" | "drop" | "fort">;
  * than where the formation entered.
  */
 export interface StageDrop {
+  /** Empty for a core that got away: the next plain formation takes it up. */
   readonly ids: readonly number[];
   readonly kind: PickupKind;
   readonly x: number;

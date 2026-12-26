@@ -21,8 +21,8 @@
 import { rollOffer } from "./augments";
 import { inField } from "./math";
 import { FLIP_HALT_GENS, FLIP_RESUME_GENS, SCROLL_RATE } from "./scroll";
-import { buildFormation, stageTravelled } from "./stage";
-import type { FlipState, StageFlip, World } from "./types";
+import { buildFormation, owed, stageTravelled } from "./stage";
+import { CORE_KIND, type FlipState, type StageFlip, type World } from "./types";
 
 /**
  * Clear the corridor as the beat opens. Formations already flying beyond the
@@ -48,9 +48,13 @@ const clearOffscreen = (world: World): World => {
     // A reward is for shooting the formation down. One cleared off the field to
     // make room for the beat was not shot down by anyone, and `escaped` won't
     // catch it — that only rejects the wake, and this formation was ahead of
-    // the window. So the debt goes with the ships.
-    stageDrops: world.stageDrops.filter((d) =>
-      d.ids.some((id) => alive.has(id)),
+    // the window. So the debt goes with the ships, unless it is a core.
+    stageDrops: world.stageDrops.flatMap((d) =>
+      d.ids.some((id) => alive.has(id))
+        ? d
+        : d.kind === CORE_KIND
+          ? owed(d)
+          : [],
     ),
   };
 };

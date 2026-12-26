@@ -40,6 +40,7 @@ import {
   type Bullet,
   type Burst,
   type Called,
+  CORE_KIND,
   type FormationShape,
   type FormationSpec,
   type FortSpec,
@@ -360,6 +361,12 @@ const enterEntry = (
   };
 };
 
+/** The pilot is still owed this core, by the next formation that has no reward
+ * of its own: a level of the gun must not hang on one formation. */
+export const owed = (d: StageDrop): StageDrop => ({ ...d, ids: [] });
+
+const isOwed = (d: StageDrop): boolean => d.ids.length === 0;
+
 // Enter every formation the stage has now reached, and open a pending reward
 // for each one authored to carry a drop.
 const enterFormations = (world: World): World => {
@@ -376,6 +383,9 @@ const enterFormations = (world: World): World => {
     const entered = enterEntry(world, entry, nextId);
     items.push(...entered.flight);
     drops.push(...entered.drops);
+    const debt = drops.findIndex(isOwed);
+    if (debt >= 0 && entry.drop === undefined)
+      drops[debt] = { ...drops[debt], ids: entered.flight.map((s) => s.id) };
     nextId += entered.flight.length;
     cursor += 1;
   }
@@ -415,6 +425,15 @@ const survivorCentre = (
 const escaped = (d: StageDrop): boolean =>
   d.y > ARENA.y0 + ARENA.h || d.x < ARENA.x0 || d.x > ARENA.x0 + ARENA.w;
 
+/** What stays pending of a reward, or "due" once it must be paid. */
+const follow = (world: World, d: StageDrop): StageDrop[] | "due" => {
+  if (isOwed(d)) return [d];
+  const centre = survivorCentre(world, d.ids);
+  if (centre) return [{ ...d, x: centre[0], y: centre[1] }];
+  if (!escaped(d)) return "due";
+  return d.kind === CORE_KIND ? [owed(d)] : [];
+};
+
 // Settle the pending rewards: track the survivors, and pay out where the last
 // of them died.
 const resolveDrops = (world: World, now: number): World => {
@@ -424,12 +443,11 @@ const resolveDrops = (world: World, now: number): World => {
   const dropped: Pickup[] = [];
   let nextId = world.pickups.nextId;
   for (const d of world.stageDrops) {
-    const centre = survivorCentre(world, d.ids);
-    if (centre) {
-      pending.push({ ...d, x: centre[0], y: centre[1] });
+    const left = follow(world, d);
+    if (left !== "due") {
+      pending.push(...left);
       continue;
     }
-    if (escaped(d)) continue;
     if (d.fort) broken.push(d);
     dropped.push(placePickup(nextId, d.x, d.y, d.kind));
     nextId += 1;

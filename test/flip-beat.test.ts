@@ -7,6 +7,7 @@ import type { Seed } from "~/engine/rng";
 import {
   ARENA,
   CENTER_PAD,
+  CORE_KIND,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   FLIP_HALT_GENS,
@@ -205,7 +206,7 @@ test("the corridor ahead is cleared, so nothing wraps in from nowhere", () => {
   for (const id of open.flip?.ids ?? []) expect(ids).toContain(id);
 });
 
-test("a formation cleared for the beat owes no reward", () => {
+test("a formation cleared for the beat owes no reward but a core", () => {
   // Its ships were never shot down — the beat made room for itself. The wake
   // test in `escaped` can't catch this one: the formation was *ahead* of the
   // window, so without dropping the debt it pays out for nothing.
@@ -221,16 +222,21 @@ test("a formation cleared for the beat owes no reward", () => {
     {
       ...w,
       ships: { items: [...w.ships.items, ahead], nextId: 901 },
-      stageDrops: [
-        { ids: [900], kind: OVERCHARGE_KIND, x: ahead.x, y: ahead.y },
-      ],
+      stageDrops: [OVERCHARGE_KIND, CORE_KIND].map((kind) => ({
+        ids: [900],
+        kind,
+        x: ahead.x,
+        y: ahead.y,
+      })),
     },
     1,
     16,
   );
   expect(open.flip?.phase).toBe("fight");
   expect(open.ships.items.map((s) => s.id)).not.toContain(900);
-  expect(open.stageDrops).toHaveLength(0);
+  const debt = [{ kind: CORE_KIND, ids: [] }];
+  expect(open.stageDrops).toHaveLength(1);
+  expect(open.stageDrops).toMatchObject(debt);
 
   // Wipe the ambush and let the corridor resume: the debt stays settled, and
   // `resolveDrops` pays out of nothing else. (Bare pickup count won't do — the
@@ -245,7 +251,8 @@ test("a formation cleared for the beat owes no reward", () => {
   };
   for (let i = 0; i < FLIP_RESUME_GENS + 2; i++) out = tick(out, 1, 16 * i);
   expect(out.flip).toBeNull();
-  expect(out.stageDrops).toHaveLength(0);
+  expect(out.stageDrops).toHaveLength(1);
+  expect(out.stageDrops).toMatchObject(debt);
 });
 
 test("a beat still closes if the script goes away under it", () => {

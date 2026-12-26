@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
 import {
   ARENA,
+  CORE_KIND,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
@@ -295,4 +296,17 @@ test("a formation that left down-stage pays nothing", () => {
 
   const killed = tick(owed(ARENA.y0 + ARENA.h * 0.5), 1, 16);
   expect(killed.pickups.items.length).toBe(w.pickups.items.length + 1);
+});
+
+test("a core that got away comes back with the next plain formation", () => {
+  const w = flyToEntry(stageWorld(dropScript()));
+  const gone = { ids: [9999], kind: CORE_KIND, x: 240, y: ARENA.y0 + 999 };
+  const missed = tick({ ...w, stageDrops: [gone] }, 1, 16);
+  expect(missed.pickups.items).toHaveLength(w.pickups.items.length);
+  expect(missed.stageDrops).toMatchObject([{ kind: CORE_KIND, ids: [] }]);
+
+  const next = tick({ ...missed, stageCursor: 0 }, 1, 32);
+  const fresh = next.ships.items.slice(missed.ships.items.length);
+  expect(fresh.length).toBeGreaterThan(0);
+  expect(next.stageDrops[0].ids).toEqual(fresh.map((s) => s.id));
 });
