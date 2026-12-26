@@ -15,10 +15,29 @@ zoomed-in is a failed hull.
 
 Run the headless feedback loop first:
 
-- `bun run hull:audit` — automated checks for eye rules, asymmetry, boxiness, banking thickness, Y-bounds, and engine anchor sync.
+- `bun run design <hull>` — each form before and now, in grey, as a small sprite, with its
+  change of outline and a map of its parts, and its measures next to those of its peers.
+  It covers ships and horrors. `--at=x,y` names the part at a pixel.
+- `bun run hull:audit` — automated checks of the fleet (not of the horrors) for eye rules, asymmetry, boxiness, banking thickness, Y-bounds, and engine anchor sync.
 - `bun run hull:sheet [class]` — renders all 5 critique angles (top-down, 3/4, 72° bank, mono tint, tiny-scale strip) into `/tmp/hull-sheet.png` for visual inspection.
 
 Or load the recipe in drydock (`/drydock`), or read `src/hull/catalog.ts` directly. Score each section, worst finding first. Every finding names the offending part index and a concrete fix.
+
+## 0. Cold read
+
+The author of a hull sees what they meant. So a reader who knows nothing goes first.
+
+1. `bun run design <hull>` writes each form alone to `dist/design/cold/`, as `a.png`,
+   `b.png` and so on, in a random order. The key is in `dist/design/cold-key.json`.
+2. Start one fresh agent. Give it the paths of the pictures and these questions, and
+   nothing else: no name, no game, no source, no word about which is new, and no key.
+   - What is it? Say what you see in ten words, before you look for detail.
+   - Where does your eye go first, and where second?
+   - Which shapes can you not name? Which look broken, or stuck on?
+   - Which one is the strongest picture, which the weakest, and why?
+3. Open the key and compare the answers with the brief. If the reader does not name the
+   thing, or looks at another place first, the hull is not done. Do not explain it to the
+   reader: change the hull, and ask a new one.
 
 ## 1. Silhouette (tiny scale — the one that matters)
 

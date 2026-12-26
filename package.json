@@ -37,6 +37,7 @@
     "icons": "bun run scripts/capture-icons.ts",
     "cost": "bun run scripts/cost.ts",
     "shots": "bun run scripts/shots.ts",
+    "design": "bun run scripts/design.ts",
     "look": "bun run scripts/look.ts",
     "replay": "bun run scripts/replay.ts",
     "pad": "bun run scripts/pad-walk.ts",

@@ -12,6 +12,27 @@ not imported meshes. Never replace this with static glTF/OBJ assets: that kills
 the drydock designer, per-part palette recolor, emissive baking, and the
 kilobyte-scale footprint.
 
+## The loop
+
+Follow it for every new body and every redesign. One turn takes seconds, so take many.
+
+1. **Brief.** Write three lines before any part: what the thing is, with the source that
+   says so; the one place where the look must rest; the outline in five words.
+2. **Block it in** with the large masses only, and run `bun run design <hull>`. It draws
+   each form at `main` and now, in grey, as a small sprite, as a change of outline, and as
+   a map of its parts. `--vs=<commit>` picks another "before".
+3. **Read the numbers against the peers.** They are the same measures of the other hulls
+   of its kind. A number outside their range is a question, not a fault. "Looks first at"
+   must name the part from the brief. A "focus" near 1 means that the look has nowhere to
+   rest. "Never seen" lists parts to delete or to move.
+4. **Point, do not guess.** `bun run design <hull> --at=x,y` names the part at a pixel of
+   the sheet.
+5. **Add detail** only when the grey picture and the small sprite are right.
+6. **Look at it in play:** `bun run look 4:boss --vs=main`, then with `--size=390x844`.
+7. **Ask for a cold read** (`hull-critique`). You know what you meant, so you cannot judge
+   what it says.
+8. Pass the gates under Workflow, then `bun run cost main <exhibit>` for a large body.
+
 ## File map
 
 | File                      | Role                                                                                    |

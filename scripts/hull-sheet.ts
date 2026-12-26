@@ -16,7 +16,6 @@
 //   OUT=docs/hull-sheet.png bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { init as initNode } from "vgpu/node";
 import { makeHullMesh, makePilotMesh } from "~/hull/bake";
 import {
   HULL_TIERS,
@@ -28,48 +27,30 @@ import { GEAR_CHANNELS, type Gear, shownSpans } from "~/hull/gear";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
 import { HULL_IDS, type HullId, isHorror } from "~/hull/ids";
 import { type Mesh, meshStride, type Span } from "~/render/mesh";
-import {
-  createMeshPass,
-  type InstanceLayout,
-  type MeshPass,
-} from "~/render/mesh-pass";
+import type { InstanceLayout } from "~/render/mesh-pass";
 import { PILOT_LAYOUT, SHIP_LAYOUT } from "~/render/overlay/frame";
 import { moultPose } from "~/render/overlay/horror-pose";
-import { createLimbs } from "~/render/overlay/limbs";
-import { orthoPixels } from "~/render/view";
-import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
 import { type LightCycle, type PathId, pathsOf } from "~/world";
 import { growGear } from "~/world/gear";
-import { TEAMS } from "~/world/types";
 import { blitRgba, downsampleRgba, encodePng } from "./lib/png";
+import {
+  type AngleSpec,
+  CYAN,
+  kitOf,
+  openStudio,
+  packInstance as pack,
+} from "./lib/studio";
 
 const CELL = 160;
 const PAD = 12;
 const SS = 2;
 const RENDER_SIZE = CELL * SS;
-const ROW_BYTES = Math.ceil((RENDER_SIZE * 4) / 256) * 256;
-const DEPTH_SCALE = 0.0016;
-const CYAN = TEAMS[0]?.rgb ?? [0.0, 0.78, 1.0];
 const MONO: readonly [number, number, number] = [1, 1, 1];
 const BG: readonly [number, number, number, number] = [7, 13, 18, 255];
 const CELL_BG: readonly [number, number, number, number] = [12, 22, 30, 255];
 
 const deg = (d: number) => (d * Math.PI) / 180;
-
-interface AngleSpec {
-  readonly tilt: number;
-  readonly roll: number;
-  readonly rgb: readonly [number, number, number];
-  /** Spine wave for the hull on show; still sheets hold it at rest. */
-  readonly pose?: {
-    clock: number;
-    clench?: number;
-    dragX?: number;
-    gaze?: number;
-    moult?: number;
-    heat?: number;
-  };
-}
+const kit = await kitOf();
 
 const ANGLES: readonly AngleSpec[] = [
   { tilt: deg(28), roll: deg(8), rgb: CYAN }, // Top-down in-game
@@ -116,77 +97,12 @@ const maxExtentOf = (data: Float32Array, stride: number): number => {
 };
 
 const packInstance = (
-  cx: number,
-  cy: number,
+  x: number,
+  y: number,
   radius: number,
   spec: AngleSpec,
   heading: number,
-): Float32Array => {
-  const d = new Float32Array(SHIP_LAYOUT.floats);
-  const S = SHIP_LAYOUT.idx;
-  d[S.cx] = cx;
-  d[S.cy] = cy;
-  d[S.radius] = radius;
-  d[S.roll] = spec.roll;
-  d[S.heading] = heading;
-  d[S.tilt] = spec.tilt;
-  d[S.headStiff] = 1;
-  d[S.r] = spec.rgb[0];
-  d[S.g] = spec.rgb[1];
-  d[S.b] = spec.rgb[2];
-  d[S.alpha] = 1;
-  d[S.wavePhase] = spec.pose?.clock ?? 0;
-  d[S.clench] = spec.pose?.clench ?? 0;
-  d[S.dragX] = spec.pose?.dragX ?? 0;
-  d[S.gaze] = spec.pose?.gaze ?? 0;
-  d[S.moult] = spec.pose?.moult ?? 0;
-  d[S.heat] = spec.pose?.heat ?? 0;
-  return d;
-};
-
-const drawPass = async (
-  device: GPUDevice,
-  passObj: MeshPass,
-  colorTex: GPUTexture,
-  depthTex: GPUTexture,
-  { instances, count, spans }: Tile,
-): Promise<Uint8Array> => {
-  const enc = device.createCommandEncoder();
-  const rp = enc.beginRenderPass({
-    colorAttachments: [
-      {
-        view: colorTex.createView(),
-        loadOp: "clear",
-        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-        storeOp: "store",
-      },
-    ],
-    depthStencilAttachment: {
-      view: depthTex.createView(),
-      depthClearValue: 1,
-      depthLoadOp: "clear",
-      depthStoreOp: "store",
-    },
-  });
-  passObj.draw(rp, instances, count, 0, spans);
-  rp.end();
-
-  const staging = device.createBuffer({
-    size: ROW_BYTES * RENDER_SIZE,
-    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-  });
-  enc.copyTextureToBuffer(
-    { texture: colorTex },
-    { buffer: staging, bytesPerRow: ROW_BYTES },
-    [RENDER_SIZE, RENDER_SIZE],
-  );
-  device.queue.submit([enc.finish()]);
-  await staging.mapAsync(GPUMapMode.READ);
-  const raw = new Uint8Array(staging.getMappedRange()).slice();
-  staging.unmap();
-  staging.destroy();
-  return downsampleRgba(raw, ROW_BYTES, CELL, CELL, SS);
-};
+): Float32Array => pack(kit, { x, y, radius, heading }, spec);
 
 const fillRect = (
   buf: Uint8Array,
@@ -207,36 +123,6 @@ const fillRect = (
     }
   }
 };
-
-const limbs = createLimbs();
-
-/** Bend the limbs as one pose holds them. A body that is new arrives at rest,
- * so one call is enough. Every instance of a draw reads row 0. */
-const bendLimbs = (hull: HullId, level: number, pose: AngleSpec["pose"]) => {
-  if (!isHorror(hull)) return;
-  limbs.begin();
-  limbs.bend({
-    hull,
-    tier: HULL_TIERS.find((t) => TIER_LEVELS[t] === level) ?? 0,
-    ship: { id: bent++, hp: 1, maxHp: 1 } as LightCycle,
-    heading: 0,
-    pose: {
-      clench: 0,
-      dragX: 0,
-      dragY: 0,
-      gaze: 0,
-      moult: 0,
-      heat: 0,
-      ...pose,
-    },
-    pulls: [],
-    clock: pose?.clock ?? 0,
-    speed: 1,
-    now: 0,
-  });
-  device.queue.writeBuffer(limbBuffer, 0, limbs.rows);
-};
-let bent = 0;
 
 const tinyStripInstances = (heading: number): Float32Array => {
   const stride = SHIP_LAYOUT.floats;
@@ -420,52 +306,17 @@ const sheetH = PAD + rows.length * (CELL + PAD);
 const sheet = new Uint8Array(sheetW * sheetH * 4);
 fillRect(sheet, sheetW, 0, 0, sheetW, sheetH, BG);
 
-const gpu = await initNode();
-const device = gpu.device.gpu;
-const view = orthoPixels(RENDER_SIZE, RENDER_SIZE, DEPTH_SCALE);
-const ub = device.createBuffer({
-  size: 80,
-  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-});
-device.queue.writeBuffer(
-  ub,
-  0,
-  new Float32Array([RENDER_SIZE, RENDER_SIZE, 0, 0, ...view]),
-);
-const limbBuffer = device.createBuffer({
-  size: limbs.rows.byteLength,
-  usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-});
-const depthTex = device.createTexture({
-  size: [RENDER_SIZE, RENDER_SIZE],
-  format: "depth24plus",
-  usage: GPUTextureUsage.RENDER_ATTACHMENT,
-});
-const colorTex = device.createTexture({
-  size: [RENDER_SIZE, RENDER_SIZE],
-  format: "rgba8unorm",
-  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-});
+using studio = await openStudio(RENDER_SIZE);
 
 for (const [r, row] of rows.entries()) {
-  const pass = createMeshPass(device, {
-    format: "rgba8unorm",
-    uniformBuffer: ub,
-    mesh: row.mesh,
-    shader: shipWGSL,
-    layout: row.layout,
-    maxInstances: TINY_RADII.length,
-    depthFormat: "depth24plus",
-    depthWrite: true,
-    depthCompare: "less",
-    resources: isHorror(row.cls) ? [{ buffer: limbBuffer }] : [],
-  });
+  const pass = studio.pass(kit, row.cls, row.mesh, { layout: row.layout });
   const cy = PAD + r * (CELL + PAD);
   for (const [c, tile] of row.tiles.entries()) {
     const cx = PAD + c * (CELL + PAD);
     fillRect(sheet, sheetW, cx, cy, CELL, CELL, CELL_BG);
-    bendLimbs(row.cls, row.level, tile.pose);
-    const image = await drawPass(device, pass, colorTex, depthTex, tile);
+    studio.bend(kit, row.cls, row.level, tile.pose);
+    const raw = await studio.shoot(pass, tile);
+    const image = downsampleRgba(raw, studio.rowBytes, CELL, CELL, SS);
     blitRgba(sheet, sheetW, sheetH, image, CELL, CELL, cx, cy);
   }
 }
@@ -475,9 +326,3 @@ await writeFile(outPath, encodePng(sheet, sheetW, sheetH));
 console.log(
   `hull sheet (${rows.map((r) => r.name).join(", ")}) -> ${outPath} [${sheetW}x${sheetH}]`,
 );
-
-depthTex.destroy();
-colorTex.destroy();
-ub.destroy();
-limbBuffer.destroy();
-gpu.dispose();

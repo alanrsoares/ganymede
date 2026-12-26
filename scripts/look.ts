@@ -8,6 +8,7 @@
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
 //   bun run look run.json                       # the end of a recorded run
+//   bun run look 4:boss title --vs=main         # each beside another commit
 //   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
@@ -19,6 +20,7 @@ import { basename } from "node:path";
 import { stageWindow } from "~/render/view";
 import { call, openPage, type Page, serve, sheet } from "./lib/browser";
 import { endOf, flyTo, isMoment, packed } from "./lib/moment";
+import { treeOf } from "./lib/tree";
 
 const OUT = "dist/look";
 const PAGES = 2; // more of them starve each other on one GPU
@@ -56,7 +58,14 @@ const show = async (page: Page, url: string, name: string, inPlay: boolean) => {
   });
 };
 
-const look = async (url: string, name: string, at: string) => {
+interface Job {
+  readonly url: string;
+  readonly name: string;
+  readonly at: string;
+  readonly tag: string;
+}
+
+const look = async ({ url, name, at, tag }: Job) => {
   const [width, height] = at.split("x").map(Number);
   const phone = Math.min(width, height) < 600;
   const inPlay = isMoment(name) || name.endsWith(".json");
@@ -73,7 +82,7 @@ const look = async (url: string, name: string, at: string) => {
   const taken: string[] = [];
   for (const wait of waits) {
     await Bun.sleep(wait);
-    const file = `${OUT}/${label}-${at}-${taken.length}.png`;
+    const file = `${OUT}/${label}-${at}-${taken.length}${tag}.png`;
     await page.screenshot(file);
     taken.push(file);
   }
@@ -82,14 +91,20 @@ const look = async (url: string, name: string, at: string) => {
 
 await mkdir(OUT, { recursive: true });
 using server = await serve();
-const jobs = sizes.flatMap((at) => names.map((name) => ({ name, at })));
+const [ref] = flag("vs", "").filter(Boolean);
+using old = ref ? await serve("/", await treeOf(ref)) : null;
+const jobs: Job[] = sizes.flatMap((at) =>
+  names.flatMap((name) => [
+    ...(old ? [{ url: old.url, name, at, tag: "-before" }] : []),
+    { url: server.url, name, at, tag: "" },
+  ]),
+);
 const taken: string[][] = jobs.map(() => []);
 const queue = [...jobs.entries()];
 await Promise.all(
   Array.from({ length: PAGES }, async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
-      const [i, { name, at }] = job;
-      taken[i] = await look(server.url, name, at);
+      taken[job[0]] = await look(job[1]);
     }
   }),
 );
