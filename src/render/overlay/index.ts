@@ -50,7 +50,7 @@ import {
 } from "./projectiles";
 import { createPusher, type PushFn } from "./push";
 import { drawRites } from "./rites";
-import { drawBossPage, drawShips } from "./ships";
+import { drawBossPage, drawFocusCore, drawShips } from "./ships";
 import { drawStructures } from "./structures";
 
 export interface OverlayFrame {
@@ -137,6 +137,7 @@ const drawDynamicEntities = (
   // Everything from here draws over the hulls: a shot must never hide behind a
   // body, and a body that bursts must burst in front of itself.
   const topStart = getCount();
+  drawFocusCore(push, cellPx, cellPy, world);
   drawCarried(push, cellPx, now, world);
   drawPickups(push, cellPx, cellPy, now, world);
   drawBolts(push, cellPx, cellPy, now, world);

@@ -779,35 +779,28 @@ function drawShipControlledRing(
   );
 }
 
-// Renders one ship (shadow, exhaust, smoke, shield, hull, beam, HP bar) and
-// returns the shield instance count after this ship's contribution.
-// Focus-mode core hitbox indicator: a crisp pinpoint white dot inside a subtle
-// pulsing cyan halo on the pilot's exact center while holding Focus (Shift/LB).
-function drawFocusCore(
+/** The pilot's exact centre while Focus is held: a white dot in a dark ring,
+ * over the hull. Any light colour is lost on one of the hulls. */
+export function drawFocusCore(
   push: PushFn,
-  v: ShipVisual,
   cellPx: number,
   cellPy: number,
-  now: number,
-  isFocused: boolean,
+  world: World,
 ) {
-  if (!isFocused) return;
-  const pulse = 0.42 + 0.14 * Math.sin(now * 0.015);
-  push(v.scx, v.scy, 2.8 * cellPx, 2.8 * cellPy, 0, SHAPE.solid, [
-    0.28,
-    0.92,
-    1.0,
-    pulse,
-  ]);
-  push(
-    v.scx,
-    v.scy,
-    1.15 * cellPx,
-    1.15 * cellPy,
-    0,
-    SHAPE.solid,
-    [1.0, 1.0, 1.0, 0.98],
-  );
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  if (!pilot || !world.controlKeys.focus) return;
+  const disc = (size: number, color: Rgba) =>
+    push(
+      (pilot.x + 0.5) * cellPx,
+      (pilot.y + 0.5) * cellPy,
+      size * cellPx,
+      size * cellPy,
+      0,
+      SHAPE.solid,
+      color,
+    );
+  disc(3, [0.01, 0.02, 0.05, 0.9]);
+  disc(1.4, [1, 1, 1, 1]);
 }
 
 /** Only a boss wears a form: a called thing is as large, but it is no boss. */
@@ -836,6 +829,8 @@ const drawFortWard = (
       )
     : shieldCount;
 
+// Renders one ship (shadow, exhaust, smoke, shield, hull, beam, HP bar) and
+// returns the shield instance count after this ship's contribution.
 function drawShip(
   push: PushFn,
   shieldInstances: Float32Array<ArrayBuffer>,
@@ -848,7 +843,6 @@ function drawShip(
   now: number,
   showHp: boolean,
   isControlled: boolean,
-  isFocused: boolean,
   around: Around,
 ): number {
   const zoom = isControlled ? around.pilotZoom : 1;
@@ -881,7 +875,6 @@ function drawShip(
     packPilotHull(ships, cycle, cycle.gear, v, cellPx, now);
   else packShipHull(ships, cycle, v, cellPx, now, around);
   drawShipStatusEffects(push, cycle, v, cellPx, cellPy, now);
-  drawFocusCore(push, v, cellPx, cellPy, now, isFocused);
   drawShipBeam(push, cycle, v, cellPx, cellPy);
   if (showHp && showsHpBar(cycle))
     drawShipHpBar(push, cycle, v, cellPx, cellPy);
@@ -1019,7 +1012,6 @@ export function drawShips(
   let shieldCount = 0;
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
   emptyBuckets(ships);
-  const focusHeld = Boolean(world.controlKeys.focus);
   const corpse = dyingBody(world);
   const around = {
     pilot,
@@ -1062,7 +1054,6 @@ export function drawShips(
       now,
       showHp,
       isControlled,
-      isControlled && focusHeld,
       around,
     );
   }

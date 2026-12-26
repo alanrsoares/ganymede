@@ -240,7 +240,7 @@ test("a core and a new form are marked on the ship, and only while it grows", ()
   expect(crowns({ pathA: 1 }, 3, "cage")).toEqual([]);
 });
 
-test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame", () => {
+test("holding Focus marks the centre of the pilot, over its hull", () => {
   const overlay = createOverlay();
   const base = scrollWorld();
   const focused = update(
@@ -255,19 +255,16 @@ test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame"
     },
     base,
   );
-  const baseCount = overlay.build({
-    cellPx: 4,
-    now: 100,
-    world: base,
-    showHp: false,
-  }).count;
-  const focusCount = overlay.build({
-    cellPx: 4,
-    now: 100,
-    world: focused,
-    showHp: false,
-  }).count;
-  expect(focusCount - baseCount).toBe(2);
+  const overHulls = (world: World) => {
+    const { count, topStart } = overlay.build({
+      cellPx: 4,
+      now: 100,
+      world,
+      showHp: false,
+    });
+    return count - topStart;
+  };
+  expect(overHulls(focused) - overHulls(base)).toBe(2);
 });
 
 test("Break Special and Boss phase transitions trigger hitstop and flash, pausing sim ticks", () => {
