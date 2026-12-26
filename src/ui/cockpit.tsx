@@ -49,6 +49,9 @@ const Gun = ({ level }: { level: number }) => (
     aria-label={`Gun level ${level} of ${MAX_WEAPON}`}
     className="flex items-center gap-0.75"
   >
+    <span className="hud-reserve-name mr-1 text-2xs leading-none text-frost">
+      Gun
+    </span>
     {Array.from({ length: MAX_WEAPON }, (_, i) => (
       <span
         // biome-ignore lint/suspicious/noArrayIndexKey: a mark is its place.
