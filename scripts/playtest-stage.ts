@@ -30,6 +30,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { type Bone, bonesOn, stops } from "~/world/bones";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { isTarget } from "~/world/forts";
 import { tick } from "~/world/tick";
@@ -79,7 +80,36 @@ const stageConfig = (
 const findPilot = (w: World): LightCycle | undefined =>
   w.ships.items.find((s) => s.id === w.controlledShipId);
 
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Does a bone lie between these two? Both bots see the bones: they are drawn
+ * as solid things. */
+const isCovered = (bones: readonly Bone[], a: Spot, b: Spot): boolean => {
+  if (bones.length === 0) return false;
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+  const [vx, vy] = [(b.x - a.x) / n, (b.y - a.y) / n];
+  return Array.from({ length: n }, (_, i) => i + 1).some((i) =>
+    bones.some((bone) =>
+      stops(bone, { x: a.x + vx * i, y: a.y + vy * i, vx, vy }, 1),
+    ),
+  );
+};
+
+/** The column under the foe, or the nearest to it that no bone covers. */
+const clearColumn = (
+  bones: readonly Bone[],
+  p: LightCycle,
+  foe: LightCycle,
+): number =>
+  [0, -12, 12, -24, 24]
+    .map((off) => foe.x + off)
+    .find((x) => !isCovered(bones, { x, y: p.y }, { x, y: foe.y })) ?? foe.x;
+
 const dangerVector = (w: World, p: LightCycle, radius: number) => {
+  const bones = bonesOn(w);
   let dx = 0;
   let dy = 0;
   let count = 0;
@@ -89,7 +119,7 @@ const dangerVector = (w: World, p: LightCycle, radius: number) => {
     const bx = p.x - b.x;
     const by = p.y - b.y;
     const d2 = bx * bx + by * by;
-    if (d2 >= r2 || d2 < 1e-4) continue;
+    if (d2 >= r2 || d2 < 1e-4 || isCovered(bones, b, p)) continue;
     const dist = Math.sqrt(d2);
     const weight = (radius - dist) / (radius * dist);
     dx += bx * weight;
@@ -99,12 +129,18 @@ const dangerVector = (w: World, p: LightCycle, radius: number) => {
   return { dx, dy, count };
 };
 
+/** Four times as far, if a bone is in the way. */
+const COVER_COST = 16;
+
 const nearestTarget = (w: World, p: LightCycle): LightCycle | null => {
+  const bones = bonesOn(w);
   let best: LightCycle | null = null;
   let bestD2 = Infinity;
   for (const s of w.ships.items) {
     if (s.colorName === p.colorName || !isTarget(s)) continue;
-    const d2 = (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
+    const covered = isCovered(bones, { x: s.x, y: p.y }, s);
+    const d2 =
+      ((s.x - p.x) ** 2 + (s.y - p.y) ** 2) * (covered ? COVER_COST : 1);
     if (d2 < bestD2) {
       bestD2 = d2;
       best = s;
@@ -173,6 +209,27 @@ const readFloor = (w: World, p: LightCycle, signs: FloorSign[]): Refuge => {
   return here.kind === "lane" ? { x: here.x, until } : { y: here.y, until };
 };
 
+/** Shots nearby at which a bot steps behind a bone. */
+const HIDE_AT = { skilled: 2, casual: 3 };
+/** Cells that a bot goes for cover, and how far under the bone it stands. */
+const COVER_REACH = 60;
+const COVER_GAP = 20;
+
+/** Under the middle of the nearest bone, if shots come and one is near. */
+const readBones = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const shots = dangerVector(w, p, 60).count;
+  if (shots < HIDE_AT[kind === "skilled" ? "skilled" : "casual"]) return null;
+  const spots = bonesOn(w)
+    .map(({ x, y, r, root, tip }) => {
+      const mid = (root + tip) / 2;
+      const deep = r - COVER_GAP;
+      return { x: x + Math.cos(mid) * deep, y: y + Math.sin(mid) * deep };
+    })
+    .filter((s) => Math.hypot(s.x - p.x, s.y - p.y) < COVER_REACH);
+  const spot = nearest(spots, p);
+  return spot ? { ...spot, until: w.age + 1 } : null;
+};
+
 /** What a bot sees of the court. A casual one sees each light later. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
   const seen = kind === "skilled" ? 0.2 : 0.55;
@@ -183,20 +240,27 @@ const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
 const toward = (to: number | undefined, at: number): number =>
   to === undefined ? 0 : Math.max(-1.6, Math.min(1.6, (to - at) * 0.12));
 
+/** No two hands are alike. The stage itself barely uses its seed, so without this
+ * each seed would fly the same flight. */
+const wobble = (w: World): number =>
+  0.3 * Math.sin(w.age * 0.021 + seed * 2.4) * Math.sin(w.age * 0.0043 + seed);
+
 const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   const skilled = kind === "skilled";
   const danger = dangerVector(w, p, skilled ? 48 : 34);
   const foe = nearestTarget(w, p);
-  refuge = readCourt(kind, w, p);
+  refuge = readBones(kind, w, p) ?? readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;
-  let mx = danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x);
+  let mx =
+    danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x) + wobble(w);
   const my =
     danger.dy * (skilled ? 2.2 : 1.0) +
     (refuge.y === undefined
       ? (preferredY - p.y) * 0.04
       : toward(refuge.y, p.y));
   if (foe && danger.count < 2 && refuge.x === undefined) {
-    mx += Math.max(-1, Math.min(1, (foe.x - p.x) * 0.025));
+    const x = clearColumn(bonesOn(w), p, foe);
+    mx += Math.max(-1, Math.min(1, (x - p.x) * 0.025));
   }
   if (p.x < 36) mx += 1.2;
   if (p.x > ARENA.w - 36) mx -= 1.2;
