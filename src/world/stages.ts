@@ -210,6 +210,7 @@ export const STAGE_ONE: StageScript = {
       level: 2,
       path: "sine",
       emitter: "aimed-fan",
+      drop: CORE_KIND,
     },
     {
       at: 840,
@@ -267,7 +268,6 @@ export const STAGE_ONE: StageScript = {
       hull: "scout",
       level: 2,
       path: "swoop-left",
-      drop: CORE_KIND,
     },
 
     // --- Act 3 (post-flip): High-energy overlapping choreography -------------
@@ -593,6 +593,7 @@ export const STAGE_THREE: StageScript = {
       shape: "vee",
       path: "sine",
       level: 2,
+      drop: CORE_KIND,
     }),
 
     // --- Act 1 Escalation: Cyclone center + Reaper flanks --------------------
@@ -621,7 +622,7 @@ export const STAGE_THREE: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1400, 240, ENEMY_CYCLONE, { drop: CORE_KIND }),
+    wave(1400, 240, ENEMY_CYCLONE),
     base(1470, 240, UMBILICAL, "burst", OVERCHARGE_KIND),
     wave(1620, 130, ENEMY_REAPER),
     wave(1660, 350, ENEMY_REAPER),
