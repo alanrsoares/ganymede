@@ -74,6 +74,9 @@ A deterministic WebGPU space autobattler, with an arcade mode.
 - **Elder gates**: one stands in Approach, one in the Orbital Trench, and one before the last boss. Fly between the
   horns while the sign burns: it mends your shield and turns every enemy shot into an XP
   orb. Each gate works once, so choose the moment.
+- **The eye**: it looks for you in Ganymede Core. A pale column falls where you are, narrows
+  for a second, then burns. It does not follow you: get out of it. At the Blink the window
+  stops, and the eye looks five times, faster each time.
 - **Pulsars**: two turn in Ganymede Core. The two beams burn every ship they sweep, so
   lead enemies into them. Close to the star a beam is slow enough to stay ahead of.
 - **Cantors**: one sings in each stage after the first. It never fires, but its red seal

@@ -1,6 +1,6 @@
 # The four stages: one story, one rule each
 
-Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2), stage 1 with its bones and stage 2 with its breath. The rule and set piece of stage 3, and the balance, are not. Stage 4 has its own document, [black-court.md](black-court.md).
+Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2), stage 1 with its bones, stage 2 with its breath and stage 3 with its eye. The balance of stage 4 is not. Stage 4 has its own document, [black-court.md](black-court.md).
 
 Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
 
@@ -172,6 +172,7 @@ The eye is half shut for the whole stage. When it looks, a pale column falls whe
 - **Set piece, the Blink (1,700 to 1,900):** the window stops under the eye. It looks five times, and each look is faster. The last two come as a pair.
 - **The boss:** the eye looks once in each of the last two phases.
 - The pulsars stay. They are its small eyes, as the codex says.
+- **As built:** the first look is at cell 172, not 250. The screen is empty there: the first memo is over, and the first pulsar and the first Wasps come after the light is out. The eye opens in the wall for the first time when it looks, and its pupil turns to the column. The light is 60 cells to each side as it falls and 22 as it burns, for half a second. It costs what a pulsar beam costs, and it burns nobody but the pilot. The second look is at 985, when both Blooms are on the screen. The halfway fight has a look after 2 seconds, then one every 5 seconds. At the Blink the looks take 70, 60, 52, 46 and 46 gens to narrow. The last two are 60 gens apart: with 30, a pilot who left the fourth light toward a wall could not leave the fifth. The Blink needs an empty screen, so the last base comes after it (1,725, before it was at 1,470). The Cantor and the Reapers come before it (1,340 and 1,500, before at 1,700 and 1,620), and the shield is now the prize of the base. In the last two phases of the boss the eye looks after 30 and 170 gens. Bots that steer clear 245 of 336 flights on a desktop (260 before) and 306 on a phone (298 before), on seven seeds. The casual bot clears 60% on a desktop, and both bots clear the stage with every hull and path. On a desktop the last Lancers and the arrival of the boss take more lives than before (80, before 43).
 
 ### Stage 4
 
