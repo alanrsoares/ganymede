@@ -57,8 +57,8 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   | Heavy       | **The Furnace** throws slow shells that burst. **The Reef** fires to every side, up close.      |
   | Interceptor | **The Needle** goes through all in its way. **The Sickles** swing out and close.                |
 
-  The arena and the autobattle have no cores and no paths. The arena has its upgrade
-  cards instead.
+  The arena and the autobattle have no cores and no paths. In the arena a ship grows
+  through upgrade cards alone.
 - **Enemy bases**: two stand on the floor of each of the first three stages. A ward
   covers the core while any of its guns live. Break the guns, then the core, before the
   scroll carries it past: that clears every enemy shot, mends your shield and pays.
@@ -130,7 +130,8 @@ in `src/ui` are in rem.
 
 ## Ship classes
 
-Four ships, each on its own stat, weapon, and visual evolution path (L1 stock → L3 veteran → L5 ace):
+Four ships, each with its own stats, weapon and body. The hulls of a fleet change with
+their rank (L1 stock → L3 veteran → L5 ace):
 
 |                                                                                                       Ship (L1 → L3 → L5)                                                                                                        | Class           | Role                                                                   |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | --------------- | ---------------------------------------------------------------------- |
@@ -148,6 +149,10 @@ Classes counter one another in a four-way cycle:
   <img src="docs/hulls/fighter.png" alt="Fighter" width="40" /> →
   <img src="docs/hulls/scout.png" alt="Scout" width="40" />
 </p>
+
+The ship you fly starts from the same body and grows further: with its rank, its cards
+and its power-ups, and in the stages with its gun and its path. Its parts are in
+`src/hull/pilot/`.
 
 A ship deals more damage and closes distance against the class it counters. A
 countered ship deals less damage and keeps its distance.
@@ -169,7 +174,8 @@ chain sounds one note higher than the last.
   Name some to bake only those: `bun run gen-audio cry-elder`. Each boss has one
   cry, played at a different speed as it arrives, changes and dies.
   A hit on the pilot sounds different on the shield and on the hull. A low hull
-  and a full Break each have their own call. Each pilot ability has its own sound.
+  and a full Break each have their own call. Each pilot ability has its own sound, and
+  so have each gun of the stages, a new weapon level and a new path.
   `bun run loudness` measures each sound through the real mix, and plays nothing aloud.
 - **Voice** is CONTROL on the radio, on stage 1 so far. `src/ui/orders.ts` holds
   the lines, and the HUD shows each one. `bun run gen-voice` records them with
@@ -227,7 +233,7 @@ bun run hull:sheet --pilot   # draw what each hull of the pilot grows, on both p
 bun run replay f   # fly a run again, from the file that Pause → "Save this run" gives a player
 bun run pad D D A  # walk the menus with a pretend controller, and print what has focus
 bun run cost main~3  # ms for one frame now against an older commit, on this machine's GPU
-bun run sweep      # bots fly every stage, hull and difficulty: count the clears
+bun run sweep      # bots fly every stage, hull, path and difficulty: count the clears
 bun run loudness   # how loud each sound is, measured without a speaker
 bun run hero       # recapture docs/hero.png from a live Autobattle (needs the dev server)
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)

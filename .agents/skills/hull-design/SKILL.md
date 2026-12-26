@@ -1,26 +1,28 @@
 ---
 
 name: hull-design
-description: Authoring grammar for Ganymede's procedural 3D ship hulls (ship-parts.ts part recipes, palette semantics, drydock workflow). Use when creating or editing hull recipes, adding primitive kinds, tuning engine anchors, or making ships read better on screen.
+description: Authoring grammar for Ganymede's procedural 3D ship hulls (part recipes in src/hull/, palette semantics, drydock workflow). Use when creating or editing hull recipes, adding primitive kinds, tuning engine anchors, or making ships read better on screen.
 ---
 
 # Hull Design
 
 How to author and edit the procedural ship hulls. The part grammar in
-`src/ship-parts.ts` is the asset pipeline — hulls are plain serializable data,
+`src/hull/catalog.ts` is the asset pipeline — hulls are plain serializable data,
 not imported meshes. Never replace this with static glTF/OBJ assets: that kills
 the drydock designer, per-part palette recolor, emissive baking, and the
 kilobyte-scale footprint.
 
 ## File map
 
-| File                    | Role                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `src/ship-parts.ts`     | Prim builders, `PartDef` grammar, `PALETTE`, hull `RECIPES`, `ENGINES` anchors, `assembleShipMesh`, `pickPart` |
-| `src/shaders/ship.wgsl` | Instanced hull shading: key light + spec + rim, team tint, emissive bloom                                      |
-| `src/mesh-pass.ts`      | Generic instanced mesh pass (9 floats/vertex: pos, normal, rgb)                                                |
-| `src/drydock/`          | Hull designer tool — served at `/drydock` (run `bun src/server.ts`)                                            |
-| `src/drydock/store.ts`  | Designer state: working copies in localStorage, export/import JSON clipboard round-trip                        |
+| File                      | Role                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `src/hull/catalog.ts`     | `PartDef` grammar, `PALETTE`, the fleet's hull `RECIPES`, `ENGINES` anchors             |
+| `src/hull/bake.ts`        | Prim builders, `assembleShipMesh`, `pickPart`                                           |
+| `src/hull/pilot/`         | What the pilot's hull grows, one file per class (see the end)                           |
+| `src/shaders/ship.wgsl`   | Instanced hull shading: key light + spec + rim, team tint, emissive bloom               |
+| `src/render/mesh-pass.ts` | Generic instanced mesh pass                                                             |
+| `src/drydock/`            | Hull designer tool — served at `/drydock` (run `bun run dev`)                           |
+| `src/drydock/store.ts`    | Designer state: working copies in localStorage, export/import JSON clipboard round-trip |
 
 ## Coordinate conventions
 
@@ -69,9 +71,10 @@ each face a flat normal flipped to point **away from the part's centre**
 out. If you add a new prim kind, keep it convex (or convex enough that
 centre-outward normals hold), and:
 
-1. Extend the `PrimDef` union + `buildPrim` switch in `ship-parts.ts`.
+1. Extend the `PrimDef` union in `src/hull/catalog.ts` and the `buildPrim` switch in
+   `src/hull/bake.ts`.
 2. Add a default in `PRIM_DEFAULTS` (`src/drydock/ops.ts`) and parameter
-   fields in `src/drydock/ui/PartControls.tsx` so the designer can edit it.
+   fields in `src/drydock/ui/PartPanel.tsx` so the designer can edit it.
 3. Old localStorage hulls (`drydock-hulls-v1`) won't have the new kind — fine;
    loader falls back per-class only when data is missing, not per-prim.
 
@@ -129,13 +132,13 @@ match — desync reads as flames from bare hull.
 
 ## Workflow
 
-1. `bun src/server.ts` → open `/drydock`. Edits live in localStorage working
+1. `bun run dev` → open `/drydock`. Edits live in localStorage working
    copies, debounce-rebaked (80 ms) into the live mesh.
 2. Inspector (left): drag to orbit, click a part to select. Designer panel
    edits prim params, scale/rot/pos, palette, mirror. One-deep undo
    (undo twice = redo). Swarm (right) shows true gameplay scale + two rocks.
 3. **Export** copies `{ parts, engines }` JSON to clipboard — valid TS literal.
-   Paste over the recipe in `src/ship-parts.ts` to make it stock. Import does
+   Paste over the recipe in `src/hull/catalog.ts` to make it stock. Import does
    the reverse.
 4. Toggle `mono` to check shape without palette; toggle `bank` to check roll.
 5. For a fast headless feedback loop without opening a browser:
@@ -178,9 +181,28 @@ Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
 
 ## The pilot's hull: gear
 
-`src/hull/gear.ts` holds what the piloted ship grows from ranks, upgrade cards
-and power-ups. Each part names a channel and the stretch of it (`from`, `to`)
-that grows the part. One mesh per class carries every part, so a part may never
-retire: do not use `maxLevel` in a player recipe. The wing sweep of each power-up
-is in `vsPilot` (`ship.wgsl`); its stretch is mirrored by `gearStretch` for the
-plumes. In play the ship is about 40 pixels wide, so gear must change the outline.
+The ship the player flies starts from the fleet's recipe and grows. `src/hull/gear.ts`
+names the channels that grow it, and `src/world/gear.ts` says what feeds each one: the
+weapon level, the two paths, the rank, the upgrade cards, the power-ups, the shield, a
+muster and drones. The parts are in `src/hull/pilot/<class>.ts`, made with the helpers in
+`kit.ts`:
+
+- `on(channel, from, to, parts)` grows parts as the channel climbs from `from` to `to`.
+- `weapon(level, parts, until)` grows parts at one weapon level. With `until` they are
+  gone again at a later level. Do not use `minLevel` or `maxLevel` for that.
+- `worn(["stock", "a", "b"], parts)` says which forms wear the parts: before the choice,
+  on the first path, on the second. Without it, every form does.
+- `recipe(cls, keep)` is the fleet's body. `keep` names the parts of it that only some
+  forms still wear. Both paths must keep the nozzles, because `ENGINES` lights each one.
+
+Rules:
+
+- One mesh per class carries every part, and only the parts that show are drawn
+  (`shownSpans`). A new channel goes into `GEAR_CHANNELS` and into `held` in `vsPilot`
+  (`ship.wgsl`), in the same order, and `wanted` in `src/world/gear.ts` feeds it.
+- In play the ship is about 40 pixels wide, so each step must change the outline.
+- What the body shows never changes the hitbox.
+- The stance of each power-up is in `vsPilot`. `gearStretch` mirrors its stretch for the
+  plumes.
+- Check it with `bun run hull:sheet --pilot [class]`, then in a fight:
+  `bun run look maw-5/3:boss`.

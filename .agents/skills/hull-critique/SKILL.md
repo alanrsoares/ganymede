@@ -6,7 +6,7 @@ description: Review checklist for Ganymede procedural ship hulls — silhouette,
 
 # Hull Critique
 
-Structured review for hull recipes (`src/ship-parts.ts` / drydock exports).
+Structured review for hull recipes (`src/hull/catalog.ts`, `src/hull/pilot/` / drydock exports).
 Judge at both scales the game renders: the tiny top-down sprite-scale swarm
 and the close-up (drydock inspector, ship cards). A hull that only works
 zoomed-in is a failed hull.

@@ -26,6 +26,15 @@ superseded; that lineage has been removed. All live code lives under `src`.)
 - **Pickup**: a power-up, an icon in a dark drop that three bone talons hold
   (heal / shield / speed). **Heal pad**, **Portal**, **Team base**: fixed field
   furniture of the arena. A corridor draws none of it, so there it touches nothing.
+- **Weapon core**: the pickup that some formations of a stage leave. It raises the
+  **weapon level** (1–5) of the run, which a death does not take. A run in the arena
+  has none.
+- **Gun** (`world/arsenal.ts`): what the pilot's ship fires on a stage, as data: one row
+  for each hull and each path, one gun in it for each weapon level.
+- **Path** (`world/paths.ts`): one of the two forms a hull can take, chosen once, at the
+  start of the third stage. It brings its own body and its own row of guns.
+- **Gear** (`hull/gear.ts`): what the pilot's hull shows of all that it carries, one
+  channel for each. It is eased in the sim, but nothing in the sim reads it.
 - **Cockpit line** (`cockpitLine`): the lower end of the field in a corridor. The
   pilot stays above it, and an enemy below it holds its fire.
 - **Rally beacon**: a short-lived player command. Right-click / shift-click
