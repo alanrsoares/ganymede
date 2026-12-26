@@ -1,58 +1,214 @@
-// The pilot's shots, by the gun that fired them: one look for each hull and
-// path, which grows with the level of the gun. The violet-to-coral band belongs
-// to the enemy, so no colour here has a green under 0.6 (shmup-readability test).
+// The pilot's shots, by the gun that fired them: one drawing for each hull and
+// path (`gunShot` in overlay.wgsl), which grows with the level of the gun. They
+// are cold light with no white heart and no ink: both of those, and the
+// violet-to-coral band, belong to the enemy (shmup-readability test).
 
-import { SHAPE } from "~/render/sprites";
-import type { Bullet, ShotLook } from "~/world";
-import type { Arm } from "~/world/arsenal";
+import { either } from "~/render/palette";
+import { BLAST, SHAPE } from "~/render/sprites";
+import {
+  BURST_DETONATION,
+  BURST_IMPACT,
+  type Bullet,
+  type ShotLook,
+} from "~/world";
+import { type Arm, gunFor } from "~/world/arsenal";
 import type { PushFn, Rgba } from "./push";
+
+/** What `SHAPE.dart` draws; the numbers are those of `gunShot`. */
+const DART = {
+  leech: 0,
+  teeth: 1,
+  bite: 2,
+  minnow: 3,
+  bone: 4,
+  rib: 5,
+  spark: 6,
+  ball: 7,
+  slug: 8,
+  coal: 9,
+  coral: 10,
+  sting: 11,
+  lance: 12,
+  sickle: 13,
+} as const;
+type Dart = (typeof DART)[keyof typeof DART];
+
+type Size = readonly [halfWidth: number, halfLength: number];
+interface Cast {
+  readonly dart: Dart;
+  /** Half-extents in cells at level 1 and at level 5. */
+  readonly from: Size;
+  readonly to: Size;
+}
 
 interface ShotArt {
   readonly rgb: readonly [number, number, number];
-  /** Half-extents in cells at level 1. */
-  readonly width: number;
-  readonly length: number;
+  readonly bolt: Cast;
+  /** What goes out with every nth volley. */
+  readonly special: Cast;
+  /** What a hit throws out. */
+  readonly hit: number;
 }
 
+const cast = (dart: Dart, from: Size, to: Size = from): Cast => ({
+  dart,
+  from,
+  to,
+});
+
 const ART: Readonly<Record<Arm, ShotArt>> = {
-  scout: { rgb: [0.35, 1, 0.85], width: 1, length: 3.6 },
-  maw: { rgb: [0.9, 1, 0.6], width: 1.5, length: 2.6 },
-  shoal: { rgb: [0.3, 0.85, 1], width: 1.1, length: 3 },
-  fighter: { rgb: [0.55, 0.9, 1], width: 1.1, length: 4.4 },
-  cage: { rgb: [1, 0.92, 0.7], width: 0.9, length: 4 },
-  storm: { rgb: [0.55, 0.75, 1], width: 1.2, length: 5 },
-  heavy: { rgb: [1, 0.78, 0.35], width: 1.6, length: 3.6 },
-  furnace: { rgb: [1, 0.7, 0.25], width: 2.2, length: 3 },
-  reef: { rgb: [0.5, 1, 0.65], width: 1.2, length: 2.8 },
-  interceptor: { rgb: [0.65, 1, 0.45], width: 0.8, length: 5 },
-  needle: { rgb: [0.75, 1, 0.95], width: 0.8, length: 8 },
-  sickles: { rgb: [0.7, 0.8, 1], width: 1, length: 4.6 },
+  // The eel spits leeches.
+  scout: {
+    rgb: [0.16, 1, 0.76],
+    bolt: cast(DART.leech, [1.5, 4], [2.4, 6.4]),
+    special: cast(DART.leech, [2.6, 7], [3.4, 9]),
+    hit: BLAST.splash,
+  },
+  maw: {
+    rgb: [0.42, 1, 0.76],
+    bolt: cast(DART.teeth, [2.3, 2.3], [3.3, 3.2]),
+    special: cast(DART.bite, [11, 11]),
+    hit: BLAST.snap,
+  },
+  shoal: {
+    rgb: [0.25, 0.8, 1],
+    bolt: cast(DART.minnow, [1.4, 3.2], [2.8, 6]),
+    special: cast(DART.leech, [2.2, 5.5], [3.6, 9.5]),
+    hit: BLAST.splash,
+  },
+  // The skeleton throws its bones.
+  fighter: {
+    rgb: [0.42, 0.8, 1],
+    bolt: cast(DART.bone, [1.5, 4.8], [2.9, 7.6]),
+    special: cast(DART.bone, [4.6, 12]),
+    hit: BLAST.impact,
+  },
+  cage: {
+    rgb: [0.36, 0.84, 1],
+    bolt: cast(DART.rib, [1.6, 4.6], [2.4, 7]),
+    special: cast(DART.rib, [5, 11]),
+    hit: BLAST.impact,
+  },
+  storm: {
+    rgb: [0.36, 0.68, 1],
+    bolt: cast(DART.spark, [1.7, 5.5], [2.6, 9]),
+    special: cast(DART.ball, [4.4, 7], [8, 12]),
+    hit: BLAST.impact,
+  },
+  // The shell throws lumps of itself, lit from inside.
+  heavy: {
+    rgb: [0.5, 1, 0.42],
+    bolt: cast(DART.slug, [1.9, 3.8], [2.7, 5.6]),
+    special: cast(DART.coal, [3.4, 7], [4.2, 8.6]),
+    hit: BLAST.impact,
+  },
+  furnace: {
+    rgb: [0.3, 1, 0.62],
+    bolt: cast(DART.coal, [3.8, 7.6], [5.4, 11]),
+    special: cast(DART.coal, [9.5, 19]),
+    hit: BLAST.impact,
+  },
+  reef: {
+    rgb: [0.3, 1, 0.58],
+    bolt: cast(DART.coral, [1.7, 3.4], [3, 5]),
+    special: cast(DART.coral, [3, 5]),
+    hit: BLAST.splash,
+  },
+  // The beetle stings.
+  interceptor: {
+    rgb: [0.55, 1, 0.5],
+    bolt: cast(DART.sting, [1.1, 5.4], [1.8, 8.2]),
+    special: cast(DART.lance, [2.2, 13], [2.8, 16]),
+    hit: BLAST.slash,
+  },
+  needle: {
+    rgb: [0.4, 0.95, 1],
+    bolt: cast(DART.lance, [3.4, 15], [6.4, 28]),
+    special: cast(DART.lance, [3, 15]),
+    hit: BLAST.slash,
+  },
+  sickles: {
+    rgb: [0.36, 0.7, 1],
+    bolt: cast(DART.sickle, [4.6, 4.6], [6.4, 6.4]),
+    special: cast(DART.sickle, [10, 10]),
+    hit: BLAST.slash,
+  },
 };
 
-/** Each level adds this share of the size at level 1. */
-const GROWTH = 0.12;
-const ALPHA = 0.7;
-const SPECIAL_ALPHA = 0.9;
+/** A blue that a yellow enemy shot never comes near (test/palette.test.ts). */
+export const SAFE_FIRE: ShotArt["rgb"] = [0.35, 0.65, 1];
+const rgbOf = (arm: Arm) => either(ART[arm].rgb, SAFE_FIRE);
 
+const castOf = ({ arm, special }: ShotLook): Cast =>
+  special ? ART[arm].special : ART[arm].bolt;
+
+const sizeOf = (look: ShotLook): Size => {
+  const { from, to } = castOf(look);
+  const grown = (look.level - 1) / 4;
+  return [
+    from[0] + (to[0] - from[0]) * grown,
+    from[1] + (to[1] - from[1]) * grown,
+  ];
+};
+
+const ALPHA = 0.85;
+/** Gens in which a bolt that falls short goes out. */
+const FADE_GENS = 6;
+/** Cells from the hull at which a bolt is fully lit. */
+const CLEAR = 11;
+
+/** Ribs and blades curve to one side: which one this bolt shows. */
+const sideOf = ({ angle, traits }: Bullet): number =>
+  Math.sign(traits?.curl ?? Math.sin(angle)) || 1;
+
+/** `away` is how far it is from the hull, in cells of a hull of plain size: a
+ * shot lights up, and a long one stretches, as it leaves the gun, so it never
+ * covers the ship. */
 export const drawPilotShot = (
   push: PushFn,
-  { x, y, angle, traits }: Bullet,
+  bolt: Bullet,
   look: ShotLook,
   cellPx: number,
   cellPy: number,
+  away = Number.POSITIVE_INFINITY,
 ): void => {
-  const { rgb, width, length } = ART[look.arm];
-  const grown = 1 + GROWTH * (look.level - 1);
+  const [wide, long] = sizeOf(look);
+  const lit = Math.min(1, bolt.life / FADE_GENS, (away / CLEAR) ** 2);
   push(
-    (x + 0.5) * cellPx,
-    (y + 0.5) * cellPy,
-    (width * grown + (traits?.girth ?? 0)) * cellPx,
-    length * grown * cellPy,
-    angle,
-    SHAPE.bolt,
-    [...rgb, look.special ? SPECIAL_ALPHA : ALPHA],
+    (bolt.x + 0.5) * cellPx,
+    (bolt.y + 0.5) * cellPy,
+    wide * sideOf(bolt) * cellPx,
+    Math.min(long, away) * cellPy,
+    bolt.angle,
+    SHAPE.dart,
+    [...rgbOf(look.arm), ALPHA * lit],
+    castOf(look).dart * 8 + look.level + ((bolt.id * 0.618) % 1) * 0.98,
   );
 };
 
-/** The colour of a muzzle flash or a hit from this gun. */
-export const shotTint = (look: ShotLook): Rgba => [...ART[look.arm].rgb, 1];
+const HIT_MS = 210;
+const FLASH_MS = 110;
+
+/** What a flash or a hit of this gun throws out, for how long and how far. A
+ * shell keeps the fire and the reach of its blast. */
+export const pilotBlast = (kind: number, look: ShotLook) => {
+  const { arm, level, special } = look;
+  const lit = (alpha: number): Rgba => [...rgbOf(arm), alpha];
+  const [wide] = sizeOf(look);
+  if (kind === BURST_DETONATION) return { tint: lit(0.8) };
+  if (kind === BURST_IMPACT)
+    return {
+      blast: ART[arm].hit,
+      reach: Math.min(18, 5 + 1.8 * wide),
+      life: HIT_MS,
+      tint: lit(1),
+    };
+  // All barrels flash at once, so each gives a share of the light.
+  const { barrels } = gunFor(arm, level);
+  return {
+    blast: BLAST.flare,
+    reach: Math.min(15, 4 + 2.5 * wide),
+    life: FLASH_MS,
+    tint: lit(special ? 1 : Math.min(1, 1.6 / Math.sqrt(barrels.length))),
+  };
+};

@@ -323,6 +323,57 @@ fn deathLight(p: vec2f, rend: f32, clock: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, clamp(lum, 0.0, 1.0) * 0.9 * (1.0 - smoothstep(0.96, 1.0, r)));
 }
 
+// The light at a muzzle: hollow tongues that lean on the way of the shot. It has
+// no core, so the hull behind it stays in sight.
+fn flare(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.x, p.y);
+    let tongue = pow(max(0.0, cos(a * 5.0 + sin(seed) * 0.5)), 1.5) * max(0.0, cos(a * 0.9)) * step(abs(a), 1.8);
+    let far = (0.22 + 0.70 * tongue) * (0.55 + 0.45 * sqrt(t));
+    let body = 1.0 - smoothstep(far * 0.5, far + px, r);
+    let hollow = smoothstep(0.02 + 0.5 * t, 0.16 + 0.6 * t, r);
+    return vec4f(mix(tint, vec3f(1.0), 0.35 * body), body * hollow * pow(1.0 - t, 1.5) * 0.85);
+}
+
+// A wet hit: drops thrown off in a ring.
+fn splash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let grow = 1.0 - pow(1.0 - t, 3.0);
+    var d = abs(length(p) - 0.62 * grow) - 0.10 * (1.0 - t);
+    for (var i = 0; i < 7; i++) {
+        let f = f32(i);
+        let h = hash12(vec2f(f * 3.1, seed));
+        let a = (f + h * 0.8) * 0.8976;
+        let far = (0.45 + 0.5 * h) * grow;
+        d = min(d, length(p - vec2f(sin(a), cos(a)) * far) - (0.06 + 0.10 * h) * (1.0 - t));
+    }
+    let lit = 1.0 - smoothstep(-px, px, d);
+    return vec4f(mix(tint, vec3f(1.0), 0.3), (lit * 0.9 + exp(-max(d, 0.0) * 14.0) * 0.3) * (1.0 - t));
+}
+
+// A bite: two jaws that shut on the place.
+fn snap(p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let gape = 0.62 * pow(max(1.0 - t * 2.6, 0.0), 2.0);
+    let y = abs(p.y) - gape;
+    let tooth = 1.0 - 2.0 * abs(fract(p.x * 3.2 + select(0.0, 0.5, p.y > 0.0)) - 0.5);
+    let arch = 0.30 * (1.0 - p.x * p.x);
+    let d = max(max(y - arch - 0.06, (0.22 * (1.0 - tooth) - y) * 0.6), abs(p.x) - 0.85 + 0.4 * y);
+    let lit = 1.0 - smoothstep(-px, px, d);
+    return vec4f(mix(tint, vec3f(1.0), 0.35), (lit * 0.9 + exp(-max(d, 0.0) * 12.0) * 0.25) * (1.0 - smoothstep(0.45, 1.0, t)) * (1.0 - smoothstep(0.9, 1.0, length(p))));
+}
+
+// A cut: a long thin line on the way of the shot, and a short one across it.
+fn slash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let run = 1.0 - pow(1.0 - t, 3.0);
+    let lean = 0.9 + 0.5 * hash12(vec2f(seed, 7.0));
+    let q = vec2f(p.x * cos(lean) - p.y * sin(lean), p.x * sin(lean) + p.y * cos(lean));
+    let long = abs(p.x) - 0.12 * (1.0 - t) * (1.0 - pow((p.y - 0.15 * run) / (0.25 + 0.55 * run), 2.0));
+    let short = abs(q.x) - 0.09 * (1.0 - t) * (1.0 - pow(q.y / (0.15 + 0.35 * run), 2.0));
+    let d = min(long, short);
+    let lit = 1.0 - smoothstep(-px, px, d + px * 0.5);
+    let edge = 1.0 - smoothstep(0.75, 1.0, length(p));
+    return vec4f(mix(tint, vec3f(1.0), 0.4), (lit + exp(-max(d, 0.0) * 14.0) * 0.25) * (1.0 - t) * edge);
+}
+
 /** One blast: `kind` is BLAST in sprites.ts. */
 fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     switch kind {
@@ -333,8 +384,212 @@ fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f 
         case 5: { return sparks(p, seed, t, tint, 1.25, px); }
         case 6: { return sparks(p, seed, t, tint, 2.70, px); }
         case 7: { return deathLight(p, t, u.time, tint, px); }
+        case 8: { return flare(p, seed, t, tint, px); }
+        case 9: { return splash(p, seed, t, tint, px); }
+        case 10: { return snap(p, t, tint, px); }
+        case 11: { return slash(p, seed, t, tint, px); }
         default: { return fireball(p, seed, t, tint, 0.0, px); }
     }
+}
+
+// --- the pilot's gun ---------------------------------------------------------
+// One drawing for each kind of shot in pilot-shots.ts. They are lit edges round
+// cold glass: a white heart in ink is an enemy shot. No hash here uses a sine,
+// so every GPU rounds it alike.
+
+fn hash12(p: vec2f) -> f32 {
+    var q = fract(vec3f(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn noise12(p: vec2f) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let s = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2f(1.0, 0.0)), s.x),
+        mix(hash12(i + vec2f(0.0, 1.0)), hash12(i + vec2f(1.0, 1.0)), s.x), s.y);
+}
+
+// A pair of spines out to `reach`, swept back by `sweep`. `x` is folded.
+fn spines(x: f32, y: f32, reach: f32, thick: f32, sweep: f32) -> f32 {
+    return max(abs(y + x * sweep) - thick * (1.0 - x / reach), x - reach) / (1.0 + sweep * 0.6);
+}
+
+// A crooked line along y, `wide` to each side, that strikes anew with `turn`.
+fn crooked(p: vec2f, wide: f32, joints: f32, turn: f32) -> f32 {
+    let at = clamp(p.y * 0.5 + 0.5, 0.0, 0.999) * joints;
+    let i = floor(at);
+    let a = (hash12(vec2f(i, turn)) - 0.5) * step(0.5, i);
+    let b = (hash12(vec2f(i + 1.0, turn)) - 0.5) * step(i, joints - 1.5);
+    let off = abs(p.x - mix(a, b, fract(at)) * 2.0 * wide);
+    return max(off / (1.0 + abs(b - a) * wide * joints), abs(p.y) - 1.0);
+}
+
+// x: signed distance to what is lit (< 0 inside). y: a faint light behind it.
+// Lengths are in halves of the shot's own length, `w` is half its width, and +y
+// is its heading.
+fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
+    let x = abs(p.x);
+    let r = length(p);
+    let stage = floor((level - 1.0) * 0.5); // 0, 1, 2 at levels 1, 3, 5
+    switch k {
+        case 1: { // teeth: a row of them in one gum, points first
+            let n = 2.0 + stage;
+            let y = p.y + 0.38 * (p.x / w) * (p.x / w);
+            let tooth = 1.0 - 2.0 * abs(fract((p.x / w * 0.5 + 0.5) * n) - 0.5);
+            let top = mix(-0.42, 1.0, pow(tooth, 0.85));
+            return vec2f(max(max((y - top) * w / (w + 1.4 * n), -0.72 - y), x - w), 0.0);
+        }
+        case 2: { // bite: a round mouth that shuts and opens as it flies
+            let tooth = max(1.0 - 2.4 * abs(fract((atan2(p.x, p.y) + t * 0.8) * 1.7507) - 0.5), 0.0);
+            let inner = 0.80 - (0.36 + 0.14 * sin(t * 13.0)) * tooth;
+            return vec2f(max(r - 0.88, (inner - r) * 0.5), 0.14 * smoothstep(0.1, 0.85, r) * step(r, 0.88));
+        }
+        case 3: { // minnow: a slip of a fish, with fins from level 3
+            let s = 0.5 - 0.5 * p.y;
+            let q = abs(p.x - sin(t * 19.0 + p.y * 3.0) * 0.30 * w * s);
+            let body = (q - w * 0.58 * (1.0 - pow((p.y - 0.28) / 0.72, 2.0))) * 0.8;
+            var d = min(max(body, -0.44 - p.y), spines(q, p.y + 0.42, w * 0.9, 0.15, 0.55 / w));
+            for (var i = 0.0; i < stage; i += 1.0) {
+                d = min(d, spines(q, p.y - 0.48 + 0.34 * i, w, 0.16, 0.34 / w));
+            }
+            return vec2f(d, 0.0);
+        }
+        case 4: { // bone: a splinter of spine, with one more pair of ribs at each level
+            var d = max(x - w * 0.26 * sqrt(max((1.0 - p.y) * 0.5, 0.0)), abs(p.y) - 1.0);
+            d = min(d, length(vec2f(x - w * 0.24, p.y + 0.84)) - w * 0.24);
+            for (var i = 0.0; i < level; i += 1.0) {
+                d = min(d, spines(x, p.y - 0.42 + 0.27 * i, w * (0.62 + 0.085 * i), 0.075, 0.12 / w));
+            }
+            return vec2f(d, 0.0);
+        }
+        case 5: { // rib: it bows outward, and skin hangs in the bow from level 3
+            let bow = 1.0 - p.y * p.y;
+            let at = w * (1.56 * bow - 0.80);
+            let thick = w * 0.24 * sqrt(max(bow, 0.0)) + 0.012;
+            var d = (abs(p.x - at) - thick) / sqrt(1.0 + pow(3.1 * w * p.y, 2.0));
+            let skin = smoothstep(-w * 0.80, -w * 0.20, p.x) * step(p.x, at) * step(x, w) * step(abs(p.y), 1.0);
+            if stage > 1.0 {
+                let two = w * (0.95 * bow - 0.80);
+                d = min(d, (abs(p.x - two) - thick * 0.6) / sqrt(1.0 + pow(1.9 * w * p.y, 2.0)));
+            }
+            return vec2f(max(d, abs(p.y) - 1.0), skin * 0.20 * stage);
+        }
+        case 6: { // spark: a crooked line that forks at level 3, and again at 5
+            let turn = floor(t * 22.0);
+            var d = crooked(p, w * 0.34, 5.0, turn) - w * 0.17 * (1.1 - abs(p.y));
+            for (var i = 0.0; i < stage; i += 1.0) {
+                let side = select(-1.0, 1.0, hash12(vec2f(turn, i)) > 0.5);
+                let foot = vec2f(0.0, 0.45 - 0.75 * i);
+                d = min(d, sdSeg(p, foot, vec2f(side * w * 0.85, foot.y - 0.42)) - w * 0.08);
+            }
+            return vec2f(d, 0.0);
+        }
+        case 7: { // ball: lightning wound up, with its line behind it
+            let q = vec2f(p.x, p.y - 1.0 + w) / w;
+            let turn = floor(t * 24.0);
+            let a = atan2(q.y, q.x) * 0.9549 + turn * 0.37; // six arms
+            let arm = pow(1.0 - 2.0 * abs(fract(a) - 0.5), 3.0) * (0.35 + 0.65 * hash12(vec2f(floor(a), turn)));
+            let ring = abs(length(q) - 0.50) - 0.10;
+            let d = min(ring, (length(q) - 0.40 - 0.58 * arm) * 0.35) * w;
+            return vec2f(min(d, max(crooked(p, w * 0.55, 6.0, turn) - w * 0.10, p.y - 1.0 + w)), 0.30 * smoothstep(1.0, 0.2, length(q)));
+        }
+        case 8: { // slug: a rough lump of shell in rings, one more at level 3 and 5
+            let rough = 0.80 + 0.26 * noise12(vec2f(sign(p.x) * 3.0 + t, p.y * 4.0 + t));
+            let nose = pow(max(p.y + 0.05, 0.0) / 1.02, 2.0);
+            var d = max(x - w * rough * sqrt(max(1.0 - nose, 0.0)), max(-0.92 - p.y, p.y - 0.98));
+            for (var i = 0.0; i < 1.0 + stage; i += 1.0) {
+                d = max(d, 0.045 - abs(p.y + 0.50 - 0.36 * i + x * 0.5));
+            }
+            return vec2f(d, 0.25 * step(d, 0.05));
+        }
+        case 10: { // coral: a stem, then a fork, then a fork in the fork
+            let q = vec2f(x, p.y);
+            let thick = w * 0.15;
+            var d = sdSeg(q, vec2f(0.0, -0.90), vec2f(0.0, 0.88)) - thick;
+            if stage > 0.0 {
+                d = min(d, sdSeg(q, vec2f(0.0, -0.45), vec2f(w * 0.82, 0.38)) - thick * 0.8);
+            }
+            if stage > 1.0 {
+                d = min(d, sdSeg(q, vec2f(w * 0.42, -0.03), vec2f(w * 0.40, 0.66)) - thick * 0.7);
+                d = min(d, sdSeg(q, vec2f(0.0, -0.75), vec2f(w * 0.86, -0.22)) - thick * 0.8);
+            }
+            return vec2f(d, 0.0);
+        }
+        case 11: { // sting: a needle with its sac, and drops that fall behind
+            var d = max(x - w * 0.30 * (1.0 - p.y) * 0.62, max(p.y - 1.0, -0.60 - p.y));
+            d = min(d, (length(vec2f(x / w, (p.y + 0.30) / 0.42)) - 0.72) * w * 0.8);
+            for (var i = 0.0; i < stage; i += 1.0) {
+                d = min(d, length(vec2f(p.x, p.y + 0.80 + 0.13 * i)) - w * (0.34 - 0.12 * i));
+            }
+            return vec2f(d, 0.0);
+        }
+        case 12: { // lance: a long point between two rails, and rings it leaves
+            var d = max(x - w * 0.30 * (1.0 - p.y) * 0.55, abs(p.y) - 1.0);
+            let rail = w * 0.80 * sqrt(clamp((0.92 - p.y) / 1.2, 0.0, 1.0));
+            d = min(d, max(abs(x - rail) * 0.75 - w * 0.075, max(p.y - 0.92, -0.30 - 0.12 * level - p.y)));
+            for (var i = 0.0; i < level; i += 1.0) {
+                let y = 0.50 - 0.34 * i - 0.17 * fract(t * 3.0);
+                d = min(d, max(abs(p.y - y + x * 0.5) - 0.012, x - rail));
+            }
+            return vec2f(d, 0.16 * step(x, rail) * smoothstep(-1.0, 0.6, p.y));
+        }
+        case 13: { // sickle: a thin blade that spins, and the air it cut
+            let a = atan2(p.y, p.x) - t * 11.0;
+            let n = 1.0 + step(1.5, stage);
+            let turn = (fract(a / 6.2832 * n) - 0.5) * 6.2832 / n;
+            let span = 1.75 / n + 0.35;
+            let blade = sqrt(max(1.0 - pow(turn / span, 2.0), 0.0));
+            let mid = 0.70 + 0.10 * turn / span;
+            let d = max(abs(r - mid) - 0.16 * blade, (abs(turn) - span) * r);
+            let cut = smoothstep(0.35, 0.75, r) * step(r, 0.88) * smoothstep(-3.1 / n, 0.0, turn) * step(turn, 0.0);
+            return vec2f(d, 0.14 * cut * (1.0 + stage * 0.4));
+        }
+        default: { // leech: a head with a tail that swims, and gills from level 3
+            let s = 0.5 - 0.5 * p.y;
+            let q = abs(p.x - sin(t * 15.0 + p.y * 4.2) * 0.50 * w * s);
+            var d = max(q - w * 0.50 * smoothstep(-0.03, 0.16, s) * pow(max(1.0 - s, 0.0), 0.55), abs(p.y) - 1.0);
+            for (var i = 0.0; i < stage; i += 1.0) {
+                d = min(d, spines(q, p.y - 0.42 + 0.36 * i, w * 0.95, 0.11, 0.28 / w));
+            }
+            return vec2f(d, 0.0);
+        }
+    }
+}
+
+// A coal: a black crust with cold fire in its cracks, and the fire it trails.
+fn coal(p: vec2f, w: f32, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let q = vec2f(p.x, p.y - 1.0 + w) / w;
+    let r = length(q);
+    let n = noise12(q * 2.6 + t * 0.7) + 0.5 * noise12(q * 5.3 - t * 1.1);
+    let crack = 1.0 - smoothstep(0.03, 0.16 + 0.03 * level, abs(n - 0.75));
+    let ball = 1.0 - smoothstep(0.72 - px / w, 0.72 + px / w, r);
+    let rim = smoothstep(0.42, 0.70, r);
+    // The fire licks round it and tears off behind.
+    let back = clamp((1.0 - w - p.y) / (2.0 - w), 0.0, 1.0);
+    let lick = noise12(vec2f(p.x / w * 2.4, p.y * 3.0 / w + t * 9.0)) * 0.9 + noise12(vec2f(p.x / w * 5.0, p.y * 6.0 / w + t * 14.0)) * 0.4;
+    let wide = abs(q.x) / mix(0.95, 0.30, back);
+    let flame = smoothstep(0.30, 0.85, (1.25 - wide - back * 1.05) * (0.35 + lick)) * step(p.y, 1.0 - w);
+    let glow = exp(-max(r - 0.72, 0.0) * 5.0) * 0.55 * (1.0 - smoothstep(0.9, 1.0, r));
+    let hot = mix(tint, vec3f(0.85, 1.0, 0.80), 0.45);
+    let skin = mix(tint * 0.10, hot, clamp(crack + rim * 0.8, 0.0, 1.0));
+    let fire = mix(tint * 0.8, hot, smoothstep(0.5, 1.0, flame) * (1.0 - back));
+    return vec4f(mix(fire, skin, ball), max(ball, max(flame * (1.0 - back * 0.6), glow)));
+}
+
+fn dart(k: i32, local: vec2f, w: f32, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let p = vec2f(local.x * w, local.y);
+    if k == 9 { return coal(p, w, level, t, tint, px); }
+    let shot = gunShot(k, p, w, level, t);
+    let lit = 1.0 - smoothstep(-px, px, shot.x);
+    let deep = smoothstep(0.0, 0.25 * w, -shot.x);
+    let rim = 1.0 - smoothstep(0.65, 1.0, max(abs(local.x), abs(local.y)));
+    let halo = exp(-max(shot.x, 0.0) * 7.0 / w) * (0.20 + 0.06 * level) * rim;
+    // Light runs out along it, so it reads as thrown and not as a sign.
+    let ahead = select(mix(0.45, 1.0, smoothstep(-0.9, 0.35, p.y)) * smoothstep(-1.0, -0.86, p.y), 1.0, k == 2 || k == 13);
+    let rgb = mix(tint, mix(tint, vec3f(1.0), 0.34), lit * (1.0 - 0.7 * deep));
+    return vec4f(rgb * mix(1.0, 0.68 + 0.05 * level, deep * lit), max(lit * ahead, max(halo, shot.y * rim)));
 }
 
 fn sdBox(p: vec2f, b: vec2f) -> f32 {
@@ -489,6 +744,40 @@ fn urchin(p: vec2f, t: f32, awake: f32, tint: vec3f, px: f32) -> vec4f {
     let around = max(heat, ring);
     let under = mix(tint, vec3f(0.010, 0.008, 0.014), ink * 0.92);
     return vec4f(mix(under, rgb, skin), max(max(around, ink * 0.85), skin));
+}
+
+// A core opens in the hull: what it was made of is drawn in, then it breaks out as
+// a crown of claws, one for each level of the gun. With `level` 0 the hull takes a
+// new form, and claws stand all round it. It is drawn under the hull.
+fn growth(p: vec2f, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.x, -p.y);
+    let claws = select(level, 13.0, level < 0.5);
+    // In: splinters close on the hull.
+    let come = clamp(t / 0.28, 0.0, 1.0);
+    let near = 0.98 - 0.74 * come * come;
+    let ray = (fract(a / 6.2832 * 19.0) - 0.5) * 6.2832 / 19.0 * r;
+    let which = hash12(vec2f(floor(a / 6.2832 * 19.0), level));
+    let along = (r - near - 0.14 * which * (1.0 - come)) / (0.05 + 0.13 * come);
+    let shard = max(abs(ray) - 0.026 * (1.0 - along), -along * 0.2);
+    let inward = (1.0 - smoothstep(-px, px, shard + px * 0.5)) * step(t, 0.28) * smoothstep(0.0, 0.3, come);
+    // Out: the crown.
+    let go = clamp((t - 0.28) / 0.72, 0.0, 1.0);
+    let open = 1.0 - pow(1.0 - go, 4.0);
+    let base = 0.22 + 0.32 * open;
+    let up = (r - base) / (0.40 * open + 0.02);
+    // The claws hook over, all the same way.
+    let turn = (fract((a - 0.5 * up * up * open) / 6.2832 * claws + 0.5) - 0.5) * 6.2832 / claws;
+    let claw = max(abs(turn) * r - 0.11 * pow(clamp(1.0 - up, 0.0, 1.0), 0.8), max(-up * 0.4, up - 1.0));
+    let rough = 0.020 * noise12(vec2f(a * 4.0 + 20.0, level + 3.0));
+    var d = min(claw, abs(r - base) - 0.008 - rough);
+    if level > 4.5 { d = min(d, abs(r - base * 0.80) - rough); }
+    let lit = 1.0 - smoothstep(-px, px, d);
+    let deep = smoothstep(0.0, 0.05, -d);
+    let crown = (lit * (1.0 - 0.55 * deep) + exp(-max(d, 0.0) * 14.0) * 0.35) * (1.0 - smoothstep(0.55, 1.0, go));
+    let wash = exp(-r * r * 9.0) * pow(1.0 - go, 3.0) * 0.8;
+    let lum = max(inward, step(0.28, t) * max(crown, wash)) * (1.0 - smoothstep(0.94, 1.0, r));
+    return vec4f(mix(tint, vec3f(1.0), 0.15 + 0.35 * lit * (1.0 - deep)), clamp(lum, 0.0, 1.0));
 }
 
 fn sdSeg(p: vec2f, a: vec2f, b: vec2f) -> f32 {
@@ -1020,7 +1309,17 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 21.5 {
+    if in.shape > 23.5 {
+        let gift = growth(in.local, floor(in.layer), fract(in.layer), in.color.rgb, px);
+        if gift.a < 0.004 { discard; }
+        return vec4f(gift.rgb, gift.a * in.color.a);
+    } else if in.shape > 22.5 {
+        let kind = floor(in.layer / 8.0);
+        let shot = dart(i32(kind), in.local, pixel.y / pixel.x, floor(in.layer) - kind * 8.0,
+            u.time + fract(in.layer) * 6.28, in.color.rgb, pixel.y);
+        if shot.a < 0.01 { discard; }
+        return vec4f(shot.rgb, shot.a * in.color.a);
+    } else if in.shape > 21.5 {
         let hit = blast(i32(in.layer / 32.0), in.local, floor(in.layer) % 32.0, fract(in.layer), in.color.rgb, px);
         if hit.a < 0.01 { discard; }
         return vec4f(hit.rgb, hit.a * in.color.a);

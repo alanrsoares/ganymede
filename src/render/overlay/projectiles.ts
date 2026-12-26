@@ -32,8 +32,9 @@ import {
   EXPLOSION_DURATION,
 } from "~/world/tuning";
 import { WARD, wardSize } from "./field";
-import { drawPilotShot, shotTint } from "./pilot-shots";
+import { drawPilotShot, pilotBlast } from "./pilot-shots";
 import type { PushFn, Rgba } from "./push";
+import { pilotZoom } from "./ships";
 
 // Rim colours of the living shots, by BOLT_* from BOLT_SPIT up. All stay in the
 // hot violet-to-coral band that no pickup, pilot bolt or backdrop uses, so the
@@ -86,7 +87,6 @@ const drawScrollBolt = (
   rgb: readonly [number, number, number],
   kind: number,
   isPlayer: boolean,
-  focused: boolean,
   cellPx: number,
   cellPy: number,
   layers: readonly number[],
@@ -95,22 +95,38 @@ const drawScrollBolt = (
     drawSpawnShot(push, x, y, angle, kind, id, cellPx, cellPy);
     return;
   }
-  const boltW = focused ? 0.95 : 1.1;
-  const boltL = focused ? 5.4 : 4.4;
-  const streakRgba: Rgba = focused
-    ? [0.45, 0.96, 1.0, 0.85]
-    : [rgb[0], rgb[1], rgb[2], 0.62];
-  push(x, y, boltW * cellPx, boltL * cellPy, angle, SHAPE.bolt, streakRgba);
+  push(x, y, 1.1 * cellPx, 4.4 * cellPy, angle, SHAPE.bolt, [...rgb, 0.62]);
   push(
     x,
     y,
-    (focused ? 1.8 : 2.1) * cellPx,
-    (focused ? 4.8 : 4.0) * cellPy,
+    2.1 * cellPx,
+    4 * cellPy,
     angle,
     SHAPE.sprite,
-    [1, 1, 1, focused ? 0.72 : 0.62],
+    [1, 1, 1, 0.62],
     layers[kind] ?? layers[0],
   );
+};
+
+/** The fire of the pilot's stage gun, with its flashes and its hits. It is drawn
+ * first, so no enemy shot is ever under it. */
+const drawPilotFire = (
+  push: PushFn,
+  cellPx: number,
+  cellPy: number,
+  now: number,
+  world: World,
+): void => {
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  for (const burst of world.bursts.items)
+    if (burst.look) drawBlast(push, burst, cellPx, cellPy, now);
+  for (const b of world.bullets.items) {
+    if (!b.look) continue;
+    const away = pilot
+      ? Math.hypot(b.x - pilot.x, b.y - pilot.y) / pilotZoom(world)
+      : undefined;
+    drawPilotShot(push, b, b.look, cellPx, cellPy, away);
+  }
 };
 
 // Weapon bolts — a shader-drawn streak (team glow + tapered tips) with the
@@ -129,12 +145,9 @@ export function drawBolts(
   const layers = BOLT_CLIPS.map((c) => clipLayer(c, 0, now)); // free-running
   const isScroll = world.config.format === "scroll";
   const playerTeam = world.config.run?.playerTeam;
-  const focused = Boolean(world.controlKeys.focus);
+  drawPilotFire(push, cellPx, cellPy, now, world);
   for (const b of world.bullets.items) {
-    if (b.look) {
-      drawPilotShot(push, b, b.look, cellPx, cellPy);
-      continue;
-    }
+    if (b.look) continue;
     const x = (b.x + 0.5) * cellPx;
     const y = (b.y + 0.5) * cellPy;
     if (isScroll) {
@@ -147,7 +160,6 @@ export function drawBolts(
         b.rgb,
         b.kind,
         b.team === playerTeam,
-        focused,
         cellPx,
         cellPy,
         layers,
@@ -324,7 +336,10 @@ function drawBlast(
   cellPy: number,
   now: number,
 ) {
-  const look = BLAST_LOOK[burst.kind] ?? FIRE;
+  const usual = BLAST_LOOK[burst.kind] ?? FIRE;
+  const look = burst.look
+    ? { ...usual, ...pilotBlast(burst.kind, burst.look) }
+    : usual;
   const t = (now - burst.start) / look.life;
   if (t < 0 || t >= 1) return;
   const [r, g, b] = burst.rgb ?? STONE;
@@ -336,7 +351,7 @@ function drawBlast(
     reach * cellPy,
     burst.rot ?? 0, // muzzle flash points along the shot
     SHAPE.blast,
-    look.tint ?? (burst.look ? shotTint(burst.look) : [r, g, b, 1]),
+    look.tint ?? [r, g, b, 1],
     look.blast * BLAST_SEEDS + (burst.id % BLAST_SEEDS) + t * 0.98,
   );
 }
@@ -571,8 +586,8 @@ export function drawBursts(
   world: World,
 ) {
   for (const burst of world.bursts.items) {
-    // drawCastSigns and drawRites own these.
-    if (FLOOR_BURSTS.includes(burst.kind)) continue;
+    // drawCastSigns, drawRites and drawPilotFire own these.
+    if (FLOOR_BURSTS.includes(burst.kind) || burst.look) continue;
     if (burst.kind === BURST_ARC) drawArc(push, burst, cellPx, cellPy, now);
     else if (burst.gore !== undefined)
       drawGore(push, burst, burst.gore, cellPx, cellPy, now);

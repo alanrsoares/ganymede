@@ -215,6 +215,8 @@ export const SHAPE = {
   relic: 13.0, // pickup; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine, out to its trigger distance; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  growth: 24.0, // a core opens round the pilot; layer = new level of the gun, or 0 for a new form + age (0..1)
+  dart: 23.0, // shot of the pilot's stage gun; layer = drawing (pilot-shots.ts) * 8 + level + phase (0..1)
   blast: 22.0, // fire, ring or sparks; layer = BLAST kind * BLAST_SEEDS + seed + age (0..1)
   gauge: 21.0, // rounded bar on a dark track; layer = how full it is (0..1)
   seal: 20.0, // the seal of a caller; layer = share of the rite done (0..1), or 1 + age as it flares
@@ -234,5 +236,10 @@ export const BLAST = {
   impact: 5,
   counter: 6,
   death: 7, // the light in a dying boss; its age is `rend`, 0..1
+  // The pilot's stage gun: its muzzle, and three ways to hit.
+  flare: 8,
+  splash: 9,
+  snap: 10,
+  slash: 11,
 } as const;
 export const BLAST_SEEDS = 32;

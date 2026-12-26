@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
+import type { Gear } from "~/hull/gear";
 import { createOverlay } from "~/render/overlay";
 import { drawBolts, drawBursts } from "~/render/overlay/projectiles";
 import type { PushFn } from "~/render/overlay/push";
-import { rendOf } from "~/render/overlay/ships";
+import { drawGrowth, rendOf } from "~/render/overlay/ships";
 import { SHAPE } from "~/render/sprites";
 import {
   detectImpactEvents,
@@ -24,6 +25,8 @@ import {
   DEFAULT_GRID_W,
   initArcadeWorld,
   type MatchConfig,
+  type PathId,
+  type ShotLook,
   STAGE_ONE,
   setGridBounds,
   syncField,
@@ -31,6 +34,7 @@ import {
   type World,
 } from "~/world";
 import { ARSENAL, type Arm } from "~/world/arsenal";
+import { growGear } from "~/world/gear";
 import {
   BOSS_BURST_GENS,
   BOSS_CLEAR_GENS,
@@ -117,32 +121,116 @@ test("scroll mode renders enemy bullets as high-contrast living shots and player
   expect(calls[2].shape).toBe(SHAPE.sprite);
 });
 
+const LOOKS = (Object.keys(ARSENAL) as Arm[]).flatMap((arm) =>
+  [1, 5].flatMap((level) =>
+    [false, true].map((special) => ({ arm, level, special })),
+  ),
+);
+
+const pilotShot = (look: ShotLook) => ({
+  ...{ id: 1, x: 100, y: 100, vx: 0, vy: -1, angle: Math.PI },
+  ...{ team: "cyan", rgb: [0, 1, 1] as const, damage: 1, life: 40 },
+  ...{ owner: 1, bounces: 0, kind: 0, look },
+});
+
+const drawn = (w: World, now = 1000) => {
+  const calls: {
+    size: number;
+    shape: number;
+    rgba: readonly number[];
+    layer: number;
+  }[] = [];
+  const push: PushFn = (_x, _y, hx, hy, _rot, shape, rgba, layer = 0) => {
+    calls.push({ size: Math.abs(hx * hy), shape, rgba, layer });
+  };
+  drawBolts(push, 4, 4, now, w);
+  return calls;
+};
+
 test("no gun of the pilot fires in the enemy's colours or shape", () => {
   const w = scrollWorld();
-  const [cx, cy] = [100, 100];
-  for (const arm of Object.keys(ARSENAL) as Arm[])
-    for (const level of [1, 5])
-      for (const special of [false, true]) {
-        const look = { arm, level, special };
-        const calls: { shape: number; rgba: readonly number[] }[] = [];
-        const push: PushFn = (_x, _y, _w, _h, _rot, shape, rgba) => {
-          calls.push({ shape, rgba });
-        };
-        const shot = {
-          ...{ id: 1, x: cx, y: cy, vx: 0, vy: -1, angle: Math.PI },
-          ...{ team: "cyan", rgb: [0, 1, 1] as const, damage: 1, life: 40 },
-          ...{ owner: 1, bounces: 0, kind: 0, look },
-        };
-        drawBolts(push, 4, 4, 1000, {
-          ...w,
-          bullets: { items: [shot], nextId: 2 },
-        });
-        expect(calls.length, arm).toBeGreaterThan(0);
-        for (const { shape, rgba } of calls) {
-          expect(shape, arm).not.toBe(SHAPE.spawn);
-          expect(rgba[1], arm).toBeGreaterThanOrEqual(0.6);
-        }
-      }
+  for (const look of LOOKS) {
+    const bullets = { items: [pilotShot(look)], nextId: 2 };
+    const calls = drawn({ ...w, bullets });
+    expect(calls.length, look.arm).toBeGreaterThan(0);
+    for (const { shape, rgba } of calls) {
+      expect(shape, look.arm).not.toBe(SHAPE.spawn);
+      expect(rgba[1], look.arm).toBeGreaterThanOrEqual(0.6);
+    }
+  }
+});
+
+test("each gun has a shot of its own, and it grows", () => {
+  const w = scrollWorld();
+  const shot = (look: ShotLook) =>
+    drawn({ ...w, bullets: { items: [pilotShot(look)], nextId: 2 } })[0];
+  const guns = LOOKS.filter((l) => l.level === 1 && !l.special);
+  const kinds = guns.map((look) => {
+    const { shape, rgba, layer, size } = shot(look);
+    expect(shot({ ...look, level: 5 }).size, look.arm).toBeGreaterThan(size);
+    return `${shape}:${Math.floor(layer / 8)}:${rgba}`;
+  });
+  expect(new Set(kinds).size).toBe(guns.length);
+});
+
+test("the pilot's fire is drawn before any enemy shot", () => {
+  const w = scrollWorld();
+  const look = LOOKS[0];
+  const foe = { ...pilotShot(look), team: "orange", look: undefined };
+  const at = { x: 100, y: 100, start: 1000, variant: 0, look };
+  const calls = drawn(
+    {
+      ...w,
+      bullets: {
+        items: [
+          { ...foe, id: 1, kind: BOLT_EYE },
+          { ...pilotShot(look), id: 2 },
+        ],
+        nextId: 3,
+      },
+      bursts: {
+        items: [
+          { ...at, id: 1, kind: BURST_MUZZLE },
+          { ...at, id: 2, kind: BURST_IMPACT },
+        ],
+        nextId: 3,
+      },
+    },
+    1050,
+  );
+  expect(calls.map((c) => c.shape)).toEqual([
+    SHAPE.blast,
+    SHAPE.blast,
+    SHAPE.dart,
+    SHAPE.spawn,
+  ]);
+});
+
+test("a core and a new form are marked on the ship, and only while it grows", () => {
+  const settled = growGear(
+    scrollWorld().ships.items[0],
+    { weapon: 3, path: undefined },
+    1,
+  );
+  const crowns = (gear: Partial<Gear>, weapon: number, path?: PathId) => {
+    const levels: number[] = [];
+    const push: PushFn = (_x, _y, _w, _h, _rot, shape, _rgba, layer = 0) => {
+      expect(shape).toBe(SHAPE.growth);
+      levels.push(Math.floor(layer));
+    };
+    const ship = {
+      archetype: "fighter" as const,
+      gear: { ...settled, ...gear },
+    };
+    const at = { scx: 0, scy: 0, size: 4 };
+    drawGrowth(push, ship, { weapon, path }, at, 4);
+    return levels;
+  };
+  expect(crowns({}, 3)).toEqual([]);
+  expect(crowns({ weapon: 3.5 }, 4)).toEqual([4]);
+  expect(crowns({ weapon: 4 }, 4)).toEqual([]);
+  expect(crowns({ pathA: 0.5 }, 3, "cage")).toEqual([0]);
+  expect(crowns({ pathA: 1 }, 3, "cage")).toEqual([]);
 });
 
 test("holding Focus adds the 2-layer core hitbox indicator to the overlay frame", () => {

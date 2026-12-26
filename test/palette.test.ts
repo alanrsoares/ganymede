@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { PALETTE } from "~/hull/catalog";
+import { SAFE_FIRE } from "~/render/overlay/pilot-shots";
 import { SAFE_SHOT } from "~/render/overlay/projectiles";
 import { inSeenColours, SAFE_TEAMS, setSafeColours } from "~/render/palette";
 import { TEAMS } from "~/world";
@@ -70,6 +71,7 @@ test("a safe enemy shot is no pilot bolt and no eye", () => {
   const lit = (c: V) => c.map((x) => x / Math.max(...c));
   for (const other of [
     focusBolt,
+    SAFE_FIRE,
     SAFE_TEAMS.cyan ?? [],
     lit(PALETTE.gleam),
     lit(PALETTE.ichor),
