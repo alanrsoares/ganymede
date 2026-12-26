@@ -3,6 +3,7 @@
 //
 //   bun run look 1:600 2:halt 2:fight 3:boss 4:boss@0.2 4:clear
 //   bun run look maw-5/3:400 scout-1/1:600      # hull or path, and gun level
+//   bun run look 4:landed+260 4:boss@0.8+40     # ticks after a moment
 //   bun run look title --wait=3000,3000         # the title screen
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
@@ -78,7 +79,7 @@ const look = async ({ url, name, at, tag }: Job) => {
   );
   await show(page, url, name, inPlay);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
-  const label = path.replace(/[:/]/g, "-");
+  const label = path.replace(/[:/+]/g, "-");
   const taken: string[] = [];
   for (const wait of waits) {
     await Bun.sleep(wait);

@@ -2,6 +2,7 @@
 //
 //   bun run sweep
 //   bun run sweep --window=210x400    # any flag of playtest-stage.ts
+//   bun run sweep --stage=4           # one stage, while you tune it
 //
 // Run it before and after a change to the sim: one stage flown once says little.
 // "center-hold" holds fire and never steers, so it should not come far.
@@ -9,10 +10,12 @@
 import { availableParallelism } from "node:os";
 import { ARCHETYPES, PATHS, pathsOf, STAGES } from "~/world";
 
-const flags = process.argv.slice(2);
+const args = process.argv.slice(2);
+const only = args.find((a) => a.startsWith("--stage="))?.slice(8);
+const flags = args.filter((a) => !a.startsWith("--stage="));
 // A stage before the choice is the same flight on both paths.
 const jobs = STAGES.flatMap(({ choice }, i) =>
-  ARCHETYPES.flatMap((hull) =>
+  (only && Number(only) !== i + 1 ? [] : ARCHETYPES).flatMap((hull) =>
     (choice === undefined ? [null] : pathsOf(hull)).flatMap((path) =>
       ["easy", "normal", "hard"].map((tier) => ({
         stage: i + 1,
@@ -40,6 +43,8 @@ interface Pace {
   gaps: Map<number, number[]>;
   phases: number[][];
   fights: number[];
+  /** Deaths of the bots that steer, by place. */
+  died: Map<string, number>;
 }
 const tallies = new Map<string, Tally>();
 /** Clears of the bots that steer, by stage and by gun. */
@@ -51,13 +56,24 @@ const paces = STAGES.map(
     gaps: new Map(),
     phases: [],
     fights: [],
+    died: new Map(),
   }),
 );
 const NEAR = 60; // cells: gaps this close are one hole in the script
 
+/** `1020 1440 P4`: cells flown, or the phase of the boss. */
+const deaths = ({ died }: Pace, places: string) => {
+  for (const at of places.split(" ").filter(Boolean)) {
+    const cells = Math.round(Number(at) / NEAR) * NEAR;
+    const place = at.startsWith("P") ? at : `${cells}`;
+    died.set(place, (died.get(place) ?? 0) + 1);
+  }
+};
+
 /** The second line of a scorecard: `… | boss[P1:7.2s …] | gaps[1174:4.9s]`. */
-const pace = (stage: number, line: string) => {
+const pace = (stage: number, line: string, steers: boolean) => {
   const of = paces[stage - 1];
+  if (steers) deaths(of, line.match(/died\[(.*?)\]/)?.[1] ?? "");
   const { gaps, phases, fights } = of;
   const [, blind, shots] = line.match(/blind (\d+)\/(\d+)/) ?? [];
   of.blind += Number(blind);
@@ -82,7 +98,7 @@ const mean = (all: readonly number[]): string =>
 const count = (stage: number, gun: string, line: string, pacing: string) => {
   const [, bot, outcome, secs] =
     line.match(/^(\S+)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
-  pace(stage, pacing);
+  pace(stage, pacing, bot !== "center-hold");
   const cleared = outcome === "CLEAR" ? 1 : 0;
   if (bot !== "center-hold") {
     const row = `stage ${stage} ${gun}`;
@@ -136,7 +152,8 @@ STAGES.forEach((_, i) => {
     .sort();
   console.log(`stage ${i + 1} by gun  ${cells.join("  ")}`);
 });
-paces.forEach(({ gaps, phases, fights, blind, shots }, i) => {
+paces.forEach(({ gaps, phases, fights, blind, shots, died }, i) => {
+  if (shots === 0) return;
   const holes = [...gaps]
     .sort(([a], [b]) => a - b)
     .map(([at, secs]) => `${at}: ${secs.length}x ${mean(secs)}s`);
@@ -145,6 +162,10 @@ paces.forEach(({ gaps, phases, fights, blind, shots }, i) => {
     console.log(
       `stage ${i + 1} fight ${mean(fights)}s, shortest ${Math.min(...fights)}s`,
     );
+  const places = [...died]
+    .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+    .map(([at, n]) => `${at}: ${n}`);
+  console.log(`stage ${i + 1} died  ${places.join(" | ") || "nowhere"}`);
   console.log(`stage ${i + 1} blind ${blind} of ${shots} shots`);
   console.log(`stage ${i + 1} empty ${holes.join(" | ") || "nowhere"}`);
 });

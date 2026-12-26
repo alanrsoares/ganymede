@@ -84,7 +84,8 @@ const openTab = async (browser: Browser, url: string): Promise<Page> => {
   await page.addStyleTag({
     content: "nav, section[aria-label=Controls] { display: none !important }",
   });
-  await page.waitForSelector("canvas[data-drawn]");
+  // A software GPU can need most of a minute to compile the shaders.
+  await page.waitForSelector("canvas[data-drawn]", { timeout: 90_000 });
   return page;
 };
 

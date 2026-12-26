@@ -25,11 +25,12 @@ const MAX_GENS = 30_000;
 const SETTLE = 260;
 
 /** `<stage>:<moment>`, where a moment is a number of ticks, `choice` (of a
- * path), `halt`, `fight`, `boss`, `boss@<share of its hit points>` or `clear`,
- * the boss's last breath.
+ * path), `halt`, `fight`, `landed` (the window stops for the orders), `boss`,
+ * `boss@<share of its hit points>` or `clear`, the boss's last breath. `+90`
+ * after it flies 90 ticks more.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+|choice|halt|fight|clear|boss(@[\d.]+)?)$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+|choice|halt|fight|landed|clear|boss(@[\d.]+)?)(\+\d+)?$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -65,31 +66,44 @@ const reached = (when: string, world: World, bossGens: number): boolean => {
     return world.flip?.phase === "halt" && world.flip.gens > 18;
   if (when === "fight")
     return world.flip?.phase === "fight" && world.flip.gens > 50;
+  if (when === "landed") return world.landed !== undefined;
   if (when === "boss") return bossGens > SETTLE;
   if (when === "clear") return world.boss?.dying !== undefined;
   return world.age >= Number(when);
 };
 
+/** `<hull or path>-<level>/<stage>:<moment>@<share>+<ticks>`, in its parts. */
+const parts = (name: string) => {
+  const [place, who] = name.split("/").toReversed();
+  const [scene, more = "0"] = place.split("+");
+  const [stage, moment] = scene.split(":");
+  const [arm, weapon] = who?.split("-") ?? ["fighter"];
+  const [when, share = when === "clear" ? "0.001" : "1"] = moment.split("@");
+  const path = isPath(arm) ? arm : undefined;
+  return {
+    stage: STAGES[Number(stage) - 1],
+    when,
+    share: Number(share),
+    more: Number(more),
+    hull: path ? PATHS[path].hull : (arm as Archetype),
+    path,
+    weapon: Number(weapon ?? 0),
+  };
+};
+
 export const flyTo = (name: string, window: StageWindow): SavedRun => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
-  const [place, who] = name.split("/").toReversed();
-  const [stage, moment] = place.split(":");
-  const [arm, weapon] = who?.split("-") ?? ["fighter"];
-  const path = isPath(arm) ? arm : undefined;
-  const [when, share = when === "clear" ? "0.001" : "1"] = moment.split("@");
-  const launched = buildRunConfig(
-    path ? PATHS[path].hull : (arm as Archetype),
-    "normal",
-    "stage",
-    STAGES[Number(stage) - 1],
-  );
+  const { stage, when, share, more, hull, path, weapon } = parts(name);
+  const launched = buildRunConfig(hull, "normal", "stage", stage);
   let world = initArcadeWorld(5, launched);
-  if (weapon) world = grown(world, path, Number(weapon));
+  if (weapon) world = grown(world, path, weapon);
   let bossGens = 0;
+  let left = more;
   for (let i = 0; i < MAX_GENS; i++) {
-    if (reached(when, world, bossGens)) return { world, launched };
+    if (reached(when, world, bossGens) && left-- <= 0)
+      return { world, launched };
     if (world.boss) bossGens++;
-    world = weave(spare(world, Number(share)));
+    world = weave(spare(world, share));
   }
   throw new Error(`${name} did not come in ${MAX_GENS} ticks`);
 };

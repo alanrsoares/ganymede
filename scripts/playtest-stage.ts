@@ -30,6 +30,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { isTarget } from "~/world/forts";
 import { tick } from "~/world/tick";
 import {
@@ -117,14 +118,84 @@ const clampUnit = (x: number, y: number): [number, number] => {
   return len > 1 ? [x / len, y / len] : [x, y];
 };
 
+/** Where the court tells a pilot to be (world/court.ts), and until when. */
+interface Refuge {
+  readonly x?: number;
+  readonly y?: number;
+  readonly until: number;
+}
+let refuge: Refuge = { until: 0 };
+/** Gens that a pilot stays on a lane whose light has gone out: the row that it
+ * warned of is still on its way. */
+const HOLD_GENS = 70;
+
+const nearest = <T extends { x: number; y: number }>(
+  all: readonly T[],
+  p: LightCycle,
+): T | undefined =>
+  all.reduce<T | undefined>(
+    (a, b) =>
+      a && Math.hypot(a.x - p.x, a.y - p.y) <= Math.hypot(b.x - p.x, b.y - p.y)
+        ? a
+        : b,
+    undefined,
+  );
+
+/** The half without light, while the columns of the other one fill. */
+const readColumns = (seen: number, w: World): Refuge | null => {
+  const [left, right] = columnFill(w);
+  if (w.boss || Math.max(left, right) <= seen) return null;
+  const mid = ARENA.x0 + ARENA.w / 2;
+  return { x: mid + (left > right ? 40 : -40), until: w.age + 30 };
+};
+
+/** Out of the shadow, then behind the stone. */
+const readRuin = (w: World, { kind, x, y }: FloorSign): Refuge =>
+  kind === "stone"
+    ? { x, y: y + 44, until: w.age + 1 }
+    : { x: x + (x > ARENA.x0 + ARENA.w / 2 ? -52 : 52), until: w.age + 1 };
+
+/** Is this the light of the next row that comes to the pilot? */
+const lightsUp = ({ kind, x, y, hw, hh }: FloorSign, p: LightCycle): boolean =>
+  kind === "lane" ? Math.abs(y - p.y) <= hh : Math.abs(x - p.x) <= hw;
+
+const readFloor = (w: World, p: LightCycle, signs: FloorSign[]): Refuge => {
+  const last = signs.at(-1);
+  if (!last) return refuge.until > w.age ? refuge : { until: 0 };
+  if (last.kind === "stone" || last.kind === "shadow") return readRuin(w, last);
+  const until = w.age + HOLD_GENS;
+  if (last.kind === "pool") return { x: last.x, y: last.y, until };
+  const here = nearest(
+    signs.filter((s) => lightsUp(s, p)),
+    p,
+  );
+  if (!here) return refuge;
+  return here.kind === "lane" ? { x: here.x, until } : { y: here.y, until };
+};
+
+/** What a bot sees of the court. A casual one sees each light later. */
+const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
+  const seen = kind === "skilled" ? 0.2 : 0.55;
+  const signs = floorSigns(w).filter((s) => s.lit > seen);
+  return readColumns(seen, w) ?? readFloor(w, p, signs);
+};
+
+const toward = (to: number | undefined, at: number): number =>
+  to === undefined ? 0 : Math.max(-1.6, Math.min(1.6, (to - at) * 0.12));
+
 const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   const skilled = kind === "skilled";
   const danger = dangerVector(w, p, skilled ? 48 : 34);
   const foe = nearestTarget(w, p);
+  refuge = readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;
-  let mx = danger.dx * (skilled ? 2.4 : 1.5);
-  const my = danger.dy * (skilled ? 2.2 : 1.0) + (preferredY - p.y) * 0.04;
-  if (foe && danger.count < 2) {
+  let mx = danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x);
+  const my =
+    danger.dy * (skilled ? 2.2 : 1.0) +
+    (refuge.y === undefined
+      ? (preferredY - p.y) * 0.04
+      : toward(refuge.y, p.y));
+  if (foe && danger.count < 2 && refuge.x === undefined) {
     mx += Math.max(-1, Math.min(1, (foe.x - p.x) * 0.025));
   }
   if (p.x < 36) mx += 1.2;
@@ -170,6 +241,8 @@ interface Tracker {
   fightGens: number;
   prevLives: number;
   deathsByAct: Record<ActKey, number>;
+  /** Cells flown at each death, or the phase of the boss. */
+  died: string[];
   bossPhaseGens: number[];
   cores: Set<number>;
   /** Gens of this stage at which each rank and weapon level came. */
@@ -194,6 +267,7 @@ const makeTracker = (lives: number): Tracker => ({
   fightGens: 0,
   prevLives: lives,
   deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
+  died: [],
   bossPhaseGens: [],
   cores: new Set(),
   growth: [],
@@ -217,8 +291,9 @@ const recordCorridor = (t: Tracker, hostiles: number, at: number): void => {
 
 /** Behind a pilot in the lower half, or under the cockpit. */
 const recordShots = (t: Tracker, w: World): void => {
+  // A level shot leaves a wall that warned of it (world/court.ts).
   const fresh = w.bullets.items.filter(
-    (b) => b.team !== "cyan" && b.id >= t.lastBullet,
+    (b) => b.team !== "cyan" && b.id >= t.lastBullet && b.vy !== 0,
   );
   t.lastBullet = w.bullets.nextId;
   if (w.flip) return;
@@ -239,15 +314,20 @@ const recordGrowth = (t: Tracker, was: World, is: World, gens: number) => {
     t.growth.push({ what: `W${b.weapon}`, at: gens });
 };
 
+const recordDeaths = (t: Tracker, w: World): void => {
+  const lives = w.run?.lives ?? 0;
+  if (lives < t.prevLives) {
+    t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
+    t.died.push(w.boss ? `P${w.boss.phase + 1}` : `${Math.round(-w.scrollY)}`);
+    t.prevLives = lives;
+  }
+};
+
 const recordTick = (t: Tracker, w: World): void => {
   recordShots(t, w);
   if (w.flip) t.sawFlip = true;
   if (w.flip?.phase === "fight") t.fightGens += 1;
-  const lives = w.run?.lives ?? 0;
-  if (lives < t.prevLives) {
-    t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
-    t.prevLives = lives;
-  }
+  recordDeaths(t, w);
   const hostiles = w.ships.items.filter((s) => s.colorName !== "cyan").length;
   const enemyBullets = w.bullets.items.filter((b) => b.team !== "cyan").length;
   t.forts = w.run?.forts ?? 0;
@@ -321,6 +401,7 @@ interface RunMetrics {
   blindShots: number;
   fightSecs: number;
   deathsByAct: Record<ActKey, number>;
+  died: string[];
   bossPhaseSecs: number[];
   /** Cores that formations left, of all that the stage can pay. */
   cores: string;
@@ -332,6 +413,7 @@ const resolveOutcome = (w: World): RunMetrics["outcome"] =>
 
 const runBot = (bot: BotKind, start: World): RunMetrics => {
   let w = start;
+  refuge = { until: 0 };
   syncField(w);
   const t = makeTracker(w.run?.lives ?? 3);
   let gens = 0;
@@ -364,6 +446,7 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     blindShots: t.blindShots,
     fightSecs: +(t.fightGens / TEMPO).toFixed(1),
     deathsByAct: t.deathsByAct,
+    died: t.died,
     bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
     cores: `${t.cores.size}/${start.config.run?.stage?.entries.filter((e) => e.drop === CORE_KIND).length}`,
     growth: t.growth,
@@ -464,7 +547,7 @@ for (const stage of selectedStages) {
       `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | W${m.end.run?.weapon} | cores:${m.cores} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
-      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | died[${m.died.join(" ")}] | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
     );
   }
 }
