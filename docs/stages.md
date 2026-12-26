@@ -1,6 +1,6 @@
 # The four stages: one story, one rule each
 
-Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2), stage 1 with its bones, stage 2 with its breath and stage 3 with its eye. The balance of stage 4 is not. Stage 4 has its own document, [black-court.md](black-court.md).
+Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2), stage 1 with its bones, stage 2 with its breath, stage 3 with its eye, and the balance (step 4). Stage 4 is still easier than its target. Stage 4 has its own document, [black-court.md](black-court.md).
 
 Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
 
@@ -151,6 +151,7 @@ Bones lie on the play plane. They stop every shot, the pilot's too, and do no ha
 - **Set piece, the Ribcage (1,600 to 1,850):** the window goes through the chest of a dead leviathan. The Ossuary, the base of now, sits where its heart was, and fires between the ribs.
 - **The boss:** in its third form the Seraph fires curtains, and two ribs drift by to stand behind.
 - **As built:** the side guns of the Ossuary stand 70 cells out, so the first three pairs of ribs leave a gap of 172 cells. With a smaller gap nobody could hit them, and the whole base flew past the pilot. The wave at 1,300 has two fighters in place of three, and two waves leave a heal. Bots clear as many flights as before (83 and 92 of 168, on seven seeds).
+- **Balance:** the lost patrol at 1,240 has three fighters in place of four, and the last two columns of scouts (2,050 and 2,100) are one level weaker. The cluster of deaths at 1,740 was a fault of the bots: they hung in the pull of the dead star. They now fly round it. The cluster at 840 stays. It is the scouts of 740, and with weaker or fewer scouts a pilot who only holds fire lives longer than `test/stage-opening.test.ts` allows. The skilled bot clears 177 of 252 flights (167 before).
 
 ### Stage 2: It breathes
 
@@ -178,6 +179,9 @@ The eye is half shut for the whole stage. When it looks, a pale column falls whe
 
 The rule and the walk stay. The guards get harder, because this stage is the easiest for the bots now.
 
+- **As built:** four Reapers of level 4 come at 1,390, in place of two of level 3. The casual bot loses 306 lives to them in 504 flights, and the skilled bot loses 100. Two harder Bastions, a longer hold of the Bastions and a gun for the Wasps added nothing outside the noise on seven seeds, so those stay as they were.
+- **Not reached:** the casual bot clears 77%, not 50%. On seven seeds, with harder Bastions, Reapers, Wasps and Lancers and two drops less, it still cleared 73% (80% now, on the same seeds). The bots read the light, so the Orders and the boss take almost no lives from them. Only a change of the design can close that gap.
+
 ### The halfway fight
 
 It stays in stages 1 to 3, and each one is fought by the rule of its stage: among bones, in the breath, under the eye. The bases of the fleets go away, since no fleet holds this place.
@@ -185,6 +189,16 @@ It stays in stages 1 to 3, and each one is fought by the rule of its stage: amon
 ## How it is judged
 
 - The casual bot clears about 65%, 60%, 55% and 50% of its flights, stage by stage. Both bots that steer clear each stage with every hull at least once.
+- The casual bot on a desktop, before and after the balance, with bots that know the dead star:
+
+  | Stage | Target | Before     | After       | Seeds   |
+  | ----- | ------ | ---------- | ----------- | ------- |
+  | 1     | 65%    | 47% of 252 | 62% of 252  | 7 to 27 |
+  | 2     | 60%    | 58% of 252 | not changed | 7 to 27 |
+  | 3     | 55%    | 58% of 504 | not changed | 7 to 27 |
+  | 4     | 50%    | 89% of 504 | 77% of 504  | 7 to 27 |
+
+  Seven seeds move by about 5 points up or down in stage 1, and by 2 to 4 in the others. Stages 2 and 3 are inside that noise, so they stay as they are.
 - A pilot who follows the rule of a set piece is never hit in it. A test flies the slowest hull through each one, as `test/stage-court.test.ts` does.
 - Every line is understood by a transcriber through its own carrier, or a person has listened to it.
 - `bun run look` shows each set piece on a desktop and on a phone, both ways.
