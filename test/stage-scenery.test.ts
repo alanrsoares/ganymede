@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
 import { VOID } from "~/gallery/exhibits";
-import { maskOf, SCENERY, sceneOf } from "~/render/scenery";
+import { eyesOf, maskOf, SCENERY, sceneOf } from "~/render/scenery";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { initArcadeWorld, initWorld, STAGES, type World } from "~/world";
 import { MOULT_GENS } from "~/world/tuning";
@@ -31,4 +31,18 @@ test("the court slides from one mask of its boss to the next, with no jump", () 
   expect(wears({ y: 98, form: 1, moult: MOULT_GENS / 2 })).toBe(1.5);
   expect(wears({ y: 98, form: 1 })).toBe(2);
   expect(wears({ y: 98, form: 2, moult: MOULT_GENS })).toBe(3);
+});
+
+test("only the death of the last lock opens the eye in the wall", () => {
+  const w = {
+    ...initWorld(1),
+    config: { run: { playerTeam: "cyan", stage: STAGES[2] } },
+  } as unknown as World;
+  const dying = (gens: number) =>
+    eyesOf({ ...w, boss: { dying: gens } } as World);
+  expect(eyesOf({ ...w, scrollY: -2000 })).toBe(0);
+  expect(dying(60)).toBeGreaterThan(0);
+  expect(dying(200)).toBe(1);
+  expect(eyesOf({ ...w, winner: "cyan" })).toBe(1);
+  expect(eyesOf({ ...w, winner: "crimson" })).toBe(0);
 });

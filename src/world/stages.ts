@@ -373,10 +373,11 @@ export const STAGE_ONE: StageScript = {
       emitter: "burst",
     },
   ],
-  // The first gate stands in the open. The second is between two ring gunships.
+  // The gate stands in the open. The star is between two ring gunships: it eats
+  // their shots, so it is cover, but it pulls.
   structures: [
     { at: 430, x: 240, kind: "gate" },
-    { at: 1420, x: 240, kind: "gate" },
+    { at: 1420, x: 240, kind: "star" },
   ],
   // The flip beat (#31), sited at the stage's halfway mark: ambush enters in
   // the upper/mid arena so the pilot has space to react and flank rather than
@@ -451,10 +452,8 @@ export const STAGE_TWO: StageScript = {
   subtitle: "Cut into the ice by something with many hands.",
   length: 2330,
   kit: { weapon: 2, rank: 3 },
-  structures: [
-    { at: 120, x: 330, kind: "star" },
-    { at: 1260, x: 130, kind: "star" },
-  ],
+  // Somebody built it to keep the way shut, so it stands where the city starts.
+  structures: [{ at: 1260, x: 240, kind: "gate" }],
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
     wave(30, 140, ENEMY_LANCER),

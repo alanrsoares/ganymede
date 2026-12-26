@@ -60,10 +60,20 @@ export const sceneOf = (world: World): Place => {
   };
 };
 
+const EYE_WAKES_GENS = 150;
+
+/** How far the eye in the wall is from half shut (0) to wide open (1). Only the
+ * death of the last lock wakes it. */
+const wakeOf = ({ boss, winner, config }: World): number =>
+  winner !== null && winner === config.run?.playerTeam
+    ? 1
+    : smooth(clamp01((boss?.dying ?? 0) / EYE_WAKES_GENS));
+
 /** Eyes of the court that are open, 0..3: one after another on the last steps,
- * when the window has let the pilot go. */
+ * when the window has let the pilot go. In stage 3, see `wakeOf`. */
 export const eyesOf = (world: World): number => {
-  const { landing, length } = world.config.run?.stage ?? {};
+  const { landing, length, scenery } = world.config.run?.stage ?? {};
+  if (scenery === "womb") return wakeOf(world);
   if (!landing || !length || (world.landed ?? 0) < landing.gens) return 0;
   const left = length - stageTravelled(world);
   return 3 * clamp01(1 - (left - 60) / (length - landing.at - 80));

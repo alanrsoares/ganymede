@@ -22,7 +22,7 @@ struct Uniforms {
     // field), y = how far through the stage the pilot is, 0..1.
     scene: vec2f,
     // The court: how full its columns of signs stand, left and right (0..1), and
-    // how many of the three eyes are open.
+    // how many of the three eyes are open. The womb has one eye: 0 is half shut.
     columns: vec2f,
     eyes: f32,
 }
@@ -449,7 +449,8 @@ fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   let p = auv + par * PAR_SCENE_NEAR;
   let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
   let e = vec2f(auv.x - aspect * 0.5 - 0.05, auv.y - 0.36);
-  let open = smoothstep(0.35, 0.9, progress) * (1.0 - 0.9 * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
+  let lids = mix(0.38, 1.0, u.eyes) * smoothstep(0.35, 0.6, progress);
+  let open = lids * (1.0 - 0.9 * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
   let eye = eyeIn(e, open);
   if (eye.a >= 1.0) { return eye.rgb; }
   let shown = smoothstep(0.22, 0.5, progress);
