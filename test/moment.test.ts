@@ -15,6 +15,8 @@ test("a moment is a stage and a place in it; the rest are exhibits", () => {
     "4:boss",
     "4:boss@0.2",
     "4:clear",
+    "3:look+40",
+    "3:look@0.35",
     "scout-1/1:600",
     "reef-5/3:boss@0.2",
   ])
