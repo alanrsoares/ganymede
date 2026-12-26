@@ -39,9 +39,26 @@ A deterministic WebGPU space autobattler, with an arcade mode.
 - **Arcade stages** (the default flight plan): a descent into the moon, which is alive and asleep. A vertical
   shmup run through four authored stages, each with
   a boss at the end. The first three have an open-field brawl halfway; the last is
-  short, and what waits there does not keep one shape. Score, lives, pilot
-  level and growths carry from stage to stage. Pick any stage to start from. Stage runs
-  keep their own best-run board.
+  short, and what waits there does not keep one shape. Score, lives, rank, weapon
+  level and path carry from stage to stage. Pick any stage to start from: the ship
+  starts with a gun and a rank that fit it. Stage runs keep their own best-run board.
+- **Weapon cores**: some formations in the stages leave a core. Each one raises the
+  weapon one level, from 1 up to 5, and the hull and the shots grow with it. A death does
+  not take it. A core past level 5 fills the shield and the Break. The guns are plain
+  data in `src/world/arsenal.ts`.
+- **Paths**: at the start of the third stage the hull takes one of two paths, for the
+  rest of the run. Each path has its own body and its own gun
+  (`src/world/paths.ts`):
+
+  | Class       | Paths                                                                                           |
+  | ----------- | ----------------------------------------------------------------------------------------------- |
+  | Scout       | **The Maw** bites at short range and mends its shield. **The Shoal** sends out young that hunt. |
+  | Fighter     | **The Cage** opens into a wide fan. **The Storm** throws lightning from foe to foe.             |
+  | Heavy       | **The Furnace** throws slow shells that burst. **The Reef** fires to every side, up close.      |
+  | Interceptor | **The Needle** goes through all in its way. **The Sickles** swing out and close.                |
+
+  The arena and the autobattle have no cores and no paths. The arena has its upgrade
+  cards instead.
 - **Enemy bases**: two stand on the floor of each of the first three stages. A ward
   covers the core while any of its guns live. Break the guns, then the core, before the
   scroll carries it past: that clears every enemy shot, mends your shield and pays.

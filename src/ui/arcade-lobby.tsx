@@ -29,6 +29,7 @@ import {
   useDialogOpen,
 } from "./dialog";
 import { type Board, boardOf, type HighScore, topScores } from "./highscores";
+import { BothPaths } from "./hullForm";
 import { stageReached } from "./progress";
 import { CLASS_TINT } from "./shipStats";
 
@@ -315,6 +316,16 @@ const LobbyView = ({
           className="grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]"
         />
       </MenuSection>
+      {/* Only a campaign is long enough to choose a path. */}
+      {shape === "stage" && (
+        <MenuSection title="What it can become">
+          {/* A short screen keeps the names and drops the notes. */}
+          <BothPaths
+            hull={selected}
+            className="short:grid-cols-2 short:[&_p]:hidden"
+          />
+        </MenuSection>
+      )}
       {shape !== "daily" && (
         <MenuSection title="Difficulty">
           <ChoiceGroup

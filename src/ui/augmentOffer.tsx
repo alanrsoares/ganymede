@@ -1,7 +1,6 @@
 // The growth offer: a forced-choice dialog that surfaces the 3 augments the sim
-// rolled, or the two paths of the hull, raised whenever `world.run.offer` is
-// non-null. The
-// render loop freezes the frozen field behind it (see main.ts: the offer feeds
+// rolled, or the two paths of the hull with their last forms, raised whenever
+// `world.run.offer` is non-null. The render loop freezes the frozen field behind it (see main.ts: the offer feeds
 // the sim-freeze predicate) and pushes the live offer into this module's store
 // each frame; picking one dispatches `pickAugment`, which clears the offer and
 // un-freezes. No dismiss affordance — you must choose.
@@ -23,6 +22,7 @@ import { useSyncExternalStore } from "react";
 import { isPath, type OfferId, PATHS } from "~/world";
 import { AUGMENTS, type AugmentStat } from "~/world/augments";
 import { ChoiceText, mountReactDialog } from "./dialog";
+import { HullForm } from "./hullForm";
 import { PadHints } from "./padPrompts";
 
 export interface AugmentOffer {
@@ -105,7 +105,14 @@ const OfferView = ({
                   key={id}
                   style={tint(stat && STAT_TINT[stat])}
                   onClick={() => onPick(id)}
+                  className={fork ? "gap-3 sm:flex-col short:flex-row" : ""}
                 >
+                  {isPath(id) && (
+                    <HullForm
+                      path={id}
+                      className="size-24 sm:size-44 short:size-24"
+                    />
+                  )}
                   {/* You must choose, so every word shows. */}
                   <ChoiceText
                     title={label}

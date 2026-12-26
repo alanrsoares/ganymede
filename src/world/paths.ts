@@ -68,7 +68,7 @@ export const PATHS: Readonly<Record<PathId, PathSpec>> = {
     hull: "interceptor",
     side: "b",
     label: "The Sickles",
-    blurb: "Two blades swing out and close. Strike from the side.",
+    blurb: "Blades swing out and close. Strike from the side.",
   },
 };
 

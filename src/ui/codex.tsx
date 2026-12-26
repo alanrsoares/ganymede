@@ -33,7 +33,7 @@ import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { ELDER_SIGN } from "~/render/elder-sign";
 import { BTN } from "~/runtime/gamepad";
-import { ARCHETYPES, type Archetype, MAX_LEVEL } from "~/world";
+import { ARCHETYPES, type Archetype, MAX_LEVEL, MAX_WEAPON } from "~/world";
 import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
 import {
   createDialogStore,
@@ -42,6 +42,7 @@ import {
   useDialogOpen,
 } from "./dialog";
 import { earnedFeats, FEATS, featName } from "./feats";
+import { BothPaths } from "./hullForm";
 import { isTouchPrimary } from "./mobileControls";
 import { PadHints, usePrompt } from "./padPrompts";
 import { metControl } from "./progress";
@@ -364,6 +365,19 @@ const Progression = ({ lvl }: { lvl: number }) => (
   </section>
 );
 
+// --- Cores and paths --------------------------------------------------------
+const Growing = ({ a }: { a: Archetype }) => (
+  <section className="flex flex-col gap-3">
+    <Eyebrow>Cores and paths · in the stages</Eyebrow>
+    <Note>
+      Some formations leave a core. Each core raises your gun one level, up to{" "}
+      {MAX_WEAPON}, and you keep it when you die. On the third stage your hull
+      takes one of two paths, for good.
+    </Note>
+    <BothPaths hull={a} />
+  </section>
+);
+
 // --- Rank picker ------------------------------------------------------------
 const RankControl = ({
   lvl,
@@ -538,6 +552,7 @@ const ShipPage = ({ lvl }: { lvl: number }) => {
           <CounterWeb active={active} onSelect={setActive} />
         </div>
       </Tabs>
+      <Growing a={active} />
       <Progression lvl={lvl} />
     </>
   );
