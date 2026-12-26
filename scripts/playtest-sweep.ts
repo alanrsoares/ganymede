@@ -3,6 +3,7 @@
 //   bun run sweep
 //   bun run sweep --window=210x400    # any flag of playtest-stage.ts
 //   bun run sweep --stage=4           # one stage, while you tune it
+//   bun run sweep --seeds=7,8,9       # three times the flights, for a close call
 //
 // Run it before and after a change to the sim: one stage flown once says little.
 // "center-hold" holds fire and never steers, so it should not come far.
@@ -12,17 +13,17 @@ import { ARCHETYPES, PATHS, pathsOf, STAGES } from "~/world";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => a.startsWith("--stage="))?.slice(8);
-const flags = args.filter((a) => !a.startsWith("--stage="));
+const seeds = args.find((a) => a.startsWith("--seeds="))?.slice(8) ?? "7";
+const flags = args.filter((a) => !/^--(stage|seeds)=/.test(a));
 // A stage before the choice is the same flight on both paths.
 const jobs = STAGES.flatMap(({ choice }, i) =>
   (only && Number(only) !== i + 1 ? [] : ARCHETYPES).flatMap((hull) =>
     (choice === undefined ? [null] : pathsOf(hull)).flatMap((path) =>
-      ["easy", "normal", "hard"].map((tier) => ({
-        stage: i + 1,
-        hull,
-        path,
-        tier,
-      })),
+      ["easy", "normal", "hard"].flatMap((tier) =>
+        seeds
+          .split(",")
+          .map((seed) => ({ stage: i + 1, hull, path, tier, seed })),
+      ),
     ),
   ),
 );
@@ -128,10 +129,10 @@ const count = (stage: number, gun: string, line: string, pacing: string) => {
 await Promise.all(
   Array.from({ length: Math.max(1, availableParallelism() - 2) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { stage, hull, path, tier } = job;
+      const { stage, hull, path, tier, seed } = job;
       const side = path ? PATHS[path].side : "a";
       const out =
-        await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --path=${side} --difficulty=${tier}`.text();
+        await Bun.$`bun run scripts/playtest-stage.ts ${flags} --stage=${stage} --hull=${hull} --path=${side} --difficulty=${tier} --seed=${seed}`.text();
       for (const [, line, pacing] of out.matchAll(
         /^(\S.*)\n( {2}pacing:.*)$/gm,
       ))
