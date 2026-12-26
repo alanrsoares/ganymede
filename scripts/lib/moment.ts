@@ -26,11 +26,12 @@ const SETTLE = 260;
 
 /** `<stage>:<moment>`, where a moment is a number of ticks, `<n>c` (cells of the
  * stage flown, as its script and its lines count them), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `boss`,
- * `boss@<share of its hit points>` or `clear`, the boss's last breath. `+90`
+ * `boss@<share of its hit points>`, `look` (the eye of stage 3 looks), `look@<share>`
+ * (it looks in the fight with the boss) or `clear`, the boss's last breath. `+90`
  * after it flies 90 ticks more.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|clear|boss(@[\d.]+)?)(\+\d+)?$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|clear|(?:boss|look)(@[\d.]+)?)(\+\d+)?$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -59,6 +60,10 @@ const grown = (
     ships: { ...world.ships, items },
   };
 };
+
+/** Does the eye look? With a share, only in the fight with the boss. */
+const eyeLooks = ({ looks, boss }: World, share: number): boolean =>
+  looks !== undefined && (share === 1 || Boolean(boss));
 
 const reached = (when: string, world: World, bossGens: number): boolean => {
   if (when === "choice") return isPath(world.run?.offer?.[0] ?? "");
@@ -101,8 +106,9 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
   let bossGens = 0;
   let left = more;
   for (let i = 0; i < MAX_GENS; i++) {
-    if (reached(when, world, bossGens) && left-- <= 0)
-      return { world, launched };
+    const there =
+      when === "look" ? eyeLooks(world, share) : reached(when, world, bossGens);
+    if (there && left-- <= 0) return { world, launched };
     if (world.boss) bossGens++;
     world = weave(spare(world, share));
   }
