@@ -2,11 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
 import { eyesOf } from "~/render/scenery";
 import { buildRunConfig } from "~/ui/arcade-lobby";
+import { readObjective } from "~/ui/hudState";
 import {
   ARENA,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
+  SHIELD_KIND,
   STAGE_TWO,
   type StageScript,
   setGridBounds,
@@ -24,7 +26,8 @@ import {
   iceOf,
   waterOf,
 } from "~/world/breath";
-import { SCROLL_FIELD_W } from "~/world/scroll";
+import { spawnBullet, spawnMissile } from "~/world/factory";
+import { LANDING_HALT_GENS, SCROLL_FIELD_W } from "~/world/scroll";
 import { tick } from "~/world/tick";
 import { cruiseFor } from "~/world/tuning";
 
@@ -125,6 +128,33 @@ test("the water draws in, then pushes out, and the ice turns a second before", (
   // It sleeps at the start of the stage, and in every other one.
   expect(waterOf(breathing(78, -100), 1)).toBeNull();
   expect(waterOf(start({ ...EMPTY, breath: undefined }), 1)).toBeNull();
+});
+
+test("it carries the pilot, the shots, the missiles and the drops", () => {
+  const w = breathing(BREATH_GENS * 0.25);
+  const me = { ...pilotOf(w), x: 400, y: w.scrollY + 150 };
+  const only = <T>(item: T) => ({ items: [item], nextId: 2 });
+  const at = { id: 1, x: 400, y: w.scrollY + 100, vx: 0, vy: 0 };
+  const straight = { angle: 0, targetId: 99 };
+  const full: World = {
+    ...w,
+    ships: only(me),
+    bullets: only({ ...spawnBullet(1, me, 400, 0), ...at }),
+    missiles: only({ ...spawnMissile(1, me, me), ...at, ...straight }),
+    pickups: only({ ...at, kind: SHIELD_KIND, bob: 0 }),
+  };
+  const next = tick(full, 1, 0);
+  const things = [next.ships, next.bullets, next.missiles, next.pickups];
+  for (const { items } of things) expect(items[0]?.x).toBeLessThan(399.9);
+});
+
+test("the note says what to do before the door opens", () => {
+  const { at = 0 } = STAGE_TWO.landing ?? {};
+  const note = (landed: number) =>
+    readObjective({ ...start(EMPTY), scrollY: -at - 18, landed })?.note;
+  expect(note(0)).toBe("The Door: keep out of its light");
+  expect(note(LANDING_HALT_GENS)).toBe("The Door: keep out of its light");
+  expect(note(LANDING_HALT_GENS + BREATH_GENS * 0.6)).toContain("dark lane");
 });
 
 test("a batch of gens carries as far as single ones, and no hull is too slow", () => {

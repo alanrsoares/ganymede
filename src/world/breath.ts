@@ -153,6 +153,12 @@ export const doorOf = (world: Clock): Door | null => {
   };
 };
 
+/** Does the window brake for the Door? */
+export const doorNears = (world: Clock): boolean => {
+  const age = doorAge(world);
+  return age < 0 && age >= -LANDING_HALT_GENS;
+};
+
 /** Is the water new to the pilot: from the first turn of the ice, two breaths? */
 export const breathIsNew = ({ config, scrollY }: World): boolean => {
   const { breath = Number.POSITIVE_INFINITY } = config.run?.stage ?? {};

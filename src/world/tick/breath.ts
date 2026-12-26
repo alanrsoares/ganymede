@@ -27,11 +27,16 @@ const carryShot = (b: Mutable<Bullet>, water: Water, steps: number): void => {
 
 const carry = (
   ctx: TickCtx,
-  { bullets, bubbles }: MotionState,
+  { bullets, missiles, bubbles }: MotionState,
   pilot: Mutable<LightCycle> | undefined,
   water: Water,
 ): void => {
   for (const b of bullets) carryShot(b, water, ctx.steps);
+  // A missile steers for itself, so its angle stays.
+  for (const m of missiles) {
+    const { x, y } = water(m);
+    Object.assign(m, { x: wrapX(x), y });
+  }
   // A drop stays where the pilot can go.
   for (const p of bubbles) {
     const { x, y } = water(p);

@@ -491,7 +491,8 @@ export const STAGE_TWO: StageScript = {
   length: 2330,
   kit: { weapon: 2, rank: 3 },
   // Somebody built it to keep the way shut, so it stands where the city starts.
-  structures: [{ at: 1260, x: 240, kind: "gate" }],
+  // Right after the halfway fight: a tall window must lose it before the Door.
+  structures: [{ at: 1190, x: 240, kind: "gate" }],
   breath: 240,
   landing: doorLanding(1700),
   entries: [

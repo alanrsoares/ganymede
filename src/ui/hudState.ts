@@ -11,7 +11,7 @@ import {
 } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { bonesOn } from "~/world/bones";
-import { breathIsNew, doorOf } from "~/world/breath";
+import { BREATH_GENS, breathIsNew, doorNears, doorOf } from "~/world/breath";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { formMarks } from "~/world/stage";
@@ -194,11 +194,12 @@ const STRUCTURE_NOTES = {
   pulsar: "Pulsar: keep out of its beams",
 } as const;
 
-/** The dark lane matters as soon as the light has filled out. */
+/** The light comes fast, so its note is there before the door opens. The dark
+ * lane matters on the breath out. */
 const doorNote = (world: World): string => {
-  const door = doorOf(world);
-  if (!door) return "";
-  return door.glare > 0
+  const { t } = doorOf(world) ?? { t: doorNears(world) ? 0 : null };
+  if (t === null) return "";
+  return t < BREATH_GENS / 2
     ? "The Door: keep out of its light"
     : "The Door: stand in the dark lane";
 };

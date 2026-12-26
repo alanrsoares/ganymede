@@ -3,6 +3,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
+import { stageWindow } from "~/render/view";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
   DEFAULT_GRID_H,
@@ -14,7 +15,7 @@ import {
   setGridBounds,
   type World,
 } from "~/world";
-import { SCROLL_RATE } from "~/world/scroll";
+import { LANDING_HALT_GENS, SCROLL_RATE } from "~/world/scroll";
 import {
   beamAngle,
   PULSAR_SPIN,
@@ -172,5 +173,16 @@ test("no authored structure is on screen when the scroll stops", () => {
       // It does not follow the pilot past the edge, either.
       const w = near(0, 0, stage);
       expect(standing({ ...w, scrollY: -s.at - pass - 1 })).toEqual([]);
+    }
+});
+
+test("the tallest phone has lost every structure at a landing", () => {
+  const { h } = stageWindow(9, 21);
+  for (const { name, landing, structures = [] } of STAGES)
+    for (const s of structures) {
+      if (!landing || s.at > landing.at) continue;
+      const brake = (LANDING_HALT_GENS * SCROLL_RATE) / 2;
+      const left = s.at + h + 2 * STRUCTURE_REACH[s.kind];
+      expect(landing.at + brake, name).toBeGreaterThan(left);
     }
 });
