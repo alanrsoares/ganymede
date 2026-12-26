@@ -1575,7 +1575,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         // Boost brightness slightly to make them glow with neon grid environment
         return vec4f(texColor.rgb * 1.35, texColor.a * in.color.a);
     } else if in.shape > 1.5 {
-        let mark = talons(in.local, px);
+        // The layer turns the claws inside a quad that lies flat on the floor.
+        let c = cos(in.layer);
+        let s = sin(in.layer);
+        let mark = talons(vec2f(c * in.local.x - s * in.local.y, s * in.local.x + c * in.local.y), px);
         if mark < 0.004 { discard; }
         alpha *= mark;
     } else if in.shape > 0.5 {

@@ -53,6 +53,10 @@ Follow it for every new body and every redesign. One turn takes seconds, so take
 - Rotations are Euler radians applied **Rz·Ry·Rx**. Use the `deg()` helper.
 - In-game the camera is top-down with a fixed tilt; heading rotates in the
   screen plane, roll banks about +Y.
+- In a stage the ships lie on a floor that runs away from the viewer
+  (`FLOOR_DEG` in `src/render/overlay/ships.ts`), so the tail is nearer than the
+  nose. The drydock and `hull:sheet` still draw the old lean: judge a hull in play
+  with `bun run look 1:600`.
 
 ## Part grammar
 

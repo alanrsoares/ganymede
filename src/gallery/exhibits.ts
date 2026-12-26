@@ -662,6 +662,35 @@ const PLACES: readonly Exhibit[] = STAGES.map((stage) => ({
   },
 }));
 
+const HEADINGS = 8;
+
+/** The pilot's hull over the city of stage 2, turned once round. A floor that
+ * leans must hold for each heading, not only for the way up the stage. */
+const HEADING: Exhibit = {
+  id: "heading",
+  group: "Places",
+  name: "Heading",
+  span: 44,
+  dial: { label: "Turn", steps: HEADINGS },
+  pose: (p) => {
+    const turn = (stop(p.dial, HEADINGS) / HEADINGS) * 2 * Math.PI;
+    const at = { archetype: "fighter" as const, level: 4 };
+    const w = oneShip(TEAM.name, p, { ...at, angle: Math.PI - turn });
+    const stage = { ...STAGES[1], structures: [], bones: [] };
+    const [ship] = w.ships.items;
+    const gear = growGear(ship, { weapon: 3, path: "maw" }, 1);
+    const scrollY = -1700;
+    const [x, y] = [240, scrollY + 200];
+    const world: World = {
+      ...w,
+      config: { ...VOID.config, run: { ...ARCADE_RUN, stage } },
+      scrollY,
+      ships: only({ ...ship, x, y, vx: 0, vy: 0, gear }),
+    };
+    return { world, x, y };
+  },
+};
+
 const FIGHT_GENS = 420; // the boss is down at its hold, past any change of body
 
 /** A stage's boss fight as it is played: the pilot low in the window, the boss
@@ -723,4 +752,5 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...HAZARDS,
   ...BLASTS,
   ...PLACES,
+  HEADING,
 ];

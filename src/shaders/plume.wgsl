@@ -18,7 +18,7 @@ struct VSIn {
   @location(1) inst_att: vec4f, // [heading, tilt, throttle, phase]
   @location(2) inst_noz: vec4f, // nozzle offset in ship-local units, .w its radius
   @location(3) inst_col: vec4f, // team color + master alpha
-  @location(4) inst_wake: vec4f, // [bend, reach in ship radii, drive, -]
+  @location(4) inst_wake: vec4f, // [bend, reach in ship radii, drive, depth as in ship.wgsl]
   @location(6) pos: vec3f, // x: -1..1 across, y: 0..1 along
   @location(7) nrm: vec3f,
 }
@@ -55,7 +55,8 @@ fn vs(in: VSIn) -> VSOut {
   let throttle = in.inst_att.z;
   let phase = in.inst_att.w;
   let m = shipMat(in.inst_att.x, in.inst_att.y, in.inst_loc.w);
-  let nozzle = m * (in.inst_noz.xyz * R);
+  let deep = m * in.inst_noz.xyz;
+  let nozzle = vec3f(deep.xy / (1.0 - in.inst_wake.w * deep.z), deep.z) * R;
   let axis = m * vec3f(0.0, -1.0, 0.0);
   // Seen end on, the strip shrinks to the round glow of the nozzle.
   let seen = length(axis.xy);

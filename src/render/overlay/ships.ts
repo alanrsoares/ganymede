@@ -3,6 +3,7 @@
 // Hull bodies are 3D part-assemblies (hull/bake.ts) drawn by gpu.ts's
 // instanced ship passes; everything else stays on the sprite/solid layer.
 
+import { onFloor } from "~/drydock/mat3";
 import { clamp01 } from "~/engine/physics";
 import { spineOffset } from "~/hull/articulation";
 import {
@@ -61,6 +62,13 @@ export const shipSize = (level: number): number => SHIP_LEVEL_SIZES[level - 1];
 // Fixed camera tilt leaning every hull toward the viewer so its 3D form reads
 // under the top-down camera — same default the drydock inspector uses.
 const HULL_TILT = (28 * Math.PI) / 180;
+// A stage looks into the distance, so its ships lie on a floor that runs away
+// from the viewer. This is how steep it is, in degrees. The user chose it from
+// pictures: at 50 the long hulls get short, and at 0 the nose points at us.
+const FLOOR_DEG = 28;
+const FLOOR_PITCH = (FLOOR_DEG * Math.PI) / 180;
+// How much larger the near end of the hull is, per radius that it is nearer.
+const FLOOR_DEPTH = 0.35;
 // Banking gain/cap: a hull rolls about its thrust axis toward the side it is
 // moving to, whether it is turning or strafing with its nose held.
 const ROLL_GAIN = 1.4;
@@ -101,6 +109,30 @@ export const pilotZoom = (world: Pick<World, "config">): number =>
     ? TALL_PILOT_ZOOM
     : 1;
 
+/** An arena is a map seen from above, and has no floor that leans. */
+export const floorOf = ({ config }: Pick<World, "config">): number =>
+  config.format === "scroll" ? FLOOR_PITCH : 0;
+
+/** A boss faces the viewer, and stands up. The lean of a creature that comes at us
+ * is a floor already, and a steeper one squashes what it was drawn to be. */
+const pitchOf = ({ bodyRadius, skin }: LightCycle, floor: number): number =>
+  bodyRadius ? 0 : Math.min(floor, skin ? HULL_TILT : floor);
+
+/** The angles for ship.wgsl and plume.wgsl. The lean turns with the hull, so on
+ * a floor it goes: it would hold the nose of a hull up to the viewer. */
+const lie = (heading: number, roll: number, pitch: number) =>
+  pitch === 0
+    ? { heading, tilt: HULL_TILT, roll }
+    : onFloor(pitch, heading, Math.max(0, HULL_TILT - pitch), roll);
+
+/** Share of its length that a hull on the floor shows toward `angle`: what runs
+ * up the screen runs away from the viewer. */
+export const shownAlong = (angle: number, pitch: number): number => {
+  const [x, y] = [Math.sin(angle) * Math.cos(pitch), Math.cos(angle)];
+  const long = Math.cos(pitch) / Math.hypot(x, y);
+  return long / (1 - FLOOR_DEPTH * y * long * Math.tan(pitch));
+};
+
 export interface ShipVisual {
   scx: number;
   scy: number;
@@ -110,6 +142,11 @@ export interface ShipVisual {
    * h = a renders every ship x-mirrored (only visible off the vertical axis). */
   heading: number;
   roll: number;
+  /** Pitch of the floor it lies on, in radians. */
+  pitch: number;
+  /** Share of its length that shows, from the middle to the nose and the tail. */
+  nose: number;
+  tail: number;
   hpFrac: number;
   distress: number;
   hx: number;
@@ -137,6 +174,7 @@ export function computeShipVisual(
   cellPy: number,
   now: number,
   zoom = 1,
+  floor = 0,
 ): ShipVisual {
   const scx = (cycle.x + 0.5) * cellPx;
   // Out of fuel: the hull bobs gently like a drifting power-up orb.
@@ -177,12 +215,16 @@ export function computeShipVisual(
     amp: stock.amp * (drifting ? 0.25 : 0.4 + 0.6 * drive),
   };
 
+  const pitch = pitchOf(cycle, floor);
   return {
     scx,
     scy,
     size,
     heading: -cycle.angle * turn,
     roll,
+    pitch,
+    nose: shownAlong(cycle.angle, pitch),
+    tail: shownAlong(cycle.angle + Math.PI, pitch),
     hpFrac,
     distress,
     hx: Math.sin(cycle.angle),
@@ -208,7 +250,7 @@ function drawShipShadow(
     v.scx + 2.0 * cellPx,
     v.scy + 2.6 * cellPy,
     v.size * 0.95 * cellPx,
-    v.size * 0.95 * cellPy,
+    v.size * 0.95 * Math.cos(v.pitch) * cellPy,
     0,
     SHAPE.solid,
     [0, 0, 0, 0.3],
@@ -272,6 +314,7 @@ function packShipPlumes(
   const d = ships.plumes;
   const [across, along] =
     isControlled && cycle.gear ? gearStretch(cycle.gear) : [1, 1];
+  const pose = lie(v.heading, v.roll, v.pitch);
   classEnginesForLevel(hullClass(cycle.archetype), cycle.level).forEach(
     (eng, i) => {
       if (ships.plumeCount >= MAX_PLUMES) return;
@@ -279,9 +322,10 @@ function packShipPlumes(
       d[o + P.cx] = v.scx;
       d[o + P.cy] = v.scy;
       d[o + P.radius] = v.size * cellPx;
-      d[o + P.roll] = v.roll;
-      d[o + P.heading] = v.heading;
-      d[o + P.tilt] = HULL_TILT;
+      d[o + P.roll] = pose.roll;
+      d[o + P.heading] = pose.heading;
+      d[o + P.tilt] = pose.tilt;
+      d[o + P.depth] = isControlled && v.pitch > 0 ? FLOOR_DEPTH : 0;
       d[o + P.throttle] = throttle;
       d[o + P.phase] = (cycle.id % 97) * 1.7 + i;
       // Tail-follow: shift the nozzle by the spine's lateral offset at its y —
@@ -318,7 +362,7 @@ function drawShipDistressSmoke(
   for (let k = 0; k < 3; k++) {
     const phase = now * 0.004 + cycle.id * 1.7 + k * 0.37;
     const t = phase - Math.floor(phase); // 0..1 puff lifetime
-    const back = v.size * (0.7 + t * 2.6);
+    const back = v.size * v.tail * (0.7 + t * 2.6);
     const drift = (k - 1) * v.size * 0.25 * t;
     push(
       v.scx - v.hx * back * cellPx - v.hy * drift * cellPx,
@@ -386,6 +430,7 @@ interface Around {
   readonly corpse: LightCycle | null;
   readonly rend: number;
   readonly pilotZoom: number;
+  readonly floor: number;
   readonly run: World["run"];
   readonly carriers: ReadonlySet<number>;
 }
@@ -461,6 +506,7 @@ function packPilotHull(
   packBody(ships.pilot, 0, cycle, v, cellPx, now, 0);
   for (const c of GEAR_CHANNELS) ships.pilot[PILOT_LAYOUT.idx[c]] = gear[c];
   ships.pilot[PILOT_LAYOUT.idx.flux] = gearFlux(gear);
+  ships.pilot[PILOT_LAYOUT.idx.depth] = v.pitch > 0 ? FLOOR_DEPTH : 0;
   ships.pilotClass = hullClass(cycle.archetype);
   ships.pilotGear = gear;
 }
@@ -486,11 +532,12 @@ function packBody(
   data[o + S.cx] = v.scx;
   data[o + S.cy] = v.scy;
   data[o + S.radius] = v.size * cellPx;
-  data[o + S.heading] = v.heading - spin;
   // Roll is about the hull's own axis, so a spinning body banks only while
   // that axis lines up with its travel.
-  data[o + S.roll] = v.roll * Math.cos(spin);
-  data[o + S.tilt] = HULL_TILT;
+  const pose = lie(v.heading - spin, v.roll * Math.cos(spin), v.pitch);
+  data[o + S.heading] = pose.heading;
+  data[o + S.roll] = pose.roll;
+  data[o + S.tilt] = pose.tilt;
   data[o + S.wavePhase] = v.wavePhase;
   data[o + S.bendCurve] = v.bendCurve;
   data[o + S.amp] = v.art.amp;
@@ -514,8 +561,8 @@ function drawShipStatusEffects(
   if (cycle.boostTime > 0) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 90 + cycle.id);
     push(
-      v.scx - v.hx * v.size * 0.9 * cellPx,
-      v.scy - v.hy * v.size * 0.9 * cellPy,
+      v.scx - v.hx * v.size * v.tail * 0.9 * cellPx,
+      v.scy - v.hy * v.size * v.tail * 0.9 * cellPy,
       v.size * (0.9 + pulse * 0.35) * cellPx,
       v.size * (0.55 + pulse * 0.2) * cellPy,
       cycle.angle,
@@ -526,8 +573,8 @@ function drawShipStatusEffects(
   if (cycle.overchargeTime > 0) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 70 + cycle.id);
     push(
-      v.scx + v.hx * v.size * 0.9 * cellPx,
-      v.scy + v.hy * v.size * 0.9 * cellPy,
+      v.scx + v.hx * v.size * v.nose * 0.9 * cellPx,
+      v.scy + v.hy * v.size * v.nose * 0.9 * cellPy,
       v.size * (0.55 + pulse * 0.2) * cellPx,
       v.size * (0.55 + pulse * 0.2) * cellPy,
       0,
@@ -789,10 +836,11 @@ function drawShipControlledRing(
     v.scx,
     v.scy,
     v.size * (1.6 + pulse * 0.25) * cellPx,
-    v.size * (1.6 + pulse * 0.25) * cellPy,
-    now / 200,
+    v.size * (1.6 + pulse * 0.25) * Math.cos(v.pitch) * cellPy,
+    0,
     SHAPE.ring,
     [0.2, 0.85, 1.0, 0.4 + 0.4 * pulse],
+    now / 200, // turned in the shader: a quad that turns does not stay flat
   );
 }
 
@@ -863,7 +911,7 @@ function drawShip(
   around: Around,
 ): number {
   const zoom = isControlled ? around.pilotZoom : 1;
-  const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom);
+  const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom, around.floor);
   if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(
       push,
@@ -1038,6 +1086,7 @@ export function drawShips(
     corpse,
     rend: rendOf(world.boss?.dying ?? 0),
     pilotZoom: pilotZoom(world),
+    floor: floorOf(world),
     run: world.run,
     carriers: carriersOf(world),
   };

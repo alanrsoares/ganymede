@@ -90,7 +90,7 @@ export const PILOT_LAYOUT = instanceLayout([
   ...SHIP_FIELDS,
   ...GEAR_CHANNELS,
   "flux", // lights the hull while any of it is changing
-  "_",
+  "depth", // how much larger what is nearer the viewer is, 0 for a flat map
 ]);
 // Engine jets, one instance per nozzle anchor per ship (plume.wgsl).
 // Headroom for Ace hulls that mount up to 5 nozzles.
@@ -116,7 +116,7 @@ export const PLUME_LAYOUT = instanceLayout([
   "bend", // sideways drift of the jet, + to the ship's right
   "reach", // wake length in ship radii, 0 for none
   "drive", // CLASS_SLOT in hull/catalog.ts
-  "_",
+  "depth", // as the hull it is on
 ]);
 
 /** Per-class, per-tier hull instance buffers + engine plume instances for the mesh passes. */

@@ -205,7 +205,7 @@ struct GearIn {
   @location(5) arms: vec4f,   // [spread, power, haste, nova], in stacks
   @location(11) frame: vec4f, // [armour, thrust, rank, weapon]
   @location(13) form: vec4f,  // [path a, path b, brood, shield]
-  @location(14) watch: vec4f, // [muster, drones, flux, unused]
+  @location(14) watch: vec4f, // [muster, drones, flux, depth: how much larger what is nearer is]
   @location(9) root: vec4f,   // [pivot x, pivot y, reach, 1 + channel, or 0]
   // [starts at, full grown at, worn by: 1 the hull with no path + 2 path a
   //  + 4 path b, gone again at, or 0]
@@ -253,7 +253,7 @@ fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
     1.0 + 0.16 * boost + 0.06 * cloak + 0.08 * (force + muster)); // mirror: gearStretch
   moved.pos = vec3f((g.root.xy + m * arm * size) * stretch, in.pos.z * size);
   moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
-  var out = place(moved, moved.pos.y);
+  var out = placeDeep(moved, moved.pos.y, g.watch.w);
   out.localPos = in.pos;
   // New growth glows until it hardens; an overcharge heats the wing tips.
   out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k), 0.4 * g.watch.z), charge * g.root.z * g.root.z);
@@ -266,6 +266,10 @@ fn vs(in: VSIn) -> VSOut {
 }
 
 fn place(in: VSIn, spineY: f32) -> VSOut {
+  return placeDeep(in, spineY, 0.0);
+}
+
+fn placeDeep(in: VSIn, spineY: f32, depth: f32) -> VSOut {
   let ds = spineDeform(spineY, in.inst_att.z, in.inst_att.w, in.inst_art);
   var lp = in.pos;
   lp.x += ds.x;
@@ -277,8 +281,9 @@ fn place(in: VSIn, spineY: f32) -> VSOut {
   let p = R * (lp * in.inst_loc.z);
   let n = R * ln;
 
-  let wx = in.inst_loc.x + p.x;
-  let wy = in.inst_loc.y + p.y;
+  let grown = 1.0 / (1.0 - depth * p.z / in.inst_loc.z);
+  let wx = in.inst_loc.x + p.x * grown;
+  let wy = in.inst_loc.y + p.y * grown;
   let wz = p.z; // + toward viewer
 
   var clip = u.viewProj * vec4f(wx, wy, wz, 1.0);

@@ -22,6 +22,7 @@ import {
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
+  type LightCycle,
   type World,
 } from "~/world";
 import {
@@ -30,11 +31,12 @@ import {
   DRONE_RADIUS,
   EMP_RADIUS,
   EXPLOSION_DURATION,
+  hitRadius,
 } from "~/world/tuning";
 import { WARD, wardSize } from "./field";
 import { drawPilotShot, pilotBlast } from "./pilot-shots";
 import type { PushFn, Rgba } from "./push";
-import { pilotZoom } from "./ships";
+import { floorOf, pilotZoom, shownAlong } from "./ships";
 
 // Rim colours of the living shots, by BOLT_* from BOLT_SPIT up. All stay in the
 // hot violet-to-coral band that no pickup, pilot bolt or backdrop uses, so the
@@ -108,6 +110,16 @@ const drawScrollBolt = (
   );
 };
 
+/** The sim puts a flash where the nose is on a flat map. On a floor the nose is
+ * nearer to the middle of the hull. */
+const atNose = (burst: Burst, pilot: LightCycle, pitch: number): Burst => {
+  if (pitch === 0 || burst.kind !== BURST_MUZZLE) return burst;
+  const angle = burst.rot ?? 0;
+  const back = hitRadius(pilot) * (1 - shownAlong(angle, pitch));
+  const [x, y] = [Math.sin(angle) * back, Math.cos(angle) * back];
+  return { ...burst, x: burst.x - x, y: burst.y - y };
+};
+
 /** The fire of the pilot's stage gun, with its flashes and its hits. It is drawn
  * first, so no enemy shot is ever under it. */
 const drawPilotFire = (
@@ -118,8 +130,11 @@ const drawPilotFire = (
   world: World,
 ): void => {
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
-  for (const burst of world.bursts.items)
-    if (burst.look) drawBlast(push, burst, cellPx, cellPy, now);
+  const pitch = floorOf(world);
+  for (const burst of world.bursts.items) {
+    const it = pilot ? atNose(burst, pilot, pitch) : burst;
+    if (burst.look) drawBlast(push, it, cellPx, cellPy, now);
+  }
   for (const b of world.bullets.items) {
     if (!b.look) continue;
     const away = pilot

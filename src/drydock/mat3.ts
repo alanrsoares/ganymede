@@ -73,6 +73,23 @@ export const shipAngles = (
       };
 };
 
+/** The `shipMat` angles of a hull that lies on a floor which runs away from the
+ * viewer: Rx(pitch)·Rz(heading)·Rx(tilt)·Ry(roll). The floor shortens what
+ * points up the screen, so turn the hull until its nose shows along `heading`
+ * again, where its shots go. */
+export const onFloor = (
+  pitch: number,
+  heading: number,
+  tilt: number,
+  roll: number,
+): ReturnType<typeof shipAngles> => {
+  const seen = Math.atan2(
+    Math.sin(heading) * Math.cos(pitch),
+    Math.cos(heading),
+  );
+  return shipAngles(matMul(rotX(pitch), shipMat(seen, tilt, roll)));
+};
+
 /** The part angles (Rz·Ry·Rx, as `partRotMat` reads them) that build `m`. */
 export const partAngles = (m: Mat3): V3 => {
   const y = Math.asin(clampUnit(-m[6]));
