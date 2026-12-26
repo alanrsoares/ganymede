@@ -9,6 +9,8 @@ import {
   BURST_DETONATION,
   BURST_IMPACT,
   type Bullet,
+  isPath,
+  MAX_WEAPON,
   type ShotLook,
 } from "~/world";
 import { type Arm, gunFor } from "~/world/arsenal";
@@ -36,7 +38,7 @@ type Dart = (typeof DART)[keyof typeof DART];
 type Size = readonly [halfWidth: number, halfLength: number];
 interface Cast {
   readonly dart: Dart;
-  /** Half-extents in cells at level 1 and at level 5. */
+  /** Half-extents in cells at level 1 and full-grown. */
   readonly from: Size;
   readonly to: Size;
 }
@@ -117,7 +119,7 @@ const ART: Readonly<Record<Arm, ShotArt>> = {
   // The beetle stings.
   interceptor: {
     rgb: [0.55, 1, 0.5],
-    bolt: cast(DART.sting, [1.1, 5.4], [1.8, 8.2]),
+    bolt: cast(DART.sting, [1.1, 5.4], [2.1, 9.2]),
     special: cast(DART.lance, [2.2, 13], [2.8, 16]),
     hit: BLAST.slash,
   },
@@ -142,9 +144,14 @@ export const gunRgb = (arm: Arm) => either(ART[arm].rgb, SAFE_FIRE);
 const castOf = ({ arm, special }: ShotLook): Cast =>
   special ? ART[arm].special : ART[arm].bolt;
 
+/** A path takes over at about level 3, so the gun of a bare hull has all of its
+ * size by then. */
+const FULL_AT = 3;
+
 const sizeOf = (look: ShotLook): Size => {
   const { from, to } = castOf(look);
-  const grown = (look.level - 1) / 4;
+  const full = isPath(look.arm) ? MAX_WEAPON : FULL_AT;
+  const grown = Math.min(1, (look.level - 1) / (full - 1));
   return [
     from[0] + (to[0] - from[0]) * grown,
     from[1] + (to[1] - from[1]) * grown,

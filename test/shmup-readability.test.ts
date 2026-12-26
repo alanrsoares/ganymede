@@ -24,6 +24,7 @@ import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
+  isPath,
   type MatchConfig,
   type PathId,
   type ShotLook,
@@ -168,6 +169,9 @@ test("each gun has a shot of its own, and it grows", () => {
   const kinds = guns.map((look) => {
     const { shape, rgba, layer, size } = shot(look);
     expect(shot({ ...look, level: 5 }).size, look.arm).toBeGreaterThan(size);
+    // The first core must show at once, and only a bare hull can take it.
+    const second = shot({ ...look, level: 2 }).size / size;
+    if (!isPath(look.arm)) expect(second, look.arm).toBeGreaterThan(1.4);
     return `${shape}:${Math.floor(layer / 8)}:${rgba}`;
   });
   expect(new Set(kinds).size).toBe(guns.length);
