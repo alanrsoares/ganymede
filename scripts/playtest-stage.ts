@@ -34,11 +34,13 @@ import { type Bone, bonesOn, stops } from "~/world/bones";
 import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { isTarget } from "~/world/forts";
+import { finds, GAZE } from "~/world/gaze";
 import { tick } from "~/world/tick";
 import {
   BREAK_MAX_CHARGE,
   COCKPIT_SHARE,
   DEFAULT_CONFIG,
+  hitRadius,
 } from "~/world/tuning";
 
 type BotKind = "center-hold" | "casual" | "skilled";
@@ -248,6 +250,27 @@ const readDoor = (kind: BotKind, w: World): Refuge | null => {
   };
 };
 
+/** The nearest place out of the light of the eye. A casual one sees it later. */
+const readGaze = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const seen = (w.looks ?? []).filter(
+    ({ t, warn }) => t > seenAt(kind) * warn && t < warn + GAZE.burn,
+  );
+  if (seen.length === 0) return null;
+  const r = hitRadius(p) + 4;
+  const edges = seen.flatMap(({ x }) => [
+    x - GAZE.half - r - 1,
+    x + GAZE.half + r + 1,
+  ]);
+  const free = [p.x, ...edges].filter(
+    (x) =>
+      x > ARENA.x0 + r &&
+      x < ARENA.x0 + ARENA.w - r &&
+      !seen.some((l) => finds(l, x, r)),
+  );
+  const x = free.toSorted((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0];
+  return { x, until: w.age + 1 };
+};
+
 /** What a bot sees of the court. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
   const seen = seenAt(kind);
@@ -267,7 +290,11 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   const skilled = kind === "skilled";
   const danger = dangerVector(w, p, skilled ? 48 : 34);
   const foe = nearestTarget(w, p);
-  refuge = readDoor(kind, w) ?? readBones(kind, w, p) ?? readCourt(kind, w, p);
+  refuge =
+    readDoor(kind, w) ??
+    readGaze(kind, w, p) ??
+    readBones(kind, w, p) ??
+    readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;
   let mx =
     danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x) + wobble(w);
