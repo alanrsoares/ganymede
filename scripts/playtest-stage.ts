@@ -31,6 +31,7 @@ import {
   type World,
 } from "~/world";
 import { type Bone, bonesOn, stops } from "~/world/bones";
+import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { isTarget } from "~/world/forts";
 import { tick } from "~/world/tick";
@@ -230,9 +231,26 @@ const readBones = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
   return spot ? { ...spot, until: w.age + 1 } : null;
 };
 
-/** What a bot sees of the court. A casual one sees each light later. */
+/** How bright a light is when a bot sees it. A casual one sees each one later. */
+const SEEN_AT = { skilled: 0.2, casual: 0.55 };
+const seenAt = (kind: BotKind): number =>
+  SEEN_AT[kind === "skilled" ? "skilled" : "casual"];
+
+/** In the dark lane of the Door, as far from its light as the window allows. */
+const readDoor = (kind: BotKind, w: World): Refuge | null => {
+  const door = doorOf(w);
+  if (!door || door.open < seenAt(kind)) return null;
+  const far = ARENA.h * (0.85 - DOOR.deep);
+  return {
+    x: door.x + Math.sin(door.lane) * far,
+    y: door.y + Math.cos(door.lane) * far,
+    until: w.age + 1,
+  };
+};
+
+/** What a bot sees of the court. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
-  const seen = kind === "skilled" ? 0.2 : 0.55;
+  const seen = seenAt(kind);
   const signs = floorSigns(w).filter((s) => s.lit > seen);
   return readColumns(seen, w) ?? readFloor(w, p, signs);
 };
@@ -249,7 +267,7 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   const skilled = kind === "skilled";
   const danger = dangerVector(w, p, skilled ? 48 : 34);
   const foe = nearestTarget(w, p);
-  refuge = readBones(kind, w, p) ?? readCourt(kind, w, p);
+  refuge = readDoor(kind, w) ?? readBones(kind, w, p) ?? readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;
   let mx =
     danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x) + wobble(w);
