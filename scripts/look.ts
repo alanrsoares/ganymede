@@ -2,6 +2,7 @@
 // renderer and take a picture.
 //
 //   bun run look 1:600 2:halt 2:fight 3:boss 4:boss@0.2 4:clear
+//   bun run look 2:1260c 2:1640c                # cells of the stage flown
 //   bun run look maw-5/3:400 scout-1/1:600      # hull or path, and gun level
 //   bun run look 4:landed+260 4:boss@0.8+40     # ticks after a moment
 //   bun run look title --wait=3000,3000         # the title screen
@@ -13,11 +14,13 @@
 //   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
-// all of them on dist/look/sheet.png. Needs a GPU and belt-webdriver, as
+// all of them on dist/look/sheet.png, or on sheet-1.png and so on. Needs a GPU and belt-webdriver, as
 // openPage in scripts/lib/browser.ts says. It opens no window.
 
 import { mkdir } from "node:fs/promises";
 import { basename } from "node:path";
+import { EXHIBITS } from "~/gallery/exhibits";
+import { FLIGHTS } from "~/gallery/flights";
 import { stageWindow } from "~/render/view";
 import { BELT, call, openPage, type Page, serve } from "./lib/browser";
 import { endOf, flyTo, isMoment, packed } from "./lib/moment";
@@ -38,6 +41,14 @@ const settings = flag("set", "")
   .map((s) => s.split(":"));
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
+const known = (name: string): boolean =>
+  name === "title" ||
+  name.endsWith(".json") ||
+  isMoment(name) ||
+  [...EXHIBITS, ...FLIGHTS].some(({ id }) => id === name.split("/")[0]);
+// The gallery opens its first exhibit for a name that it does not have.
+const lost = names.filter((name) => !known(name));
+if (lost.length) throw new Error(`no such moment or exhibit: ${lost}`);
 
 /** Put `kept` in the page's storage before its own scripts read it. */
 const store = (kept: (readonly string[])[]) => {
@@ -109,5 +120,12 @@ await Promise.all(
     }
   }),
 );
-await Bun.$`${BELT} sheet ${OUT}/sheet.png ${taken.flat()}`.quiet();
-console.log(`${taken.flat().length} pictures → ${OUT}/sheet.png`);
+const pictures = taken.flat();
+const across = old ? 2 : 3; // a longer row is too small to read
+const sheets = Math.ceil(pictures.length / across);
+for (let i = 0; i < sheets; i++) {
+  const file = `${OUT}/sheet${sheets > 1 ? `-${i + 1}` : ""}.png`;
+  const row = pictures.slice(i * across, (i + 1) * across);
+  await Bun.$`${BELT} sheet ${file} ${row}`.quiet();
+  console.log(`${row.length} pictures → ${file}`);
+}

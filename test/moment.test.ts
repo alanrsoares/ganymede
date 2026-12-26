@@ -9,6 +9,7 @@ const WIDE = { w: 480, h: 270 };
 test("a moment is a stage and a place in it; the rest are exhibits", () => {
   for (const name of [
     "1:600",
+    "1:600c",
     "2:halt",
     "3:fight",
     "4:boss",
@@ -34,6 +35,12 @@ test("it flies to the arena, and to a boss at its share of hit points", () => {
   const hp = ships.items.find((s) => s.id === boss?.shipId)?.hp ?? 0;
   expect(boss?.phase).toBeGreaterThan(0);
   expect(hp / (boss?.maxHp ?? 0)).toBeLessThanOrEqual(0.2);
+});
+
+test("it flies to a mark of the stage in cells", () => {
+  const { scrollY } = flyTo("2:300c", WIDE).world;
+  expect(-scrollY).toBeGreaterThanOrEqual(300);
+  expect(-scrollY).toBeLessThan(302);
 });
 
 test("it flies with the hull, the gun and the path that the name asks for", () => {
