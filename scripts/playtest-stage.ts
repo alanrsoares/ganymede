@@ -14,6 +14,7 @@ import {
   ARENA,
   type ArcadeDifficulty,
   type Archetype,
+  BURST_DETONATION,
   CORE_KIND,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
@@ -33,6 +34,7 @@ import {
 import { type Bone, bonesOn, stops } from "~/world/bones";
 import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
+import { shotFor } from "~/world/enemies";
 import { isTarget } from "~/world/forts";
 import { finds, GAZE } from "~/world/gaze";
 import { standing } from "~/world/structures";
@@ -368,7 +370,7 @@ interface Tracker {
   fightGens: number;
   prevLives: number;
   deathsByAct: Record<ActKey, number>;
-  /** Cells flown at each death, or the phase of the boss. */
+  /** Cells flown at each death, or the phase of the boss, and what killed. */
   died: string[];
   bossPhaseGens: number[];
   cores: Set<number>;
@@ -441,20 +443,50 @@ const recordGrowth = (t: Tracker, was: World, is: World, gens: number) => {
     t.growth.push({ what: `W${b.weapon}`, at: gens });
 };
 
-const recordDeaths = (t: Tracker, w: World): void => {
+const ATTACKS = [
+  "burst",
+  "spread",
+  "sweep",
+  "ring",
+  "spiral",
+  "cross",
+  "shotgun",
+  "aimed-fan",
+] as const;
+
+const isNear = (p: Spot, at: Partial<Spot>): boolean =>
+  Math.hypot((at.x ?? Infinity) - p.x, (at.y ?? Infinity) - p.y) < 16;
+
+/** The attack that took a life: lightning, a mine or a missile leave a burst, and
+ * a shot was next to the pilot. The rest is a hull, a beam or the star. */
+const killer = (was: World, w: World): string => {
+  const p = findPilot(was);
+  if (!p) return "touch";
+  const fresh = w.bursts.items.filter((b) => b.id >= was.bursts.nextId);
+  if (fresh.some((b) => isNear(p, { x: b.x2, y: b.y2 }))) return "arc";
+  if (fresh.some((b) => b.kind === BURST_DETONATION && isNear(p, b)))
+    return was.mines.items.some((m) => isNear(p, m)) ? "mine" : "missile";
+  const shots = was.bullets.items.filter((b) => b.team !== "cyan");
+  const shot = nearest(shots, p);
+  if (!shot || !isNear(p, shot)) return "touch";
+  return ATTACKS.find((a) => shotFor(a) === shot.kind) ?? "spit";
+};
+
+const recordDeaths = (t: Tracker, was: World, w: World): void => {
   const lives = w.run?.lives ?? 0;
   if (lives < t.prevLives) {
     t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
-    t.died.push(w.boss ? `P${w.boss.phase + 1}` : `${Math.round(-w.scrollY)}`);
+    const at = w.boss ? `P${w.boss.phase + 1}` : `${Math.round(-w.scrollY)}`;
+    t.died.push(`${at}/${killer(was, w)}`);
     t.prevLives = lives;
   }
 };
 
-const recordTick = (t: Tracker, w: World): void => {
+const recordTick = (t: Tracker, was: World, w: World): void => {
   recordShots(t, w);
   if (w.flip) t.sawFlip = true;
   if (w.flip?.phase === "fight") t.fightGens += 1;
-  recordDeaths(t, w);
+  recordDeaths(t, was, w);
   const hostiles = w.ships.items.filter((s) => s.colorName !== "cyan").length;
   const enemyBullets = w.bullets.items.filter((b) => b.team !== "cyan").length;
   t.forts = w.run?.forts ?? 0;
@@ -502,7 +534,7 @@ const stepBot = (bot: BotKind, w0: World, t: Tracker, gens: number): World => {
     );
   }
   const next = tick(w, 1, gens * 16);
-  recordTick(t, next);
+  recordTick(t, w, next);
   recordGrowth(t, w, next, gens);
   return next;
 };

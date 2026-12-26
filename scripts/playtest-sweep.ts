@@ -44,11 +44,11 @@ interface Pace {
   gaps: Map<number, number[]>;
   phases: number[][];
   fights: number[];
-  /** Deaths of the bots that steer, by place. */
-  died: Map<string, number>;
+  /** Deaths of each bot that steers, by place, and by what killed it there. */
+  died: Record<string, Map<string, Map<string, number>>>;
 }
 const tallies = new Map<string, Tally>();
-/** Clears of the bots that steer, by stage and by gun. */
+/** Clears of each bot that steers, by stage and by gun. */
 const guns = new Map<string, { flown: number; clears: number }>();
 const paces = STAGES.map(
   (): Pace => ({
@@ -57,24 +57,34 @@ const paces = STAGES.map(
     gaps: new Map(),
     phases: [],
     fights: [],
-    died: new Map(),
+    died: { casual: new Map(), skilled: new Map() },
   }),
 );
 const NEAR = 60; // cells: gaps this close are one hole in the script
 
-/** `1020 1440 P4`: cells flown, or the phase of the boss. */
-const deaths = ({ died }: Pace, places: string) => {
-  for (const at of places.split(" ").filter(Boolean)) {
+/** `1020/ring P4/burst`: cells flown, or the phase of the boss, and the attack. */
+const deaths = (died: Pace["died"][string], places: string) => {
+  for (const death of places.split(" ").filter(Boolean)) {
+    const [at, by] = death.split("/");
     const cells = Math.round(Number(at) / NEAR) * NEAR;
     const place = at.startsWith("P") ? at : `${cells}`;
-    died.set(place, (died.get(place) ?? 0) + 1);
+    const here = died.get(place) ?? new Map<string, number>();
+    died.set(place, here.set(by, (here.get(by) ?? 0) + 1));
   }
 };
 
+/** `840: 53 (burst 40, touch 13)` */
+const placeLine = ([at, by]: [string, Map<string, number>]): string => {
+  const causes = [...by].sort(([, a], [, b]) => b - a);
+  const all = causes.reduce((sum, [, n]) => sum + n, 0);
+  return `${at}: ${all} (${causes.map((c) => c.join(" ")).join(", ")})`;
+};
+
 /** The second line of a scorecard: `… | boss[P1:7.2s …] | gaps[1174:4.9s]`. */
-const pace = (stage: number, line: string, steers: boolean) => {
+const pace = (stage: number, line: string, bot: string) => {
   const of = paces[stage - 1];
-  if (steers) deaths(of, line.match(/died\[(.*?)\]/)?.[1] ?? "");
+  const died = of.died[bot];
+  if (died) deaths(died, line.match(/died\[(.*?)\]/)?.[1] ?? "");
   const { gaps, phases, fights } = of;
   const [, blind, shots] = line.match(/blind (\d+)\/(\d+)/) ?? [];
   of.blind += Number(blind);
@@ -99,10 +109,10 @@ const mean = (all: readonly number[]): string =>
 const count = (stage: number, gun: string, line: string, pacing: string) => {
   const [, bot, outcome, secs] =
     line.match(/^(\S+)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
-  pace(stage, pacing, bot !== "center-hold");
+  pace(stage, pacing, bot);
   const cleared = outcome === "CLEAR" ? 1 : 0;
   if (bot !== "center-hold") {
-    const row = `stage ${stage} ${gun}`;
+    const row = `stage ${stage} ${bot} ${gun}`;
     const g = guns.get(row) ?? { flown: 0, clears: 0 };
     guns.set(row, { flown: g.flown + 1, clears: g.clears + cleared });
   }
@@ -147,11 +157,14 @@ for (const [key, t] of [...tallies].sort(([a], [b]) => a.localeCompare(b)))
     `${key.padEnd(20)} clears ${String(t.clears).padStart(2)}/${t.flown}  mean ${Math.round(t.secs / t.flown)}s  kills ${Math.round(t.kills / t.flown)}  lives lost ${t.lost.map((n) => (n / t.flown).toFixed(1)).join(" ")}`,
   );
 STAGES.forEach((_, i) => {
-  const rows = [...guns].filter(([key]) => key.startsWith(`stage ${i + 1} `));
-  const cells = rows
-    .map(([key, g]) => `${key.split(" ")[2]} ${g.clears}/${g.flown}`)
-    .sort();
-  console.log(`stage ${i + 1} by gun  ${cells.join("  ")}`);
+  for (const bot of ["casual", "skilled"]) {
+    const row = `stage ${i + 1} ${bot} `;
+    const cells = [...guns]
+      .filter(([key]) => key.startsWith(row))
+      .map(([key, g]) => `${key.slice(row.length)} ${g.clears}/${g.flown}`)
+      .sort();
+    console.log(`${row}by gun  ${cells.join("  ")}`);
+  }
 });
 paces.forEach(({ gaps, phases, fights, blind, shots, died }, i) => {
   if (shots === 0) return;
@@ -163,10 +176,14 @@ paces.forEach(({ gaps, phases, fights, blind, shots, died }, i) => {
     console.log(
       `stage ${i + 1} fight ${mean(fights)}s, shortest ${Math.min(...fights)}s`,
     );
-  const places = [...died]
-    .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
-    .map(([at, n]) => `${at}: ${n}`);
-  console.log(`stage ${i + 1} died  ${places.join(" | ") || "nowhere"}`);
+  for (const [bot, all] of Object.entries(died)) {
+    const places = [...all]
+      .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+      .map(placeLine);
+    console.log(
+      `stage ${i + 1} ${bot} died  ${places.join(" | ") || "nowhere"}`,
+    );
+  }
   console.log(`stage ${i + 1} blind ${blind} of ${shots} shots`);
   console.log(`stage ${i + 1} empty ${holes.join(" | ") || "nowhere"}`);
 });
