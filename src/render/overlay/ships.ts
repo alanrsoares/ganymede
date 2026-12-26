@@ -18,7 +18,13 @@ import { HULL_IDS, type HullId, hullArticulation, tiersOf } from "~/hull/ids";
 import { either } from "~/render/palette";
 import { maskOf } from "~/render/scenery";
 import { BLAST, BLAST_SEEDS, SHAPE, silhouetteLayer } from "~/render/sprites";
-import { ARENA, type LightCycle, SCROLL_FIELD_W, type World } from "~/world";
+import {
+  ARENA,
+  type LightCycle,
+  type RunState,
+  SCROLL_FIELD_W,
+  type World,
+} from "~/world";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
@@ -41,6 +47,7 @@ import {
   type ShipBuckets,
 } from "./frame";
 import { horrorPose, moultPose, moultScale } from "./horror-pose";
+import { gunRgb } from "./pilot-shots";
 import { type Pull, pullsOf, pullsOn } from "./pulls";
 import type { PushFn, Rgba } from "./push";
 
@@ -364,6 +371,7 @@ interface Around {
   readonly corpse: LightCycle | null;
   readonly rend: number;
   readonly pilotZoom: number;
+  readonly run: World["run"];
 }
 
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
@@ -709,6 +717,32 @@ function drawShipHpBar(
   drawShipRankPips(push, cycle, v.scx, barY, cellPy);
 }
 
+/** Times the size of the hull. */
+const CROWN = 3.2;
+const FORM_CROWN = 4.2;
+
+/** What a core or a new form does round the hull, for as long as the hull takes
+ * to grow it. It lies under the hull and under all shots. */
+export const drawGrowth = (
+  push: PushFn,
+  { archetype, gear }: Pick<LightCycle, "archetype" | "gear">,
+  run: Pick<RunState, "weapon" | "path"> | null | undefined,
+  v: Pick<ShipVisual, "scx" | "scy" | "size">,
+  cellPx: number,
+): void => {
+  if (!gear || !run) return;
+  const { weapon = 1, path } = run;
+  const crown = (level: number, age: number, size: number) => {
+    const reach = size * v.size * cellPx;
+    const tint: Rgba = [...gunRgb(path ?? archetype), 0.9];
+    push(v.scx, v.scy, reach, reach, 0, SHAPE.growth, tint, level + age * 0.98);
+  };
+  const turned = Math.max(gear.pathA, gear.pathB) % 1;
+  if (turned > 0) crown(0, turned, FORM_CROWN);
+  if (weapon > gear.weapon && gear.weapon % 1 > 0)
+    crown(Math.ceil(gear.weapon), gear.weapon % 1, CROWN);
+};
+
 // Controlled ship indicator: a pulsing cyan selection ring around the ship.
 function drawShipControlledRing(
   push: PushFn,
@@ -820,6 +854,7 @@ function drawShip(
     cellPx,
   );
   drawShipControlledRing(push, cycle, v, cellPx, cellPy, now, isControlled);
+  drawGrowth(push, cycle, around.run, v, cellPx);
   drawShipPrimed(push, cycle, v, baseHp, cellPx, cellPy, now);
   if (isControlled && cycle.gear)
     packPilotHull(ships, cycle, cycle.gear, v, cellPx, now);
@@ -971,6 +1006,7 @@ export function drawShips(
     corpse,
     rend: rendOf(world.boss?.dying ?? 0),
     pilotZoom: pilotZoom(world),
+    run: world.run,
   };
   const others = world.ships.items.filter((s) => s !== pilot);
   const markPilot = () => {

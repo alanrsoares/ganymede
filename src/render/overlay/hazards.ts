@@ -3,7 +3,7 @@
 
 import { clamp01 } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
-import { type World, XP_ORB_KIND } from "~/world";
+import { CORE_KIND, type World, XP_ORB_KIND } from "~/world";
 import { MINE_RADIUS, SHRAPNEL_LIFE } from "~/world/tuning";
 import { MAX_ROCKS, ROCK_LAYOUT } from "./frame";
 import type { PushFn } from "./push";
@@ -22,7 +22,7 @@ export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
   [0.55, 0.85, 1.0], // 10 drones — sky blue
   [1.0, 0.92, 0.35], // 11 XP orb — bright gold (center pad fountain)
   [0.62, 0.9, 1.0], // 12 sigil — moonlight
-  [1.0, 0.72, 0.42], // 13 core — a live coal
+  [0.45, 1.0, 0.88], // 13 core — the cool light of the pilot's own fire
 ];
 
 // Drifting asteroids are drawn by the 3D mesh pass (rockInstances), not the
@@ -133,6 +133,12 @@ export function drawShrapnel(
 
 const RELIC_SIZE = 10; // cells, halo included; the bones close at about 8
 const XP_SIZE = 5.5;
+const CORE_SIZE = 15; // the one that a pilot must not miss
+
+const SIZE_OF: Partial<Record<number, number>> = {
+  [XP_ORB_KIND]: XP_SIZE,
+  [CORE_KIND]: CORE_SIZE,
+};
 
 // Pickups: a glowing organ clasped by bone, one organ per kind (`relic` in
 // overlay.wgsl), so a pilot can tell them apart without the colour.
@@ -145,7 +151,7 @@ export function drawPickups(
 ) {
   for (const pk of world.pickups.items) {
     const [r, g, b] = PICKUP_RGB[pk.kind] ?? PICKUP_RGB[0];
-    const size = pk.kind === XP_ORB_KIND ? XP_SIZE : RELIC_SIZE;
+    const size = SIZE_OF[pk.kind] ?? RELIC_SIZE;
     push(
       (pk.x + 0.5) * cellPx,
       (pk.y + 0.5 + Math.sin(now / 300 + pk.bob) * 0.8) * cellPy,

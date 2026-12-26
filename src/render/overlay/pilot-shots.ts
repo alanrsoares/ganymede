@@ -137,7 +137,7 @@ const ART: Readonly<Record<Arm, ShotArt>> = {
 
 /** A blue that a yellow enemy shot never comes near (test/palette.test.ts). */
 export const SAFE_FIRE: ShotArt["rgb"] = [0.35, 0.65, 1];
-const rgbOf = (arm: Arm) => either(ART[arm].rgb, SAFE_FIRE);
+export const gunRgb = (arm: Arm) => either(ART[arm].rgb, SAFE_FIRE);
 
 const castOf = ({ arm, special }: ShotLook): Cast =>
   special ? ART[arm].special : ART[arm].bolt;
@@ -181,7 +181,7 @@ export const drawPilotShot = (
     Math.min(long, away) * cellPy,
     bolt.angle,
     SHAPE.dart,
-    [...rgbOf(look.arm), ALPHA * lit],
+    [...gunRgb(look.arm), ALPHA * lit],
     castOf(look).dart * 8 + look.level + ((bolt.id * 0.618) % 1) * 0.98,
   );
 };
@@ -193,7 +193,7 @@ const FLASH_MS = 110;
  * shell keeps the fire and the reach of its blast. */
 export const pilotBlast = (kind: number, look: ShotLook) => {
   const { arm, level, special } = look;
-  const lit = (alpha: number): Rgba => [...rgbOf(arm), alpha];
+  const lit = (alpha: number): Rgba => [...gunRgb(arm), alpha];
   const [wide] = sizeOf(look);
   if (kind === BURST_DETONATION) return { tint: lit(0.8) };
   if (kind === BURST_IMPACT)

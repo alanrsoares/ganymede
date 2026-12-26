@@ -660,22 +660,27 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
             let horns = max(r - 0.82, -(length(q - vec2f(0.0, 0.42)) - 0.70));
             return min(horns, length(q - vec2f(0.0, 0.34)) - 0.20);
         }
-        case 13: { // core: a seed in a split shell
-            let shell = abs(length(q * vec2f(1.0, 0.8)) - 0.62) - 0.14;
-            return min(max(shell, 0.16 - abs(q.x)), length(q * vec2f(1.0, 0.62)) - 0.26);
+        case 13: { // core: a seed, split down its length
+            let seed = length(vec2f(abs(q.x) + 0.55, q.y)) - 1.20;
+            return max(seed, 0.07 * (1.0 - q.y * q.y) - abs(q.x));
         }
         default: { return (pow(abs(q.x), 0.7) + pow(abs(q.y), 0.7) - 0.8) * 0.5; } // XP: a glint
     }
 }
 
-// A pickup: an organ that glows in a drop of dark water, clasped by three talons
+// A pickup: an organ that glows in a drop of dark water, clasped by talons
 // of bone. The talons curl round it: a thing that gives points at nobody, and
 // every hostile spine points out.
 fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
-    let halo = pow(max(0.0, 1.0 - r), 1.6);
-    let beat = 1.0 + 0.07 * pow(0.5 + 0.5 * sin(t * 4.2), 4.0);
+    let core = kind == 13;
+    let pulse = pow(0.5 + 0.5 * sin(t * 4.2), 4.0);
+    // Each beat of a core runs out from it as a ring.
+    let ring = fract((t * 4.2 - 1.571) / 6.2832);
+    let call = select(0.0, exp(-pow((r - 0.6 - 0.4 * ring) * 24.0, 2.0)) * (1.0 - ring), core);
+    let halo = max(pow(max(0.0, 1.0 - r), 1.6), call);
+    let beat = 1.0 + 0.07 * pulse;
     let scale = select(0.42, 0.62, kind == 11) * beat;
     let d = organ(kind, vec2f(p.x, -p.y) / scale, t) * scale;
     let glow = exp(-max(d, 0.0) * 13.0);
@@ -689,9 +694,9 @@ fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let vein = pow(1.0 - abs(2.0 * valueNoise2(vec2f(a * 2.6, r * 3.0 - t * 0.15)) - 1.0), 9.0) * smoothstep(0.55, 0.95, depth);
     // The film of a shield, which slides round the drop.
     let film = pow(depth, 8.0) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(a * 2.0 - t * 0.9 + 4.0 * depth), 2.0));
-    let drop = tint * (0.035 + 0.22 * vein + 0.30 * glow + 0.75 * film);
+    let drop = tint * (select(0.035, 0.42 + 0.25 * pulse, core) + 0.22 * vein + 0.30 * glow + 0.75 * film);
 
-    let s = fract((a + t * 0.22) * 0.47746);
+    let s = fract((a + t * 0.22) * select(0.47746, 0.79577, core));
     let half = 0.125 * pow(1.0 - s, 0.9) * smoothstep(0.0, 0.06, s) * (1.0 + 0.16 * sin(s * 13.0)) + 0.004;
     let off = (r - 0.765 + 0.20 * s * s) / half;
     let claw = (1.0 - smoothstep(1.0 - px / half, 1.0 + px / half, abs(off))) * step(s, 0.94);
@@ -754,29 +759,29 @@ fn growth(p: vec2f, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let a = atan2(p.x, -p.y);
     let claws = select(level, 13.0, level < 0.5);
     // In: splinters close on the hull.
-    let come = clamp(t / 0.28, 0.0, 1.0);
+    let come = clamp(t / 0.2, 0.0, 1.0);
     let near = 0.98 - 0.74 * come * come;
     let ray = (fract(a / 6.2832 * 19.0) - 0.5) * 6.2832 / 19.0 * r;
     let which = hash12(vec2f(floor(a / 6.2832 * 19.0), level));
-    let along = (r - near - 0.14 * which * (1.0 - come)) / (0.05 + 0.13 * come);
-    let shard = max(abs(ray) - 0.026 * (1.0 - along), -along * 0.2);
-    let inward = (1.0 - smoothstep(-px, px, shard + px * 0.5)) * step(t, 0.28) * smoothstep(0.0, 0.3, come);
+    let along = (r - near - 0.14 * which * (1.0 - come)) / (0.12 + 0.14 * come);
+    let shard = max(abs(ray) - 0.045 * (1.0 - along), -along * 0.2);
+    let inward = (1.0 - smoothstep(-px, px, shard + px * 0.5)) * step(t, 0.2) * smoothstep(0.0, 0.2, come);
     // Out: the crown.
-    let go = clamp((t - 0.28) / 0.72, 0.0, 1.0);
+    let go = clamp((t - 0.2) / 0.8, 0.0, 1.0);
     let open = 1.0 - pow(1.0 - go, 4.0);
     let base = 0.22 + 0.32 * open;
     let up = (r - base) / (0.40 * open + 0.02);
     // The claws hook over, all the same way.
     let turn = (fract((a - 0.5 * up * up * open) / 6.2832 * claws + 0.5) - 0.5) * 6.2832 / claws;
-    let claw = max(abs(turn) * r - 0.11 * pow(clamp(1.0 - up, 0.0, 1.0), 0.8), max(-up * 0.4, up - 1.0));
+    let claw = max(abs(turn) * r - select(0.11, 0.085, claws > 12.0) * pow(clamp(1.0 - up, 0.0, 1.0), 0.8), max(-up * 0.4, up - 1.0));
     let rough = 0.020 * noise12(vec2f(a * 4.0 + 20.0, level + 3.0));
     var d = min(claw, abs(r - base) - 0.008 - rough);
     if level > 4.5 { d = min(d, abs(r - base * 0.80) - rough); }
     let lit = 1.0 - smoothstep(-px, px, d);
     let deep = smoothstep(0.0, 0.05, -d);
-    let crown = (lit * (1.0 - 0.55 * deep) + exp(-max(d, 0.0) * 14.0) * 0.35) * (1.0 - smoothstep(0.55, 1.0, go));
+    let crown = (lit * (1.0 - 0.75 * deep) + exp(-max(d, 0.0) * 14.0) * 0.35) * (1.0 - smoothstep(0.55, 1.0, go));
     let wash = exp(-r * r * 9.0) * pow(1.0 - go, 3.0) * 0.8;
-    let lum = max(inward, step(0.28, t) * max(crown, wash)) * (1.0 - smoothstep(0.94, 1.0, r));
+    let lum = max(inward, step(0.2, t) * max(crown, wash)) * (1.0 - smoothstep(0.94, 1.0, r));
     return vec4f(mix(tint, vec3f(1.0), 0.15 + 0.35 * lit * (1.0 - deep)), clamp(lum, 0.0, 1.0));
 }
 
