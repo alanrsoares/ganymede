@@ -627,6 +627,13 @@ const createRenderFn =
     });
     device.queue.submit([encoder.finish()]);
     deps.bloomPass.render(camera);
+    // The first picture is late: its pipelines compile on the way. Scripts that
+    // photograph the canvas wait for this mark.
+    const { dataset } = deps.canvas;
+    if (dataset.drawn === undefined)
+      void device.queue.onSubmittedWorkDone().then(() => {
+        dataset.drawn = "";
+      });
   };
 
 // The live view-projection: pixel-space ortho, translated by the camera, and

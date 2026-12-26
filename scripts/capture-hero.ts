@@ -7,9 +7,9 @@
 //   CAP_PRESET=Standard bun run hero   # different preset
 //   CAP_FRAMES=6 bun run hero          # burst mode: hero-0.png … for picking
 //
-// Needs the dev server up (`bun run dev`) and `bunx playwright install chromium`.
-import { chromium } from "playwright";
-import { REAL_GPU } from "./lib/browser";
+// Needs the dev server up (`bun run dev`) and belt-webdriver, as openPage in
+// scripts/lib/browser.ts says.
+import { openPage } from "./lib/browser";
 
 const URL = process.env.CAP_URL ?? "http://localhost:3000/";
 const OUT = process.env.CAP_OUT ?? "docs/hero.png";
@@ -17,51 +17,22 @@ const PRESET = process.env.CAP_PRESET ?? "CHAOS"; // Duel | Standard | Chaos | S
 const SETTLE = Number(process.env.CAP_SETTLE ?? 16000); // ms of combat before the shot
 const FRAMES = Number(process.env.CAP_FRAMES ?? 1); // >1 = burst for frame-picking
 const STEP = Number(process.env.CAP_STEP ?? 2500); // ms between burst frames
-const W = 1920;
-const H = 1080;
 
-const browser = await chromium.launch(REAL_GPU);
-const page = await browser.newPage({ viewport: { width: W, height: H } });
-page.on("pageerror", (e) => console.log("[pageerror]", e.message));
-
-await page.goto(URL, { waitUntil: "networkidle" });
-await page.waitForTimeout(1500);
-
-if (!(await page.evaluate(() => "gpu" in navigator))) {
-  console.error("navigator.gpu missing — WebGPU unavailable in this Chromium.");
-  await browser.close();
-  process.exit(1);
-}
+await using page = await openPage({ width: 1920, height: 1080 });
+await page.step("goto", URL);
+await page.step("wait-for", "canvas[data-drawn]");
 
 // Welcome splash -> Autobattle setup -> chosen preset -> launch.
-await page.getByRole("button", { name: "Autobattle" }).click({ timeout: 8000 });
-await page.waitForTimeout(600);
-try {
-  await page
-    .getByText(PRESET, { exact: false })
-    .first()
-    .click({ timeout: 3000 });
-} catch {
-  console.log(`preset "${PRESET}" not found — using defaults`);
-}
-await page.waitForTimeout(300);
-await page
-  .getByRole("button", { name: "Launch Match" })
-  .click({ timeout: 8000 });
+await page.step("click", "role=button:Autobattle");
+await page.step("click", `text=${PRESET}`);
+await page.step("click", "role=button:Launch Match");
 
 // Camera settle + chrome fade + first engagements.
-await page.waitForTimeout(SETTLE);
+await Bun.sleep(SETTLE);
 
-if (FRAMES > 1) {
-  const base = OUT.replace(/\.png$/, "");
-  for (let i = 0; i < FRAMES; i++) {
-    await page.screenshot({ path: `${base}-${i}.png` });
-    console.log("frame ->", `${base}-${i}.png`);
-    if (i < FRAMES - 1) await page.waitForTimeout(STEP);
-  }
-} else {
-  await page.screenshot({ path: OUT });
-  console.log("hero ->", OUT);
+for (let i = 0; i < FRAMES; i++) {
+  if (i > 0) await Bun.sleep(STEP);
+  const path = FRAMES > 1 ? OUT.replace(/(\.png)?$/, `-${i}.png`) : OUT;
+  await page.screenshot(path);
+  console.log("hero ->", path);
 }
-
-await browser.close();

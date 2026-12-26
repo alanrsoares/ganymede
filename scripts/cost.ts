@@ -4,19 +4,18 @@
 //   bun run cost main~3 elder/1 mite # only these gallery exhibits
 //
 // It draws both versions in turns, so heat and other programs touch them alike.
-// A frame is the CPU and the GPU together. Needs CHROME=<path to a browser>.
+// A frame is the CPU and the GPU together. Needs belt-webdriver, as openPage says.
 
 import { mkdtemp, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
-import { type Browser, chromium, type Page } from "playwright";
-import { REAL_GPU, serve } from "./lib/browser";
+import { call, openPage, type Page, serve } from "./lib/browser";
 
 const BATCHES = 9;
 const SCREENS = [
-  { name: "desktop", viewport: { width: 1920, height: 1080 }, dpr: 1 },
-  { name: "phone", viewport: { width: 390, height: 844 }, dpr: 3 },
+  { name: "desktop", width: 1920, height: 1080, dpr: 1 },
+  { name: "phone", width: 390, height: 844, dpr: 3 },
 ] as const;
 
 interface Held {
@@ -49,24 +48,18 @@ const holdFrames = () => {
 };
 
 const open = async (
-  browser: Browser,
   url: string,
   screen: (typeof SCREENS)[number],
 ): Promise<Page> => {
-  const context = await browser.newContext({
-    viewport: screen.viewport,
-    deviceScaleFactor: screen.dpr,
-  });
-  const page = await context.newPage();
-  await page.addInitScript(holdFrames);
-  await page.goto(url);
-  await page.waitForSelector("canvas[data-drawn]", { timeout: 20_000 });
+  const page = await openPage(screen, call(holdFrames));
+  await page.step("goto", url);
+  await page.step("wait-for", "canvas[data-drawn]");
   await page.evaluate(() => {
     const { held } = window as unknown as { held: Held };
     held.hold = true;
     held.clock = performance.now();
   });
-  await page.waitForTimeout(100);
+  await Bun.sleep(100);
   return page;
 };
 
@@ -113,20 +106,16 @@ await symlink(join(process.cwd(), "node_modules"), modules);
 try {
   using before = await serve("/gallery", tree);
   using after = await serve("/gallery");
-  await using browser = await chromium.launch(REAL_GPU);
   for (const screen of SCREENS)
     for (const exhibit of exhibits) {
-      const [old, now] = await Promise.all(
-        [before, after].map((s) =>
-          open(browser, `${s.url}/gallery#${exhibit}`, screen),
-        ),
-      );
+      const at = `/gallery#${exhibit}`;
+      await using old = await open(before.url + at, screen);
+      await using now = await open(after.url + at, screen);
       const [a, b] = await inTurns(old, now);
       const change = `${b < a ? "" : "+"}${(b - a).toFixed(2)}`;
       console.log(
         `${screen.name} ${exhibit}: ${a.toFixed(2)} → ${b.toFixed(2)} ms (${change})`,
       );
-      await Promise.all([old, now].map((p) => p.context().close()));
     }
 } finally {
   await unlink(modules); // the link only, or git finds the tree unclean

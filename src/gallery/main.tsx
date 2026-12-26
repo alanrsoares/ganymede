@@ -117,13 +117,7 @@ const startLoop = async (
     renderer.render(frame, clock / 1000, CAMERA_IDENTITY);
     raf = requestAnimationFrame(draw);
   };
-  raf = requestAnimationFrame(async (t) => {
-    draw(t);
-    // The first picture is late: its pipelines compile on the way. Scripts that
-    // photograph the canvas wait for this mark.
-    await gpu.device.queue.onSubmittedWorkDone();
-    canvas.dataset.drawn = "";
-  });
+  raf = requestAnimationFrame(draw);
   return () => cancelAnimationFrame(raf);
 };
 

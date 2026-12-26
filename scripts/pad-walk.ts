@@ -6,10 +6,9 @@
 //   bun run pad A --size=360x640   # a menu at the size of a phone
 //
 // Buttons: A B X Y LB RB LT RT SELECT START LS RS U D L R. The last view goes
-// to dist/pad.png. Needs a GPU, and Chromium as scripts/look.ts does.
+// to dist/pad.png. Needs a GPU and belt-webdriver, as scripts/look.ts does.
 
-import { chromium, type Page } from "playwright";
-import { REAL_GPU, serve } from "./lib/browser";
+import { call, openPage, type Page, serve } from "./lib/browser";
 
 const BUTTONS = "A B X Y LB RB LT RT SELECT START LS RS U D L R".split(" ");
 const args = process.argv.slice(2);
@@ -45,16 +44,16 @@ type Pretend = {
 
 const hold = (page: Page, index: number, pressed: boolean) =>
   page.evaluate(
-    ([i, on]) => {
+    ({ index, pressed }) => {
       const { buttons } = (window as unknown as Pretend).pretendPad;
-      Object.assign(buttons[i], { pressed: on === 1, value: on });
+      Object.assign(buttons[index], { pressed, value: Number(pressed) });
     },
-    [index, pressed ? 1 : 0],
+    { index, pressed },
   );
 
 const take = async (page: Page, step: string) => {
   const [kind, value = ""] = step.split(":");
-  if (kind === "wait") return page.waitForTimeout(Number(value));
+  if (kind === "wait") return Bun.sleep(Number(value));
   if (kind === "stick")
     return page.evaluate((axes) => {
       Object.assign((window as unknown as Pretend).pretendPad.axes, axes);
@@ -62,7 +61,7 @@ const take = async (page: Page, step: string) => {
   const index = BUTTONS.indexOf(step);
   if (index < 0) throw new Error(`no button ${step}`);
   await hold(page, index, true);
-  await page.waitForTimeout(60);
+  await Bun.sleep(60);
   await hold(page, index, false);
 };
 
@@ -83,16 +82,13 @@ const focus = (page: Page) =>
   });
 
 using server = await serve();
-await using browser = await chromium.launch(REAL_GPU);
-const page = await browser.newPage({ viewport: { width, height } });
-page.on("pageerror", (e) => console.error("[page]", e.message));
-await page.addInitScript(plugIn);
-await page.goto(server.url);
-await page.waitForTimeout(2600); // the title screen's intro
+await using page = await openPage({ width, height }, call(plugIn));
+await page.step("goto", server.url);
+await Bun.sleep(2600); // the title screen's intro
 console.log(`${"start".padEnd(12)} ${await focus(page)}`);
 for (const step of steps) {
   await take(page, step);
-  await page.waitForTimeout(400); // a dialog opens or closes
+  await Bun.sleep(400); // a dialog opens or closes
   console.log(`${step.padEnd(12)} ${await focus(page)}`);
 }
-await page.screenshot({ path: "dist/pad.png" });
+await page.screenshot("dist/pad.png");

@@ -1,32 +1,22 @@
 // GPGPU parity + bench driver. Serves the harness page (Bun bundles the .ts +
-// .wgsl text imports), drives a real-GPU headless Chromium via playwright, runs
-// window.__bench(), prints the JSON, tears down.
+// .wgsl text imports), opens it on the real GPU, runs window.__bench(), prints
+// the JSON, tears down.
 //
 //   bun run scripts/gpgpu-bench.ts
 //
-// Needs `bunx playwright install chromium`.
-import { chromium } from "playwright";
+// Needs belt-webdriver, as openPage in scripts/lib/browser.ts says.
 import index from "../src/gpgpu/bench/index.html";
-import { REAL_GPU } from "./lib/browser";
+import { openPage } from "./lib/browser";
 
 const server = Bun.serve({ port: 0, routes: { "/": index } });
-const url = server.url.href;
-
-const browser = await chromium.launch(REAL_GPU);
-const page = await browser.newPage();
-page.on("pageerror", (e) => console.log("[pageerror]", e.message));
-page.on("console", (m) => console.log("[console]", m.text()));
-
-await page.goto(url, { waitUntil: "networkidle" });
-await page.waitForFunction(
-  // biome-ignore lint/suspicious/noExplicitAny: harness bridge
-  () => (window as any).__bench !== undefined,
-  { timeout: 10000 },
-);
-
-// biome-ignore lint/suspicious/noExplicitAny: harness bridge
-const out = await page.evaluate(() => (window as any).__bench());
-console.log(JSON.stringify(out, null, 2));
-
-await browser.close();
+{
+  await using page = await openPage({ width: 400, height: 300 });
+  await page.step("goto", server.url.href);
+  const out = await page.evaluate(async () => {
+    const bridge = window as unknown as { __bench?: () => Promise<unknown> };
+    while (!bridge.__bench) await new Promise((r) => setTimeout(r, 50));
+    return bridge.__bench();
+  });
+  console.log(JSON.stringify(out, null, 2));
+}
 server.stop(true);

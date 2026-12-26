@@ -240,6 +240,10 @@ bun run hero       # recapture docs/hero.png from a live Autobattle (needs the d
 bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headless WebGPU)
 ```
 
+`look`, `pad`, `cost` and `hero` drive the browser through
+[belt-webdriver](https://github.com/alanrsoares/belt) 0.20 or later. No tool here
+opens a window.
+
 ## Build & deploy
 
 ```bash
