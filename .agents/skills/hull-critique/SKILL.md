@@ -34,10 +34,13 @@ The author of a hull sees what they meant. So a reader who knows nothing goes fi
    - What is it? Say what you see in ten words, before you look for detail.
    - Where does your eye go first, and where second?
    - Which shapes can you not name? Which look broken, or stuck on?
-   - Which one is the strongest picture, which the weakest, and why?
 3. Open the key and compare the answers with the brief. If the reader does not name the
    thing, or looks at another place first, the hull is not done. Do not explain it to the
    reader: change the hull, and ask a new one.
+
+Use the reader to learn what a picture says, not which one is best. On 2026-12-26 a reader
+named the true faults of all three bodies of Nyarlathotep, and put last the one that the
+user likes most. Taste is the user's.
 
 ## 1. Silhouette (tiny scale — the one that matters)
 
