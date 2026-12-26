@@ -216,7 +216,7 @@ const GUNS: readonly Exhibit[] = ARMS.map((arm) => {
     pose: (p) => {
       const level = 1 + stop(p.dial, MAX_WEAPON);
       flown[level] ??= flyGun(arm, level);
-      const i = Math.floor(p.now / 16) % VOLLEY_GENS;
+      const i = Math.floor(Math.max(0, p.now) / 16) % VOLLEY_GENS;
       const world = flown[level][i];
       // The flashes are timed by the clock of the flight.
       const late = p.now - (VOLLEY_GENS + i) * 16;
