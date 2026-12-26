@@ -2,7 +2,7 @@
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 /** A port that nothing listens on now. */
 const freePort = async (): Promise<number> => {
@@ -55,12 +55,15 @@ interface Step {
 export const call = <A, R>(fn: (arg: A) => R, arg?: A): string =>
   `(${fn})(${JSON.stringify(arg)})`;
 
+/** The browser driver, 0.21 or later: https://github.com/alanrsoares/belt.
+ * BELT=<path> picks another build than the one on the PATH. */
+export const { BELT = "belt-webdriver" } = process.env;
+
 /** A page on the real GPU, with a profile of its own and no window: a window
  * would take the focus from whoever works on this machine. `before` runs ahead
  * of the page's own scripts. Hold it with `await using`.
  *
- * It needs belt-webdriver 0.20 on the PATH, or BELT=<path to one>. CHROME=<path>
- * picks another browser than the one belt finds. */
+ * CHROME=<path> picks another browser than the one belt finds. */
 export const openPage = async (
   { width, height, dpr = 1, touch = false }: Screen,
   before = "",
@@ -68,7 +71,7 @@ export const openPage = async (
   const dir = await mkdtemp(join(tmpdir(), "ganymede-page-"));
   const script = join(dir, "before.js");
   await Bun.write(script, before);
-  const { CHROME, BELT = "belt-webdriver" } = process.env;
+  const { CHROME } = process.env;
   const metal = process.platform === "darwin" ? ["--use-angle=metal"] : [];
   const flags = ["--enable-unsafe-webgpu", ...metal];
   const belt = Bun.spawn(
@@ -121,27 +124,3 @@ export const openPage = async (
 };
 
 export type Page = Awaited<ReturnType<typeof openPage>>;
-
-/** All the pictures on one sheet, each under its name. */
-export const sheet = async (
-  files: readonly string[],
-  path: string,
-): Promise<void> => {
-  const columns = Math.min(6, files.length);
-  const side = Math.min(640, Math.floor(1980 / columns));
-  await using page = await openPage({
-    width: columns * (side + 4),
-    height: 200,
-  });
-  const figures = files.map(
-    (file) =>
-      `<figure style="margin:0;width:${side}px"><img style="width:100%" src="${encodeURIComponent(basename(file))}"><br>${basename(file, ".png")}</figure>`,
-  );
-  const html = join(dirname(resolve(path)), "sheet.html");
-  await Bun.write(
-    html,
-    `<!doctype html><meta charset=utf-8><body style="margin:0;background:#222;color:#ccc;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:4px">${figures.join("")}`,
-  );
-  await page.step("goto", `file://${html}`);
-  await page.step("screenshot", resolve(path), "--full-page");
-};

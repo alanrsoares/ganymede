@@ -18,7 +18,7 @@
 import { mkdir } from "node:fs/promises";
 import { basename } from "node:path";
 import { stageWindow } from "~/render/view";
-import { call, openPage, type Page, serve, sheet } from "./lib/browser";
+import { BELT, call, openPage, type Page, serve } from "./lib/browser";
 import { endOf, flyTo, isMoment, packed } from "./lib/moment";
 import { treeOf } from "./lib/tree";
 
@@ -108,5 +108,5 @@ await Promise.all(
     }
   }),
 );
-await sheet(taken.flat(), `${OUT}/sheet.png`);
+await Bun.$`${BELT} sheet ${OUT}/sheet.png ${taken.flat()}`.quiet();
 console.log(`${taken.flat().length} pictures → ${OUT}/sheet.png`);
