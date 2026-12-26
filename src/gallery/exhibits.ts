@@ -603,6 +603,12 @@ const BLASTS: readonly Exhibit[] = [
   blast("Muzzle", BURST_MUZZLE, 20),
   blast("Impact", BURST_IMPACT, 20),
   blast("Counter", BURST_COUNTER, 26),
+  // What the pilot's guns throw out; `Impact` is the fourth.
+  ...(["scout", "maw", "needle"] as const).map((arm) =>
+    blast(`Hit ${arm}`, BURST_IMPACT, 26, {
+      look: { arm, level: 3, special: false },
+    }),
+  ),
   blast("EMP", BURST_EMP, 120),
   blast("Shield", BURST_SHIELD, 60),
   blast("Arc", BURST_ARC, 50, { x: -16, x2: 16, y2: 0 }),

@@ -469,25 +469,27 @@ const arcBranches = (
   }
 };
 
-// White-hot flash + colored spark halo at a struck node.
+// Sparks off a struck node, with a white heart in soft light.
+const ARC_HIT = 6; // cells the sparks reach
 const arcImpact = (
   push: PushFn,
-  x: number,
-  y: number,
+  [x, y]: Pt,
   cellPx: number,
   cellPy: number,
   rgb: readonly [number, number, number],
-  fade: number,
-) => {
-  const r = (1.6 + 1.2 * fade) * cellPx;
-  push(x, y, r * 1.9, r * 1.9 * (cellPy / cellPx), 0, SHAPE.solid, [
-    rgb[0],
-    rgb[1],
-    rgb[2],
-    0.5 * fade,
-  ]);
-  push(x, y, r, r * (cellPy / cellPx), 0, SHAPE.solid, [1, 1, 1, fade]);
-};
+  seed: number,
+  t: number,
+) =>
+  push(
+    x,
+    y,
+    ARC_HIT * cellPx,
+    ARC_HIT * cellPy,
+    0,
+    SHAPE.blast,
+    [...rgb, 1],
+    BLAST.counter * BLAST_SEEDS + (seed % BLAST_SEEDS) + t * 0.98,
+  );
 
 function drawArc(
   push: PushFn,
@@ -515,8 +517,8 @@ function drawArc(
   strokePath(push, pts, 2.4 * cellPx, rgb, 0.26 * fade); // soft halo
   strokePath(push, pts, 0.85 * cellPx, rgb, fade); // bright core (shader whitens spine)
   arcBranches(push, pts, burst.start, frame, rgb, fade, cellPx);
-  arcImpact(push, a[0], a[1], cellPx, cellPy, rgb, fade * 0.85);
-  arcImpact(push, b[0], b[1], cellPx, cellPy, rgb, fade);
+  arcImpact(push, a, cellPx, cellPy, rgb, burst.id, t);
+  arcImpact(push, b, cellPx, cellPy, rgb, burst.id + 1, t);
 }
 
 // Break: the elder sign opens from the ship to the edge of its blast. It is

@@ -25,14 +25,31 @@ struct VSIn {
 struct VSOut {
     @builtin(position) position: vec4f,
     @location(0) local: vec2f,     // [-1..1, -1..1]
-    @location(1) color: vec4f,
-    @location(2) shape: f32,
-    @location(3) layer: f32,
+    // Flat: `layer` packs a seed with an age, and a rounded blend can cross to the
+    // next seed in a part of the quad.
+    @location(1) @interpolate(flat) color: vec4f,
+    @location(2) @interpolate(flat) shape: f32,
+    @location(3) @interpolate(flat) layer: f32,
 }
 
 // 2D value noise — warps portal spirals so arms read organic, not geometric.
+// No sine: a phone rounds a large one so coarsely that the noise breaks along the
+// straight borders of its cells.
 fn hash21(p: vec2f) -> f32 {
-    return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453123);
+    var q = fract(vec3f(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+/** Three of them for the `f`th piece of a blast. */
+fn hash3(f: f32, seed: f32) -> vec3f {
+    return vec3f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)), hash21(vec2f(f + 7.7, seed + 1.3)));
+}
+
+/** `pow(x, 2.0)` is undefined below zero: some GPUs give NaN, and the drawing ends
+ * there in a hard edge. */
+fn square(x: f32) -> f32 {
+    return x * x;
 }
 
 fn valueNoise2(p: vec2f) -> f32 {
@@ -141,7 +158,7 @@ fn ichor(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     var d = r - (0.14 + 0.34 * lump) * sqrt(grow) * (1.0 - 0.6 * t);
     for (var i = 0; i < 11; i++) {
         let f = f32(i);
-        let h = vec3f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)), hash21(vec2f(f + 7.7, seed + 1.3)));
+        let h = hash3(f, seed);
         let a = (f + h.x * 0.9) * 0.571;
         let dir = vec2f(cos(a), sin(a));
         let far = (0.24 + 0.62 * h.y) * grow;
@@ -206,7 +223,7 @@ fn fireball(p: vec2f, seed: f32, t: f32, tint: vec3f, cold: f32, px: f32) -> vec
     var chip = vec4f(0.0);
     for (var i = 0; i < 9; i++) {
         let f = f32(i);
-        let h = fract(sin(vec3f(127.1, 269.5, 419.2) * f + vec3f(311.7, 183.3, 371.9) * seed) * 43758.5453);
+        let h = hash3(f, seed);
         let turn = (f + h.x * 0.9) * 0.6981 + seed;
         let dir = vec2f(cos(turn), sin(turn));
         let q = (w - dir * (0.06 + 0.50 * h.y) * grow) / ((0.13 + 0.17 * h.z) * (0.45 + 0.85 * grow));
@@ -260,7 +277,7 @@ fn shockwave(p: vec2f, seed: f32, t: f32, tint: vec3f, burn: f32, px: f32) -> ve
     let behind = at - r + (rag - 0.45) * 0.07;
     let fade = pow(1.0 - t, 1.3);
     let thin = (0.010 + 0.022 * (1.0 - t)) * mix(1.7, 1.0, burn);
-    let front = exp(-pow(behind / (thin + px), 2.0)) * (0.45 + 0.9 * rag);
+    let front = exp(-square(behind / (thin + px))) * (0.45 + 0.9 * rag);
     let wake = step(0.0, behind) * exp(-behind * mix(16.0, 6.0, burn));
     let boil = fbm2(dir * 5.0 + vec2f(r * 5.0 - t * 3.0, seed));
     let heat = wake * (0.35 + 1.3 * boil) * burn * (1.1 - t) + 0.9 * exp(-r * r * 60.0 / (0.15 + t)) * max(0.0, 1.0 - 3.0 * t) * burn;
@@ -291,7 +308,7 @@ fn sparks(p: vec2f, seed: f32, t: f32, tint: vec3f, spread: f32, px: f32) -> vec
         lum = max(lum, (1.0 - smoothstep(wide * 0.35, wide + px, length(p - dir * along))) * smoothstep(t * 0.95 - 0.25, t * 0.95, s));
     }
     let heart = exp(-r * r * 40.0) * pow(1.0 - t, 4.0);
-    let halo = exp(-r * r * 12.0) * 0.40 * pow(1.0 - t, 2.0);
+    let halo = exp(-r * r * 12.0) * 0.40 * square(1.0 - t);
     let a = max(max(lum, heart), halo) * (1.0 - t * t);
     return vec4f(mix(tint, vec3f(1.0), clamp(lum * 0.55 + heart, 0.0, 1.0)), a);
 }
@@ -314,7 +331,7 @@ fn deathLight(p: vec2f, rend: f32, clock: f32, tint: vec3f, px: f32) -> vec4f {
     let at = 0.96 * (1.0 - pow(1.0 - gone, 2.6));
     let rag = fbm2(dir * 2.4 + 5.0);
     let behind = at - r + (rag - 0.45) * 0.022;
-    let front = exp(-pow(behind / (0.004 + 0.012 * (1.0 - gone) + px), 2.0)) * (0.55 + 1.2 * rag);
+    let front = exp(-square(behind / (0.004 + 0.012 * (1.0 - gone) + px))) * (0.55 + 1.2 * rag);
     let wake = step(0.0, behind) * exp(-behind * 9.0) * (0.25 + 1.2 * ray) * 0.5;
     let shock = step(BURST_AT, rend) * max(front, wake) * pow(1.0 - gone, 1.4);
 
@@ -341,7 +358,7 @@ fn splash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     var d = abs(length(p) - 0.62 * grow) - 0.10 * (1.0 - t);
     for (var i = 0; i < 7; i++) {
         let f = f32(i);
-        let h = hash12(vec2f(f * 3.1, seed));
+        let h = hash21(vec2f(f * 3.1, seed));
         let a = (f + h * 0.8) * 0.8976;
         let far = (0.45 + 0.5 * h) * grow;
         d = min(d, length(p - vec2f(sin(a), cos(a)) * far) - (0.06 + 0.10 * h) * (1.0 - t));
@@ -352,22 +369,26 @@ fn splash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
 
 // A bite: two jaws that shut on the place.
 fn snap(p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
-    let gape = 0.62 * pow(max(1.0 - t * 2.6, 0.0), 2.0);
-    let y = abs(p.y) - gape;
-    let tooth = 1.0 - 2.0 * abs(fract(p.x * 3.2 + select(0.0, 0.5, p.y > 0.0)) - 0.5);
+    let gape = 0.62 * square(max(1.0 - t * 2.6, 0.0));
     let arch = 0.30 * (1.0 - p.x * p.x);
-    let d = max(max(y - arch - 0.06, (0.22 * (1.0 - tooth) - y) * 0.6), abs(p.x) - 0.85 + 0.4 * y);
+    var d = 9.0;
+    for (var jaw = -1.0; jaw < 2.0; jaw += 2.0) {
+        let y = p.y * jaw - gape;
+        let tooth = 1.0 - 2.0 * abs(fract(p.x * 3.2 + 0.25 * jaw) - 0.5);
+        d = min(d, max(max(y - arch - 0.06, (0.22 * (1.0 - tooth) - y) * 0.6), abs(p.x) - 0.85 + 0.4 * y));
+    }
     let lit = 1.0 - smoothstep(-px, px, d);
-    return vec4f(mix(tint, vec3f(1.0), 0.35), (lit * 0.9 + exp(-max(d, 0.0) * 12.0) * 0.25) * (1.0 - smoothstep(0.45, 1.0, t)) * (1.0 - smoothstep(0.9, 1.0, length(p))));
+    let glow = max(exp(-max(d, 0.0) * 12.0) - 0.2, 0.0) * 0.31;
+    return vec4f(mix(tint, vec3f(1.0), 0.35), (lit * 0.9 + glow) * (1.0 - smoothstep(0.45, 1.0, t)));
 }
 
 // A cut: a long thin line on the way of the shot, and a short one across it.
 fn slash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let run = 1.0 - pow(1.0 - t, 3.0);
-    let lean = 0.9 + 0.5 * hash12(vec2f(seed, 7.0));
+    let lean = 0.9 + 0.5 * hash21(vec2f(seed, 7.0));
     let q = vec2f(p.x * cos(lean) - p.y * sin(lean), p.x * sin(lean) + p.y * cos(lean));
-    let long = abs(p.x) - 0.12 * (1.0 - t) * (1.0 - pow((p.y - 0.15 * run) / (0.25 + 0.55 * run), 2.0));
-    let short = abs(q.x) - 0.09 * (1.0 - t) * (1.0 - pow(q.y / (0.15 + 0.35 * run), 2.0));
+    let long = abs(p.x) - 0.12 * (1.0 - t) * (1.0 - square((p.y - 0.15 * run) / (0.25 + 0.55 * run)));
+    let short = abs(q.x) - 0.09 * (1.0 - t) * (1.0 - square(q.y / (0.15 + 0.35 * run)));
     let d = min(long, short);
     let lit = 1.0 - smoothstep(-px, px, d + px * 0.5);
     let edge = 1.0 - smoothstep(0.75, 1.0, length(p));
@@ -376,40 +397,29 @@ fn slash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
 
 /** One blast: `kind` is BLAST in sprites.ts. */
 fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    var lit: vec4f;
     switch kind {
-        case 1: { return fireball(p, seed, t, tint, 1.0, px); }
-        case 2: { return shockwave(p, seed, t, tint, 1.0, px); }
-        case 3: { return shockwave(p, seed, t, tint, 0.0, px); }
-        case 4: { return sparks(p, seed, t, tint, 0.55, px); }
-        case 5: { return sparks(p, seed, t, tint, 1.25, px); }
-        case 6: { return sparks(p, seed, t, tint, 2.70, px); }
-        case 7: { return deathLight(p, t, u.time, tint, px); }
-        case 8: { return flare(p, seed, t, tint, px); }
-        case 9: { return splash(p, seed, t, tint, px); }
-        case 10: { return snap(p, t, tint, px); }
-        case 11: { return slash(p, seed, t, tint, px); }
-        default: { return fireball(p, seed, t, tint, 0.0, px); }
+        case 1: { lit = fireball(p, seed, t, tint, 1.0, px); }
+        case 2: { lit = shockwave(p, seed, t, tint, 1.0, px); }
+        case 3: { lit = shockwave(p, seed, t, tint, 0.0, px); }
+        case 4: { lit = sparks(p, seed, t, tint, 0.55, px); }
+        case 5: { lit = sparks(p, seed, t, tint, 1.25, px); }
+        case 6: { lit = sparks(p, seed, t, tint, 2.70, px); }
+        case 7: { lit = deathLight(p, t, u.time, tint, px); }
+        case 8: { lit = flare(p, seed, t, tint, px); }
+        case 9: { lit = splash(p, seed, t, tint, px); }
+        case 10: { lit = snap(p, t, tint, px); }
+        case 11: { lit = slash(p, seed, t, tint, px); }
+        default: { lit = fireball(p, seed, t, tint, 0.0, px); }
     }
+    // Nothing may still shine where the quad ends, or its border shows.
+    lit.a *= 1.0 - smoothstep(0.92, 1.0, length(p));
+    return lit;
 }
 
 // --- the pilot's gun ---------------------------------------------------------
 // One drawing for each kind of shot in pilot-shots.ts. They are lit edges round
-// cold glass: a white heart in ink is an enemy shot. No hash here uses a sine,
-// so every GPU rounds it alike.
-
-fn hash12(p: vec2f) -> f32 {
-    var q = fract(vec3f(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-fn noise12(p: vec2f) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let s = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash12(i), hash12(i + vec2f(1.0, 0.0)), s.x),
-        mix(hash12(i + vec2f(0.0, 1.0)), hash12(i + vec2f(1.0, 1.0)), s.x), s.y);
-}
+// cold glass: a white heart in ink is an enemy shot.
 
 // A pair of spines out to `reach`, swept back by `sweep`. `x` is folded.
 fn spines(x: f32, y: f32, reach: f32, thick: f32, sweep: f32) -> f32 {
@@ -420,8 +430,8 @@ fn spines(x: f32, y: f32, reach: f32, thick: f32, sweep: f32) -> f32 {
 fn crooked(p: vec2f, wide: f32, joints: f32, turn: f32) -> f32 {
     let at = clamp(p.y * 0.5 + 0.5, 0.0, 0.999) * joints;
     let i = floor(at);
-    let a = (hash12(vec2f(i, turn)) - 0.5) * step(0.5, i);
-    let b = (hash12(vec2f(i + 1.0, turn)) - 0.5) * step(i, joints - 1.5);
+    let a = (hash21(vec2f(i, turn)) - 0.5) * step(0.5, i);
+    let b = (hash21(vec2f(i + 1.0, turn)) - 0.5) * step(i, joints - 1.5);
     let off = abs(p.x - mix(a, b, fract(at)) * 2.0 * wide);
     return max(off / (1.0 + abs(b - a) * wide * joints), abs(p.y) - 1.0);
 }
@@ -449,7 +459,7 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
         case 3: { // minnow: a slip of a fish, with fins from level 3
             let s = 0.5 - 0.5 * p.y;
             let q = abs(p.x - sin(t * 19.0 + p.y * 3.0) * 0.30 * w * s);
-            let body = (q - w * 0.58 * (1.0 - pow((p.y - 0.28) / 0.72, 2.0))) * 0.8;
+            let body = (q - w * 0.58 * (1.0 - square((p.y - 0.28) / 0.72))) * 0.8;
             var d = min(max(body, -0.44 - p.y), spines(q, p.y + 0.42, w * 0.9, 0.15, 0.55 / w));
             for (var i = 0.0; i < stage; i += 1.0) {
                 d = min(d, spines(q, p.y - 0.48 + 0.34 * i, w, 0.16, 0.34 / w));
@@ -468,11 +478,11 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
             let bow = 1.0 - p.y * p.y;
             let at = w * (1.56 * bow - 0.80);
             let thick = w * 0.24 * sqrt(max(bow, 0.0)) + 0.012;
-            var d = (abs(p.x - at) - thick) / sqrt(1.0 + pow(3.1 * w * p.y, 2.0));
+            var d = (abs(p.x - at) - thick) / sqrt(1.0 + square(3.1 * w * p.y));
             let skin = smoothstep(-w * 0.80, -w * 0.20, p.x) * step(p.x, at) * step(x, w) * step(abs(p.y), 1.0);
             if stage > 1.0 {
                 let two = w * (0.95 * bow - 0.80);
-                d = min(d, (abs(p.x - two) - thick * 0.6) / sqrt(1.0 + pow(1.9 * w * p.y, 2.0)));
+                d = min(d, (abs(p.x - two) - thick * 0.6) / sqrt(1.0 + square(1.9 * w * p.y)));
             }
             return vec2f(max(d, abs(p.y) - 1.0), skin * 0.20 * stage);
         }
@@ -480,7 +490,7 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
             let turn = floor(t * 22.0);
             var d = crooked(p, w * 0.34, 5.0, turn) - w * 0.17 * (1.1 - abs(p.y));
             for (var i = 0.0; i < stage; i += 1.0) {
-                let side = select(-1.0, 1.0, hash12(vec2f(turn, i)) > 0.5);
+                let side = select(-1.0, 1.0, hash21(vec2f(turn, i)) > 0.5);
                 let foot = vec2f(0.0, 0.45 - 0.75 * i);
                 d = min(d, sdSeg(p, foot, vec2f(side * w * 0.85, foot.y - 0.42)) - w * 0.08);
             }
@@ -490,14 +500,14 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
             let q = vec2f(p.x, p.y - 1.0 + w) / w;
             let turn = floor(t * 24.0);
             let a = atan2(q.y, q.x) * 0.9549 + turn * 0.37; // six arms
-            let arm = pow(1.0 - 2.0 * abs(fract(a) - 0.5), 3.0) * (0.35 + 0.65 * hash12(vec2f(floor(a), turn)));
+            let arm = pow(1.0 - 2.0 * abs(fract(a) - 0.5), 3.0) * (0.35 + 0.65 * hash21(vec2f(floor(a), turn)));
             let ring = abs(length(q) - 0.50) - 0.10;
             let d = min(ring, (length(q) - 0.40 - 0.58 * arm) * 0.35) * w;
             return vec2f(min(d, max(crooked(p, w * 0.55, 6.0, turn) - w * 0.10, p.y - 1.0 + w)), 0.30 * smoothstep(1.0, 0.2, length(q)));
         }
         case 8: { // slug: a rough lump of shell in rings, one more at level 3 and 5
-            let rough = 0.80 + 0.26 * noise12(vec2f(sign(p.x) * 3.0 + t, p.y * 4.0 + t));
-            let nose = pow(max(p.y + 0.05, 0.0) / 1.02, 2.0);
+            let rough = 0.80 + 0.26 * valueNoise2(vec2f(sign(p.x) * 3.0 + t, p.y * 4.0 + t));
+            let nose = square(max(p.y + 0.05, 0.0) / 1.02);
             var d = max(x - w * rough * sqrt(max(1.0 - nose, 0.0)), max(-0.92 - p.y, p.y - 0.98));
             for (var i = 0.0; i < 1.0 + stage; i += 1.0) {
                 d = max(d, 0.045 - abs(p.y + 0.50 - 0.36 * i + x * 0.5));
@@ -540,7 +550,7 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
             let n = 1.0 + step(1.5, stage);
             let turn = (fract(a / 6.2832 * n) - 0.5) * 6.2832 / n;
             let span = 1.75 / n + 0.35;
-            let blade = sqrt(max(1.0 - pow(turn / span, 2.0), 0.0));
+            let blade = sqrt(max(1.0 - square(turn / span), 0.0));
             let mid = 0.70 + 0.10 * turn / span;
             let d = max(abs(r - mid) - 0.16 * blade, (abs(turn) - span) * r);
             let cut = smoothstep(0.35, 0.75, r) * step(r, 0.88) * smoothstep(-3.1 / n, 0.0, turn) * step(turn, 0.0);
@@ -562,13 +572,13 @@ fn gunShot(k: i32, p: vec2f, w: f32, level: f32, t: f32) -> vec2f {
 fn coal(p: vec2f, w: f32, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let q = vec2f(p.x, p.y - 1.0 + w) / w;
     let r = length(q);
-    let n = noise12(q * 2.6 + t * 0.7) + 0.5 * noise12(q * 5.3 - t * 1.1);
+    let n = valueNoise2(q * 2.6 + t * 0.7) + 0.5 * valueNoise2(q * 5.3 - t * 1.1);
     let crack = 1.0 - smoothstep(0.03, 0.16 + 0.03 * level, abs(n - 0.75));
     let ball = 1.0 - smoothstep(0.72 - px / w, 0.72 + px / w, r);
     let rim = smoothstep(0.42, 0.70, r);
     // The fire licks round it and tears off behind.
     let back = clamp((1.0 - w - p.y) / (2.0 - w), 0.0, 1.0);
-    let lick = noise12(vec2f(p.x / w * 2.4, p.y * 3.0 / w + t * 9.0)) * 0.9 + noise12(vec2f(p.x / w * 5.0, p.y * 6.0 / w + t * 14.0)) * 0.4;
+    let lick = valueNoise2(vec2f(p.x / w * 2.4, p.y * 3.0 / w + t * 9.0)) * 0.9 + valueNoise2(vec2f(p.x / w * 5.0, p.y * 6.0 / w + t * 14.0)) * 0.4;
     let wide = abs(q.x) / mix(0.95, 0.30, back);
     let flame = smoothstep(0.30, 0.85, (1.25 - wide - back * 1.05) * (0.35 + lick)) * step(p.y, 1.0 - w);
     let glow = exp(-max(r - 0.72, 0.0) * 5.0) * 0.55 * (1.0 - smoothstep(0.9, 1.0, r));
@@ -598,9 +608,11 @@ fn sdBox(p: vec2f, b: vec2f) -> f32 {
 }
 
 // The elder sign (render/elder-sign.ts): signed distance to its ink, y down, `R`
-// from its flame to the farthest point.
+// from its flame to the farthest point. It knows no distance above R / 4, so a
+// glow must be dark by then.
 fn elderSign(q: vec2f, R: f32) -> f32 {
-    return (0.25 - 0.31 * textureSampleLevel(t_sign, s_sampler, q / R * 0.5 + 0.5, 0.0).r) * R;
+    let c = clamp(q, vec2f(-R), vec2f(R));
+    return (0.25 - 0.31 * textureSampleLevel(t_sign, s_sampler, c / R * 0.5 + 0.5, 0.0).r) * R + length(q - c);
 }
 
 // The organ held in a pickup, one per PickupKind. Signed distance, y up.
@@ -609,7 +621,7 @@ fn organ(kind: i32, q: vec2f, t: f32) -> f32 {
     switch kind {
         case 0: { return min(sdBox(q, vec2f(0.24, 0.78)), sdBox(q, vec2f(0.78, 0.24))) - 0.04; } // heal: cross
         case 1: { // shield: a plate that bears the elder sign
-            let w = 0.70 * sqrt(max(0.0, 1.0 - pow(max(0.0, -q.y + 0.15) / 1.05, 2.0)));
+            let w = 0.70 * sqrt(max(0.0, 1.0 - square(max(0.0, -q.y + 0.15) / 1.05)));
             let d = max(max(abs(q.x) - w, q.y - 0.72), -0.88 - q.y);
             return min(max(d, -(d + 0.17)), elderSign(vec2f(q.x, -q.y), 0.62) - 0.01);
         }
@@ -678,7 +690,7 @@ fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     let pulse = pow(0.5 + 0.5 * sin(t * 4.2), 4.0);
     // Each beat of a core runs out from it as a ring.
     let ring = fract((t * 4.2 - 1.571) / 6.2832);
-    let call = select(0.0, exp(-pow((r - 0.6 - 0.4 * ring) * 24.0, 2.0)) * (1.0 - ring), core);
+    let call = select(0.0, exp(-square((r - 0.6 - 0.4 * ring) * 24.0)) * (1.0 - ring), core);
     let halo = max(pow(max(0.0, 1.0 - r), 1.6), call);
     let beat = 1.0 + 0.07 * pulse;
     let scale = select(0.42, 0.62, kind == 11) * beat;
@@ -693,7 +705,7 @@ fn relic(kind: i32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     // Veins run in from the skin and stop short of the organ.
     let vein = pow(1.0 - abs(2.0 * valueNoise2(vec2f(a * 2.6, r * 3.0 - t * 0.15)) - 1.0), 9.0) * smoothstep(0.55, 0.95, depth);
     // The film of a shield, which slides round the drop.
-    let film = pow(depth, 8.0) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(a * 2.0 - t * 0.9 + 4.0 * depth), 2.0));
+    let film = pow(depth, 8.0) * (0.35 + 0.65 * square(0.5 + 0.5 * sin(a * 2.0 - t * 0.9 + 4.0 * depth)));
     let drop = tint * (select(0.035, 0.42 + 0.25 * pulse, core) + 0.22 * vein + 0.30 * glow + 0.75 * film);
 
     let s = fract((a + t * 0.22) * select(0.47746, 0.79577, core));
@@ -762,7 +774,7 @@ fn growth(p: vec2f, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let come = clamp(t / 0.2, 0.0, 1.0);
     let near = 0.98 - 0.74 * come * come;
     let ray = (fract(a / 6.2832 * 19.0) - 0.5) * 6.2832 / 19.0 * r;
-    let which = hash12(vec2f(floor(a / 6.2832 * 19.0), level));
+    let which = hash21(vec2f(floor(a / 6.2832 * 19.0), level));
     let along = (r - near - 0.14 * which * (1.0 - come)) / (0.12 + 0.14 * come);
     let shard = max(abs(ray) - 0.045 * (1.0 - along), -along * 0.2);
     let inward = (1.0 - smoothstep(-px, px, shard + px * 0.5)) * step(t, 0.2) * smoothstep(0.0, 0.2, come);
@@ -774,7 +786,7 @@ fn growth(p: vec2f, level: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     // The claws hook over, all the same way.
     let turn = (fract((a - 0.5 * up * up * open) / 6.2832 * claws + 0.5) - 0.5) * 6.2832 / claws;
     let claw = max(abs(turn) * r - select(0.11, 0.085, claws > 12.0) * pow(clamp(1.0 - up, 0.0, 1.0), 0.8), max(-up * 0.4, up - 1.0));
-    let rough = 0.020 * noise12(vec2f(a * 4.0 + 20.0, level + 3.0));
+    let rough = 0.020 * valueNoise2(vec2f(a * 4.0 + 20.0, level + 3.0));
     var d = min(claw, abs(r - base) - 0.008 - rough);
     if level > 4.5 { d = min(d, abs(r - base * 0.80) - rough); }
     let lit = 1.0 - smoothstep(-px, px, d);
@@ -987,7 +999,7 @@ fn castSign(p: vec2f, k: f32, tint: vec3f, px: f32) -> vec4f {
     let d = elderSign(p, open);
     let ink = 1.0 - smoothstep(-px, px, d);
     let hot = mix(tint, vec3f(1.0), 0.75 * pow(1.0 - k, 4.0));
-    let glow = exp(-max(d, 0.0) * 18.0) * 0.40 * (1.0 - smoothstep(0.96, 1.0, length(p)));
+    let glow = max(exp(-max(d, 0.0) * 18.0) - exp(-4.5 * open), 0.0) * 0.40 * (1.0 - smoothstep(0.96, 1.0, length(p)));
     return vec4f(hot, (ink * 0.85 + glow) * pow(1.0 - k, 1.4));
 }
 
