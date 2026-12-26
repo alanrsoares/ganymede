@@ -18,7 +18,7 @@ import {
 } from "@ganymede/ui/components/dialog";
 import { ChoiceCard } from "@ganymede/ui/components/radio-group";
 import { tint } from "@ganymede/ui/lib/utils";
-import { useSyncExternalStore } from "react";
+import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { isPath, type OfferId, PATHS } from "~/world";
 import { AUGMENTS, type AugmentStat } from "~/world/augments";
 import { ChoiceText, mountReactDialog } from "./dialog";
@@ -32,15 +32,22 @@ export interface AugmentOffer {
 
 interface OfferStore {
   get: () => readonly OfferId[] | null;
+  /** Whether the offer has been up for long enough to take a pick. */
+  armed: () => boolean;
   subscribe: (cb: () => void) => () => void;
   set: (offer: readonly OfferId[] | null) => void;
 }
 
-const createOfferStore = (): OfferStore => {
+/** It opens mid-fight, where a thumb never rests, and a pick is for good. */
+const ARM_MS = 700;
+
+export const createOfferStore = (now = () => performance.now()): OfferStore => {
   let current: readonly OfferId[] | null = null;
+  let since = 0;
   const subs = new Set<() => void>();
   return {
     get: () => current,
+    armed: () => now() - since >= ARM_MS,
     subscribe: (cb) => {
       subs.add(cb);
       return () => {
@@ -52,6 +59,7 @@ const createOfferStore = (): OfferStore => {
     set: (offer) => {
       if (offer === current) return;
       current = offer;
+      since = now();
       for (const cb of subs) cb();
     },
   };
@@ -69,6 +77,24 @@ const STAT_TINT = {
   speed: "#a3e635",
 } satisfies Record<AugmentStat, string>;
 
+type Key = Pick<KeyboardEvent, "code" | "repeat" | "preventDefault">;
+
+/** The key that fires also presses a card. So a key counts only if it went down
+ * in here, and one that presses only if it did so once the cards are armed. */
+export const createFreshKeys = (armed: () => boolean) => {
+  const down = new Set<string>();
+  return {
+    onKeyDownCapture: (e: Key) => {
+      const presses = /Space|Enter/.test(e.code);
+      if (!e.repeat && (armed() || !presses)) down.add(e.code);
+      else if (!down.has(e.code)) e.preventDefault();
+    },
+    onKeyUpCapture: (e: Key) => {
+      if (!down.delete(e.code)) e.preventDefault();
+    },
+  };
+};
+
 const OfferView = ({
   store,
   onPick,
@@ -78,11 +104,16 @@ const OfferView = ({
 }) => {
   const offer = useSyncExternalStore(store.subscribe, store.get);
   const fork = offer?.some(isPath);
+  const [freshKeys] = useState(() => createFreshKeys(store.armed));
   return (
     // Controlled with no change handler: the pick is the only way out.
     <AlertDialog open={offer !== null && offer.length > 0}>
-      {/* It opens mid-fight, under a thumb that is still on the fire button. */}
-      <AlertDialogContent className="max-w-140" data-pad-arm={700}>
+      {/* A pad presses the card itself, so it waits by its own rule. */}
+      <AlertDialogContent
+        className="max-w-140"
+        data-pad-arm={ARM_MS}
+        {...freshKeys}
+      >
         <DialogHeader>
           <DialogTitle>
             {fork ? "Your hull must choose" : "Your hull is growing"}
@@ -94,8 +125,11 @@ const OfferView = ({
           </DialogDescription>
         </DialogHeader>
         <DialogBody data-pad-scroll>
+          {/* A new offer is a new grid, so its cards light up again. */}
           <div
-            className={`grid gap-2 [column-span:all] ${fork ? "sm:grid-cols-2 short:grid-cols-2" : "sm:grid-cols-3 short:grid-cols-3"}`}
+            key={offer?.join()}
+            style={{ transitionDelay: `${ARM_MS}ms` }}
+            className={`grid gap-2 transition-opacity [column-span:all] starting:opacity-50 ${fork ? "sm:grid-cols-2 short:grid-cols-2" : "sm:grid-cols-3 short:grid-cols-3"}`}
           >
             {(offer ?? []).map((id) => {
               const { label, blurb } = isPath(id) ? PATHS[id] : AUGMENTS[id];
@@ -104,7 +138,7 @@ const OfferView = ({
                 <ChoiceCard
                   key={id}
                   style={tint(stat && STAT_TINT[stat])}
-                  onClick={() => onPick(id)}
+                  onClick={() => store.armed() && onPick(id)}
                   className={fork ? "gap-3 sm:flex-col short:flex-row" : ""}
                 >
                   {isPath(id) && (
