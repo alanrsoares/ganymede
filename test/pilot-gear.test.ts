@@ -84,9 +84,8 @@ test("a power-up's shape is gone by the time the power-up is", () => {
 test("every class carries every channel, and its whole recipe", () => {
   for (const cls of SHIP_CLASSES) {
     const parts = pilotParts(cls);
-    // A cloak grows nothing: it folds the wings, in the shader. A path decides
-    // who wears a part, and never grows one itself.
-    const silent: string[] = ["cloak", "pathA", "pathB"];
+    // A path decides who wears a part, and never grows one itself.
+    const silent: string[] = ["pathA", "pathB"];
     for (const c of GEAR_CHANNELS.filter((x) => !silent.includes(x)))
       expect(parts.some((p) => p.gear?.channel === c)).toBe(true);
     // The mesh only ever grows, so a part that retires at a rank would stay on.
