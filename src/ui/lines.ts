@@ -1,102 +1,405 @@
-// What CONTROL says on the radio, and when. The HUD shows the line and the audio
-// plays its clip, both from here, so nothing is ever said without its text.
+// Who says what in the game, and when (docs/stages.md). The HUD shows the line
+// and the audio plays its clip, both from here, so nothing is ever said without
+// its text.
 //
 // `bun run gen-voice` records the lines. They live outside src/world, since a
 // change there would make every saved run unreadable.
-import { STAGE_FOUR, STAGE_ONE, type StageScript, type World } from "~/world";
+import {
+  type Archetype,
+  bossForm,
+  type RunConfig,
+  STAGE_FOUR,
+  STAGE_ONE,
+  STAGE_THREE,
+  STAGE_TWO,
+  type StageScript,
+  type World,
+} from "~/world";
 import { SCROLL_RATE } from "~/world/scroll";
+import { MOULT_GENS } from "~/world/tuning";
 
-interface Line {
-  readonly stage: StageScript;
-  readonly text: string;
-  /** Cells of stage flown when it comes on. */
-  readonly at?: number;
+/** `inside` is CONTROL once the radio is known to be dead: a voice in the head,
+ * as those of the locks are. */
+export type Speaker =
+  | "control"
+  | "pilot"
+  | "seraph"
+  | "dreamer"
+  | "elder"
+  | "inside";
+
+type When =
+  /** Cells of stage flown. */
+  | { readonly at: number }
   /** Gens since the window began to stop for the orders. */
-  readonly landed?: number;
+  | { readonly landed: number }
+  /** The form that the boss comes in, or changes to. */
+  | { readonly form: number }
   /** Gens since the boss took its killing blow. */
-  readonly dying?: number;
+  | { readonly dying: number }
+  /** Over the held scene, after the last stage (`ENDING`). */
+  | "ending";
+
+export interface Line {
+  readonly stage: StageScript;
+  readonly by: Speaker;
+  readonly when: When;
+  readonly text: string;
 }
 
-/** Gens a line stays up for: about six seconds, unless another comes on. */
-const UP_GENS = 300;
+const line = (
+  stage: StageScript,
+  by: Speaker,
+  when: When,
+  text: string,
+): Line => ({ stage, by, when, text });
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
  * of the notes on its gates and its bases. */
-export const ORDERS = {
-  "approach-open": { stage: STAGE_ONE, text: STAGE_ONE.radio ?? "", at: 0 },
-  "approach-bones": {
-    stage: STAGE_ONE,
-    text: "CONTROL: Do not stop for the bones.",
-    at: 200,
-  },
-  "approach-move": {
-    stage: STAGE_ONE,
-    text: "CONTROL: Some still move. Shoot them.",
-    at: 1000,
-  },
-  "approach-patrol": {
-    stage: STAGE_ONE,
-    text: "CONTROL: They were lost before you came.",
-    at: 1230,
-  },
-  "approach-boss": {
-    stage: STAGE_ONE,
-    text: "CONTROL: That was one of ours. Break it.",
-    at: 2150,
-  },
-  "approach-clear": {
-    stage: STAGE_ONE,
-    text: "CONTROL: Good. One is open. Go down.",
-    dying: 150, // the body bursts at 120, and would bury the line
-  },
-  "court-open": { stage: STAGE_FOUR, text: STAGE_FOUR.radio ?? "", at: 0 },
-  "court-stop": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: Stop. Stand where I say.",
-    landed: 0,
-  },
+export const LINES = {
+  "approach-open": line(
+    STAGE_ONE,
+    "control",
+    { at: 0 },
+    "Go down. Break what you find.",
+  ),
+  "approach-memo-1": line(
+    STAGE_ONE,
+    "pilot",
+    { at: 60 },
+    "Memo one. This is number four. One, two and three do not report.",
+  ),
+  "approach-bones": line(
+    STAGE_ONE,
+    "control",
+    { at: 215 },
+    "Do not stop for the bones.",
+  ),
+  "approach-memo-2": line(
+    STAGE_ONE,
+    "pilot",
+    { at: 900 },
+    "Memo two. The guns here are made of bone. Somebody's bone.",
+  ),
+  "approach-move": line(
+    STAGE_ONE,
+    "control",
+    { at: 1025 },
+    "Some still move. Shoot them.",
+  ),
+  "approach-patrol": line(
+    STAGE_ONE,
+    "control",
+    { at: 1230 },
+    "They were lost before you came.",
+  ),
+  "approach-memo-3": line(
+    STAGE_ONE,
+    "pilot",
+    { at: 1870 },
+    "Memo three. That patrol flew our formation. I have flown it.",
+  ),
+  "approach-boss": line(
+    STAGE_ONE,
+    "control",
+    { at: 2150 },
+    "That was one of ours. Break it.",
+  ),
+  "approach-seraph-1": line(
+    STAGE_ONE,
+    "seraph",
+    { form: 0 },
+    "Valkyrie one. Valkyrie one. We see you.",
+  ),
+  "approach-seraph-2": line(
+    STAGE_ONE,
+    "seraph",
+    { form: 1 },
+    "The name was a mask. We were always watching.",
+  ),
+  "approach-seraph-3": line(
+    STAGE_ONE,
+    "seraph",
+    { form: 2 },
+    "We burn to keep it in the dark. Turn back.",
+  ),
+  "approach-seraph-4": line(
+    STAGE_ONE,
+    "seraph",
+    { dying: 0 },
+    "Now nobody is watching.",
+  ),
+  "approach-clear": line(
+    STAGE_ONE,
+    "control",
+    { dying: 280 },
+    "Good. One is open. Go down.",
+  ),
+
+  "trench-open": line(
+    STAGE_TWO,
+    "control",
+    { at: 0 },
+    "Do not listen to it. Go down.",
+  ),
+  "trench-memo-4": line(
+    STAGE_TWO,
+    "pilot",
+    { at: 55 },
+    "Memo four. Control says one is open. I thought I killed it.",
+  ),
+  "trench-dreamer-0": line(
+    STAGE_TWO,
+    "dreamer",
+    { at: 420 },
+    "Sleep. It is asleep. Sleep.",
+  ),
+  "trench-memo-5": line(
+    STAGE_TWO,
+    "pilot",
+    { at: 870 },
+    "Memo five. I hear singing. The radio is off.",
+  ),
+  "trench-nobody": line(
+    STAGE_TWO,
+    "control",
+    { at: 981 },
+    "Nobody is singing. Go down.",
+  ),
+  "trench-memo-6": line(
+    STAGE_TWO,
+    "pilot",
+    { at: 1205 },
+    "Memo six. I never told Control about the singing.",
+  ),
+  "trench-boss": line(
+    STAGE_TWO,
+    "control",
+    { at: 2250 },
+    "It only sleeps. Break it.",
+  ),
+  "trench-dreamer-1": line(
+    STAGE_TWO,
+    "dreamer",
+    { form: 0 },
+    "Hush, little one. You will wake it.",
+  ),
+  "trench-dreamer-2": line(
+    STAGE_TWO,
+    "dreamer",
+    { form: 1 },
+    "We wrote it in the ice. Do not wake it.",
+  ),
+  "trench-dreamer-3": line(
+    STAGE_TWO,
+    "dreamer",
+    { form: 2 },
+    "I dream so that it will not wake.",
+  ),
+  "trench-dreamer-4": line(
+    STAGE_TWO,
+    "dreamer",
+    { dying: 0 },
+    "Who will sing to it now?",
+  ),
+  "trench-clear": line(
+    STAGE_TWO,
+    "control",
+    { dying: 280 },
+    "Good. Two are open. You are growing well.",
+  ),
+
+  "core-open": line(STAGE_THREE, "control", { at: 0 }, "One more."),
+  // The pilot has just chosen a path, and has a new body.
+  "core-memo-7": line(
+    STAGE_THREE,
+    "pilot",
+    { at: 50 },
+    "Memo seven. I cannot tell where I end and the ship starts.",
+  ),
+  // The Elder's, in the pilot's voice and on the pilot's recorder.
+  "core-memo-8": line(
+    STAGE_THREE,
+    "pilot",
+    { at: 790 },
+    "Memo eight. Do not break the last one.",
+  ),
+  "core-memo-9": line(
+    STAGE_THREE,
+    "pilot",
+    { at: 885 },
+    "Memo nine. I did not record memo eight.",
+  ),
+  "core-squadron": line(
+    STAGE_THREE,
+    "control",
+    { at: 1112 },
+    "They came to stop you. Do not ask why.",
+  ),
+  "core-memo-10": line(
+    STAGE_THREE,
+    "pilot",
+    { at: 1205 },
+    "Memo ten. No fleet ever launched a number three. So what is it?",
+  ),
+  "core-boss": line(
+    STAGE_THREE,
+    "control",
+    { at: 2235 },
+    "This is the last one. Break it.",
+  ),
+  "core-elder-1": line(
+    STAGE_THREE,
+    "elder",
+    { form: 0 },
+    "I have no voice. I took yours.",
+  ),
+  "core-elder-2": line(
+    STAGE_THREE,
+    "elder",
+    { form: 1 },
+    "I am older than this moon. I know your name.",
+  ),
+  "core-elder-3": line(
+    STAGE_THREE,
+    "elder",
+    { form: 2 },
+    "I am not the master here. I am the lock.",
+  ),
+  "core-elder-4": line(
+    STAGE_THREE,
+    "elder",
+    { dying: 0 },
+    "Who told you to do this?",
+  ),
+  "core-clear": line(
+    STAGE_THREE,
+    "control",
+    { dying: 280 },
+    "Good. It is open. Come in.",
+  ),
+
+  "court-open": line(
+    STAGE_FOUR,
+    "control",
+    { at: 0 },
+    "The lock is open. Walk.",
+  ),
+  "court-memo-11": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: 1052 },
+    "Memo eleven. I opened the radio. It has been dead since the bones.",
+  ),
+  "court-stop": line(
+    STAGE_FOUR,
+    "inside",
+    { landed: 0 },
+    "Stop. Stand where I say.",
+  ),
   // Each of these comes on as the columns of STAGE_FOUR.landing begin to fill.
-  "court-left": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: Stand left.",
-    landed: 230,
-  },
-  "court-right": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: Stand right.",
-    landed: 430,
-  },
-  "court-left-two": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: Stand left.",
-    landed: 630,
-  },
+  "court-left": line(STAGE_FOUR, "inside", { landed: 230 }, "Stand left."),
+  "court-right": line(STAGE_FOUR, "inside", { landed: 430 }, "Stand right."),
+  "court-left-two": line(STAGE_FOUR, "inside", { landed: 630 }, "Stand left."),
   // The lie: the left side burns.
-  "court-lie": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: Good. Left again.",
-    landed: 830,
-  },
-  "court-last": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: That was the last order.",
-    landed: 975,
-  },
-  "court-seen": {
-    stage: STAGE_FOUR,
-    text: "CONTROL: I can see you now.",
-    at: 2060,
-  },
+  "court-lie": line(STAGE_FOUR, "inside", { landed: 830 }, "Good. Left again."),
+  "court-last": line(
+    STAGE_FOUR,
+    "inside",
+    { landed: 975 },
+    "That was the last order.",
+  ),
+  "court-seen": line(STAGE_FOUR, "inside", { at: 2060 }, "I can see you now."),
+  "court-mask-1": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 0 },
+    "You did everything I asked.",
+  ),
+  "court-mask-2": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 1 },
+    "I have a thousand masks. That was the kind one.",
+  ),
+  "court-mask-3": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 2 },
+    "I was never on your radio.",
+  ),
+  "court-mask-4": line(
+    STAGE_FOUR,
+    "inside",
+    { dying: 0 },
+    "Thank you. It is awake.",
+  ),
+
+  "end-1": line(
+    STAGE_FOUR,
+    "pilot",
+    "ending",
+    "Last memo. The three were locks.",
+  ),
+  "end-2": line(
+    STAGE_FOUR,
+    "pilot",
+    "ending",
+    "I broke them because a voice told me to.",
+  ),
+  "end-3": line(
+    STAGE_FOUR,
+    "pilot",
+    "ending",
+    "Somebody has to hold it shut. I am staying.",
+  ),
+  "end-4": line(
+    STAGE_FOUR,
+    "pilot",
+    "ending",
+    "Number five, if you hear this, do not come down.",
+  ),
+  "end-5": line(
+    STAGE_FOUR,
+    "control",
+    "ending",
+    "Number five. Go down. Break what you find.",
+  ),
 } satisfies Record<string, Line>;
-export type OrderId = keyof typeof ORDERS;
+export type LineId = keyof typeof LINES;
 
-export interface Order {
-  /** Names its clip. A line that nobody recorded has none. */
-  readonly id?: OrderId;
-  readonly text: string;
-}
+const ALL = Object.entries(LINES) as [LineId, Line][];
 
-const LINES = Object.entries(ORDERS) as [OrderId, Line][];
+/** The last words of the story, one after the other. */
+export const ENDING: readonly LineId[] = ALL.filter(
+  ([, l]) => l.when === "ending",
+).map(([id]) => id);
+
+/** Each hull has its own pilot, and the Elder speaks with that pilot's voice. */
+export const isOwn = (id: LineId): boolean =>
+  LINES[id].by === "pilot" || LINES[id].by === "elder";
+
+/** The file that says a line to the pilot of this hull. */
+export const clipOf = (id: LineId, hull: Archetype): string =>
+  isOwn(id) ? `${id}-${hull}` : id;
+
+/** The clips that a run on this stage may need. */
+export const clipsOf = ({ stage, playerArchetype }: RunConfig): string[] =>
+  ALL.filter(([, l]) => l.stage.name === stage?.name).map(([id]) =>
+    clipOf(id, playerArchetype),
+  );
+
+/** What the screen shows. Only the radio gives a name: a memo says what it is,
+ * and a voice in the head does not say. */
+export const shown = (id: LineId): string => {
+  const { by, text } = LINES[id];
+  return by === "control" ? `CONTROL: ${text}` : text;
+};
+
+/** Gens a line stays up for, unless another comes on: longer than any clip. */
+export const UP_GENS = 390;
+/** A boss cries out as it comes or changes. Its words wait for the cry. */
+const CRY_GENS = 45;
 
 const isLost = ({ run, winner, config }: World): boolean =>
   !!run?.over && winner !== config.run?.playerTeam;
@@ -105,24 +408,41 @@ const isLost = ({ run, winner, config }: World): boolean =>
 const dyingFor = ({ run, boss }: World): number =>
   run?.over ? Infinity : (boss?.dying ?? -1);
 
-const isUp = (world: World, { at = 0, landed, dying }: Line): boolean => {
-  if (dying !== undefined) return dyingFor(world) >= dying;
-  const since =
-    landed === undefined
-      ? (Math.max(0, -world.scrollY) - at) / SCROLL_RATE
-      : (world.landed ?? -1) - landed;
-  return !world.boss && since >= 0 && since < UP_GENS;
+/** Gens since the boss came in this form, or began to change to it. */
+const inForm = ({ boss, ships, config }: World, form: number): number => {
+  const body = ships.items.find((s) => s.id === boss?.shipId);
+  const phases = config.run?.stage?.boss?.phases.length ?? 0;
+  if (!boss || !body || (body.form ?? 0) !== form) return -1;
+  if (body.moult !== undefined) return body.moult;
+  // A later phase of the same form: its words are long gone.
+  if (boss.phase > 0 && bossForm(boss.phase - 1, phases) === form)
+    return Infinity;
+  return (body.stagePath?.age ?? 0) + (form > 0 ? MOULT_GENS : 0);
 };
 
-/** The order on the radio now. The last one stays up over a cleared stage. */
-export const orderFor = (world: World): Order | null => {
+/** Gens since this line came on, below 0 before it does. */
+const since = (world: World, when: When): number => {
+  if (when === "ending") return -1;
+  if ("dying" in when) return dyingFor(world) - when.dying;
+  if ("form" in when) return inForm(world, when.form) - CRY_GENS;
+  if (world.boss) return -1;
+  if ("landed" in when) return (world.landed ?? -1) - when.landed;
+  return (Math.max(0, -world.scrollY) - when.at) / SCROLL_RATE;
+};
+
+const isUp = (world: World, { when }: Line): boolean => {
+  const gens = since(world, when);
+  // The last one stays up over a cleared stage.
+  const most = when !== "ending" && "dying" in when ? Infinity : UP_GENS;
+  return gens >= 0 && (gens < most || most === Infinity);
+};
+
+/** The line that somebody says now. */
+export const lineFor = (world: World): LineId | null => {
   const stage = world.config.run?.stage;
   if (!stage || isLost(world)) return null;
-  const lines = LINES.filter(([, l]) => l.stage.name === stage.name);
-  if (!lines.length)
-    return stage.radio && isUp(world, { stage, text: stage.radio })
-      ? { text: stage.radio }
-      : null;
-  const line = lines.findLast(([, l]) => isUp(world, l));
-  return line ? { id: line[0], text: line[1].text } : null;
+  const now = ALL.findLast(
+    ([, l]) => l.stage.name === stage.name && isUp(world, l),
+  );
+  return now?.[0] ?? null;
 };

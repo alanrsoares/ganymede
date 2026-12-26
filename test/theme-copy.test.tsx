@@ -6,6 +6,7 @@ import { createCoach } from "~/ui/coach";
 import { CREATURES, creatureEntry } from "~/ui/creatures";
 import { FEATS, featName } from "~/ui/feats";
 import { readObjective } from "~/ui/hudState";
+import { shown } from "~/ui/lines";
 import { metControl, stageReached } from "~/ui/progress";
 import { CardBody } from "~/ui/shipCard";
 import {
@@ -122,9 +123,9 @@ test("a stage opens on the radio order, then drops it", () => {
     7,
     buildRunConfig("fighter", "normal", "stage", stage),
   );
-  expect(readObjective(world)?.note).toBe(stage?.radio);
-  expect(readObjective({ ...world, scrollY: -500 })?.note).not.toBe(
-    stage?.radio,
+  expect(readObjective(world)?.note).toBe(shown("approach-open"));
+  expect(readObjective({ ...world, scrollY: -500 })?.note).not.toContain(
+    "CONTROL",
   );
 });
 

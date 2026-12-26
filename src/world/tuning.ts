@@ -488,11 +488,11 @@ export const EXPLOSION_VARIANTS = 3;
 export const EXPLOSION_DURATION = 495; // ms — longest clip (11 frames × 45ms)
 export const GORE_DURATION = 900; // ms an ichor splash takes to spread and rot
 const GORE_FULL = 14; // radius (cells) past which a splash hangs for longer
-// A dying boss convulses and tears open, bursts, then the stage clears once the
-// splash has been seen (gens).
+// A dying boss convulses and tears open, bursts, then the stage clears once its
+// last words are out (gens).
 export const BOSS_RUPTURE_GENS = 7; // between tears while it convulses
 export const BOSS_BURST_GENS = 120;
-export const BOSS_CLEAR_GENS = 190;
+export const BOSS_CLEAR_GENS = 290;
 /** Gens a boss takes to change form. It cannot shoot or be hurt meanwhile. */
 export const MOULT_GENS = 115;
 export const MOULT_TEAR_GENS = 14; // between splashes as the old skin splits

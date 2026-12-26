@@ -474,7 +474,7 @@ body:has(.hud-banner) .hud-callout {
   text-shadow:
     0 0 18px #04070a,
     0 0 4px #04070a;
-  animation: epilogue 3.2s ease-out forwards;
+  animation: epilogue 5.4s ease-out forwards;
 }
 .hud-pops {
   position: fixed;

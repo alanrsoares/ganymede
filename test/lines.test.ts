@@ -1,65 +1,121 @@
 import { expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { CRIES } from "~/runtime/audio";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
 import { buildRunConfig } from "~/ui/arcade-lobby";
-import { readObjective } from "~/ui/hudState";
-import { ORDERS, type OrderId, orderFor } from "~/ui/orders";
+import { readBossHud, readObjective } from "~/ui/hudState";
 import {
+  clipOf,
+  clipsOf,
+  ENDING,
+  LINES,
+  type LineId,
+  lineFor,
+  shown,
+  UP_GENS,
+} from "~/ui/lines";
+import {
+  ARCHETYPES,
   initArcadeWorld,
+  SCROLL_RATE,
   STAGE_FOUR,
   STAGE_ONE,
   STAGE_TWO,
   STAGES,
+  type StageScript,
   type World,
 } from "~/world";
+import { BOSS_CLEAR_GENS, MOULT_GENS } from "~/world/tuning";
 
-const start = (stage: typeof STAGE_ONE): World =>
+const VOICE = "src/assets/audio/voice";
+const IDS = Object.keys(LINES) as LineId[];
+
+const start = (stage: StageScript): World =>
   initArcadeWorld(5, buildRunConfig("fighter", "normal", "stage", stage));
 const one = start(STAGE_ONE);
+const four = start(STAGE_FOUR);
 const flown = (world: World, cells: number): World => ({
   ...world,
   scrollY: -cells,
 });
-const boss = (world: World, dying?: number): World => ({
+const dying = (world: World, gens: number): World => ({
   ...world,
-  boss: { dying } as World["boss"],
+  boss: { dying: gens } as World["boss"],
 });
+/** The boss in one of its phases, some gens after it took it up. */
+const fight = (world: World, phase: number, over: object): World => {
+  const [ship] = world.ships.items;
+  return {
+    ...world,
+    ships: { ...world.ships, items: [{ ...ship, id: 99, ...over }] },
+    boss: { shipId: 99, phase, maxHp: 1 } as World["boss"],
+  };
+};
+const path = (age: number) => ({ stagePath: { age } });
 
-const four = start(STAGE_FOUR);
-const orders = STAGE_FOUR.landing?.orders ?? [];
+const upTo = (n: number, step = 10) =>
+  Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step);
 
-test("each order comes on, and the HUD shows what is said", () => {
-  const cells = Array.from({ length: 229 }, (_, i) => i * 10);
-  const walks = [
-    ...cells.map((c) => flown(one, c)),
-    boss(flown(one, 2290), 150),
-    ...cells.map((c) => flown(four, c)),
-    ...cells.map((c) => ({ ...flown(four, 1958), landed: c })),
+/** A stage from its start to its clear, with a boss that takes its three forms. */
+const visit = (stage: StageScript): World[] => {
+  const world = start(stage);
+  const last = (stage.boss?.phases.length ?? 0) - 1;
+  const stop = stage.landing?.at ?? stage.length ?? 0;
+  return [
+    ...upTo(stop).map((c) => flown(world, c)),
+    ...upTo(stage.landing?.gens ?? 0).map((landed) => ({
+      ...flown(world, stop),
+      landed,
+    })),
+    ...upTo((stage.length ?? 0) - stop).map((c) => flown(world, stop + c)),
+    ...upTo(200).map((g) => fight(world, 0, path(g))),
+    ...upTo(MOULT_GENS).map((moult) =>
+      fight(world, Math.ceil(last / 2), { form: 1, moult }),
+    ),
+    ...upTo(MOULT_GENS).map((moult) => fight(world, last, { form: 2, moult })),
+    ...upTo(BOSS_CLEAR_GENS).map((g) => dying(world, g)),
   ];
-  const seen = new Set<OrderId>();
-  for (const world of walks) {
-    const order = orderFor(world);
-    if (!order?.id) continue;
-    seen.add(order.id);
-    if (!world.boss) expect(readObjective(world)?.note).toBe(order.text);
+};
+
+test("each line comes on in its turn, and the HUD shows what is said", () => {
+  const seen = new Set<LineId>();
+  for (const world of STAGES.flatMap(visit)) {
+    const line = lineFor(world);
+    if (!line) continue;
+    seen.add(line);
+    const hud = readBossHud(world)?.says ?? readObjective(world)?.note;
+    expect(hud).toBe(shown(line));
   }
-  expect([...seen].sort()).toEqual((Object.keys(ORDERS) as OrderId[]).sort());
+  expect([...seen, ...ENDING]).toEqual(IDS);
 });
 
-test("CONTROL says where to stand as the columns fill, and lies once", () => {
-  const said = orders.map(({ at, side }) => {
-    const { text = "" } = orderFor({ ...four, landed: at }) ?? {};
-    const to = text.match(/left|right/i)?.[0].toLowerCase();
+test("the voice says where to stand as the columns fill, and lies once", () => {
+  const said = (STAGE_FOUR.landing?.orders ?? []).map(({ at, side }) => {
+    const line = lineFor({ ...four, landed: at });
+    const to =
+      line &&
+      shown(line)
+        .match(/left|right/i)?.[0]
+        .toLowerCase();
     return to ? (to === side ? "lie" : "truth") : "silence";
   });
   expect(said.join(" ")).toBe("truth truth truth lie silence silence");
 });
 
-test("CONTROL is silent while a boss fights, and on a stage nobody recorded", () => {
-  expect(orderFor(boss(flown(one, 2200)))).toBeNull();
-  expect(orderFor(start(STAGE_TWO))).toEqual({ text: STAGE_TWO.radio ?? "" });
+test("only the boss speaks while it lives, and once in each form", () => {
+  const last = (STAGE_TWO.boss?.phases.length ?? 0) - 1;
+  const two = flown(start(STAGE_TWO), 2300);
+  const by = (phase: number, over: object) => {
+    const line = lineFor(fight(two, phase, over));
+    return line && LINES[line].by;
+  };
+  expect(by(0, path(0))).toBeNull(); // it cries first
+  expect(by(0, path(100))).toBe("dreamer");
+  expect(by(0, path(900))).toBeNull();
+  // The last phase but one has the same form as the one before it, or a new one.
+  expect(by(last, { form: 2, ...path(100) })).toBe("dreamer");
+  expect(by(last, { form: 2, ...path(900) })).toBeNull();
 });
 
 test("the last order waits for the burst, and stays over a cleared stage", () => {
@@ -69,24 +125,72 @@ test("the last order waits for the burst, and stays over a cleared stage", () =>
     winner,
     run: end.run && { ...end.run, over: true },
   });
-  expect(orderFor(boss(end, 100))).toBeNull();
-  expect(orderFor(boss(end, 150))?.id).toBe("approach-clear");
-  expect(orderFor(over("cyan"))?.id).toBe("approach-clear");
-  expect(readObjective(over("cyan"))?.note).toBe(ORDERS["approach-clear"].text);
-  expect(orderFor(over("orange"))).toBeNull();
+  expect(lineFor(dying(end, 100))).toBe("approach-seraph-4");
+  expect(lineFor(dying(end, BOSS_CLEAR_GENS - 1))).toBe("approach-clear");
+  expect(lineFor(over("cyan"))).toBe("approach-clear");
+  expect(readObjective(over("cyan"))?.note).toBe(shown("approach-clear"));
+  expect(lineFor(over("orange"))).toBeNull();
   expect(readObjective(over("orange"))).toBeNull();
 });
 
-test("the files, the orders and the bosses agree", () => {
+test("the files, the lines and the bosses agree", () => {
   const files = (dir: string) =>
     readdirSync(`src/assets/audio/${dir}`).filter((f) => f.endsWith(".ogg"));
+  const clips = IDS.flatMap((id) => ARCHETYPES.map((hull) => clipOf(id, hull)));
   expect(files("voice").sort()).toEqual(
-    Object.keys(ORDERS)
-      .map((id) => `${id}.ogg`)
-      .sort(),
+    [...new Set(clips)].map((clip) => `${clip}.ogg`).sort(),
   );
   for (const id of CRIES) expect(files("sfx")).toContain(`cry-${id}.ogg`);
   expect(STAGES.map((s) => String(s.boss?.skin))).toEqual([...CRIES]);
+});
+
+/** Seconds of an Opus file: the last page says how many samples came before. */
+const secondsOf = (clip: string): number => {
+  const file = readFileSync(`${VOICE}/${clip}.ogg`);
+  return file.readUInt32LE(file.lastIndexOf("OggS") + 6) / 48000;
+};
+/** The same for the slowest pilot. */
+const longest = (id: LineId): number =>
+  Math.max(...ARCHETYPES.map((hull) => secondsOf(clipOf(id, hull))));
+const CELLS = 52 * SCROLL_RATE; // a second
+
+/** The lines of the walk through a stage, and the cells that each one takes. */
+const walked = (stage: StageScript) =>
+  IDS.flatMap((id) => {
+    const { when, by, stage: of } = LINES[id];
+    if (of !== stage || typeof when === "string" || !("at" in when)) return [];
+    return [{ id, by, at: when.at, end: when.at + longest(id) * CELLS }];
+  });
+
+test("each text stays up for as long as its clip", () => {
+  const short = IDS.filter((id) => longest(id) * 52 > UP_GENS);
+  expect(short).toEqual([]);
+});
+
+test("a boss has said its last words when the stage clears", () => {
+  for (const id of IDS) {
+    const { when, by } = LINES[id];
+    if (typeof when === "string" || !("dying" in when) || by === "control")
+      continue;
+    const spoken = longest(id) - 0.4; // then the echo dies away
+    expect(when.dying + spoken * 52, id).toBeLessThan(BOSS_CLEAR_GENS);
+  }
+});
+
+test("no line is said over the next, and nothing comes in during a long memo", () => {
+  for (const stage of STAGES) {
+    const lines = walked(stage);
+    for (const [i, { id, by, at, end }] of lines.entries()) {
+      expect(lines[i + 1]?.at ?? Infinity, id).toBeGreaterThan(end);
+      // A wave needs a second to come on screen. The first scouts only pass by.
+      const comes = stage.entries.filter(
+        (e) =>
+          e.at > at && e.at < end - CELLS && (e.emitter || e.hull !== "scout"),
+      );
+      const long = LINES[id].text.split(" ").length > 10;
+      if (by === "pilot" && long) expect(comes, id).toEqual([]);
+    }
+  }
 });
 
 test("a boss cries as it comes, as it changes and as it dies", () => {
@@ -95,22 +199,26 @@ test("a boss cries as it comes, as it changes and as it dies", () => {
       c.kind === "boss" ? [c.when] : [],
     );
   const ship = one.ships.items[0];
-  const fight: World = { ...one, boss: { shipId: ship.id } as World["boss"] };
+  const fought: World = { ...one, boss: { shipId: ship.id } as World["boss"] };
   const moult: World = {
-    ...fight,
+    ...fought,
     ships: { ...one.ships, items: [{ ...ship, moult: 1 }] },
   };
-  expect(cries(one, fight)).toEqual(["arrive"]);
-  expect(cries(fight, fight)).toEqual([]);
-  expect(cries(fight, moult)).toEqual(["change"]);
+  expect(cries(one, fought)).toEqual(["arrive"]);
+  expect(cries(fought, fought)).toEqual([]);
+  expect(cries(fought, moult)).toEqual(["change"]);
   expect(cries(moult, moult)).toEqual([]);
-  expect(cries(fight, boss(one, 0))).toEqual(["death"]);
-  expect(cries(boss(one, 0), boss(one, 1))).toEqual([]);
+  expect(cries(fought, dying(one, 0))).toEqual(["death"]);
+  expect(cries(dying(one, 0), dying(one, 1))).toEqual([]);
 });
 
 test("a line is spoken once, never over another, and the music gives way", async () => {
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async () => new Response("x")) as unknown as typeof fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url.replace(/.*\/|\.ogg/g, ""));
+    return new Response("x");
+  }) as unknown as typeof fetch;
   const starts: number[] = [];
   const ducks: number[] = [];
   const ctx = {
@@ -122,15 +230,22 @@ test("a line is spoken once, never over another, and the music gives way", async
     }),
   };
   const duck = { gain: { setTargetAtTime: (v: number) => ducks.push(v) } };
+  const runOf = (stage: StageScript, hull: "fighter" | "heavy" = "fighter") => {
+    const { run } = buildRunConfig(hull, "normal", "stage", stage);
+    if (!run) throw new Error("no run");
+    return run;
+  };
   try {
     const voice = createVoice(ctx as unknown as AudioContext, {} as GainNode, [
       { node: duck as unknown as GainNode, share: 0.45 },
     ]);
-    const say = (at: number, id?: OrderId) => {
+    let run = runOf(STAGE_ONE);
+    const say = (at: number, line: LineId | null = null) => {
       ctx.currentTime = at;
-      voice.hear(id ? { id, text: "" } : null);
+      voice.hear({ line, run });
     };
     say(0, "approach-open"); // still loading
+    expect(asked).toEqual(clipsOf(run));
     await Bun.sleep(1);
     say(1, "approach-open");
     say(1.1, "approach-open");
@@ -138,9 +253,21 @@ test("a line is spoken once, never over another, and the music gives way", async
     say(3.1, "approach-bones");
     say(9, "approach-open"); // a retry
     say(9);
+    expect(starts).toEqual([1, 3.1]);
+    expect(ducks).toEqual([0.45, 1, 0.45, 1]);
+
+    // Another pilot has their own memos, and the end is told to each run.
+    run = runOf(STAGE_FOUR, "heavy");
+    say(20);
+    await Bun.sleep(1);
+    expect(asked).toContain("court-memo-11-heavy");
+    expect(asked).not.toContain("court-memo-11-fighter");
+    say(21, "end-5");
+    say(24, "end-5");
+    run = runOf(STAGE_FOUR, "heavy");
+    say(30, "end-5");
+    expect(starts).toEqual([1, 3.1, 21, 30]);
   } finally {
     globalThis.fetch = realFetch;
   }
-  expect(starts).toEqual([1, 3.1]);
-  expect(ducks).toEqual([0.45, 1, 0.45, 1]);
 });

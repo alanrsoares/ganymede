@@ -3,6 +3,7 @@
 import { HudPanel } from "@ganymede/ui/components/hud";
 import { memo } from "react";
 import type { Feat } from "./feats";
+import { type LineId, shown } from "./lines";
 import { type Signal, useSignal } from "./signal";
 
 export interface Callout {
@@ -87,13 +88,13 @@ export const CalloutLine = memo(function CalloutLine({
 export const EpilogueLine = memo(function EpilogueLine({
   line,
 }: {
-  line: Signal<string>;
+  line: Signal<LineId | "">;
 }) {
-  const text = useSignal(line);
-  if (!text) return null;
+  const id = useSignal(line);
+  if (!id) return null;
   return (
-    <p key={text} role="status" className="hud-epilogue text-mint">
-      {text}
+    <p key={id} role="status" className="hud-epilogue text-mint">
+      {shown(id)}
     </p>
   );
 });

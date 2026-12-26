@@ -6,7 +6,7 @@ import { initLoopState } from "~/runtime/frame";
 import { createJuice } from "~/runtime/juice";
 import { sceneFor } from "~/runtime/music";
 import { buildRunConfig } from "~/ui/arcade-lobby";
-import { orderFor } from "~/ui/orders";
+import { lineFor } from "~/ui/lines";
 import {
   BURST_ARC,
   BURST_COUNTER,
@@ -324,7 +324,8 @@ const director = (audio: Audio) => {
     juice.frame(world, now, 0);
     audio.setScene(sceneFor(world, "match"));
     audio.frame(world, now);
-    audio.order(orderFor(world));
+    const { run } = world.config;
+    if (run) audio.say({ line: lineFor(world), run });
   };
 };
 

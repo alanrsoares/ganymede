@@ -306,8 +306,6 @@ export interface StageBossSpec {
   readonly forms?: readonly [string, string, string];
   /** What it is, once its first change has shown it. `name` is the callsign. */
   readonly trueName?: string;
-  /** The line shown as it takes its second body, then its third. */
-  readonly omens?: readonly [string, string];
   readonly hull: Archetype;
   readonly level: number;
   readonly skin?: HorrorId;
@@ -371,8 +369,6 @@ export interface StageScript {
   readonly scenery?: Scenery;
   /** One line of story about the place, shown in the lobby stage picker. */
   readonly subtitle?: string;
-  /** The order on the pilot's radio as the stage opens. */
-  readonly radio?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;
   readonly entries: readonly StageEntry[];

@@ -55,8 +55,8 @@ import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue } from "~/ui/events";
+import { lineFor } from "~/ui/lines";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
-import { orderFor } from "~/ui/orders";
 import { createPadNav } from "~/ui/padNav";
 import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
@@ -489,7 +489,14 @@ const presentFrame = (
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
   c.audio.frame(told, now);
-  c.audio.order(c.flow.inMatch() ? orderFor(c.sim.world) : null);
+  if (c.flow.inMatch()) sayLine(c);
+};
+
+/** The epilogue holds the scene, so its lines come from there. */
+const sayLine = ({ audio, sim, ui }: LiveCtx) => {
+  const { run } = sim.world.config;
+  const line = ui.epilogue.val || lineFor(sim.world);
+  if (run) audio.say({ line, run });
 };
 
 /** World cells to CSS pixels: the inverse of the pointer's mapping. */

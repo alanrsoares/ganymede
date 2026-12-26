@@ -17,7 +17,7 @@ Positions are cells along the stage. The window moves about 21 cells in a second
 
 | Cells       | Beat              | What happens                                                                                         |
 | ----------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
-| 0–120       | The order         | An empty aisle. CONTROL speaks on the radio.                                                         |
+| 0–120       | The order         | An empty aisle. CONTROL speaks, with no radio sound: it is in the pilot's head.                      |
 | 120–480     | The procession    | Two ranks of lancers in step, one on each side. Wasps cross.                                         |
 | 480–820     | The priests       | A seer on each side, a cyclone between them, leeches at the walls.                                   |
 | 820–1,080   | The seal          | A caller sings in the centre. Lines of seers cross in front.                                         |
@@ -30,7 +30,7 @@ Positions are cells along the stage. The window moves about 21 cells in a second
 
 ### The set piece: The Orders
 
-CONTROL was the voice on the radio for the whole game. Here it tells the pilot where to stand. The columns on one side fill for 1.5 seconds. Then those obelisks send level rows of shots across their half of the aisle.
+CONTROL was the voice on the radio for three stages. Here it tells the pilot where to stand. The columns on one side fill for 1.5 seconds. Then those obelisks send level rows of shots across their half of the aisle.
 
 - Orders 1 to 3 are true. The voice and the light agree.
 - Order 4 is the lie. The voice says left, and the left columns fill.
@@ -87,14 +87,14 @@ The `ring` of stages 2 and 3 has ten shots with equal gaps. The dead star of sta
 
 ## Where it is in the code
 
-| Part                                                    | File                                   |
-| ------------------------------------------------------- | -------------------------------------- |
-| When each attack comes, where, and what warns of it     | `src/world/court.ts`                   |
-| The shots, the pool and the stone that stop shots       | `src/world/tick/court.ts`              |
-| The stop of the window                                  | `landingStep` in `src/world/scroll.ts` |
-| The lunge that stops above the pilot                    | `src/world/boss-motion.ts`             |
-| The radio lines, by cells or by the time since the stop | `src/ui/orders.ts`                     |
-| Lanes, pool, shadow and stone, and how the body warns   | `src/render/overlay/court.ts`          |
-| The columns that fill, and the three eyes               | `src/shaders/background.wgsl`          |
+| Part                                                  | File                                   |
+| ----------------------------------------------------- | -------------------------------------- |
+| When each attack comes, where, and what warns of it   | `src/world/court.ts`                   |
+| The shots, the pool and the stone that stop shots     | `src/world/tick/court.ts`              |
+| The stop of the window                                | `landingStep` in `src/world/scroll.ts` |
+| The lunge that stops above the pilot                  | `src/world/boss-motion.ts`             |
+| The lines, by cells or by the time since the stop     | `src/ui/lines.ts`                      |
+| Lanes, pool, shadow and stone, and how the body warns | `src/render/overlay/court.ts`          |
+| The columns that fill, and the three eyes             | `src/shaders/background.wgsl`          |
 
 To look at a moment: `bun run look 4:landed+245 4:boss@0.8+30`. To measure the stage: `bun run sweep --stage=4`.

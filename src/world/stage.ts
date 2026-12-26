@@ -510,7 +510,7 @@ const cancelBullets = (world: World, struck: (b: Bullet) => boolean): World => {
 };
 
 /** Spread the three body forms over however many phases a boss has. */
-const bossForm = (phase: number, phases: number): HullTier =>
+export const bossForm = (phase: number, phases: number): HullTier =>
   phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
 
 /** The HP this form holds on to until it has moulted: where the next begins. */

@@ -1,6 +1,6 @@
 # The four stages: one story, one rule each
 
-Status: approved by the owner on 2026-12-26. Nothing here is built yet, except where it says "now". Stage 4 has its own document, [black-court.md](black-court.md).
+Status: approved by the owner on 2026-12-26. The voices are built. The rules, the set pieces and the balance are not. Stage 4 has its own document, [black-court.md](black-court.md).
 
 Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
 
@@ -52,11 +52,20 @@ Three turns use the rule against the player:
 - In stage 4 the pilot opens the radio and finds it dead. From then on CONTROL has no static. It speaks inside the head, like the bosses.
 - The pilot is number four. The first three ships do not report. The last voice of the game is CONTROL, on the radio again, and it calls number five.
 
+Each hull has a pilot of its own. All four say the same words, and the Elder takes the voice of the hull in play:
+
+| Hull        | The pilot                                |
+| ----------- | ---------------------------------------- |
+| Scout       | Light, with a small shake                |
+| Fighter     | A tired woman, a veteran                 |
+| Heavy       | A worn cargo pilot, past fifty           |
+| Interceptor | A young woman, cold and exact, who hunts |
+
 Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage.
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, so there are 41 clips to make. Seven lines of stage 4 are recorded again without the radio.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull, so there are 112 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 

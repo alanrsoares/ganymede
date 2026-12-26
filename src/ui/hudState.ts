@@ -22,7 +22,7 @@ import {
   NOVA_FUEL_COST,
 } from "~/world/tuning";
 import { ABILITIES, type AbilityState } from "./abilities";
-import { orderFor } from "./orders";
+import { lineFor, shown } from "./lines";
 
 export interface CockpitHud {
   readonly archetype: Archetype;
@@ -98,8 +98,8 @@ export interface BossHudState {
   readonly marks: readonly number[];
   /** Changing now, and past harm until it is done. */
   readonly moulting: boolean;
-  /** What the change reveals, shown while it changes. */
-  readonly omen?: string;
+  /** What it says now. */
+  readonly says: string;
 }
 
 // A sliver of hull must not read as none, so round up.
@@ -204,6 +204,12 @@ const fightNote = ({ flip, ships }: World): string => {
   return `${flip.banner.toLowerCase()}: ${left} left`;
 };
 
+/** What somebody says now, as text. */
+const lineNote = (world: World): string => {
+  const line = lineFor(world);
+  return line ? shown(line) : "";
+};
+
 const stageObjective = (world: World): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
@@ -212,7 +218,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     title: stage.name,
     note:
       fightNote(world) ||
-      orderFor(world)?.text ||
+      lineNote(world) ||
       riteNote(world) ||
       fortNote(world) ||
       structureNote(world),
@@ -250,7 +256,7 @@ const battleObjective = (world: World): ObjectiveHud | null =>
 export const readObjective = (world: World): ObjectiveHud | null => {
   const run = world.run;
   if (!run) return battleObjective(world);
-  if (run.over && !orderFor(world)) return null;
+  if (run.over && !lineFor(world)) return null;
   return waveObjective(run) ?? stageObjective(world);
 };
 
@@ -299,6 +305,6 @@ export const readBossHud = (world: World): BossHudState | null => {
     form: form > 0 ? spec.forms?.[form] : undefined,
     marks: formMarks(spec),
     moulting,
-    omen: moulting && form > 0 ? spec.omens?.[form - 1] : undefined,
+    says: lineNote(world),
   };
 };

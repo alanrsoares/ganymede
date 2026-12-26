@@ -362,10 +362,6 @@ test("a boss drops its callsign for its true name at the first change", () => {
         body: ship,
       },
     });
-  expect(at({})).toMatchObject({ name: spec?.name, omen: undefined });
-  expect(at({ form: 1, moult: 5 })).toMatchObject({
-    name: spec?.trueName,
-    omen: spec?.omens?.[0],
-  });
-  expect(at({ form: 2 })?.omen).toBeUndefined();
+  expect(at({})?.name).toBe(spec?.name);
+  expect(at({ form: 1, moult: 5 })?.name).toBe(spec?.trueName);
 });

@@ -181,8 +181,8 @@ export const BossBar = memo(function BossBar({
         </span>
       </div>
       <BossMeter b={b} />
-      {b.omen && (
-        <p className="mt-1.5 text-center text-xs text-mint">{b.omen}</p>
+      {b.says && (
+        <p className="mt-1.5 text-center text-xs text-mint">{b.says}</p>
       )}
     </HudPanel>
   );

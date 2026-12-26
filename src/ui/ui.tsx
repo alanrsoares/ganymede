@@ -26,6 +26,7 @@ import type {
   RunHud,
   TeamHud,
 } from "./hudState";
+import type { LineId } from "./lines";
 import { BossBar, Objective, RunScore } from "./scoreboard";
 import { type Signal, signal, useSignal } from "./signal";
 
@@ -47,7 +48,7 @@ const createUiSignals = () => ({
   directOn: signal(false),
   banner: signal(""), // center win/draw/stage banner ("" = hidden)
   /** The line of the ending on screen now. */
-  epilogue: signal(""),
+  epilogue: signal<LineId | "">(""),
   cockpit: signal<CockpitHud | null>(null),
   run: signal<RunHud | null>(null),
   objective: signal<ObjectiveHud | null>(null),

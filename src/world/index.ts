@@ -21,7 +21,13 @@ export {
   scrollSpeed,
   scrollStep,
 } from "./scroll";
-export { type StageGrade, stageRank, stageStep, stageTravelled } from "./stage";
+export {
+  bossForm,
+  type StageGrade,
+  stageRank,
+  stageStep,
+  stageTravelled,
+} from "./stage";
 export {
   nextStage,
   STAGE_FOUR,

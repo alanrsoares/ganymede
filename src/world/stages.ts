@@ -125,7 +125,6 @@ export const STAGE_ONE: StageScript = {
   name: "Approach",
   scenery: "boneyard",
   subtitle: "The first fleets died here. Their bones still drift.",
-  radio: "CONTROL: Go down. Break what you find.",
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
@@ -240,7 +239,7 @@ export const STAGE_ONE: StageScript = {
 
     // --- Act 1 Climax: Ring-emitting heavy anchor right into the flip --------
     {
-      at: 980,
+      at: 998,
       x: 240,
       shape: "line",
       count: 1,
@@ -331,7 +330,7 @@ export const STAGE_ONE: StageScript = {
 
     // --- Act 3 Finale: Heavy centerpiece + flanking pincers into Boss --------
     {
-      at: 1890,
+      at: 1992,
       x: 240,
       shape: "vee",
       count: 3,
@@ -344,7 +343,7 @@ export const STAGE_ONE: StageScript = {
       drop: DRONE_KIND,
     },
     {
-      at: 1990,
+      at: 2050,
       x: 70,
       shape: "column",
       count: 4,
@@ -354,7 +353,7 @@ export const STAGE_ONE: StageScript = {
       emitter: "aimed-fan",
     },
     {
-      at: 2050,
+      at: 2100,
       x: 410,
       shape: "column",
       count: 4,
@@ -364,7 +363,7 @@ export const STAGE_ONE: StageScript = {
       emitter: "aimed-fan",
     },
     {
-      at: 2180,
+      at: 2185,
       x: 240,
       shape: "line",
       count: 4,
@@ -414,10 +413,6 @@ export const STAGE_ONE: StageScript = {
     name: "VALKYRIE-01",
     forms: ["Shrouded", "Lidless", "Burning"],
     trueName: "The Seraph",
-    omens: [
-      "The callsign was a mask. It was always watching.",
-      "It burns to keep something in the dark.",
-    ],
     hull: "heavy",
     level: 5,
     skin: "seraph",
@@ -454,7 +449,6 @@ export const STAGE_TWO: StageScript = {
   name: "Orbital Trench",
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
-  radio: "CONTROL: Do not listen to it. Go down.",
   length: 2330,
   kit: { weapon: 2, rank: 3 },
   structures: [
@@ -464,9 +458,9 @@ export const STAGE_TWO: StageScript = {
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
     wave(30, 140, ENEMY_LANCER),
-    wave(110, 340, ENEMY_LANCER),
-    wave(170, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
-    wave(200, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(35, 340, ENEMY_LANCER),
+    wave(185, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(215, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
     wave(300, 240, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
     wave(380, 90, ENEMY_WASP, {
       path: "swoop-right",
@@ -488,8 +482,8 @@ export const STAGE_TWO: StageScript = {
     wave(1080, 380, ENEMY_LEECH),
 
     // --- Act 3 (post-flip): High-tempo crafted combinations ------------------
-    wave(1240, 90, ENEMY_REAPER),
-    wave(1290, 390, ENEMY_REAPER),
+    wave(1260, 90, ENEMY_REAPER),
+    wave(1310, 390, ENEMY_REAPER),
     wave(1400, 150, ENEMY_BASTION),
     wave(1400, 330, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
     wave(1520, 240, ENEMY_WASP, {
@@ -534,10 +528,6 @@ export const STAGE_TWO: StageScript = {
     name: "HYPERION-02",
     forms: ["Sleeper", "Waker", "Crowned"],
     trueName: "The Dreamer",
-    omens: [
-      "The first crew wrote it in the ice: do not wake it.",
-      "It dreams so that the moon will not wake.",
-    ],
     hull: "heavy",
     level: 5,
     skin: "dreamer",
@@ -575,7 +565,6 @@ export const STAGE_THREE: StageScript = {
   name: "Ganymede Core",
   scenery: "womb",
   subtitle: "There is no core. Only an eye, half asleep.",
-  radio: "CONTROL: One more.",
   length: 2310,
   kit: { weapon: 3, rank: 4 },
   // Before the first enemy, so the new body opens on an empty screen.
@@ -583,13 +572,13 @@ export const STAGE_THREE: StageScript = {
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
     // They close along the walls, so the first fans can be seen coming.
-    wave(30, 40, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
-    wave(60, 440, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
-    wave(150, 150, ENEMY_LANCER, { level: 1 }),
-    wave(190, 330, ENEMY_LANCER, { level: 1 }),
-    wave(290, 130, ENEMY_BASTION),
-    wave(290, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
-    wave(410, 240, ENEMY_WASP, {
+    wave(145, 40, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(170, 440, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(205, 150, ENEMY_LANCER, { level: 1 }),
+    wave(245, 330, ENEMY_LANCER, { level: 1 }),
+    wave(305, 130, ENEMY_BASTION),
+    wave(305, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(415, 240, ENEMY_WASP, {
       count: 5,
       shape: "vee",
       path: "sine",
@@ -613,12 +602,12 @@ export const STAGE_THREE: StageScript = {
     wave(1120, 380, ENEMY_WASP, { path: "swoop-left" }),
 
     // --- Act 3 (post-flip): Layered fortress gauntlet ------------------------
-    wave(1200, 100, ENEMY_WASP, {
+    wave(1312, 100, ENEMY_WASP, {
       path: "swoop-right",
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1265, 380, ENEMY_WASP, {
+    wave(1325, 380, ENEMY_WASP, {
       path: "swoop-left",
       level: 2,
       emitter: "aimed-fan",
@@ -673,10 +662,6 @@ export const STAGE_THREE: StageScript = {
     name: "NEMESIS-03",
     forms: ["Furled", "Open", "Alight"],
     trueName: "The Elder",
-    omens: [
-      "It is older than the moon. It knows your name.",
-      "It is not the master here. It is the lock.",
-    ],
     hull: "heavy",
     level: 5,
     skin: "elder",
@@ -737,7 +722,6 @@ export const STAGE_FOUR: StageScript = {
   name: "The Black Court",
   scenery: "court",
   subtitle: "The lock is open. You were ordered to open it.",
-  radio: "CONTROL: The lock is open. Walk.",
   length: 2240,
   kit: { weapon: 4, rank: 4 },
   // For a run that starts here. A campaign has chosen on the stage before.
@@ -816,10 +800,6 @@ export const STAGE_FOUR: StageScript = {
     name: "CONTROL",
     forms: ["Pharaoh", "Yellow Monk", "Howler"],
     trueName: "Nyarlathotep",
-    omens: [
-      "It has a thousand masks. That was the kind one.",
-      "It was never a voice on your radio. It was in your head.",
-    ],
     hull: "heavy",
     level: 5,
     skin: "chaos",

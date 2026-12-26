@@ -6,7 +6,6 @@ import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
 import { inSeenColours } from "~/render/palette";
 import { fieldViewport } from "~/render/view";
-import { ENDING } from "~/runtime/report";
 import { bestScore } from "~/ui/highscores";
 import {
   matchWinner,
@@ -16,6 +15,7 @@ import {
   readRunHud,
   readTeams,
 } from "~/ui/hudState";
+import { ENDING, type LineId } from "~/ui/lines";
 import type { Setup } from "~/ui/setup";
 import type { Signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
@@ -192,12 +192,12 @@ const stageClearBanner = (world: World, next: string): string => {
 const STAGE_BANNER_MS = 5000; // four lines to read
 /** The last blast plays out before the results cover it. */
 const RESULTS_DELAY_MS = 1500;
-/** As long as the animation of .hud-epilogue. */
-const EPILOGUE_LINE_MS = 3200;
+/** As long as the animation of .hud-epilogue, and longer than any of its clips. */
+export const EPILOGUE_LINE_MS = 5400;
 
 /** Says the lines one by one over the held scene, then goes on. */
 const sayThen = (
-  lines: readonly string[],
+  lines: readonly LineId[],
   ui: Ui,
   state: LoopState,
   goOn: () => void,

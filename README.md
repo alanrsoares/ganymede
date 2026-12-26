@@ -178,10 +178,12 @@ chain sounds one note higher than the last.
   and a full Break each have their own call. Each pilot ability has its own sound, and
   so have each gun of the stages, a new weapon level and a new path.
   `bun run loudness` measures each sound through the real mix, and plays nothing aloud.
-- **Voice** is CONTROL on the radio, on stage 1 so far. `src/ui/orders.ts` holds
-  the lines, and the HUD shows each one. `bun run gen-voice` records them with
-  yappr over ssh and adds the radio sound. The voice model, Breeze TTS 2, is for
-  non-commercial use only: record the lines again before the game is sold.
+- **Voice** is CONTROL on the radio, the pilot's memos, and the bosses in the
+  pilot's head. Each hull has a pilot with a voice of its own. `src/ui/lines.ts`
+  holds the lines, and the HUD shows each one. `bun run gen-voice` records them with
+  yappr over ssh, each from one take in `scripts/voices`, and adds the radio, the
+  recorder or the echo. The voice model, Breeze TTS 2, is for non-commercial use
+  only: record the lines again before the game is sold.
 - **Music** is in `src/assets/audio/music/*.ogg`, made with
   [Suno](https://suno.com) v6.1 on a Pro plan. Its terms allow commercial use of
   songs that were downloaded on that plan, and forbid hiding where they came from.

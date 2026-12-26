@@ -68,9 +68,15 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   This is why hulls are bone, why upgrades grow, and why fleet ships return as
   enemies in the mid-stage brawls.
 - The fleets know each boss by a callsign. Its first change of form shows its
-  true name (`trueName`) and an omen (`omens`).
+  true name (`trueName`), and from then on it speaks in the pilot's head.
 - The three bosses are locks that keep Ganymede asleep. The pilot learns this
   too late: the last kill wakes it. The codex must not reveal this.
+- The pilot is number four, and records memos. Each hull has a pilot with a voice
+  of its own, and all four say the same words. The Elder has no voice, so it takes
+  the pilot's.
+- The pilot stays and holds the door shut: the pilot is the fourth lock. The next
+  run is number five.
+- `src/ui/lines.ts` holds every line that is spoken.
 - CONTROL gives the orders. It is Nyarlathotep, and it wants the locks broken. It
   waits in the Black Court behind the third lock.
 

@@ -4,14 +4,16 @@
 import { afterEach, expect, jest, test } from "bun:test";
 import {
   createStarters,
+  EPILOGUE_LINE_MS,
   handleArcadeEnd,
   initLoopState,
   type Sim,
 } from "~/runtime/frame";
 import { createRecorder } from "~/runtime/replay";
-import { closeRun, ENDING } from "~/runtime/report";
+import { closeRun } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
+import { ENDING } from "~/ui/lines";
 import { signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
 import {
@@ -178,10 +180,10 @@ test("the runtime flies the next stage, and opens the results after the last", (
   expect(last.ui.epilogue.val).toBe(""); // the last blast plays out first
   const said: string[] = [];
   last.ui.epilogue.subscribe(() => said.push(last.ui.epilogue.val));
-  jest.advanceTimersByTime(9000);
+  jest.advanceTimersByTime(EPILOGUE_LINE_MS * ENDING.length - 1000);
   expect(said).toEqual([...ENDING]);
   expect(last.resultsShown()).toBe(0);
-  jest.advanceTimersByTime(1000);
+  jest.advanceTimersByTime(1100);
   expect(last.ui.epilogue.val).toBe("");
   expect(last.resultsShown()).toBe(1);
 
@@ -201,7 +203,7 @@ test("a restart under the last words ends them", () => {
     buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
   );
   expect(r.ui.epilogue.val).toBe("");
-  jest.advanceTimersByTime(12000);
+  jest.advanceTimersByTime(30000);
   expect(r.ui.epilogue.val).toBe("");
   expect(r.resultsShown()).toBe(0);
 });
@@ -209,7 +211,7 @@ test("a restart under the last words ends them", () => {
 test("the results tell a win from a loss, and a best from a repeat", () => {
   const won = closeRun(cleared(STAGE_FOUR));
   expect(won).toMatchObject({ score: 4200, best: 0, newBest: false });
-  expect(won.story).toContain("The three were locks.");
+  expect(won.story).toContain("You hold it shut.");
   expect(won.grade).not.toBeNull();
   // The same score again only ties, and a loss has no grade.
   const lost = closeRun({ ...cleared(STAGE_FOUR), winner: null });

@@ -15,13 +15,6 @@ export interface RunReport {
   readonly rows: readonly (readonly [label: string, value: string])[];
 }
 
-/** The last words of the story. */
-export const ENDING = [
-  "The three were locks.",
-  "You broke them because a voice told you to.",
-  "The voice is gone. Ganymede is not.",
-] as const;
-
 const reached = (world: World): readonly [string, string] => {
   const waves = world.run?.waves;
   return waves
@@ -66,9 +59,9 @@ export const closeRun = (world: World): RunReport => {
   if (result) recordScore(result.board, result.entry);
   const score = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
   return {
-    title: won ? "It is awake" : "The dark has you",
+    title: won ? "Number four stays" : "The dark has you",
     story: won
-      ? ENDING.join(" ")
+      ? "The three locks are broken, and it is awake. You hold it shut."
       : "It keeps what falls. It will let you try again.",
     score,
     best,

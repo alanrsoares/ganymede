@@ -2,14 +2,13 @@
 // event the sim already emits as a `Burst` becomes a baked sound (crowd.ts), and
 // rewards.ts asks for the rest. The soundtrack underneath is in music.ts.
 //
-// The mix has an order: danger to the pilot, then CONTROL, then the great events,
+// The mix has an order: danger to the pilot, then the voices, then the great events,
 // then the crowd of shots, hits and kills, which gives way to all of them.
 //
 // Everything hangs off one AudioContext, suspended until the first user gesture
 // (autoplay policy). The mixer UI drives per-bus levels + mute (also `M`); every
 // choice persists to localStorage.
 
-import type { Order } from "~/ui/orders";
 import type { Burst, World } from "~/world";
 import {
   admit,
@@ -23,7 +22,7 @@ import {
 } from "./crowd";
 import { type Deed, readDeeds } from "./deeds";
 import { createMusic, fetchDecode, type Scene } from "./music";
-import { createVoice } from "./voice";
+import { createVoice, type Said } from "./voice";
 
 const MUTE_KEY = "ganymede.muted";
 const SFX_DIR = "assets/audio/sfx";
@@ -75,8 +74,8 @@ export interface Audio {
   hurt(part: HurtPart): void;
   /** The gun or the whole hull of the pilot grows. */
   grow(part: GrowPart): void;
-  /** The order on the radio now, each frame. It is spoken once. */
-  order(order: Order | null): void;
+  /** The line that is up, each frame of a run. It is spoken once. */
+  say(said: Said): void;
 }
 
 // Rewards and menus speak in one minor scale, in semitones above A3, so any two
@@ -542,8 +541,8 @@ const cuesOf = (
   },
 });
 
-const speak = (eng: Engine | null, order: Order | null) => {
-  if (isRunning(eng?.kit)) eng?.voice.hear(order);
+const speak = (eng: Engine | null, said: Said) => {
+  if (isRunning(eng?.kit)) eng?.voice.hear(said);
 };
 
 const sleepAll = (eng: Engine | null, on: boolean) => {
@@ -614,6 +613,6 @@ export const createAudio = (): Audio => {
     getLevels,
     skip: () => eng?.music.skip(),
     ...cuesOf(() => eng),
-    order: (o) => speak(muted ? null : eng, o),
+    say: (s) => speak(muted ? null : eng, s),
   };
 };
