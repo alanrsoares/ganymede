@@ -9,6 +9,7 @@ import { readObjective } from "~/ui/hudState";
 import { metControl, stageReached } from "~/ui/progress";
 import { CardBody } from "~/ui/shipCard";
 import {
+  CORE_KIND,
   initArcadeWorld,
   initWorld,
   STAGE_THREE,
@@ -98,6 +99,21 @@ test("stage hints follow the basics, only on a stage", () => {
   expect([...seen].join()).toContain("puts out every shot");
   // The basics still come first for a new pilot.
   expect(coach(stage, "keys")).not.toContain("fire tight");
+});
+
+test("the hint on cores comes with the first core, whatever waits", () => {
+  const coach = createCoach(memory({}));
+  const world = initArcadeWorld(7, buildRunConfig("fighter", "normal"));
+  const core = { kind: CORE_KIND, x: 0, y: 0 };
+  const near = { ...world, stageDrops: [{ ...core, ids: [900] }] };
+  const owed = { ...world, stageDrops: [{ ...core, ids: [] }] };
+  expect(coach(owed, "keys")).toContain("Steer");
+  expect(coach(near, "keys")).toContain("green light");
+  // It stays until it can be read, and then it is gone for good.
+  for (let i = 0; i < 300; i += 1) coach(world, "keys");
+  expect(coach(world, "keys")).toContain("green light");
+  for (let i = 0; i < 200; i += 1) coach(world, "keys");
+  expect(coach(near, "keys")).toContain("Steer");
 });
 
 test("a stage opens on the radio order, then drops it", () => {

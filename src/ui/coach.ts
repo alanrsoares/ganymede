@@ -2,7 +2,7 @@
 
 import { type Kv, kv } from "~/drydock/env";
 import { keyBinds, padBinds } from "~/runtime/bindings";
-import type { World } from "~/world";
+import { CORE_KIND, type World } from "~/world";
 import {
   bindName,
   FUEL_ABILITIES,
@@ -109,16 +109,23 @@ const STAGE_STEPS: readonly Step[] = [
     doing: null,
     frames: READ_FRAMES,
   },
+];
+
+/** Comes with the first formation that carries a core, before any other hint. */
+const CORE_STEPS: readonly Step[] = [
   {
-    text: () =>
-      "Some formations leave a core. Each core raises your gun one level",
+    text: () => "Shoot down every green light. The core raises your gun",
     doing: null,
     frames: READ_FRAMES,
   },
 ];
 
+const carriesCore = ({ stageDrops }: World): boolean =>
+  stageDrops.some((d) => d.kind === CORE_KIND && d.ids.length > 0);
+
 const KEY = "ganymede.coach.v1";
 const STAGE_KEY = "ganymede.coach.stage.v1";
+const CORE_KEY = "ganymede.coach.core.v1";
 
 const isDone = (storage: Kv, key: string): boolean => {
   try {
@@ -136,8 +143,15 @@ const finish = (storage: Kv, key: string) => {
   }
 };
 
-/** One list of hints, gone for good once the pilot is through it. */
-const createTrack = (steps: readonly Step[], key: string, storage: Kv) => {
+/** One list of hints, gone for good once the pilot is through it. It waits for
+ * its cue, and the cue may pass before the hint is read. */
+const createTrack = (
+  steps: readonly Step[],
+  key: string,
+  storage: Kv,
+  cue: (w: World) => boolean = () => true,
+) => {
+  let cued = false;
   let step = isDone(storage, key) ? steps.length : 0;
   let held = 0;
   const watch = (now: Step, world: World) => {
@@ -151,6 +165,8 @@ const createTrack = (steps: readonly Step[], key: string, storage: Kv) => {
     const now = steps[step];
     // A boss has lines of its own, and needs the eyes.
     if (!now || !world.run || world.run.over || world.boss) return "";
+    cued ||= cue(world);
+    if (!cued) return "";
     watch(now, world);
     return steps[step]?.text(hands) ?? "";
   };
@@ -160,7 +176,9 @@ const createTrack = (steps: readonly Step[], key: string, storage: Kv) => {
 export const createCoach = (storage: Kv = kv) => {
   const basics = createTrack(STEPS, KEY, storage);
   const stage = createTrack(STAGE_STEPS, STAGE_KEY, storage);
+  const core = createTrack(CORE_STEPS, CORE_KEY, storage, carriesCore);
   return (world: World, hands: Hands): string =>
+    core(world, hands) ||
     basics(world, hands) ||
     (world.config.format === "scroll" ? stage(world, hands) : "");
 };
