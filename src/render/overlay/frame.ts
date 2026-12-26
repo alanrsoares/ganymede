@@ -90,6 +90,7 @@ export const PILOT_LAYOUT = instanceLayout([
   ...SHIP_FIELDS,
   ...GEAR_CHANNELS,
   "flux", // lights the hull while any of it is changing
+  "_",
 ]);
 // Engine jets, one instance per nozzle anchor per ship (plume.wgsl).
 // Headroom for Ace hulls that mount up to 5 nozzles.

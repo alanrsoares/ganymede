@@ -171,3 +171,17 @@ test("the piloted ship is drawn once, in its own mesh", () => {
     .reduce((a, b) => a + b, 0);
   expect(fleet).toBe(w.ships.items.length - 1);
 });
+
+test("a shield, a muster and an escort show on the hull while they last", () => {
+  const s = pilot({ shield: 2, maxShield: 3 });
+  expect(growGear(s, {}, 1).shield).toBe(2);
+  expect(growGear({ ...s, shield: 0 }, {}, 1).shield).toBe(0);
+  // A hit on the shield must not light the hull as growth does.
+  const hit = growGear({ ...s, gear: growGear(s, {}, 1), shield: 0 }, {}, 5);
+  expect(hit.shield % 1).toBeGreaterThan(0);
+  expect(gearFlux(hit)).toBe(0);
+  const held = growGear(s, { muster: true, drones: true }, 1);
+  expect([held.muster, held.drones]).toEqual([1, 1]);
+  const lost = growGear({ ...s, gear: held }, {}, 30);
+  expect([lost.muster, lost.drones]).toEqual([0, 0]);
+});

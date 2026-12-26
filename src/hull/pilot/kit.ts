@@ -158,32 +158,74 @@ export const organs = ({ size: s, back, sac }: Mounts): GearPart[] => [
   ]),
 ];
 
-export const frame = ({ size: s, shoulder, tail }: Mounts): GearPart[] => [
-  // Hull and plating: shell over the shoulders, plate by plate.
+/** What answers to a shield, a muster and an escort of drones. */
+const watch = ({ size: s, nose, shoulder }: Mounts): GearPart[] => [
+  // Shield: lit scales down the flanks, a pair for each third of it.
   ...[0, 1, 2].flatMap((i) =>
-    on("armour", [0, 1, 3][i], [1, 3, 5][i], [
+    on("shield", i, i + 1, [
       horn(
-        [shoulder[0], shoulder[1] - i * 0.22 * s, 0.1 - i * 0.02],
-        88 + i * 18,
-        [(0.66 - i * 0.05) * s, 0.46 * s, 44],
-        i % 2 ? "carapace" : "bone",
-        { ...PAIR, flat: 0.42 },
+        [shoulder[0], shoulder[1] + (0.08 - i * 0.28) * s, -0.06],
+        104 + i * 18,
+        [(0.8 + i * 0.12) * s, 0.42 * s, 44],
+        "carapace",
+        { ...PAIR, flat: 0.4, tip: "gleam" },
       ),
     ]),
   ),
-  // Thrusters: tail fins, lit where they trail.
-  ...[0, 1].flatMap((i) =>
-    on("thrust", i * 2, i * 2 + 1 + i, [
+  // Muster: two tall horns that call.
+  ...on("muster", 0, 1, [
+    horn([0.1 * s, nose - 0.1, -0.04], 6, [1.1 * s, 0.17 * s, 74], "bone", {
+      ...PAIR,
+      tip: "acid",
+    }),
+  ]),
+  // Drones: hooks that hold the ring open for them.
+  ...on(
+    "drones",
+    0,
+    1,
+    [58, 116, 168].map((h) =>
       horn(
-        [0.07 * s, tail + i * 0.18, 0],
-        154 - i * 26,
-        [(0.78 - i * 0.1) * s, 0.24 * s, -14],
-        "bone",
-        { ...PAIR, flat: 0.42, tip: "acid" },
+        [Math.sin(h * RAD) * 0.2, Math.cos(h * RAD) * 0.3, -0.1],
+        h,
+        [1.2 * s, 0.17 * s, h > 90 ? 70 : -70],
+        "sinew",
+        { ...PAIR, tip: "acid" },
       ),
-    ]),
+    ),
   ),
 ];
+
+export const frame = (m: Mounts): GearPart[] => {
+  const { size: s, shoulder, tail } = m;
+  return [
+    ...watch(m),
+    // Hull and plating: shell over the shoulders, plate by plate.
+    ...[0, 1, 2].flatMap((i) =>
+      on("armour", [0, 1, 3][i], [1, 3, 5][i], [
+        horn(
+          [shoulder[0], shoulder[1] - i * 0.22 * s, 0.1 - i * 0.02],
+          88 + i * 18,
+          [(0.66 - i * 0.05) * s, 0.46 * s, 44],
+          i % 2 ? "carapace" : "bone",
+          { ...PAIR, flat: 0.42 },
+        ),
+      ]),
+    ),
+    // Thrusters: tail fins, lit where they trail.
+    ...[0, 1].flatMap((i) =>
+      on("thrust", i * 2, i * 2 + 1 + i, [
+        horn(
+          [0.07 * s, tail + i * 0.18, 0],
+          154 - i * 26,
+          [(0.78 - i * 0.1) * s, 0.24 * s, -14],
+          "bone",
+          { ...PAIR, flat: 0.42, tip: "acid" },
+        ),
+      ]),
+    ),
+  ];
+};
 
 export const buffs = ({ size: s, gun, nose, tail }: Mounts): GearPart[] => [
   // Boost: two long streamers and a flared nozzle.

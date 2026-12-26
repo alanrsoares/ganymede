@@ -204,7 +204,8 @@ struct GearIn {
   @location(4) buffs: vec4f,  // [boost, overcharge, cloak, force], 0..1
   @location(5) arms: vec4f,   // [spread, power, haste, nova], in stacks
   @location(11) frame: vec4f, // [armour, thrust, rank, weapon]
-  @location(13) form: vec4f,  // [path a, path b, brood, flux]
+  @location(13) form: vec4f,  // [path a, path b, brood, shield]
+  @location(14) watch: vec4f, // [muster, drones, flux, unused]
   @location(9) root: vec4f,   // [pivot x, pivot y, reach, 1 + channel, or 0]
   // [starts at, full grown at, worn by: 1 the hull with no path + 2 path a
   //  + 4 path b, gone again at, or 0]
@@ -213,11 +214,12 @@ struct GearIn {
 
 @vertex
 fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
-  var held = array<f32, 16>(
+  var held = array<f32, 20>(
     g.buffs.x, g.buffs.y, g.buffs.z, g.buffs.w,
     g.arms.x, g.arms.y, g.arms.z, g.arms.w,
     g.frame.x, g.frame.y, g.frame.z, g.frame.w,
-    g.form.x, g.form.y, g.form.z, g.form.w);
+    g.form.x, g.form.y, g.form.z, g.form.w,
+    g.watch.x, g.watch.y, g.watch.z, g.watch.w);
   let channel = i32(g.root.w);
   var k = 1.0;
   if (channel > 0) {
@@ -229,14 +231,16 @@ fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
   let forms = vec3f(1.0 - g.form.x - g.form.y, g.form.xy);
   k *= smoothstep(0.0, 1.0, dot(forms, vec3f(by)));
   let boost = g.buffs.x; let charge = g.buffs.y; let cloak = g.buffs.z; let force = g.buffs.w;
+  let muster = g.watch.x; let drones = g.watch.y;
 
   // Each power-up has a stance. Boost sweeps the wings back, overcharge throws
-  // them forward like claws, a cloak folds them flat, a force field bristles.
+  // them forward like claws, a cloak folds them flat, a force field bristles. A
+  // call for wingmen flings the horns open, and drones make the wings give way.
   let arm = in.pos.xy - g.root.xy;
   let dir = arm / max(length(arm), 0.001);
   let wing = abs(dir.x);
-  let sweep = wing * (0.75 * boost + 1.15 * cloak - 0.6 * charge)
-    + max(dir.y, 0.0) * (0.45 * charge - 0.25 * boost)
+  let sweep = wing * (0.75 * boost + 1.15 * cloak - 0.6 * charge - 0.35 * muster + 0.4 * drones)
+    + max(dir.y, 0.0) * (0.45 * charge - 0.25 * boost + 0.35 * muster)
     + force * 0.10 * sin(u.time * 7.0 + g.root.y * 9.0);
   let th = -sign(g.root.x) * g.root.z * clamp(sweep, -1.2, 1.3);
   let c = cos(th); let s = sin(th);
@@ -245,14 +249,14 @@ fn vsPilot(in: VSIn, g: GearIn) -> VSOut {
   var moved = in;
   // Grown parts spring a little past their size before they settle.
   let size = k + 0.22 * sin(k * 3.1416) * (1.0 - k);
-  let stretch = vec2f(1.0 - 0.14 * boost - 0.28 * cloak + 0.08 * force,
-    1.0 + 0.16 * boost + 0.06 * cloak + 0.08 * force); // mirror: gearStretch
+  let stretch = vec2f(1.0 - 0.14 * boost - 0.28 * cloak + 0.08 * (force + drones),
+    1.0 + 0.16 * boost + 0.06 * cloak + 0.08 * (force + muster)); // mirror: gearStretch
   moved.pos = vec3f((g.root.xy + m * arm * size) * stretch, in.pos.z * size);
   moved.nrm = vec3f(m * in.nrm.xy, in.nrm.z);
   var out = place(moved, moved.pos.y);
   out.localPos = in.pos;
   // New growth glows until it hardens; an overcharge heats the wing tips.
-  out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k), 0.4 * g.form.w), charge * g.root.z * g.root.z);
+  out.moult = vec3f(0.0, max(4.0 * k * (1.0 - k), 0.4 * g.watch.z), charge * g.root.z * g.root.z);
   return out;
 }
 

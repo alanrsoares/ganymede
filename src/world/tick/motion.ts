@@ -3,7 +3,7 @@ import type { PilotMods } from "~/world/augments";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective, inView } from "~/world/field";
 import { isMoored, isWarded } from "~/world/forts";
-import { growGear } from "~/world/gear";
+import { BUFF_GENS, growGear } from "~/world/gear";
 import { isHunter } from "~/world/hunter";
 import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
 import { scrollSpeed } from "~/world/scroll";
@@ -295,6 +295,17 @@ const attitude = (
   return { dx: hx, dy: hy, angle, lean };
 };
 
+/** Who flies with the pilot now, for the hull that answers to it. The wing of
+ * the Brood card is always there, so only a ship more than that is a muster. */
+const escortOf = (s: LightCycle, world: World, { wingSize }: PilotMods) => ({
+  muster:
+    world.ships.items.filter((a) => a.droneShip && a.colorName === s.colorName)
+      .length > wingSize,
+  drones: world.drones.items.some(
+    (d) => d.ownerId === s.id && d.life > BUFF_GENS,
+  ),
+});
+
 const advanceShip = (
   s: LightCycle,
   world: World,
@@ -335,7 +346,9 @@ const advanceShip = (
     ...(onStagePath && s.stagePath
       ? { stagePath: { ...s.stagePath, age: s.stagePath.age + steps } }
       : {}),
-    ...(manual && { gear: growGear(s, world.run, steps) }),
+    ...(manual && {
+      gear: growGear(s, { ...world.run, ...escortOf(s, world, mods) }, steps),
+    }),
     vx,
     vy,
     ...attitude(s, velocity, turnEase, cruise, steps),

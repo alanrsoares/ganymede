@@ -29,6 +29,9 @@ export const GEAR_CHANNELS = [
   "pathA",
   "pathB",
   "brood",
+  "shield",
+  "muster",
+  "drones",
 ] as const;
 export type GearChannel = (typeof GEAR_CHANNELS)[number];
 export type Gear = Readonly<Record<GearChannel, number>>;
@@ -74,10 +77,11 @@ export const shownSpans = (
 };
 
 /** 0 when every part is settled, 1 at the height of a change. A stack is whole
- * when its channel is, so the fraction is what is still growing. */
+ * when its channel is, so the fraction is what is still growing. The shield
+ * comes and goes all the time, and only its own plates light up for that. */
 export const gearFlux = (g: Gear): number =>
   Math.max(
-    ...GEAR_CHANNELS.map((c) => {
+    ...GEAR_CHANNELS.filter((c) => c !== "shield").map((c) => {
       const f = g[c] % 1;
       return 4 * f * (1 - f);
     }),
@@ -86,6 +90,6 @@ export const gearFlux = (g: Gear): number =>
 /** How far a power-up draws the whole hull out, [across, along]. Mirror of
  * ship.wgsl `vsPilot`, for the plumes that must stay on their nozzles. */
 export const gearStretch = (g: Gear): readonly [number, number] => [
-  1 - 0.14 * g.boost - 0.28 * g.cloak + 0.08 * g.force,
-  1 + 0.16 * g.boost + 0.06 * g.cloak + 0.08 * g.force,
+  1 - 0.14 * g.boost - 0.28 * g.cloak + 0.08 * (g.force + g.drones),
+  1 + 0.16 * g.boost + 0.06 * g.cloak + 0.08 * (g.force + g.muster),
 ];

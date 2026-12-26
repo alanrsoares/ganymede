@@ -319,6 +319,9 @@ const POWER_UPS = [
   "overchargeTime",
   "invulnTime",
   "forceFieldTime",
+  "shield",
+  "muster",
+  "drones",
 ] as const;
 
 const packPilot = (
@@ -336,9 +339,12 @@ const packPilot = (
     overchargeTime: 0,
     invulnTime: 0,
     forceFieldTime: 0,
+    shield: 0,
+    maxShield: 999,
     ...(power && { [power]: 999 }),
   } as LightCycle;
-  const gear = growGear(ship, { weapon, path }, 1);
+  const escort = { muster: power === "muster", drones: power === "drones" };
+  const gear = growGear(ship, { weapon, path, ...escort }, 1);
   for (const c of GEAR_CHANNELS) d[PILOT_LAYOUT.idx[c]] = gear[c];
   return d;
 };

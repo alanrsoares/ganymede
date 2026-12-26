@@ -11,7 +11,7 @@ import { type Mesh, meshStride, type Span } from "./mesh";
 const MESH_POS_LOC = 6;
 const MESH_NRM_LOC = 7;
 const MESH_RIG_LOC = [9, 10, 12]; // one vec4 each (meshes with `rigged`)
-const LATE_ROW_LOC = [11, 13]; // instance rows past the sixth fit in between
+const LATE_ROW_LOC = [11, 13, 14]; // instance rows past the sixth fit in between
 const MESH_COL_LOC = 8; // optional per-vertex rgb (meshes with `hasColor`)
 
 /**
