@@ -172,7 +172,7 @@ export const xpForLevel = (level: number): number =>
 // out (scale 1). Applied to the XP threshold in awardXp (context.ts).
 // The stages rank up at one slow pace: the last rank belongs to the second half
 // of a campaign, and the cores of the weapon fill the time before it.
-export const STAGE_LEVELUP_SCALE = 22;
+export const STAGE_LEVELUP_SCALE = 25;
 export const LEVELUP_RAMP_GENS = 900; // ~20s at 45 gen/s per +1 ramp step
 export const LEVELUP_RAMP_STEP = 0.5; // +50% of the base requirement per step
 export const LEVELUP_RAMP_MAX = 3; // cap the requirement at 3× its base

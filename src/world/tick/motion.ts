@@ -478,9 +478,13 @@ const seekTurn = (
 ): number => {
   let best = SEEK_REACH * SEEK_REACH;
   let turn = 0;
-  // Only what is on screen, and can be hurt.
+  // Only what is on screen, can be hurt, and was not struck yet.
   const prey = ships.filter(
-    (s) => s.colorName !== b.team && s.y > ARENA.y0 && !isWarded(s),
+    (s) =>
+      s.colorName !== b.team &&
+      s.y > ARENA.y0 &&
+      !isWarded(s) &&
+      !b.struck?.includes(s.id),
   );
   for (const s of prey) {
     const dx = deltaX(b.x, s.x);

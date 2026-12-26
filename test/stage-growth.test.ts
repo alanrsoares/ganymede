@@ -92,11 +92,12 @@ test("a core past the last level mends the shield and fills the Break", () => {
   expect(pilot(w).shield).toBeCloseTo(pilot(w).maxShield);
 });
 
-test("the campaign leaves more cores than the gun needs", () => {
-  const cores = STAGES.flatMap(({ entries }) => entries).filter(
-    (e) => e.drop === CORE_KIND,
+test("every stage raises the gun, and one core is spare", () => {
+  const cores = STAGES.map(
+    ({ entries }) => entries.filter((e) => e.drop === CORE_KIND).length,
   );
-  expect(cores.length).toBeGreaterThan(MAX_WEAPON - 1);
+  expect(Math.min(...cores)).toBeGreaterThan(0);
+  expect(cores.reduce((a, b) => a + b)).toBeGreaterThan(MAX_WEAPON - 1);
 });
 
 // --- What lasts --------------------------------------------------------------
@@ -269,6 +270,24 @@ test("a seeking bolt turns to a foe it would miss", () => {
   expect(Math.max(...hurt(run(duel({ seek: 0.2 }, 30), 25)))).toBeGreaterThan(
     0,
   );
+});
+
+test("a seeking bolt leaves the foe it went through for the next one", () => {
+  const w = duel({ pierce: 1, seek: 0.2 }, 14);
+  const [bolt] = w.bullets.items;
+  const past = { ...bolt, y: bolt.y - 32, struck: [901] };
+  const items = w.ships.items.map((s) =>
+    s.id === 902 ? { ...s, x: s.x + 70 } : s,
+  );
+  const next = run(
+    {
+      ...w,
+      ships: { ...w.ships, items },
+      bullets: { ...w.bullets, items: [past] },
+    },
+    1,
+  );
+  expect(next.bullets.items[0].vx).toBeGreaterThan(0);
 });
 
 test("a bite mends the shield of the pilot", () => {

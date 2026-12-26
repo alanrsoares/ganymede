@@ -277,7 +277,7 @@ export const STAGE_ONE: StageScript = {
       shape: "column",
       count: 4,
       hull: "fighter",
-      level: 2,
+      level: 1,
       path: "swoop-right",
       emitter: "aimed-fan",
     },
@@ -285,7 +285,7 @@ export const STAGE_ONE: StageScript = {
       at: 1300,
       x: 380,
       shape: "column",
-      count: 4,
+      count: 3,
       hull: "fighter",
       level: 2,
       path: "swoop-left",
@@ -348,7 +348,7 @@ export const STAGE_ONE: StageScript = {
       shape: "column",
       count: 4,
       hull: "scout",
-      level: 3,
+      level: 2,
       path: "pincer",
       emitter: "aimed-fan",
     },
@@ -358,7 +358,7 @@ export const STAGE_ONE: StageScript = {
       shape: "column",
       count: 4,
       hull: "scout",
-      level: 3,
+      level: 2,
       path: "pincer",
       emitter: "aimed-fan",
     },
@@ -368,7 +368,7 @@ export const STAGE_ONE: StageScript = {
       shape: "line",
       count: 4,
       hull: "interceptor",
-      level: 3,
+      level: 2,
       path: "sine",
       emitter: "burst",
     },
@@ -396,7 +396,7 @@ export const STAGE_ONE: StageScript = {
           shape: "echelon",
           count: 2,
           hull: "interceptor",
-          level: 2,
+          level: 1,
         },
         {
           x: 395,
@@ -404,7 +404,7 @@ export const STAGE_ONE: StageScript = {
           shape: "echelon",
           count: 2,
           hull: "interceptor",
-          level: 2,
+          level: 1,
         },
       ],
     },
@@ -421,8 +421,8 @@ export const STAGE_ONE: StageScript = {
     level: 5,
     skin: "seraph",
     radius: 24,
-    hp: 60,
-    shield: 20,
+    hp: 80,
+    shield: 24,
     holdY: 86,
     phases: [
       { emitter: "spread", hpFraction: 1.0, path: "prowl" },
@@ -487,7 +487,7 @@ export const STAGE_TWO: StageScript = {
     wave(1080, 380, ENEMY_LEECH),
 
     // --- Act 3 (post-flip): High-tempo crafted combinations ------------------
-    wave(1240, 90, ENEMY_REAPER, { drop: CORE_KIND }),
+    wave(1240, 90, ENEMY_REAPER),
     wave(1290, 390, ENEMY_REAPER),
     wave(1400, 150, ENEMY_BASTION),
     wave(1400, 330, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
@@ -499,7 +499,7 @@ export const STAGE_TWO: StageScript = {
       emitter: "aimed-fan",
     }),
     base(1640, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
-    wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 3 }),
+    wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee" }),
 
     // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
     wave(1900, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
@@ -541,8 +541,8 @@ export const STAGE_TWO: StageScript = {
     level: 5,
     skin: "dreamer",
     radius: 28,
-    hp: 75,
-    shield: 25,
+    hp: 108,
+    shield: 30,
     holdY: 92,
     phases: [
       { emitter: "cross", hpFraction: 1.0, path: "stalk" },
@@ -576,7 +576,7 @@ export const STAGE_THREE: StageScript = {
   subtitle: "There is no core. Only an eye, half asleep.",
   radio: "CONTROL: One more.",
   length: 2310,
-  kit: { weapon: 4, rank: 4 },
+  kit: { weapon: 3, rank: 4 },
   // Before the first enemy, so the new body opens on an empty screen.
   choice: 12,
   entries: [
@@ -679,8 +679,8 @@ export const STAGE_THREE: StageScript = {
     level: 5,
     skin: "elder",
     radius: 30,
-    hp: 90,
-    shield: 30,
+    hp: 110,
+    shield: 35,
     holdY: 94,
     phases: [
       { emitter: "spiral", hpFraction: 1.0, path: "orbit" },
@@ -727,7 +727,7 @@ export const STAGE_FOUR: StageScript = {
   scenery: "court",
   subtitle: "The lock is open. You were ordered to open it.",
   length: 1180,
-  kit: { weapon: 4, rank: 5 },
+  kit: { weapon: 4, rank: 4 },
   // For a run that starts here. A campaign has chosen on the stage before.
   choice: 12,
   entries: [
@@ -750,7 +750,7 @@ export const STAGE_FOUR: StageScript = {
     // --- The priests: a brain on each side, a wheel between them -------------
     wave(380, 100, ENEMY_SEER),
     wave(380, 380, ENEMY_SEER, { drop: OVERCHARGE_KIND }),
-    wave(500, 240, ENEMY_CYCLONE),
+    wave(500, 240, ENEMY_CYCLONE, { drop: CORE_KIND }),
     // Their servants cross the aisle in front, so the middle is not a rest.
     wave(560, 140, ENEMY_SEER, { count: 3, path: "swoop-right" }),
     wave(610, 75, ENEMY_LEECH),
@@ -779,8 +779,8 @@ export const STAGE_FOUR: StageScript = {
     level: 5,
     skin: "chaos",
     radius: 24,
-    hp: 90,
-    shield: 30,
+    hp: 122,
+    shield: 35,
     holdY: 98,
     phases: [
       // The Pharaoh gives orders: slow, exact, from the throne.

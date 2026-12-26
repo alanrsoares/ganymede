@@ -51,17 +51,16 @@ test.each([
     expect(firstLife(3, hull, window, 6)).toBe(6);
 });
 
-test.each([
-  ["desktop", DESKTOP],
-  ["phone", PHONE],
-] as const)(
-  "holding fire is not enough to pass stage 1 on a %s",
-  (_, window) => {
+test.each(
+  (["fighter", "scout", "interceptor", "heavy"] as const).flatMap((hull) => [
+    [hull, "desktop", DESKTOP] as const,
+    [hull, "phone", PHONE] as const,
+  ]),
+)(
+  "holding fire is not enough to pass stage 1: %s on a %s",
+  (hull, _, window) => {
     setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
-    let w: World = initArcadeWorld(
-      5,
-      buildRunConfig("fighter", "normal", "stage"),
-    );
+    let w: World = initArcadeWorld(5, buildRunConfig(hull, "normal", "stage"));
     const keys = { up: false, down: false, left: false, right: false };
     for (let i = 0; i < 90 * GENS_PER_SEC && !runOf(w).over; i++) {
       const offer = runOf(w).offer;
