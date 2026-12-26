@@ -524,11 +524,19 @@ fn suckers(in: VSOut) -> vec2f {
   return vec2f(1.0 - smoothstep(0.34, 0.42, d), 1.0 - smoothstep(0.12, 0.24, d)) * seen;
 }
 
+// Woven cloth, known by its colour: x is the silk of every colour, y the yellow.
+fn woven(c: vec3f) -> vec2f {
+  return vec2f(step(0.36, c.b) * step(c.b, 0.45) * step(c.r, 0.15),
+    step(0.70, c.g) * step(c.g, 0.75) * step(c.b, 0.2));
+}
+
 // Horror skin: ink with a colour drowned in it. The form comes from a sheen of
 // that colour and from amber light behind the body, never from flat paint, so
 // the silhouette stays black and its edge stays lit. Bone is dry, skin is wet.
 fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
-  let limb = step(0.001, in.look.w);
+  let weave = woven(in.baseCol);
+  // A sleeve moves with its arm, and has none of the arm's rings.
+  let limb = step(0.001, in.look.w) * (1.0 - max(weave.x, weave.y));
   let p = in.localPos;
   // Squaring drowns every tone but keeps their order: bone, then flesh, then ink.
   let own = mix(vec3f(dot(in.baseCol, vec3f(0.3, 0.59, 0.11))), in.baseCol, 0.78);
@@ -573,6 +581,27 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   let wet = vec3f(0.60, 0.026, 0.030) * (0.06 + 0.80 * key * key) * blotch * mix(1.0, 0.35 + 0.75 * ink, 0.7 * smoothstep(34.0, 80.0, in.tissue.x));
   col += red * mix(wet + vec3f(0.42, 0.13, 0.11) * pow(nh, 22.0), vec3f(0.60, 0.17, 0.14) * (0.25 + 0.75 * key), cup.x) * (1.0 - 0.9 * cup.y);
 
+  // Silk of every colour: a film that changes as the fold turns. The palette's
+  // own blue, which no other skin has, says which cloth it is.
+  let silk = weave.x;
+  let film = 0.5 + 0.5 * cos(6.2832 * (N.x * 0.55 + p.y * 0.35 + u.time * 0.03 + vec3f(0.80, 0.42, 0.12)));
+  col += silk * film * vec3f(0.74, 0.46, 1.0) * (0.04 + 0.22 * key * key + 0.40 * pow(nh, 10.0));
+
+  // Yellow silk, sickly, with red thread in its borders. The dark climbs it from the hem, so
+  // that the look goes up to the hood.
+  let robe = weave.y;
+  let sink = mix(1.0, 0.40, smoothstep(-0.55, 0.9, p.y)) * (0.85 + 0.2 * blotch)
+    * mix(1.0, mix(0.5, 1.15, smoothstep(0.02, 0.36, p.z)), smoothstep(-0.25, 0.0, p.y)); // a layer below another is darker
+  let scroll = abs(noise3D(vec3f(p.xy * 13.0, 2.0)));
+  let border = step(in.baseCol.g, 0.725);
+  let thread = (1.0 - smoothstep(0.05, 0.13, scroll)) * smoothstep(60.0, 130.0, in.tissue.x);
+  let cloth = mix(vec3f(0.74, 0.53, 0.05), vec3f(0.42, 0.06, 0.02), border * (0.25 + 0.6 * thread));
+  col = mix(col, (cloth * (0.06 + 0.84 * key * key) + vec3f(0.95, 0.80, 0.40) * 0.26 * pow(nh, 16.0)) * sink, robe);
+
+  // Ivory is the one pale thing on the body: teeth and starved hands.
+  let ivory = step(0.90, in.baseCol.r) * step(0.90, in.baseCol.g);
+  col = mix(col, vec3f(0.80, 0.72, 0.52) * (0.09 + 0.80 * key) * blotch + vec3f(0.30) * pow(nh, 24.0), ivory);
+
   // A few pixels across there is no room for shadow: lift the skin and its edge.
   let near = smoothstep(18.0, 70.0, in.tissue.x);
   col *= mix(2.6, 1.0, near);
@@ -584,7 +613,10 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   // Cold light runs in the veins, strongest where the skin is thin.
   let vein = 1.0 - smoothstep(0.0, 0.07, abs(noise3D(p * 5.2 + vec3f(3.0))));
   let surge = 0.5 + 0.5 * sin(u.time * 1.6 - p.y * 5.0 + p.x * 2.0);
-  col += vec3f(0.02, 0.23, 0.25) * vein * vein * (0.15 + 0.85 * surge * surge) * (1.0 - limb * 0.75) * (1.0 - worn) * (1.0 - red);
+  col += vec3f(0.02, 0.23, 0.25) * vein * vein * (0.15 + 0.85 * surge * surge) * (1.0 - limb * 0.75) * (1.0 - max(worn, max(silk, robe))) * (1.0 - red);
+  // Cloth is a sheet. What shows of its far side is in shadow.
+  let sheet = max(max(silk, robe), max(worn, red));
+  col *= mix(1.0, mix(0.14, 1.0, smoothstep(-0.25, 0.05, N.z)), sheet);
   // Nothing comes back out of a hole.
   return col * smoothstep(0.03, 0.09, max(in.baseCol.r, in.baseCol.b));
 }
@@ -622,7 +654,8 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   // hulls had — carapace keeps its bone/void palette, team hue soaks in.
   let organic = min(in.tissue.x, 1.0);
   // Wrinkles, taken in uniform control flow because they need derivatives.
-  let folds = sin(in.look.w * 60.0 + noise3D(in.localPos * 5.0) * 5.0) * 0.007 * step(0.001, in.look.w);
+  let folds = sin(in.look.w * 60.0 + noise3D(in.localPos * 5.0) * 5.0) * 0.007 * step(0.001, in.look.w)
+    * (1.0 - max(woven(in.baseCol).x, woven(in.baseCol).y));
   let height = noise3D(in.localPos * 9.0) * 0.022 + folds;
   let bump = clamp(vec2f(dpdx(height), dpdy(height)) * in.tissue.x, vec2f(-0.7), vec2f(0.7));
   // How much of a hull a pixel covers decides how much detail it can show.

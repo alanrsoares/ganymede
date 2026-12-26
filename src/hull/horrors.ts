@@ -228,6 +228,7 @@ const tooth = (
   bite: number,
   phase: number,
   mouth: readonly [number, number] = [0, 0],
+  rings?: number,
 ): PartDef => {
   const x = mouth[0] + Math.sin(h * RAD) * r;
   const y = mouth[1] + Math.cos(h * RAD) * r;
@@ -242,6 +243,7 @@ const tooth = (
       lift: 0.1,
       from: 0,
       to: 1,
+      ...(rings ? { rings } : {}),
     },
     scale: [1, 1, 1],
     rot: [0, 0, Math.PI - h * RAD],
@@ -1367,22 +1369,8 @@ const ELDER: PartDef[] = [
 // --- the crawling chaos ---------------------------------------------------------
 
 const MASK: Extra = { maxLevel: 2 };
-const HAUNT: Extra = { minLevel: 3, maxLevel: 4 };
+const MONK: Extra = { minLevel: 3, maxLevel: 4 };
 const HOWL: Extra = { minLevel: 5 };
-
-/** The three lobes of the burning eye, one toward the pilot. They run into one
- * another, and fire stands round all three. */
-const trefoil = (y: number, z: number, r: number, e: Extra): PartDef[] =>
-  [0, 120, 240].flatMap((h) => {
-    const [x, lobe] = [
-      Math.sin(h * RAD) * r * 0.9,
-      y + Math.cos(h * RAD) * r * 0.9,
-    ];
-    return [
-      orb([x, lobe, z - r * 0.5], [r * 1.72, r * 1.62, r * 0.9], "ichor", e),
-      ...eye(x, lobe, z, r, { ...e, iris: "ichor" }),
-    ];
-  });
 
 type Spot = [number, number, number];
 
@@ -1420,6 +1408,20 @@ const between = (a: Spot, b: Spot, t: number): Spot => [
   a[2] + (b[2] - a[2]) * t,
 ];
 
+/** What an arm of `jointed` carries turns with it. */
+const armRig = ([from, elbow, hand]: readonly [Spot, Spot, Spot]): RigDef => {
+  const reach = ([x, y]: Spot): number => Math.hypot(x - from[0], y - from[1]);
+  return {
+    kind: "limb",
+    pivot: [from[0], from[1]],
+    length: Math.max(reach(elbow), reach(hand)),
+    phase: (from[1] * 2.7 + hand[1]) % (Math.PI * 2),
+    swing: 0.13,
+    grip: 0.3,
+    lag: 1.1,
+  };
+};
+
 /** A mirrored arm with an elbow, a gold cuff that no mask takes off, and a hand
  * of needles. `fingers` is their heading; without it the limb ends in a point.
  * It turns about the shoulder as a wing does, so a pair of arms makes one
@@ -1430,16 +1432,7 @@ const jointed = (
   e: Extra,
   fingers?: number,
 ): PartDef[] => {
-  const reach = ([x, y]: Spot): number => Math.hypot(x - from[0], y - from[1]);
-  const rig: RigDef = {
-    kind: "limb",
-    pivot: [from[0], from[1]],
-    length: Math.max(reach(elbow), reach(hand)),
-    phase: (from[1] * 2.7 + hand[1]) % (Math.PI * 2),
-    swing: 0.13,
-    grip: 0.3,
-    lag: 1.1,
-  };
+  const rig = armRig([from, elbow, hand]);
   const [low, high] = [0.72, 0.94].map((t) => between(elbow, hand, t));
   return [
     bone(from, elbow, width, "pitch"),
@@ -1572,150 +1565,572 @@ const runes = (): PartDef[] => {
   ].map((p) => ({ ...p, rig: turn }));
 };
 
-/** Nyarlathotep: a thousand masks, and the fight tears off three. What never
- * changes says that it is one being: the pale wheel behind the head, wet violet
- * flesh, needle hands and the gold it wears. A king on his throne, then a
- * three-lobed eye between wings, then a priest with a red tongue for a head. */
-const CHAOS: PartDef[] = [
-  // The Pharaoh. A striped headcloth with nothing in it but two embers.
-  // Two arms crossed on the chest with the crook and the flail in them.
-  ...jointed(
+/** The arms of the king: shoulder, elbow and hand of the right one. */
+const REGAL: readonly [Spot, Spot, Spot] = [
+  [0.34, 0, 0],
+  [0.92, 0.26, 0.04],
+  [1.2, -0.34, 0.1],
+];
+
+/** A bar of one colour, turned clockwise by `h` degrees on the screen. */
+const bar = (
+  pos: Spot,
+  scale: Spot,
+  color: PaletteKey,
+  h = 0,
+  taper = 1,
+): PartDef => ({
+  prim: SLAB(taper, 1, 0.1),
+  scale,
+  rot: [0, 0, h * RAD],
+  pos,
+  color,
+});
+
+/** The middle of the mask: a young, calm face of gold with a beard of lapis. */
+const maskCore = (): PartDef[] => [
+  orb([0, -0.6, 0.2], [0.5, 0.62, 0.42], "gold"),
+  orb([0, -0.4, 0.24], [0.3, 0.26, 0.34], "gold"),
+  // Nose and mouth.
+  bar([0, -0.57, 0.41], [0.04, 0.2, 0.07], "gold", 0, 1.9),
+  orb([0, -0.405, 0.41], [0.15, 0.032, 0.04], "hollow"),
+  orb([0, -0.37, 0.4], [0.1, 0.035, 0.05], "gold"),
+  // The crack runs from the brow through the left eye.
+  ...(
     [
-      [0.42, -0.02, 0.12],
-      [0.6, 0.42, 0.2],
-      [-0.12, 0.2, 0.36],
-    ],
-    0.15,
-    MASK,
+      [-0.03, -0.8, 0.12, -24],
+      [-0.025, -0.71, 0.1, 30],
+      [-0.07, -0.63, 0.1, 26],
+    ] as const
+  ).map(([x, y, long, h]) =>
+    bar([x, y, 0.42], [0.014, long, 0.03], "hollow", h),
   ),
-  ...limb({
-    at: [0.02, 0.42, 0.4],
-    heading: 138,
-    curl: 0,
-    joints: 2,
-    length: 1.1,
-    width: 0.08,
-    color: "gold",
-    mirror: true,
-    paired: true,
-    swing: 0.06,
-    ...MASK,
+  // The beard.
+  {
+    prim: HEX(1.35),
+    scale: [0.08, 0.27, 0.08],
+    pos: [0, -0.17, 0.38],
+    color: "lapis",
+  },
+  ...[0, 1, 2].map((i) =>
+    orb([0, -0.26 + i * 0.08, 0.38], [0.1, 0.022, 0.1], "gold"),
+  ),
+];
+
+/** The right side of the mask: an eye drawn long with kohl, and the cloth that
+ * opens round the face like the hood of a cobra. */
+const maskSide = (): PartDef[] => [
+  {
+    ...orb([0.115, -0.6, 0.385], [0.2, 0.1, 0.05], "lapis"),
+    rot: [0, 0, -0.1],
+  },
+  bar([0.225, -0.6, 0.36], [0.09, 0.022, 0.03], "lapis", -8),
+  {
+    ...orb([0.11, -0.6, 0.41], [0.14, 0.062, 0.04], "hollow"),
+    rot: [0, 0, -0.1],
+  },
+  orb([0.105, -0.6, 0.43], [0.042, 0.05, 0.03], "ichor"),
+  {
+    ...orb([0.12, -0.69, 0.39], [0.2, 0.026, 0.04], "lapis"),
+    rot: [0, 0, 0.12],
+  },
+  // The pleats take the light in turns.
+  ...Array.from({ length: 11 }, (_, i): PartDef => {
+    const h = 28 + i * 12;
+    const out = 0.6 - 0.16 * (i / 10) ** 2 - 0.1 * (1 - i / 10) ** 3;
+    const mid = 0.14 + out / 2;
+    return {
+      prim: SLAB(2.6, 0.6, 0.12),
+      scale: [0.052, out, 0.2],
+      rot: [0, i % 2 ? 0.45 : -0.45, 0 - h * RAD],
+      pos: [Math.sin(h * RAD) * mid, -0.62 + Math.cos(h * RAD) * mid, 0.05],
+      color: i % 2 ? "lapis" : "gold",
+    };
   }),
-  ...limb({
-    at: [0.76, -0.4, 0.4],
-    heading: 138,
-    curl: 62,
-    joints: 4,
-    length: 0.62,
-    width: 0.09,
-    color: "gold",
-    swing: 0.06,
-    ...MASK,
-  }),
-  ...[8, 30, 52].flatMap((h) =>
-    limb({
-      at: [-0.78, -0.42, 0.4],
-      heading: 0 - h,
-      curl: 0,
-      joints: 3,
-      length: 0.42,
-      width: 0.07,
-      color: "lapis",
-      tip: "gold",
-      swing: 0.12,
-      ...MASK,
+  // The end of the cloth, on the breast.
+  ...cloth([0.27, -0.1, 0.2], [0.17, 0.5, 0.1], 0.7, {}),
+];
+
+/** The double crown. Its white half shines, and lights the face under it. */
+const pshent = (): PartDef[] => [
+  orb([0, -0.86, 0.14], [0.56, 0.12, 0.46], "gold"),
+  // Both halves are turned in one piece: any joint in them reads as a stopper.
+  ...drape(
+    [0, -1.12, 0.05],
+    0,
+    { length: 0.28, line: [0.31, 0.28, 0.26], deep: 0.74, folds: 0 },
+    "gold",
+  ),
+  ...drape(
+    [0, -1.6, 0.03],
+    0,
+    {
+      length: 0.62,
+      line: [0.09, 0.085, 0.12, 0.18, 0.21, 0.19],
+      deep: 0.85,
+      folds: 0,
+    },
+    "rune",
+  ),
+  orb([0, -1.6, 0.03], [0.18, 0.13, 0.153], "rune"),
+  bar([0, -1.2, -0.16], [0.36, 0.5, 0.07], "gold", 0, 1.4),
+  // The cobra on the brow.
+  orb([0, -0.93, 0.36], [0.13, 0.2, 0.08], "lapis"),
+  orb([0, -0.98, 0.41], [0.06, 0.13, 0.07], "gold"),
+];
+
+/** A stone nearly black, with red in its cuts, held by a band of metal. */
+const stone = ([x, y, z]: Spot, r: number): PartDef[] => [
+  ...[-1, 1].map(
+    (side): PartDef => ({
+      prim: HEX(side > 0 ? 0.3 : 3),
+      scale: [side > 0 ? r * 1.5 : r * 0.5, r, side > 0 ? r : r * 0.33],
+      pos: [x, y + side * r * 0.5, z],
+      color: "slate",
     }),
   ),
-  orb([0, -0.58, 0.16], [0.42, 0.62, 0.36], "maw", MASK),
-  orb([0, -0.85, 0.2], [0.46, 0.09, 0.2], "gold", MASK),
-  {
-    ...orb([0.09, -0.6, 0.33], [0.12, 0.038, 0.05], "ichor", MASK),
-    rot: [0, 0, 0 - 16 * RAD],
-    mirror: true,
-  },
-  // The cobra on the brow, the beard, and the two ends of the cloth.
-  orb([0, -0.93, 0.26], [0.13, 0.2, 0.08], "lapis", MASK),
-  orb([0, -0.98, 0.3], [0.055, 0.16, 0.08], "gold", MASK),
-  {
-    prim: HEX(0.6),
-    scale: [0.08, 0.28, 0.08],
-    pos: [0, -0.18, 0.36],
-    color: "lapis",
-    ...MASK,
-  },
-  ...cloth([0.34, -0.1, 0.24], [0.26, 0.46, 0.12], 0.6, {
-    ...MASK,
-    mirror: true,
-  }),
-  ...collar([0, -0.08, 0.04], 1.24, 0.62, MASK),
-  orb([0, 0.2, 0], [0.66, 0.8, 0.42], "pitch", MASK),
-  // The kilt: pale pleats, and an apron of gold and lapis down the middle.
-  orb([0, 0.5, 0.06], [0.6, 0.16, 0.44], "gold", MASK),
-  ...[4, 13, 22, 31].flatMap((h, i): PartDef[] => {
-    const [dx, dy] = [Math.sin(h * RAD) * 0.32, Math.cos(h * RAD) * 0.32];
-    const pleat = (wide: number, z: number, color: PaletteKey): PartDef => ({
-      prim: SLAB(1.6, 0.7, 0.1),
-      scale: [wide, 0.68 - i * 0.03, 0.14],
-      rot: [0, 0, 0 - h * RAD],
-      pos: [0.05 + i * 0.055 + dx, 0.52 + dy, z - i * 0.04],
-      color,
-      mirror: true,
-      ...MASK,
-    });
-    return [pleat(0.14, 0.14, "carapace"), pleat(0.03, 0.18, "gold")];
-  }),
-  ...cloth([0, 0.82, 0.24], [0.17, 0.62, 0.1], 1.5, MASK),
-  // The cloth itself.
-  orb([0, -0.72, 0], [0.62, 0.56, 0.42], "gold", MASK),
-  ...cloth([0, -0.52, 0], [0.62, 0.62, 0.36], 1.72, MASK),
-
-  // Two arms that give the order.
-  ...jointed(
-    [
-      [0.5, -0.12, -0.04],
-      [1.08, 0.14, -0.04],
-      [1.42, -0.42, 0.06],
-    ],
-    0.14,
-    MASK,
-    165,
+  bar([x, y, z + 0.02], [r * 1.62, r * 0.18, r * 1.1], "gold"),
+  ...[-1, 1].flatMap((across) =>
+    [-1, 1].map((side) =>
+      bar(
+        [x + across * r * 0.22, y + side * r * 0.45, z + r * 0.46],
+        [0.016, r * 0.66, 0.03],
+        "blood",
+        across * side * -20,
+      ),
+    ),
   ),
+];
 
-  // The throne: two posts with gold points, cut like the stones of the aisle.
-  {
-    prim: SLAB(0.8, 0.8, 0.12),
-    scale: [0.22, 1.5, 0.2],
-    rot: [0, 0, Math.PI],
-    pos: [0.8, 0.36, -0.3],
-    color: "sinew",
+type Drape = Extract<PrimDef, { kind: "drape" }>;
+
+/** Cloth from `pos` down, turned clockwise by `h`. With a `border`, the last
+ * stretch of it, to the hem, has that colour and a little more body. */
+const drape = (
+  pos: Spot,
+  h: number,
+  cut: Partial<Drape> & Pick<Drape, "length" | "line">,
+  color: PaletteKey,
+  border?: readonly [PaletteKey, number],
+): PartDef[] => {
+  const sheet = (scale: number, dye: PaletteKey, from: number, to: number) => ({
+    prim: {
+      kind: "drape",
+      open: [0, 0],
+      deep: 0.6,
+      folds: 12,
+      fold: 0.14,
+      sag: 0,
+      torn: 0,
+      ...cut,
+      from,
+      to,
+    } satisfies Drape,
+    scale: [scale, 1, scale] as Spot,
+    rot: [0, 0, 0 - h * RAD] as Spot,
+    pos,
+    color: dye,
+  });
+  if (!border) return [sheet(1, color, 0, 1)];
+  const [dye, wide] = border;
+  return [sheet(1, color, 0, 1 - wide * 0.8), sheet(1.02, dye, 1 - wide, 1)];
+};
+
+/** Robes of every colour: a long torn one, and over it two wraps with a hem of
+ * gold that part behind the apron. */
+const robe = (): PartDef[] => [
+  // The breast of the robe, from the collar into the belt.
+  ...drape(
+    [0, 0.08, 0],
+    0,
+    { length: 0.5, line: [0.34, 0.28, 0.23], fold: 0.06, deep: 0.66 },
+    "silk",
+  ),
+  orb([0, 0.58, 0.08], [0.5, 0.13, 0.4], "gold"),
+  ...cloth([0, 1.0, 0.36], [0.13, 0.8, 0.08], 1.5, {}),
+  ...drape(
+    [0, 0.54, 0.04],
+    0,
+    {
+      length: 0.4,
+      line: [0.24, 0.36, 0.46],
+      open: [0.04, 0.08, 0.17],
+      fold: 0.08,
+    },
+    "silk",
+    ["gold", 0.16],
+  ),
+  ...drape(
+    [0, 0.54, 0.02],
+    0,
+    {
+      length: 0.74,
+      line: [0.23, 0.36, 0.48, 0.58],
+      open: [0.03, 0.05, 0.06, 0.08],
+      fold: 0.1,
+    },
+    "silk",
+    ["gold", 0.1],
+  ),
+  ...drape(
+    [0, 0.56, 0],
+    0,
+    {
+      length: 1.02,
+      line: [0.2, 0.3, 0.4, 0.5],
+      deep: 0.44,
+      torn: 0.24,
+      folds: 14,
+    },
+    "silk",
+  ),
+];
+
+/** The same part on the other side of the body, alone. */
+const flipped = (p: PartDef): PartDef => {
+  const [rx, ry, rz] = p.rot ?? [0, 0, 0];
+  const { rig } = p;
+  return {
+    ...p,
+    rot: [rx, 0 - ry, 0 - rz],
+    pos: [0 - p.pos[0], p.pos[1], p.pos[2]],
+    ...(rig
+      ? {
+          rig: {
+            ...rig,
+            pivot: [0 - rig.pivot[0], rig.pivot[1]],
+            swing: 0 - (rig.swing ?? 0),
+            grip: 0 - (rig.grip ?? 0),
+          },
+        }
+      : {}),
+  };
+};
+
+/** A wide sleeve from the shoulder to `t` of the way down the forearm. Its low
+ * side hangs from the arm. */
+const sleeve = (
+  arm: readonly [Spot, Spot, Spot],
+  t: number,
+  cut: Partial<Drape> & Pick<Drape, "line">,
+  color: PaletteKey,
+  border: readonly [PaletteKey, number],
+): PartDef[] => {
+  const [from, elbow, hand] = arm;
+  const end = between(elbow, hand, t);
+  const [dx, dy] = [end[0] - from[0], end[1] - from[1]];
+  return drape(
+    from,
+    Math.atan2(dx, dy) / RAD,
+    { deep: 0.8, folds: 8, ...cut, length: Math.hypot(dx, dy) },
+    color,
+    border,
+  ).map((p) => ({ ...p, mirror: true, rig: armRig(arm) }));
+};
+
+/** One finger of a starved hand, from joint to joint: long thin bones, a knuckle
+ * at each bend, and a nail like a needle. */
+const finger = (
+  joints: readonly Spot[],
+  w: number,
+  knuckle = 1.15,
+): PartDef[] =>
+  joints.slice(1).flatMap((to, i): PartDef[] => {
+    const nail = i === joints.length - 2;
+    const thin = w * (nail ? 0.75 : 0.72 - i * 0.08);
+    const long: PartDef = {
+      ...bone(joints[i], to, thin, "ivory"),
+      prim: HEX(nail ? 0.08 : 0.85),
+    };
+    if (nail) return [long];
+    return [long, orb(to, [w * knuckle, w * knuckle, w * knuckle], "ivory")];
+  });
+
+/** From a spot, `far` along a heading. */
+const step = ([x, y, z]: Spot, h: number, far: number, rise = 0): Spot => [
+  x + Math.sin(h * RAD) * far,
+  y + Math.cos(h * RAD) * far,
+  z + rise,
+];
+
+/** An open hand of bone about `heading`. Each joint droops by `droop` more. */
+const openHand = (
+  wrist: Spot,
+  heading: number,
+  size: number,
+  droop: number,
+): PartDef[] => [
+  orb(wrist, [size * 0.17, size * 0.17, size * 0.17], "ivory"),
+  ...(
+    [
+      [-52, 0.52, 0.2], // the thumb
+      [-17, 0.86, 0.36],
+      [-4, 1, 0.38],
+      [9, 0.95, 0.37],
+      [23, 0.78, 0.34],
+    ] as const
+  ).flatMap(([spread, long, palm]) => {
+    const h = heading + spread;
+    const knuckle = step(wrist, h, palm * size, 0.05);
+    const second = step(knuckle, h + spread * 0.5 + droop, long * 0.4 * size);
+    const third = step(second, h + droop * 2.4, long * 0.3 * size);
+    const tip = step(third, h + droop * 3.6, long * 0.36 * size);
+    return finger([wrist, knuckle, second, third, tip], size * 0.085);
+  }),
+];
+
+/** The gold cuff at the wrist. */
+const cuff = ([, elbow, hand]: readonly [Spot, Spot, Spot]): PartDef =>
+  bone(between(elbow, hand, 0.68), between(elbow, hand, 0.88), 0.14, "gold");
+
+/** What a sleeve lets out: the two bare bones of a forearm. */
+const forearm = (arm: readonly [Spot, Spot, Spot]): PartDef[] => {
+  const [, [ex, ey, ez], [hx, hy, hz]] = arm;
+  return [-1, 1].map((side) => ({
+    ...bone(
+      [ex + side * 0.045, ey, ez],
+      [hx + side * 0.02, hy, hz],
+      0.062,
+      "ivory",
+    ),
+    prim: HEX(0.8),
     mirror: true,
-    ...MASK,
-  },
-  {
-    prim: SLAB(0.02, 0.02),
-    scale: [0.24, 0.26, 0.24],
-    rot: [0, 0, Math.PI],
-    pos: [0.8, -0.52, -0.3],
-    color: "gold",
-    mirror: true,
-    ...MASK,
-  },
-  {
-    prim: SLAB(1, 1, 0.1),
-    scale: [1.9, 0.16, 0.36],
-    pos: [0, 1.12, -0.2],
-    color: "gold",
-    ...MASK,
-  },
+    rig: armRig(arm),
+  }));
+};
+
+/** A cuff, and a hand of bone that closes round a staff. */
+const grasp = (arm: readonly [Spot, Spot, Spot]): PartDef[] => {
+  const [x, y, z] = arm[2];
+  const wrist: Spot = [x + 0.01, y + 0.24, z + 0.05];
+  return [
+    cuff(arm),
+    // Four fingers go over the staff, and the nails come back under it.
+    ...[-0.17, -0.07, 0.03, 0.12].flatMap((up, i) =>
+      finger(
+        [
+          wrist,
+          [x + 0.12, y + up, z + 0.1],
+          [x - 0.07, y + up - 0.01, z + 0.19],
+          [x - 0.16 + i * 0.012, y + up + 0.12, z + 0.1],
+        ],
+        0.075,
+        1,
+      ),
+    ),
+  ].map((p) => ({ ...p, mirror: true, rig: armRig(arm) }));
+};
+
+/** A staff through the hand, banded, and what its head is made of. */
+const staff = (
+  arm: readonly [Spot, Spot, Spot],
+  long: number,
+  head: (top: Spot) => PartDef[],
+): PartDef[] => {
+  const [x, y, z] = arm[2];
+  const foot: Spot = [x - 0.06, y + 0.42, z + 0.1];
+  const top: Spot = [x + 0.08, y - long, z + 0.1];
+  return [
+    bone(foot, top, 0.075, "gold"),
+    ...[0.1, 0.3, 0.7, 0.88].map((t) =>
+      bone(between(foot, top, t), between(foot, top, t + 0.06), 0.1, "lapis"),
+    ),
+    ...head(top),
+  ].map((p) => ({ ...p, rig: armRig(arm) }));
+};
+
+const crook = (arm: readonly [Spot, Spot, Spot]): PartDef[] =>
+  staff(arm, 0.62, ([x, y, z]) => {
+    const r = 0.17;
+    const at = (h: number): Spot => [
+      x - r + Math.cos(h * RAD) * r,
+      y - Math.sin(h * RAD) * r,
+      z,
+    ];
+    return [0, 1, 2, 3, 4, 5].map((i) =>
+      bone(at(i * 38 - 4), at(i * 38 + 38), 0.085, i % 2 ? "lapis" : "gold"),
+    );
+  });
+
+/** Three cords with a drop of lapis at the end of each. */
+const flail = (arm: readonly [Spot, Spot, Spot]): PartDef[] =>
+  staff(arm, 0.62, ([x, y, z]) =>
+    [3, 15, 27].flatMap((h, k) => {
+      const at = (t: number): Spot => [
+        x + Math.sin(h * RAD) * t,
+        y + Math.cos(h * RAD) * t,
+        z + 0.04 - k * 0.02,
+      ];
+      return [
+        bone(at(0), at(0.46), 0.04, "gold"),
+        bone(at(0.2), at(0.26), 0.08, "gold"),
+        bone(at(0.4), at(0.62), 0.1, "lapis"),
+        bone(at(0.6), at(0.66), 0.07, "gold"),
+      ];
+    }),
+  );
+
+/** Where a face must be: the mouth of a lamprey, row within row of teeth. The
+ * rows bite in turn, from the lip inward. */
+const lamprey = (y: number, z: number, r: number): PartDef[] => [
+  orb([0, y, z - 0.1], [r * 2.56, r * 2.56, r * 0.9], "blood"),
+  throat(0, y, z, r * 1.08),
+  ...(
+    [
+      [1.04, 16, 0.5, 0.19],
+      [0.84, 13, 0.42, 0.17],
+      [0.58, 10, 0.32, 0.14],
+      [0.36, 7, 0.22, 0.11],
+    ] as const
+  ).flatMap(([out, n, long, wide], row) =>
+    radial(n, row * 9, (h) => [
+      {
+        ...tooth(
+          h,
+          out * r,
+          z + r * (0.3 - row * 0.03),
+          long * r,
+          wide * r * 1.5,
+          0.5,
+          row * 1.1,
+          [0, y],
+          6,
+        ),
+        color: "ivory",
+        tip: "ivory",
+      } satisfies PartDef,
+    ]),
+  ),
+];
+
+/** The hood, deep and pointed, with nothing in it but the dark. */
+const hood = (): PartDef[] => [
+  ...drape(
+    [0, -1.56, -0.06],
+    0,
+    {
+      length: 1.5,
+      line: [0.012, 0.17, 0.36, 0.51, 0.56, 0.44],
+      open: [0, 0, 0.13, 0.33, 0.34, 0.16],
+      deep: 0.8,
+      folds: 6,
+      fold: 0.05,
+    },
+    "saffron",
+  ),
+  ...drape(
+    [0, -1.5, -0.12],
+    0,
+    { length: 1.4, line: [0, 0.15, 0.34, 0.48, 0.52, 0.4], deep: 0.25 },
+    "hollow",
+  ),
+];
+
+/** The arms of the monk: shoulder, elbow and hand of the right one. */
+const BLESSING: readonly [Spot, Spot, Spot] = [
+  [0.3, 0.1, 0],
+  [0.78, 0.42, 0.06],
+  [1.24, 0.5, 0.14],
+];
+
+/** The habit: a cape in two steps, sleeves that hang to the knee, and a robe with
+ * a lining of red that stands open down the middle. */
+const habit = (): PartDef[] => [
+  ...drape(
+    [0, -0.14, 0.02],
+    0,
+    {
+      length: 0.4,
+      line: [0.4, 0.5, 0.62],
+      open: [0, 0.01, 0.05],
+      fold: 0.09,
+      deep: 0.66,
+    },
+    "saffron",
+  ),
+  ...drape(
+    [0, -0.04, -0.02],
+    0,
+    {
+      length: 0.66,
+      line: [0.3, 0.6, 0.74, 0.82],
+      open: [0, 0.03, 0.07, 0.11],
+      folds: 14,
+      fold: 0.11,
+      torn: 0.08,
+    },
+    "saffron",
+    ["brocade", 0.3],
+  ),
+  ...drape(
+    [0, 0.1, -0.03],
+    0,
+    {
+      length: 1.42,
+      line: [0.36, 0.44, 0.56, 0.74],
+      open: [0.11, 0.12, 0.13, 0.15],
+      folds: 16,
+      torn: 0.17,
+    },
+    "saffron",
+    ["brocade", 0.16],
+  ),
+  ...drape(
+    [0, 0.1, -0.03],
+    0,
+    {
+      length: 1.16,
+      line: [0.33, 0.4, 0.5, 0.62],
+      open: [0.07, 0.08, 0.085, 0.1],
+      deep: 0.48,
+      folds: 16,
+    },
+    "blood",
+  ),
+  ...sleeve(
+    BLESSING,
+    0.72,
+    { line: [0.15, 0.19, 0.25, 0.3], sag: 1.5, torn: 0.14 },
+    "saffron",
+    ["brocade", 0.16],
+  ),
+];
+
+/** Nyarlathotep: a thousand masks, and the fight tears off three. What never
+ * changes says that it is one being: the pale wheel behind the head, wet violet
+ * flesh, hands of thin bone and the gold it wears. A king, then a monk in yellow with a
+ * mouth for a face, then what comes out of that mouth. */
+const CHAOS: PartDef[] = [
+  // The Pharaoh, as Carter met him: tall and slim, the young face of an antique
+  // king, robes of every colour, and a crown that shines by itself. The face is
+  // a mask, and it has a crack.
+  ...maskCore().map((p) => ({ ...p, ...MASK })),
+  ...maskSide().map((p) => ({ ...p, ...MASK, mirror: true })),
+  ...pshent().map((p) => ({ ...p, ...MASK })),
+  ...collar([0, -0.02, 0.06], 1.0, 0.42, MASK),
+  // The Shining Trapezohedron hangs on the collar by its band.
+  ...stone([0, 0.38, 0.38], 0.23).map((p) => ({ ...p, ...MASK })),
+  orb([0, 0.28, -0.02], [0.52, 0.8, 0.36], "pitch", MASK),
+  ...robe().map((p) => ({ ...p, ...MASK })),
+  // Arms spread wide, in sleeves, with the crook in one hand and the flail in
+  // the other, both clear of the wheel.
+  ...forearm(REGAL).map((p) => ({ ...p, ...MASK })),
+  ...grasp(REGAL).map((p) => ({ ...p, ...MASK })),
+  ...sleeve(REGAL, 0.12, { line: [0.15, 0.17, 0.2], sag: 1.9 }, "silk", [
+    "gold",
+    0.1,
+  ]).map((p) => ({ ...p, ...MASK })),
+  ...crook(REGAL).map((p) => ({ ...p, ...MASK })),
+  ...flail(REGAL).map((p) => ({ ...flipped(p), ...MASK })),
   // It does not stand on the steps. Something black carries it.
-  ...[14, 38, 64].flatMap((h, i) =>
+  ...[8, 40, 72].flatMap((h, i) =>
     limb({
-      at: [0.2 + i * 0.3, 1.12, -0.2],
+      at: [0.09 + i * 0.12, 1.38 - i * 0.05, -0.16],
       heading: h,
-      curl: [-14, -16, 18][i],
+      curl: [16, -14, -20][i],
       joints: 6,
-      length: [1.1, 1.3, 1.1][i],
-      width: 0.2 - i * 0.02,
+      length: [0.75, 0.95, 1.0][i],
+      width: 0.17 - i * 0.015,
       supple: true,
       color: "pitch",
       tip: "blood",
@@ -1726,65 +2141,36 @@ const CHAOS: PartDef[] = [
     }),
   ),
 
-  // The Haunter: the mask is off. A pale face, wings, and the eye of three lobes
-  // in the middle of the wheel.
-  ...trefoil(-0.46, 0.22, 0.26, HAUNT),
-  orb([0, -0.52, 0.02], [0.98, 0.66, 0.34], "bone", HAUNT),
-  orb([0, -0.26, 0.04], [0.6, 0.86, 0.34], "bone", HAUNT),
-  ...collar([0, 0.12, -0.04], 0.96, 0.36, HAUNT),
-  orb([0, 0.44, -0.06], [0.46, 1.1, 0.4], "pitch", HAUNT),
-  ...[0, 1, 2, 3].map((i) =>
-    orb(
-      [0, 0.38 + i * 0.13, 0.02],
-      [0.5 - i * 0.07, 0.055, 0.38 - i * 0.03],
-      "bone",
-      HAUNT,
-    ),
-  ),
-  ...jointed(
-    [
-      [0.2, 0.16, 0],
-      [0.78, 0.32, 0.1],
-      [0.72, 1.02, 0.2],
-    ],
-    0.13,
-    HAUNT,
-    -8,
-  ),
-  ...[0, 14, 34, 56].flatMap((h, i) =>
+  // The Yellow Monk, the high-priest of Leng who is not to be described. The
+  // silken mask is off, and there is no face: only a mouth like a lamprey's.
+  ...habit().map((p) => ({ ...p, ...MONK })),
+  ...hood().map((p) => ({ ...p, ...MONK })),
+  ...lamprey(-0.52, 0.06, 0.345).map((p) => ({ ...p, ...MONK })),
+  orb([0, 0.5, -0.06], [0.5, 1.2, 0.34], "pitch", MONK),
+  ...forearm(BLESSING).map((p) => ({ ...p, ...MONK })),
+  ...[cuff(BLESSING), ...openHand(BLESSING[2], 66, 0.6, -11)].map((p) => ({
+    ...p,
+    mirror: true,
+    rig: armRig(BLESSING),
+    ...MONK,
+  })),
+  // What wriggles under the silk.
+  ...[0, 12, 27, 44].flatMap((h, i) =>
     limb({
-      at: [Math.sin(h * RAD) * 0.12, 0.72, -0.1],
+      at: [Math.sin(h * RAD) * 0.3, 0.95 - i * 0.03, 0.02 - i * 0.05],
       heading: h,
-      curl: [6, -12, 22, 26][i],
+      curl: [9, -13, 16, 20][i],
       joints: 7,
-      length: [1.75, 1.6, 1.5, 1.2][i],
-      width: [0.24, 0.17, 0.17, 0.14][i],
+      length: [1.15, 1.15, 1.1, 1.0][i],
+      width: [0.2, 0.17, 0.16, 0.14][i],
       supple: true,
       color: "pitch",
       tip: "blood",
       ...(i ? { mirror: true } : {}),
       swing: 0.26,
-      ...HAUNT,
+      ...MONK,
     }),
   ),
-  // The mask split down the middle, and its halves hang open like doors.
-  ...cloth(
-    [0.62, -0.42, -0.04],
-    [0.13, 1.06, 0.1],
-    3.2,
-    { ...HAUNT, mirror: true },
-    -0.34,
-  ),
-  ...batWings({
-    at: [-0.1, -0.12, -0.4],
-    heading: 226,
-    span: 2.2,
-    fingers: 5,
-    spread: 66,
-    torn: 0.45,
-    swing: 0.12,
-    ...HAUNT,
-  }),
 
   // The Howler: a priest, tall and starved, arms spread in a blessing. It has no
   // face, only a hole, and over it the head goes on as one red tongue.

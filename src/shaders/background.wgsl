@@ -496,7 +496,7 @@ const MIST = vec3f(0.056, 0.024, 0.042);
 // What the mask on the throne makes of the place, 0..1 each. None: the walk.
 struct Rite {
   king: f32, // the Pharaoh: every light is lit, and burns in step
-  dark: f32, // the Haunter: every light is out
+  dark: f32, // the Yellow Monk: every light is out
   howl: f32, // the Howler: the sky winds tight and the stones come apart
 }
 

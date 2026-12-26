@@ -8,7 +8,7 @@ Positions are cells along the stage. The window moves 24 cells in a second.
 
 - One fight with one health bar. The bar says CONTROL, then Nyarlathotep.
 - CONTROL lies to the pilot one time, in the set piece. The lights never lie.
-- The Haunter's pool of light stops shots.
+- The Yellow Monk's pool of light stops shots.
 - The Howler has no face. Its sign is the red tentacle, so its sky stays a dark violet, and only the cracks and the glyphs are red.
 
 **One rule for the whole stage: light on the stone warns, light on the floor is safe.** A glyph column fills from bottom to top. When it is full, that obelisk acts. The sign is the fill and not the colour, so it also works in the safe palette.
@@ -65,12 +65,12 @@ The numbers are shares of the bar. No new shots start while the mask changes.
 
 `spread` and `curtain` are fans from the body, and their gaps get wider with distance. A rank is straight, and its gap keeps its size.
 
-**Haunter, 0.6 to 0.2: it fears light.** The court goes dark. The dark never hides shots, pickups or the pilot.
+**Yellow Monk, 0.6 to 0.2: he prays, and the light goes.** The court goes dark. The dark never hides shots, pickups or the pilot.
 
-| Attack                | Warning                                                                         | Shots                                                                      | Safe place                                                |
-| --------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| The doors (0.6)       | The wings open. A pool of light starts to show on the steps, 1.5 seconds early. | Two curved walls leave the wings and close on the centre.                  | In the pool, which stops shots. It moves every 5 seconds. |
-| The three lobes (0.4) | The lobes of its eye open in turn.                                              | Each lobe sends one burst at the place where the pilot was when it opened. | Move after each lobe                                      |
+| Attack                  | Warning                                                                           | Shots                                                                     | Safe place                                                |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| The doors (0.6)         | His sleeves open. A pool of light starts to show on the steps, 1.5 seconds early. | Two curved walls leave the sleeves and close on the centre.               | In the pool, which stops shots. It moves every 5 seconds. |
+| The rows of teeth (0.4) | The rows open in turn, from the lip inward.                                       | Each row sends one burst at the place where the pilot was when it opened. | Move after each row                                       |
 
 `vortex` and `spiral` turn, and the pilot follows a gap round the boss. Here nothing turns. The pilot goes from place to place.
 
@@ -85,7 +85,7 @@ The `ring` of stages 2 and 3 has ten shots with equal gaps. The dead star of sta
 
 ## What exists and what is new
 
-**Exists:** all enemies of the walk, the elder gate, the escorts, the four paths, the change of mask, and `burst` for the lobes (it needs a fixed aim point). The renderer knows the mask (`maskOf` in `src/render/scenery.ts`).
+**Exists:** all enemies of the walk, the elder gate, the escorts, the four paths, the change of mask, and `burst` for the rows of teeth (it needs a fixed aim point). The renderer knows the mask (`maskOf` in `src/render/scenery.ts`).
 
 **New code:**
 
@@ -95,6 +95,6 @@ The `ring` of stages 2 and 3 has ten shots with equal gaps. The dead star of sta
 4. Radio lines for this stage. `src/ui/orders.ts` has a list for stage 1 only, and it shows a line by cells flown, so it needs a time while the window stands still.
 5. A ring with one gap, and the two walls that close.
 6. The pool that stops shots, and the stone that falls and then stops them.
-7. Path limits. The lunge must stop above the pilot. On the phone, the eye of the Haunter must stay in the picture.
+7. Path limits. The lunge must stop above the pilot. On the phone, the mouth of the monk must stay in the picture.
 
 Set the hit points in that build. The bar must be long enough to show each attack twice.

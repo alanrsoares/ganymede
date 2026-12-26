@@ -770,7 +770,7 @@ export const STAGE_FOUR: StageScript = {
   structures: [{ at: 800, x: 240, kind: "gate" }],
   boss: {
     name: "CONTROL",
-    forms: ["Pharaoh", "Haunter", "Howler"],
+    forms: ["Pharaoh", "Yellow Monk", "Howler"],
     trueName: "Nyarlathotep",
     omens: [
       "It has a thousand masks. That was the kind one.",
@@ -784,7 +784,7 @@ export const STAGE_FOUR: StageScript = {
     shield: 35,
     holdY: 98,
     phases: [
-      // The Pharaoh gives orders: slow, exact, from the throne.
+      // The Pharaoh gives orders: slow and exact.
       { emitter: "cross", hpFraction: 1.0, path: "prowl" },
       {
         emitter: "curtain",
@@ -799,7 +799,7 @@ export const STAGE_FOUR: StageScript = {
           path: "pincer",
         },
       },
-      // The Haunter turns and burns.
+      // The Yellow Monk turns and burns.
       { emitter: "vortex", hpFraction: 0.6, path: "orbit" },
       { emitter: "sweep", hpFraction: 0.4, path: "stalk" },
       // The Howler has no patience left.
