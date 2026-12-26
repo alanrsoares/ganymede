@@ -29,6 +29,7 @@ Follow it for every new body and every redesign. One turn takes seconds, so take
    the sheet.
 5. **Add detail** only when the grey picture and the small sprite are right.
 6. **Look at it in play:** `bun run look 4:boss --vs=main`, then with `--size=390x844`.
+   There `chaos/0`, `chaos/0.5` and `chaos/1` are moments of its fight, not levels.
 7. **Ask for a cold read** (`hull-critique`). You know what you meant, so you cannot judge
    what it says.
 8. Pass the gates under Workflow, then `bun run cost main <exhibit>` for a large body.
