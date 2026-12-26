@@ -42,7 +42,16 @@ const LINUX = [
 
 const args = process.argv.slice(2);
 const update = args.includes("--update");
-const wanted = args.filter((a) => !a.startsWith("--"));
+const isExhibit = (id: string): boolean => EXHIBITS.some((e) => e.id === id);
+// A report names pictures (`fight-3-0`), so take those names too.
+const wanted = args
+  .filter((a) => !a.startsWith("--"))
+  .map((a) => (isExhibit(a) ? a : a.replace(/-\d$/, "")));
+const unknown = wanted.filter((id) => !isExhibit(id));
+if (unknown.length > 0) {
+  console.error(`No such exhibit: ${unknown.join(", ")}`);
+  process.exit(1);
+}
 
 interface Shot {
   readonly name: string;
