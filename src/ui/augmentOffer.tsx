@@ -95,6 +95,23 @@ export const createFreshKeys = (armed: () => boolean) => {
   };
 };
 
+const STEPS: Partial<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+const stepFocus = (e: KeyboardEvent<HTMLElement>) => {
+  const step = STEPS[e.code];
+  if (!step || e.defaultPrevented) return;
+  e.preventDefault();
+  const cards = [...e.currentTarget.querySelectorAll("button")];
+  cards[
+    cards.indexOf(document.activeElement as HTMLButtonElement) + step
+  ]?.focus();
+};
+
 const OfferView = ({
   store,
   onPick,
@@ -113,6 +130,7 @@ const OfferView = ({
         className="max-w-140"
         data-pad-arm={ARM_MS}
         {...freshKeys}
+        onKeyDown={stepFocus}
       >
         <DialogHeader>
           <DialogTitle>
