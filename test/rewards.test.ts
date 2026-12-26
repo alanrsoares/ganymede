@@ -374,6 +374,17 @@ test("the coach sees a stick steer", () => {
   expect(coach(pad, "xbox")).toContain("fire");
 });
 
+test("the cockpit shows the gun and the path in a stage only", () => {
+  const stage = initArcadeWorld(
+    w.seed,
+    buildRunConfig("heavy", "normal", "stage"),
+  );
+  expect(readCockpit(stage)).toMatchObject({ gun: 1, path: "" });
+  const grown = patchRun(stage, { weapon: 4, path: "reef" });
+  expect(readCockpit(grown)).toMatchObject({ gun: 4, path: "The Reef" });
+  expect(readCockpit(w)?.gun).toBeNull();
+});
+
 test("the cockpit reads the pilot, and the special only once it exists", () => {
   const pilot = (fuel: number, nova: number) => {
     const ships = w.ships.items.map((s) =>

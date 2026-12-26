@@ -2,7 +2,13 @@
 // frame and writes only the ones that changed, so a still HUD costs no render.
 
 import { rgbCss } from "~/ui/shipStats";
-import { type Archetype, type RunState, TEAMS, type World } from "~/world";
+import {
+  type Archetype,
+  PATHS,
+  type RunState,
+  TEAMS,
+  type World,
+} from "~/world";
 import { augmentTier } from "~/world/augments";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
@@ -22,6 +28,10 @@ export interface CockpitHud {
   readonly archetype: Archetype;
   readonly color: string;
   readonly level: number;
+  /** Level of the gun. Null where no cores fall. */
+  readonly gun: number | null;
+  /** Name of the path that the hull took, or "". */
+  readonly path: string;
   /** Growths held past the last rank. */
   readonly mk: number;
   /** Null outside a run. */
@@ -113,10 +123,13 @@ const readSpecial = (world: World, fuel: number): SpecialHud | null => {
 export const readCockpit = (world: World): CockpitHud | null => {
   const s = world.ships.items.find((x) => x.id === world.controlledShipId);
   if (!s || world.run?.over) return null;
+  const path = world.run?.path;
   return {
     archetype: s.archetype,
     color: rgbCss(s.color),
     level: s.level,
+    gun: world.run?.weapon ?? null,
+    path: path ? PATHS[path].label : "",
     mk: augmentTier(world.run?.augments ?? {}),
     lives: world.run?.lives ?? null,
     hull: percent(s.hp, s.maxHp),

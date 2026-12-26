@@ -76,7 +76,7 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-/** The two moves only a stage has, taught on the first stage flown. */
+/** What only a stage has, taught on the first stage flown. */
 const STAGE_STEPS: readonly Step[] = [
   {
     text: byHands(
@@ -106,6 +106,12 @@ const STAGE_STEPS: readonly Step[] = [
       "Let go of the stick, and the pickups come to you",
       () => "Stop firing, and the pickups come to you",
     ),
+    doing: null,
+    frames: READ_FRAMES,
+  },
+  {
+    text: () =>
+      "Some formations leave a core. Each core raises your gun one level",
     doing: null,
     frames: READ_FRAMES,
   },

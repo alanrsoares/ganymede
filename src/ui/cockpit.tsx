@@ -4,6 +4,7 @@
 import { HudMeter, HudPanel } from "@ganymede/ui/components/hud";
 import { memo } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { MAX_WEAPON } from "~/world";
 import { LOW_HULL } from "~/world/tuning";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
 import { BreakIcon } from "./gameIcons";
@@ -20,7 +21,8 @@ const Lives = ({ c, lives }: { c: CockpitHud; lives: number }) => (
     className="hud-lives flex items-center gap-1"
     style={{ color: c.color }}
   >
-    {Array.from({ length: Math.min(lives, MAX_LIFE_ICONS) }, (_, i) => (
+    {/* A row of ships while it is short, then one ship and the count. */}
+    {Array.from({ length: lives > MAX_LIFE_ICONS ? 1 : lives }, (_, i) => (
       <svg
         // biome-ignore lint/suspicious/noArrayIndexKey: a life has no identity but its place.
         key={i}
@@ -37,6 +39,23 @@ const Lives = ({ c, lives }: { c: CockpitHud; lives: number }) => (
     >
       ×{lives}
     </span>
+  </div>
+);
+
+/** One mark for each level, in the colour of the cores that raise it. */
+const Gun = ({ level }: { level: number }) => (
+  <div
+    role="img"
+    aria-label={`Gun level ${level} of ${MAX_WEAPON}`}
+    className="flex items-center gap-0.75"
+  >
+    {Array.from({ length: MAX_WEAPON }, (_, i) => (
+      <span
+        // biome-ignore lint/suspicious/noArrayIndexKey: a mark is its place.
+        key={i}
+        className={`h-2.5 w-0.75 -skew-x-12 rounded-[1px] ${i < level ? "bg-[#73ffe0] shadow-[0_0_5px_#73ffe0]" : "bg-white/20"}`}
+      />
+    ))}
   </div>
 );
 
@@ -148,7 +167,8 @@ const Special = ({ special }: { special: SpecialHud }) => {
 const growths = (n: number): string =>
   n > 0 ? ` · ${n} ${n === 1 ? "growth" : "growths"}` : "";
 
-const rankText = (c: CockpitHud): string => `Rank ${c.level}${growths(c.mk)}`;
+const rankText = (c: CockpitHud): string =>
+  `Rank ${c.level}${c.path && ` · ${c.path}`}${growths(c.mk)}`;
 
 export const Cockpit = memo(function Cockpit({
   cockpit,
@@ -164,7 +184,10 @@ export const Cockpit = memo(function Cockpit({
       )}
       <HudPanel className="hud-cockpit pointer-events-none">
         <div className="flex flex-col gap-1">
-          {c.lives !== null && <Lives c={c} lives={c.lives} />}
+          <div className="flex items-center justify-between gap-1 sm:gap-3">
+            {c.lives !== null && <Lives c={c} lives={c.lives} />}
+            {c.gun !== null && <Gun level={c.gun} />}
+          </div>
           <span className="hud-cockpit-rank text-2xs whitespace-nowrap text-frost">
             {rankText(c)}
           </span>
