@@ -1,8 +1,8 @@
 # The Black Court: the walk and the fight
 
-The look of stage 4 is built: the place, the three bodies, and a court that changes with each mask. The play in this document is not built. It comes after the hull work, because that work changes weapon power.
+Stage 4 is built as this document says: the place, the three bodies, the walk, the set piece and the attacks. The numbers are in `src/world/stages.ts` (`STAGE_FOUR`) and `src/world/court.ts`.
 
-Positions are cells along the stage. The window moves 24 cells in a second.
+Positions are cells along the stage. The window moves about 21 cells in a second.
 
 ## Decided
 
@@ -13,20 +13,20 @@ Positions are cells along the stage. The window moves 24 cells in a second.
 
 **One rule for the whole stage: light on the stone warns, light on the floor is safe.** A glyph column fills from bottom to top. When it is full, that obelisk acts. The sign is the fill and not the colour, so it also works in the safe palette.
 
-## The walk (length 1,180 → 2,300, about two minutes with the stop)
+## The walk (length 1,180 → 2,240, about two minutes with the stop)
 
-| Cells       | Beat              | What happens                                                                                        |
-| ----------- | ----------------- | --------------------------------------------------------------------------------------------------- |
-| 0–120       | The order         | An empty aisle. CONTROL speaks on the radio.                                                        |
-| 120–480     | The procession    | Two ranks of lancers in step, one on each side. Wasps cross.                                        |
-| 480–820     | The priests       | A seer on each side, a cyclone between them, leeches at the walls.                                  |
-| 820–1,080   | The seal          | A caller sings in the centre. Lines of seers cross in front.                                        |
-| 1,080–1,200 | A breath          | No enemies. The elder gate stands at 1,160.                                                         |
-| 1,200–1,560 | The guard         | Two bastions, then reapers. One side of the aisle fires at a time, so the pilot learns the columns. |
-| 1,560–1,860 | The last offering | A lotus, then five lancers of rank 3 in a V.                                                        |
-| 1,860–1,940 | A breath          | No enemies. One shield. The window slows down.                                                      |
-| 1,940       | **The Orders**    | The window stops on a landing for about 25 seconds.                                                 |
-| 1,940–2,300 | The empty steps   | No enemies. The three eyes open in turn. Then the boss comes.                                       |
+| Cells       | Beat              | What happens                                                                                         |
+| ----------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| 0–120       | The order         | An empty aisle. CONTROL speaks on the radio.                                                         |
+| 120–480     | The procession    | Two ranks of lancers in step, one on each side. Wasps cross.                                         |
+| 480–820     | The priests       | A seer on each side, a cyclone between them, leeches at the walls.                                   |
+| 820–1,080   | The seal          | A caller sings in the centre. Lines of seers cross in front.                                         |
+| 1,080–1,180 | A breath          | No enemies. The elder gate stands at 1,080.                                                          |
+| 1,180–1,560 | The guard         | Two bastions, then a reaper. One side of the aisle fires at a time, so the pilot learns the columns. |
+| 1,560–1,860 | The last offering | A lotus, then five lancers of rank 3 in a V.                                                         |
+| 1,860–1,940 | A breath          | No enemies. One shield. The window slows down.                                                       |
+| 1,940       | **The Orders**    | The window stops on a landing for about 27 seconds.                                                  |
+| 1,960–2,240 | The empty steps   | No enemies. The three eyes open in turn. Then the boss comes.                                        |
 
 ### The set piece: The Orders
 
@@ -38,9 +38,9 @@ CONTROL was the voice on the radio for the whole game. Here it tells the pilot w
 
 The safe place is always the half with no light, so a pilot who ignores the voice can win.
 
-### Radio lines: DRAFT
+### Radio lines
 
-The owner must approve these lines. Nothing is recorded.
+The owner approved these lines on 2026-12-26. The clips are in `src/assets/audio/voice/court-*.ogg`. The voice model is for non-commercial use only, so record them again before the game is sold.
 
 | When             | Line                              |
 | ---------------- | --------------------------------- |
@@ -53,6 +53,8 @@ The owner must approve these lines. Nothing is recorded.
 | The empty steps  | CONTROL: I can see you now.       |
 
 ## The fight: one bar, three masks
+
+The light on the floor always belongs to the next row that comes to the pilot. A row takes its light with it, and the light of the row after it shows only behind it. So a pilot who goes where the light is, is never hit. `test/stage-court.test.ts` flies the slowest hull that way.
 
 The numbers are shares of the bar. No new shots start while the mask changes.
 
@@ -76,25 +78,23 @@ The numbers are shares of the bar. No new shots start while the mask changes.
 
 **Howler, 0.2 to 0: no orders, only ruins.** The obelisks are split. The two attacks take turns, and the lunge stays.
 
-| Attack   | Warning                                             | Shots                                                                              | Safe place                                                  |
-| -------- | --------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| The fall | A shadow grows on the steps for 1.5 seconds.        | The top of an obelisk falls. It hurts what it hits, then lies there for 3 seconds. | Out of the shadow, then behind the stone, which stops shots |
-| The howl | It rears back. The long tentacle leans to one side. | A thick ring grows from the neck with one gap.                                     | The side away from the tentacle, or behind the stone        |
+| Attack   | Warning                                             | Shots                                                                                | Safe place                                                  |
+| -------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| The fall | A shadow grows on the steps for 1.5 seconds.        | The top of an obelisk falls. It hurts what it hits, then lies there for 2.8 seconds. | Out of the shadow, then behind the stone, which stops shots |
+| The howl | It rears back. The long tentacle leans to one side. | A thick ring grows from the neck with one gap.                                       | The side away from the tentacle, or behind the stone        |
 
 The `ring` of stages 2 and 3 has ten shots with equal gaps. The dead star of stage 2 also stops shots, but it pulls the ship in.
 
-## What exists and what is new
+## Where it is in the code
 
-**Exists:** all enemies of the walk, the elder gate, the escorts, the four paths, the change of mask, and `burst` for the rows of teeth (it needs a fixed aim point). The renderer knows the mask (`maskOf` in `src/render/scenery.ts`).
+| Part                                                    | File                                   |
+| ------------------------------------------------------- | -------------------------------------- |
+| When each attack comes, where, and what warns of it     | `src/world/court.ts`                   |
+| The shots, the pool and the stone that stop shots       | `src/world/tick/court.ts`              |
+| The stop of the window                                  | `landingStep` in `src/world/scroll.ts` |
+| The lunge that stops above the pilot                    | `src/world/boss-motion.ts`             |
+| The radio lines, by cells or by the time since the stop | `src/ui/orders.ts`                     |
+| Lanes, pool, shadow and stone, and how the body warns   | `src/render/overlay/court.ts`          |
+| The columns that fill, and the three eyes               | `src/shaders/background.wgsl`          |
 
-**New code:**
-
-1. A row of shots from an edge, with one gap. It serves the guard, the set piece and both attacks of the Pharaoh.
-2. The signal: which column, lane or pool is lit, and since when. It comes from the age of the phase, so a replay stays exact.
-3. A stop of the window without an all-range fight.
-4. Radio lines for this stage. `src/ui/orders.ts` has a list for stage 1 only, and it shows a line by cells flown, so it needs a time while the window stands still.
-5. A ring with one gap, and the two walls that close.
-6. The pool that stops shots, and the stone that falls and then stops them.
-7. Path limits. The lunge must stop above the pilot. On the phone, the mouth of the monk must stay in the picture.
-
-Set the hit points in that build. The bar must be long enough to show each attack twice.
+To look at a moment: `bun run look 4:landed+245 4:boss@0.8+30`. To measure the stage: `bun run sweep --stage=4`.
