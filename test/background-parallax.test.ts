@@ -11,7 +11,7 @@ const DEPTH_SCALE = 0.0016;
 const CAM_DY = -32;
 
 // The frame uniforms as gpu.ts writes them: resolution + time + pad, the
-// view-projection, then the camera + pad.
+// view-projection, the camera, then the place + what the court shows.
 const frameUniforms = (camX: number, camY: number): Float32Array =>
   new Float32Array([
     SIZE,
@@ -21,8 +21,8 @@ const frameUniforms = (camX: number, camY: number): Float32Array =>
     ...orthoPixels(SIZE, SIZE, DEPTH_SCALE),
     camX,
     camY,
-    0,
-    0,
+    ...[0, 0],
+    ...[0, 0, 0, 0],
   ]);
 
 const backdropPipeline = (device: GPUDevice, uniforms: GPUBuffer) => {
@@ -74,7 +74,7 @@ const drawBackground = async (
   const device = gpu.device.gpu;
 
   const ub = device.createBuffer({
-    size: 96,
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(ub, 0, frameUniforms(camX, camY));

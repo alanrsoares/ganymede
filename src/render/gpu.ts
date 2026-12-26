@@ -75,6 +75,8 @@ const FrameUniforms = d.struct({
   // offset directly and parallaxes its layers by hand.
   camera: d.vec2f,
   scene: d.vec2f, // render/scenery.ts: place id, stage progress
+  columns: d.vec2f, // and what only the court looks at
+  eyes: d.f32,
 });
 const Instance = d.struct({
   posSize: d.vec4f, // [cx, cy, hx, hy]
@@ -458,6 +460,8 @@ const writeFrameUniforms = (
       camera.y,
       scene.id,
       scene.progress,
+      ...scene.columns,
+      scene.eyes,
     ]),
   );
   device.queue.writeBuffer(

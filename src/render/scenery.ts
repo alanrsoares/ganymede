@@ -2,6 +2,7 @@
 
 import { clamp01 } from "~/engine/physics";
 import type { Scenery, World } from "~/world";
+import { columnFill } from "~/world/court";
 import { stageTravelled } from "~/world/stage";
 import { MOULT_GENS } from "~/world/tuning";
 
@@ -23,10 +24,15 @@ export interface Place {
   readonly progress: number;
 }
 
-/** What the background draws: the place, and what its boss does to it. */
+/** What the background draws: the place, and what its boss does to it. Only the
+ * court looks at more than the place. */
 export interface SceneView extends Place {
-  /** `maskOf`. Only the court looks at it. */
+  /** `maskOf`. */
   readonly mask: number;
+  /** How full the glyph columns stand on the left and on the right, 0..1. */
+  readonly columns: readonly [left: number, right: number];
+  /** `eyesOf`. */
+  readonly eyes: number;
 }
 
 /** Cells down the window by which a boss that arrives has the place its own. */
@@ -53,3 +59,19 @@ export const sceneOf = (world: World): Place => {
     progress: Math.min(1, stageTravelled(world) / (stage.length ?? 1)),
   };
 };
+
+/** Eyes of the court that are open, 0..3: one after another on the last steps,
+ * when the window has let the pilot go. */
+export const eyesOf = (world: World): number => {
+  const { landing, length } = world.config.run?.stage ?? {};
+  if (!landing || !length || (world.landed ?? 0) < landing.gens) return 0;
+  const left = length - stageTravelled(world);
+  return 3 * clamp01(1 - (left - 60) / (length - landing.at - 80));
+};
+
+export const sceneView = (world: World): SceneView => ({
+  ...sceneOf(world),
+  mask: maskOf(world),
+  columns: columnFill(world),
+  eyes: eyesOf(world),
+});

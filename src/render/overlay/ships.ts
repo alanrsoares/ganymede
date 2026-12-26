@@ -37,6 +37,7 @@ import {
   MUSTER_DRONE_SIZE_MULT,
   SHIELD_FLASH,
 } from "~/world/tuning";
+import { type Tell, tellOf } from "./court";
 import {
   MAX_MESH_SHIPS,
   MAX_PLUMES,
@@ -379,12 +380,50 @@ function drawShipShield(
 interface Around {
   readonly pilot: LightCycle | undefined;
   readonly pulls: readonly Pull[];
+  /** How the boss warns of its attack. */
+  readonly tell: Tell;
   /** The boss in its death throes, and how far it has come apart. */
   readonly corpse: LightCycle | null;
   readonly rend: number;
   readonly pilotZoom: number;
   readonly run: World["run"];
   readonly carriers: ReadonlySet<number>;
+}
+
+/** What a creature adds to its hull: the pose of its limbs and eyes. */
+function packHorror(
+  ships: ShipBuckets,
+  data: Float32Array,
+  o: number,
+  cycle: LightCycle,
+  v: ShipVisual,
+  spin: number,
+  now: number,
+  { pilot, pulls, corpse, rend, tell }: Around,
+) {
+  const S = SHIP_LAYOUT.idx;
+  const heading = spin - v.heading;
+  const warns = cycle.bodyRadius ? tell : null;
+  const pose = horrorPose(cycle, heading, pilot, now, warns);
+  data[o + S.dragX] = pose.dragX;
+  data[o + S.dragY] = pose.dragY;
+  data[o + S.clench] = pose.clench;
+  data[o + S.gaze] = pose.gaze;
+  data[o + S.moult] = pose.moult;
+  data[o + S.heat] = cycle === corpse ? deathHeat(rend) : pose.heat;
+  data[o + S.rend] = cycle === corpse ? rend : 0;
+  const all = warns ? [...pulls, ...warns.pulls] : pulls;
+  data[o + S.limbRow] = ships.limbs.bend({
+    hull: hullOf(cycle),
+    tier: cycle.form ?? 0,
+    ship: cycle,
+    heading,
+    pose,
+    pulls: pullsOn(all, cycle, heading, v.size),
+    clock: v.wavePhase,
+    speed: v.art.speed,
+    now,
+  });
 }
 
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
@@ -396,7 +435,7 @@ function packShipHull(
   v: ShipVisual,
   cellPx: number,
   now: number,
-  { pilot, pulls, corpse, rend }: Around,
+  around: Around,
 ) {
   const cls = hullOf(cycle);
   const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
@@ -406,29 +445,7 @@ function packShipHull(
   const o = n * SHIP_LAYOUT.floats;
   const spin = ((v.art.spin ?? 0) * now) / 1000;
   packBody(data, o, cycle, v, cellPx, now, spin);
-  if (cycle.skin) {
-    const S = SHIP_LAYOUT.idx;
-    const heading = spin - v.heading;
-    const pose = horrorPose(cycle, heading, pilot, now);
-    data[o + S.dragX] = pose.dragX;
-    data[o + S.dragY] = pose.dragY;
-    data[o + S.clench] = pose.clench;
-    data[o + S.gaze] = pose.gaze;
-    data[o + S.moult] = pose.moult;
-    data[o + S.heat] = cycle === corpse ? deathHeat(rend) : pose.heat;
-    data[o + S.rend] = cycle === corpse ? rend : 0;
-    data[o + S.limbRow] = ships.limbs.bend({
-      hull: cls,
-      tier,
-      ship: cycle,
-      heading,
-      pose,
-      pulls: pullsOn(pulls, cycle, heading, v.size),
-      clock: v.wavePhase,
-      speed: v.art.speed,
-      now,
-    });
-  }
+  if (cycle.skin) packHorror(ships, data, o, cycle, v, spin, now, around);
   ships.counts[cls][tier] = n + 1;
 }
 
@@ -1013,8 +1030,10 @@ export function drawShips(
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
   emptyBuckets(ships);
   const corpse = dyingBody(world);
+  const tell = tellOf(world);
   const around = {
     pilot,
+    tell,
     pulls: pullsOf(world, pilot),
     corpse,
     rend: rendOf(world.boss?.dying ?? 0),

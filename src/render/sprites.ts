@@ -215,6 +215,7 @@ export const SHAPE = {
   relic: 13.0, // pickup; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine, out to its trigger distance; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  sign: 25.0, // light, shadow or stone on the steps of the court; layer = SIGN kind + how lit (0..1)
   growth: 24.0, // a core opens round the pilot; layer = new level of the gun, or 0 for a new form + age (0..1)
   dart: 23.0, // shot of the pilot's stage gun; layer = drawing (pilot-shots.ts) * 8 + level + phase (0..1)
   blast: 22.0, // fire, ring or sparks; layer = BLAST kind * BLAST_SEEDS + seed + age (0..1)
@@ -225,6 +226,9 @@ export const SHAPE = {
   dead: 17.0, // dead star; layer = share of its size that is the black disc
   sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;
+
+/** What `SHAPE.sign` draws; the numbers are those of `floorSign` in overlay.wgsl. */
+export const SIGN = { lane: 0, rung: 1, pool: 2, shadow: 3, stone: 4 } as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */
 export const BLAST = {

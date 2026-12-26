@@ -4,6 +4,7 @@
 import { clamp01 } from "~/engine/physics";
 import type { LightCycle } from "~/world";
 import { FORM_GROWTH, MOULT_GENS } from "~/world/tuning";
+import type { Tell } from "./court";
 
 export interface HorrorPose {
   dragX: number;
@@ -83,6 +84,7 @@ export const horrorPose = (
   heading: number,
   pilot: LightCycle | undefined,
   now: number,
+  tell: Pick<Tell, "clench" | "hold" | "heat"> | null = null,
 ): HorrorPose => {
   const c = Math.cos(heading);
   const n = Math.sin(heading);
@@ -93,13 +95,14 @@ export const horrorPose = (
   const [gx, gy] = pilot ? local(pilot.x - s.x, pilot.y - s.y) : [0, 1];
   const t = s.moult === undefined ? 1 : clamp01(s.moult / MOULT_GENS);
   const change = moultPose(t);
-  const rest = restClench(s, now);
+  const heave = restClench(s, now);
+  const rest = tell ? heave + (tell.clench - heave) * tell.hold : heave;
   return {
     dragX,
     dragY,
     clench: rest + (change.clench - rest) * change.hold,
     gaze: Math.atan2(gx, gy),
     moult: 1 - t,
-    heat: change.heat,
+    heat: Math.max(change.heat, tell?.heat ?? 0),
   };
 };

@@ -750,8 +750,8 @@ export const startScene = async (
 ): Promise<void> => {
   const { device, context, format } = await acquireGpu(canvas);
   const uniformBuffer = device.createBuffer({
-    // resolution + time + pad (16) + viewProj mat4x4f (64) + camera + pad2 (16) = 96.
-    size: 96,
+    // As FrameUniforms in render/gpu.ts. All after the view stays zero.
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const passes = createPasses(device, format, uniformBuffer);

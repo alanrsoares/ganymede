@@ -1238,6 +1238,68 @@ fn seal(p: vec2f, k: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, a * (1.0 - smoothstep(0.985, 1.0, length(p))));
 }
 
+// What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
+// comes. Light is safe, and a shadow is not. Kinds as in SIGN (sprites.ts).
+fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
+    let r = length(p);
+    let px = pixel.x + pixel.y;
+    if kind <= 1 {
+        // A lane down the steps, or a rung across them: light with a kerb.
+        let half = 1.0 / max(pixel, vec2f(0.0001));
+        let e = (1.0 - abs(p)) * half;
+        let down = kind == 0;
+        let side = select(e.y, e.x, down);
+        let kerb = exp(-side * 0.55);
+        let ends = smoothstep(0.0, 12.0, select(e.x, e.y, down));
+        let steps = 0.80 + 0.20 * sin(p.y * half.y * 0.32);
+        return vec4f(tint, (0.20 * steps + 0.55 * kerb) * lit * ends * smoothstep(0.0, 1.0, side));
+    }
+    if kind == 2 {
+        // A pool: the ring says where, and the light spreads out to it.
+        let full = smoothstep(0.97, 1.0, lit);
+        let ring = exp(-abs(r - 0.955) * 30.0) * (0.30 + 0.45 * full);
+        let spread = smoothstep(lit + 0.02, lit - 0.22, r);
+        let steps = 0.93 + 0.07 * sin(p.y / max(pixel.y, 0.0001) * 0.32);
+        let body = (0.10 + 0.34 * (1.0 - r) * (1.0 - r)) * steps * (0.94 + 0.06 * sin(t * 2.0));
+        let a = ring + spread * body * mix(0.6, 1.0, full);
+        return vec4f(mix(tint, vec3f(1.0), 0.35 * (1.0 - r)), a * (1.0 - smoothstep(0.96, 1.0, r)));
+    }
+    if kind == 3 {
+        // A shadow that grows until the stone is down.
+        let dark = smoothstep(lit + 0.02, lit - 0.16, r);
+        let edge = exp(-abs(r - lit) * 20.0) * smoothstep(0.0, 0.15, lit);
+        let ring = exp(-abs(r - 0.945) * 30.0) * (0.85 + 0.15 * sin(t * 9.0));
+        let ember = clamp(edge * 0.8 + ring, 0.0, 1.0);
+        return vec4f(tint * ember * 1.25, max(dark * 0.82, ember) * (1.0 - smoothstep(0.985, 1.0, r)));
+    }
+    // The top of an obelisk, on its side: broken stone below, gold above.
+    let c = cos(0.62);
+    let s = sin(0.62);
+    let q = vec2f(p.x * c - p.y * s, p.x * s + p.y * c);
+    let rough = 0.05 * (valueNoise2(q * 7.0) - 0.5);
+    let up = clamp((q.y + 0.86) / 1.72, 0.0, 1.0); // 0 at the break, 1 at the point
+    let cap = 0.56;
+    let wide = select(0.66 - 0.20 * up, 0.55 * (1.0 - (up - cap) / (1.0 - cap)), up > cap);
+    let torn = -0.80 + 0.16 * valueNoise2(vec2f(q.x * 6.0, 3.0));
+    let d = max(abs(q.x) + rough - wide, max(torn - q.y, q.y - 0.86));
+    let a = 1.0 - smoothstep(-px, px * 0.5, d);
+    // Two faces meet at an edge that catches the light, as they did upright.
+    let ridge = q.x - 0.16 * (1.0 - up);
+    let sun = mix(1.0, 0.50, smoothstep(-px, px, ridge));
+    let grain = 0.60 + 0.8 * fbm2(q * 6.0);
+    var rgb = vec3f(0.245, 0.165, 0.150) * grain * sun;
+    if up > cap { rgb = tint * vec3f(0.95, 0.74, 0.46) * grain * sun; }
+    rgb *= 1.0 - 0.55 * exp(-abs(up - cap - 0.02) * 60.0);
+    for (var i = 0; i < 2; i++) {
+        let cut = rune(vec2f(q.x + 0.18, q.y + 0.52 - 0.40 * f32(i)) / 0.17, f32(i) * 0.37 + 0.21) * 0.17;
+        rgb += vec3f(0.62, 0.06, 0.03) * smoothstep(0.030 + px, 0.018, cut) * step(up, cap - 0.03);
+    }
+    rgb += vec3f(0.34, 0.20, 0.12) * exp(-abs(ridge) * 42.0);
+    rgb += vec3f(0.80, 0.12, 0.05) * exp(-(q.y - torn) * 14.0); // still hot at the break
+    let dust = 0.55 * smoothstep(1.0, 0.55, r) * (1.0 - a);
+    return vec4f(mix(vec3f(0.0), rgb, a), max(a, dust));
+}
+
 @vertex
 fn vs(in: VSIn) -> VSOut {
     var corners = array<vec2f, 6>(
@@ -1314,7 +1376,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 23.5 {
+    if in.shape > 24.5 {
+        let lit = floorSign(i32(floor(in.layer)), in.local, fract(in.layer), u.time, in.color.rgb, pixel);
+        if lit.a < 0.004 { discard; }
+        return vec4f(lit.rgb, lit.a * in.color.a);
+    } else if in.shape > 23.5 {
         let gift = growth(in.local, floor(in.layer), fract(in.layer), in.color.rgb, px);
         if gift.a < 0.004 { discard; }
         return vec4f(gift.rgb, gift.a * in.color.a);

@@ -21,6 +21,10 @@ struct Uniforms {
     // Stage scenery: x = place (SCENERY order in render/scenery.ts, 0 = the open
     // field), y = how far through the stage the pilot is, 0..1.
     scene: vec2f,
+    // The court: how full its columns of signs stand, left and right (0..1), and
+    // how many of the three eyes are open.
+    columns: vec2f,
+    eyes: f32,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
@@ -544,8 +548,8 @@ fn weathered(f: f32, v: f32, z: f32, id: f32) -> f32 {
 }
 
 // One obelisk. `ax` runs out from the middle line, `y` down from the eye.
-// rgb = stone, a = coverage.
-fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
+// `fill` is how far its signs burn, from the foot up. rgb = stone, a = coverage.
+fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite, fill: f32) -> vec4f {
   let s = 1.0 / z;
   let back = 1.0 / (z + 2.6 * a.half);
   if (ax < (a.mid - a.half) * back - 0.02 || ax > (a.mid + a.half) * s + 0.02) { return vec4f(0.0); }
@@ -583,6 +587,10 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
   let grain = noised(vec2f(across * 2.2 + id * 7.0, v * 24.0)).x * 0.6 + 0.14;
   let lamp = 0.45 + 0.75 * v;
   let capped = v > CAP || abs(v - CAP + 0.018) < 0.006;
+  // The fill climbs the stone, and its front is the brightest.
+  let front = fill * 1.03 - v / CAP;
+  let burns = smoothstep(0.0, 0.02, front) * step(0.001, fill);
+  let lip = exp(-abs(front) * 26.0) * step(0.001, fill);
   var stone: vec3f;
   if (capped) {
     // The capstone still has its gold, and a band under it.
@@ -607,8 +615,11 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite) -> vec4f {
       let iron = mix(vec3f(0.40, 0.150, 0.036), vec3f(0.62, 0.36, 0.10), w.king);
       let red = vec3f(0.62, 0.050, 0.030) * (0.55 + 0.45 * sin(u.time * 2.3 + run * 1.7 + id));
       stone += mix(iron * (0.26 + 0.86 * read), red, w.howl) * cut * (1.0 - 0.88 * w.dark);
+      stone += vec3f(1.50, 0.86, 0.32) * cut * burns;
     }
+    stone += vec3f(0.150, 0.074, 0.024) * burns + vec3f(0.95, 0.50, 0.17) * lip;
   }
+  if (capped) { stone += vec3f(1.30, 0.74, 0.26) * smoothstep(0.94, 1.0, fill); }
   stone += vec3f(0.62, 0.085, 0.035) * ember;
 
   // Distance is haze.
@@ -665,8 +676,8 @@ fn sideOf(x: f32) -> f32 {
   return select(-1.0, 1.0, x >= 0.0);
 }
 
-// The three-lobed eye, hung over the pyramid. It is gone when the pilot
-// arrives: it has come down.
+// The three-lobed eye, hung over the pyramid. Its lobes open in turn on the last
+// steps (`u.eyes`). Then it is gone: it has come down.
 fn burningEye(q: vec2f, open: f32) -> vec3f {
   if (open <= 0.0) { return vec3f(0.0); }
   var fire = 0.0;
@@ -675,11 +686,13 @@ fn burningEye(q: vec2f, open: f32) -> vec3f {
     let a = f32(i) * 2.0944 + 1.5708;
     let l = q - vec2f(cos(a), sin(a)) * 0.062;
     let r = length(l);
-    fire += smoothstep(0.060, 0.030, r) + 0.35 * exp(-r * 15.0);
-    slit *= smoothstep(0.7, 1.3, length(l * vec2f(1.0, 0.26)) / 0.0085);
+    let wide = smoothstep(0.0, 1.0, clamp(u.eyes - f32(i), 0.0, 1.0));
+    let ball = smoothstep(0.060, 0.030, r) + 0.35 * exp(-r * 15.0);
+    fire += ball * (1.0 + 1.5 * wide);
+    slit *= smoothstep(0.7, 1.3, length(l * vec2f(1.0, 0.26 + 0.30 * wide)) / mix(0.0085, 0.017, wide));
   }
   let lick = 0.75 + 0.5 * fbmd(q * 16.0 + vec2f(0.0, u.time * 0.5), 3).x;
-  return vec3f(0.40, 0.125, 0.026) * min(fire, 1.3) * slit * lick * open;
+  return vec3f(0.40, 0.125, 0.026) * min(fire, 1.3 + 1.2 * min(u.eyes, 1.0)) * slit * lick * open;
 }
 
 // The black pyramid at the end of the aisle, tier on tier. `q` is from its
@@ -740,7 +753,7 @@ fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32, mask: f32) -> vec3f
   for (var id = first; id <= last; id += 1.0) {
     let z = id * RANK - travel;
     if (z < 0.42) { continue; }
-    let o = obelisk(ax, p.y, z, id + select(0.0, 0.37, p.x > 0.0), a, w);
+    let o = obelisk(ax, p.y, z, id + select(0.0, 0.37, p.x > 0.0), a, w, select(u.columns.x, u.columns.y, p.x > 0.0));
     front += vec4f(o.rgb * o.a, o.a) * (1.0 - front.a);
     if (front.a > 0.995) { return front.rgb; }
   }
@@ -752,7 +765,7 @@ fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32, mask: f32) -> vec3f
   let tip = p + vec2f(0.0, 0.085 * size + 0.010);
   let tomb = pyramid(tip, size, w);
   var col = drain(tip + vec2f(0.0, 0.055), w);
-  let open = smoothstep(0.12, 0.45, progress) * smoothstep(1.0, 0.86, progress);
+  let open = smoothstep(0.12, 0.45, progress) * (1.0 - min(mask, 1.0));
   col += burningEye(tip + vec2f(0.0, 0.105), open);
   // There is no floor beside the steps, only the dark that the feet go down into.
   col *= 1.0 - 0.62 * smoothstep(0.05, 0.60, p.y);
