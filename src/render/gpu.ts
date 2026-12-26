@@ -80,6 +80,7 @@ const FrameUniforms = d.struct({
   ice: d.f32, // and what only the trench looks at
   door: d.vec4f, // its middle, how far it is open, its dark lane
   glare: d.f32,
+  gaze: d.vec2f, // and what the eye of the womb looks at
 });
 const Instance = d.struct({
   posSize: d.vec4f, // [cx, cy, hx, hy]
@@ -472,6 +473,8 @@ const writeFrameUniforms = (
       open,
       lane,
       glare,
+      0, // a vec2f starts at a multiple of 8 bytes
+      ...scene.gaze,
     ]),
   );
   device.queue.writeBuffer(

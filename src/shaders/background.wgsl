@@ -33,6 +33,8 @@ struct Uniforms {
     door: vec4f,
     // How far the light that burns comes out of it, in pixels.
     glare: f32,
+    // The womb: where its eye looks, in world pixels across, and how hard, 0..1.
+    gaze: vec2f,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
@@ -471,7 +473,7 @@ fn canyon(auv: vec2f, par: vec2f, aspect: f32, progress: f32, doorAt: f32) -> ve
 }
 
 // The eye in the wall. Returns rgb and how much of the flesh it replaces.
-fn eyeIn(e: vec2f, open: f32) -> vec4f {
+fn eyeIn(e: vec2f, open: f32, prey: vec2f) -> vec4f {
   // An uneven almond: the inner corner droops and the lids differ.
   let x = e.x / 0.52;
   let arch = max(1.0 - x * x, 0.0);
@@ -481,7 +483,9 @@ fn eyeIn(e: vec2f, open: f32) -> vec4f {
   let gap = min(upper + bow, lower - bow);
   if (gap <= -0.004 || arch <= 0.0) { return vec4f(0.0); }
   // It searches, slowly, and never settles on the centre.
-  let look = vec2f(sin(u.time * 0.23) + 0.6 * sin(u.time * 0.61), 0.5 * sin(u.time * 0.37)) * vec2f(0.075, 0.018);
+  // Then it finds the pilot.
+  let idle = vec2f(sin(u.time * 0.23) + 0.6 * sin(u.time * 0.61), 0.5 * sin(u.time * 0.37)) * vec2f(0.075, 0.018);
+  let look = mix(idle, vec2f(clamp(prey.x * 0.32, -0.2, 0.2), 0.012), prey.y);
   let g = e - look;
   let r = length(g);
   let ang = atan2(g.y, g.x);
@@ -491,7 +495,8 @@ fn eyeIn(e: vec2f, open: f32) -> vec4f {
   let white = mix(vec3f(0.105, 0.080, 0.066), vec3f(0.13, 0.022, 0.022), smoothstep(0.09, 0.0, abs(vein - 0.44)) * smoothstep(0.1, 0.4, r));
   let iris = mix(vec3f(0.30, 0.150, 0.026), vec3f(0.060, 0.050, 0.014), smoothstep(0.05, 0.155, r)) * (0.35 + 1.1 * fibre);
   var col = mix(iris, white, smoothstep(0.150, 0.166, r));
-  let slit = length(g * vec2f(1.0, 0.21)) / (0.017 + 0.004 * sin(u.time * 0.8));
+  col *= 1.0 + 1.3 * prey.y * smoothstep(0.166, 0.150, r);
+  let slit = length(g * vec2f(1.0, 0.21)) / (0.017 + 0.004 * sin(u.time * 0.8) - 0.006 * prey.y);
   col *= smoothstep(0.85, 1.25, slit);
   // Round it, then drop the upper lid's shadow across the top.
   col *= clamp(1.12 - dot(e, e) * 4.2, 0.1, 1.0) * smoothstep(-0.02, 0.10, upper + bow);
@@ -505,11 +510,14 @@ fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   let p = auv + par * PAR_SCENE_NEAR;
   let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
   let e = vec2f(auv.x - aspect * 0.5 - 0.05, auv.y - 0.36);
-  let lids = mix(0.38, 1.0, u.eyes) * smoothstep(0.35, 0.6, progress);
-  let open = lids * (1.0 - 0.9 * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
-  let eye = eyeIn(e, open);
+  // Early on it opens only to look.
+  let looks = u.gaze.y;
+  let lids = mix(0.38, 1.0, u.eyes) * max(smoothstep(0.35, 0.6, progress), looks);
+  let open = lids * (1.0 - 0.9 * (1.0 - looks) * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
+  let prey = u.gaze.x / u.resolution.y - par.x - aspect * 0.5 - 0.05;
+  let eye = eyeIn(e, open, vec2f(prey, looks));
   if (eye.a >= 1.0) { return eye.rgb; }
-  let shown = smoothstep(0.22, 0.5, progress);
+  let shown = max(smoothstep(0.22, 0.5, progress), looks);
   let bulge = shown * exp(-dot(e * vec2f(1.0, 1.7), e * vec2f(1.0, 1.7)) * 4.5);
 
   let warp = fbmd(p * 1.3, 3);

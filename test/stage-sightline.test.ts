@@ -105,7 +105,7 @@ test("the corridor ends for the pilot above the cockpit, and at a boss too", () 
     w.scrollY + DEFAULT_GRID_H * (1 - COCKPIT_SHARE) - shipRadius(2);
   const flown = pressDown(corridor(), 20);
   expect(pilotOf(flown).y).toBeCloseTo(line(flown));
-  const boss = { shipId: 9 } as unknown as StageBossState;
+  const boss = { shipId: 9, body: {} } as unknown as StageBossState;
   const fought = pressDown({ ...corridor(), boss }, 20);
   expect(pilotOf(fought).y).toBeCloseTo(line(fought));
 });

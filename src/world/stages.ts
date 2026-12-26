@@ -611,16 +611,37 @@ export const STAGE_THREE: StageScript = {
   kit: { weapon: 3, rank: 4 },
   // Before the first enemy, so the new body opens on an empty screen.
   choice: 12,
+  // The first look is slow, before the first enemy and after the first memo. The
+  // second falls between the shots of the two Lotuses.
+  looks: [
+    { at: 172, warn: 104 },
+    { at: 985, warn: 62 },
+  ],
+  // The Blink: the window stops under the eye. Each look is faster, and the last
+  // two come as a pair. The light of one is out before a pilot has to cross it to
+  // leave the next, or a wall would be a trap.
+  landing: {
+    at: 1700,
+    gens: 580,
+    orders: [],
+    looks: [
+      { at: 110, warn: 70 },
+      { at: 225, warn: 60 },
+      { at: 330, warn: 52 },
+      { at: 425, warn: 46 },
+      { at: 485, warn: 46 },
+    ],
+  },
   entries: [
     // --- Act 1: Twin pincer ambush + early Bastion gate ----------------------
     // They close along the walls, so the first fans can be seen coming.
-    wave(145, 40, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
-    wave(170, 440, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
-    wave(205, 150, ENEMY_LANCER, { level: 1 }),
-    wave(245, 330, ENEMY_LANCER, { level: 1 }),
-    wave(305, 130, ENEMY_BASTION),
-    wave(305, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
-    wave(415, 240, ENEMY_WASP, {
+    wave(230, 40, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(255, 440, ENEMY_WASP, { path: "pincer", emitter: "aimed-fan" }),
+    wave(280, 150, ENEMY_LANCER, { level: 1 }),
+    wave(315, 330, ENEMY_LANCER, { level: 1 }),
+    wave(355, 130, ENEMY_BASTION),
+    wave(355, 350, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
+    wave(440, 240, ENEMY_WASP, {
       count: 5,
       shape: "vee",
       path: "sine",
@@ -654,14 +675,14 @@ export const STAGE_THREE: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
+    wave(1340, 370, ENEMY_CALLER, { calls: DARK_YOUNG, drop: OVERCHARGE_KIND }),
     wave(1400, 240, ENEMY_CYCLONE),
-    base(1470, 240, UMBILICAL, "burst", OVERCHARGE_KIND),
-    wave(1620, 130, ENEMY_REAPER),
-    wave(1660, 350, ENEMY_REAPER),
-    wave(1700, 370, ENEMY_CALLER, { calls: DARK_YOUNG, drop: SHIELD_KIND }),
-    wave(1780, 240, ENEMY_VEIL),
+    wave(1500, 130, ENEMY_REAPER),
+    wave(1540, 350, ENEMY_REAPER),
 
-    // --- Act 3 Finale: Dual Cyclones + Weavers into NEMESIS-03 ---------------
+    // --- Past the Blink: the last base, then dual Cyclones into NEMESIS-03 ---
+    base(1725, 240, UMBILICAL, "burst", SHIELD_KIND),
+    wave(1830, 240, ENEMY_VEIL),
     wave(1880, 145, ENEMY_CYCLONE),
     wave(1880, 335, ENEMY_CYCLONE, { drop: DRONE_KIND }),
     wave(2010, 90, ENEMY_SEER),
@@ -670,7 +691,7 @@ export const STAGE_THREE: StageScript = {
   ],
   // Each stands in the middle, so the beams sweep the wings of the next wave.
   structures: [
-    { at: 60, x: 240, kind: "pulsar" },
+    { at: 215, x: 240, kind: "pulsar" },
     { at: 1800, x: 240, kind: "pulsar" },
   ],
   flips: [
@@ -679,6 +700,10 @@ export const STAGE_THREE: StageScript = {
       banner: "THE LAST SQUADRON",
       maxGens: 2640,
       offer: true,
+      looks: Array.from({ length: 10 }, (_, i) => ({
+        at: 120 + i * 260,
+        warn: 60,
+      })),
       spawns: [
         { x: 240, y: 45, shape: "line", count: 2, hull: "heavy", level: 1 },
         {
@@ -740,8 +765,14 @@ export const STAGE_THREE: StageScript = {
           level: 2,
           path: "pincer",
         },
+        looks: [{ at: 30, warn: 60 }],
       },
-      { emitter: "ring", hpFraction: 0.18, path: "orbit" },
+      {
+        emitter: "ring",
+        hpFraction: 0.18,
+        path: "orbit",
+        looks: [{ at: 170, warn: 60 }],
+      },
     ],
   },
 };

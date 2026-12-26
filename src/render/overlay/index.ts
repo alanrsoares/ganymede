@@ -34,6 +34,7 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
+import { drawGaze } from "./gaze";
 import {
   drawCarried,
   drawMines,
@@ -194,6 +195,7 @@ const drawFloor = (
   }
   drawStructures(push, cell, world);
   drawCourt(push, cell, world);
+  drawGaze(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
   drawRites(push, cell, now, world);
   drawCastSigns(push, cell, cell, now, world);

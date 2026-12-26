@@ -216,7 +216,7 @@ export const SHAPE = {
   urchin: 14.0, // mine, out to its trigger distance; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
   bone: 26.0, // rib of a dead leviathan. colour = half the quad (x, y), its middle and half the angle of the arc, for a radius of 1; layer = half its width, below 0 if the tip is at the lower angle
-  sign: 25.0, // light, shadow or stone on the steps of the court; layer = SIGN kind + how lit (0..1)
+  sign: 25.0, // light, shadow or stone on the steps of the court, or the light of the eye; layer = SIGN kind + how lit (0..1)
   growth: 24.0, // a core opens round the pilot; layer = new level of the gun, or 0 for a new form + age (0..1)
   dart: 23.0, // shot of the pilot's stage gun; layer = drawing (pilot-shots.ts) * 8 + level + phase (0..1)
   blast: 22.0, // fire, ring or sparks; layer = BLAST kind * BLAST_SEEDS + seed + age (0..1)
@@ -229,7 +229,15 @@ export const SHAPE = {
 } as const;
 
 /** What `SHAPE.sign` draws; the numbers are those of `floorSign` in overlay.wgsl. */
-export const SIGN = { lane: 0, rung: 1, pool: 2, shadow: 3, stone: 4 } as const;
+export const SIGN = {
+  lane: 0,
+  rung: 1,
+  pool: 2,
+  shadow: 3,
+  stone: 4,
+  gaze: 5,
+  burn: 6,
+} as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */
 export const BLAST = {

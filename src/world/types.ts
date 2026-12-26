@@ -286,6 +286,7 @@ export interface StageFlip {
   readonly maxGens: number;
   /** Offer a 3-choice augment when the pilot wipes this beat's ambush. */
   readonly offer?: boolean;
+  readonly looks?: readonly StageLook[];
 }
 
 /** One bullet-pattern phase of an authored stage boss. */
@@ -302,6 +303,7 @@ export interface BossPhase {
   /** Bones that drift down past the fight, over and over. `at` is how many cells
    * they have drifted when the lowest edge of this one comes on screen. */
   readonly bones?: readonly StageBone[];
+  readonly looks?: readonly StageLook[];
 }
 
 /** Authored multi-phase boss at the end of a scroll stage. */
@@ -370,6 +372,23 @@ export interface ColumnVolley {
   readonly fire: number;
 }
 
+/** When the eye in the wall looks for the pilot (gaze.ts). */
+export interface StageLook {
+  /** Cells of stage flown, or gens of a landing, a fight or a boss phase. */
+  readonly at: number;
+  /** Gens that its light takes to narrow. Then it burns. */
+  readonly warn: number;
+}
+
+/** A look that is on now. */
+export interface Look {
+  /** Where the pilot was when it began. */
+  readonly x: number;
+  /** Gens since then. */
+  readonly t: number;
+  readonly warn: number;
+}
+
 /** A place where the window stops, with the field still a corridor. */
 export interface StageLanding {
   /** Cells of stage flown when it starts to brake. */
@@ -377,6 +396,7 @@ export interface StageLanding {
   /** Gens until it moves again. */
   readonly gens: number;
   readonly orders: readonly ColumnVolley[];
+  readonly looks?: readonly StageLook[];
 }
 
 /** A whole stage: entries in ascending `at` order. */
@@ -394,6 +414,7 @@ export interface StageScript {
   // the corridor.
   readonly flips?: readonly StageFlip[];
   readonly columns?: readonly ColumnVolley[];
+  readonly looks?: readonly StageLook[];
   readonly landing?: StageLanding;
   /** Cells flown when the water starts to breathe (breath.ts). A landing in such
    * a stage is its Door. */
@@ -984,6 +1005,8 @@ export interface World {
   /** Gens since the window began to brake for the landing of the stage. Unset
    * before it, and held at the end once the window is back up to rate. */
   readonly landed?: number;
+  /** The looks of the eye that are on now (gaze.ts). */
+  readonly looks?: readonly Look[];
   // How far into the stage script the run has read: the index of the next
   // formation still to enter (#30). A cursor rather than a filter over `at`, so
   // a stage never re-spawns a formation it has already flown past.

@@ -4,6 +4,7 @@ import { clamp01 } from "~/engine/physics";
 import { ARENA, type Scenery, type World } from "~/world";
 import { DOOR, doorOf, iceOf } from "~/world/breath";
 import { columnFill } from "~/world/court";
+import { GAZE } from "~/world/gaze";
 import { SCROLL_FIELD_W } from "~/world/scroll";
 import { stageTravelled } from "~/world/stage";
 import { MOULT_GENS } from "~/world/tuning";
@@ -45,6 +46,8 @@ export interface SceneView extends Place {
   readonly columns: readonly [left: number, right: number];
   /** `eyesOf`. */
   readonly eyes: number;
+  /** `gazeOf`, in world pixels, for the womb. */
+  readonly gaze: readonly [x: number, looks: number];
   /** `iceOf`, for the trench. */
   readonly ice: number;
   readonly house: HouseView;
@@ -95,6 +98,23 @@ export const eyesOf = (world: World): number => {
   return 3 * clamp01(1 - (left - 60) / (length - landing.at - 80));
 };
 
+const EYE_TURNS_GENS = 20;
+
+/** The column that the eye in the wall looks at, and how hard, 0..1. It turns
+ * from one to the next. */
+export const gazeOf = ({
+  looks = [],
+}: World): readonly [x: number, looks: number] => {
+  let [at, hard] = [looks[0]?.x ?? 0, 0];
+  for (const { x, t, warn } of looks) {
+    const turn = smooth(clamp01(t / EYE_TURNS_GENS));
+    const left = clamp01(1 - (t - warn - GAZE.burn) / GAZE.fade);
+    at += (x - at) * turn;
+    hard = Math.max(hard, turn * smooth(left));
+  }
+  return [at, hard];
+};
+
 /** Where the door of the house is at the start of the stage, in windows down. */
 const FAR_DOWN = 1.45;
 
@@ -114,11 +134,17 @@ const houseOf = (world: World, cell: number): HouseView => {
   };
 };
 
+const gazeView = (world: World, cell: number): SceneView["gaze"] => {
+  const [x, looks] = gazeOf(world);
+  return [(x + 0.5) * cell, looks];
+};
+
 export const sceneView = (world: World, cell: number): SceneView => ({
   ...sceneOf(world),
   mask: maskOf(world),
   columns: columnFill(world),
   eyes: eyesOf(world),
+  gaze: gazeView(world, cell),
   ice: iceOf(world),
   house: houseOf(world, cell),
 });

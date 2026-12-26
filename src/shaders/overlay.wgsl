@@ -1277,6 +1277,25 @@ fn seal(p: vec2f, k: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, a * (1.0 - smoothstep(0.985, 1.0, length(p))));
 }
 
+// The light of the eye in the wall (world/gaze.ts). It is thin while it closes in,
+// and white when it burns. Dust drifts in it.
+fn eyeLight(burns: bool, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
+    let half = 1.0 / max(pixel, vec2f(0.0001));
+    let side = (1.0 - abs(p.x)) * half.x;
+    let inside = smoothstep(0.0, 1.0, side);
+    let q = p * half * 0.02;
+    let dust = 0.75 + 0.5 * valueNoise2(vec2f(q.x * 2.0, q.y * 0.5 - t * 1.5));
+    if burns {
+        let core = 1.0 - 0.45 * p.x * p.x;
+        let hot = mix(tint, vec3f(1.0), 0.6) * (0.70 + 0.30 * dust + 0.3 * exp(-side * 0.4));
+        return vec4f(hot, clamp(core * 0.80 + exp(-side * 0.4) * 0.6, 0.0, 1.0) * lit * inside);
+    }
+    // It falls from the eye, and its edge gets sharper as the time runs out.
+    let falls = smoothstep(0.0, 0.12, lit * 10.0 - 0.5 * (p.y + 1.0));
+    let edge = exp(-side * 0.40) * (0.35 + 0.65 * lit);
+    return vec4f(tint, (edge + (0.07 + 0.20 * lit * lit) * dust) * inside * falls);
+}
+
 // What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
 // comes. Light is safe, and a shadow is not. Kinds as in SIGN (sprites.ts).
 fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
@@ -1310,6 +1329,9 @@ fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -
         let ring = exp(-abs(r - 0.945) * 30.0) * (0.85 + 0.15 * sin(t * 9.0));
         let ember = clamp(edge * 0.8 + ring, 0.0, 1.0);
         return vec4f(tint * ember * 1.25, max(dark * 0.82, ember) * (1.0 - smoothstep(0.985, 1.0, r)));
+    }
+    if kind >= 5 {
+        return eyeLight(kind == 6, p, lit, t, tint, pixel);
     }
     // The top of an obelisk, on its side: broken stone below, gold above.
     let c = cos(0.62);

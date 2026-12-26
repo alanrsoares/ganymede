@@ -380,8 +380,22 @@ const RIB: Exhibit = {
   },
 };
 
+/** Wide, at its narrowest, and as it burns. */
+const LOOK: Exhibit = {
+  id: "look",
+  group: "Cosmic structures",
+  name: "Look of the eye",
+  span: 160,
+  dial: { label: "Wide, narrow, burning", steps: 3 },
+  pose: (p) => {
+    const t = [12, 59, 60][stop(p.dial, 3)];
+    return { world: { ...VOID, looks: [{ x: 0, t, warn: 60 }] }, x: 0, y: 0 };
+  },
+};
+
 const COSMIC: readonly Exhibit[] = [
   RIB,
+  LOOK,
   cosmic("dead-star", "Dead star", "star"),
   cosmic("pulsar", "Pulsar", "pulsar"),
   cosmic("elder-gate", "Elder gate", "gate", { label: "Used", steps: 2 }),

@@ -204,6 +204,15 @@ const doorNote = (world: World): string => {
     : "The Door: stand in the dark lane";
 };
 
+/** At the Blink the note stays between two looks. The boss needs no lesson. */
+const gazeNote = ({ looks, landed, config, boss }: World): string => {
+  const { landing } = config.run?.stage ?? {};
+  const stares = landing?.looks && (landed ?? landing.gens) < landing.gens;
+  return (looks && !boss) || stares
+    ? "The eye looks: get out of its light"
+    : "";
+};
+
 const structureNote = (world: World): string => {
   const door = doorNote(world);
   if (door) return door;
@@ -234,6 +243,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     title: stage.name,
     note:
       fightNote(world) ||
+      gazeNote(world) ||
       lineNote(world) ||
       riteNote(world) ||
       fortNote(world) ||
