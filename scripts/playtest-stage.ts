@@ -35,6 +35,7 @@ import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { isTarget } from "~/world/forts";
 import { finds, GAZE } from "~/world/gaze";
+import { standing } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
   BREAK_MAX_CHARGE,
@@ -212,6 +213,22 @@ const readFloor = (w: World, p: LightCycle, signs: FloorSign[]): Refuge => {
   return here.kind === "lane" ? { x: here.x, until } : { y: here.y, until };
 };
 
+/** Cells at which a bot sees that the dead star will draw it in, and how far to
+ * the side of the black disc it then flies. */
+const STAR_NEAR = 80;
+const STAR_BERTH = 50;
+
+/** Past the dead star, on the side that is nearer. Both bots know it. */
+const readStar = (w: World, p: LightCycle): Refuge | null => {
+  const star = standing(w).find(
+    ({ kind, x, y }) =>
+      kind === "star" && Math.hypot(x - p.x, y - p.y) < STAR_NEAR,
+  );
+  if (!star) return null;
+  const berth = p.x < star.x ? -STAR_BERTH : STAR_BERTH;
+  return { x: star.x + berth, until: w.age + 1 };
+};
+
 /** Shots nearby at which a bot steps behind a bone. */
 const HIDE_AT = { skilled: 2, casual: 3 };
 /** Cells that a bot goes for cover, and how far under the bone it stands. */
@@ -293,6 +310,7 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   refuge =
     readDoor(kind, w) ??
     readGaze(kind, w, p) ??
+    readStar(w, p) ??
     readBones(kind, w, p) ??
     readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;
