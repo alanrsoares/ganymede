@@ -18,7 +18,7 @@ import {
 import type { Callout } from "~/ui/events";
 import { createFeatLog, type Feat } from "~/ui/feats";
 import type { Pops } from "~/ui/pops";
-import { MAX_WEAPON, type World } from "~/world";
+import { MAX_WEAPON, PATHS, type PathId, type World } from "~/world";
 
 /** How long the world hangs in slow motion before the growth offer opens. */
 export const WAVE_BEAT_MS = 900;
@@ -66,6 +66,13 @@ const gunCallout = (level: number): CalloutSpec => ({
   weight: 3,
 });
 
+const formCallout = (path: PathId): CalloutSpec => ({
+  text: PATHS[path].label,
+  note: "Your hull changes",
+  tone: "gold",
+  weight: 5,
+});
+
 /** The big line for a cue, if it earns one. A higher `weight` wins the slot. */
 export const calloutFor = (cue: Cue): CalloutSpec | null => {
   switch (cue.kind) {
@@ -87,6 +94,8 @@ export const calloutFor = (cue: Cue): CalloutSpec | null => {
       return GATE_CALLOUT;
     case "weapon":
       return gunCallout(cue.level);
+    case "path":
+      return formCallout(cue.path);
     case "halt":
       return {
         text: cue.name,
@@ -134,7 +143,6 @@ export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   called: "called",
   ally: "ally",
   rank: "rank",
-  weapon: "weapon",
   pickup: "pickup",
   ready: "ready",
   lowHull: "lowHull",
@@ -142,8 +150,12 @@ export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   best: "best",
 };
 
-const SIGN_BEAT_MS = 420; // long enough to see a sign light, or a seal open
-const SIGN_CUES: readonly Cue["kind"][] = ["fort", "gate", "called", "ally"];
+// Long enough to see a sign light, a seal open or a hull grow.
+const SIGN_BEAT_MS = 420;
+const SIGN_CUES: readonly Cue["kind"][] = [
+  ...(["fort", "gate", "called", "ally"] as const),
+  ...(["weapon", "path"] as const),
+];
 
 const slow = (state: LoopState, now: number, ms: number, rate: number) => {
   state.slowUntil = now + ms;
@@ -176,6 +188,18 @@ const cryFor = (audio: Pick<Audio, "cry">, when: CryMoment, world: World) => {
   if (boss) audio.cry(boss, when);
 };
 
+const soundFor = (
+  audio: Pick<Audio, "chime" | "cry" | "grow">,
+  cue: Cue,
+  world: World,
+) => {
+  const chime = CHIME_FOR[cue.kind];
+  if (chime) audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
+  if (cue.kind === "boss") cryFor(audio, cue.when, world);
+  if (cue.kind === "weapon") audio.grow("gun");
+  if (cue.kind === "path") audio.grow("form");
+};
+
 /** A beam hits on every step, and must not sound on every step. */
 const HURT_GAP_MS = 140;
 
@@ -189,7 +213,7 @@ const createHurt = (audio: Pick<Audio, "hurt">) => {
 };
 
 export interface JuiceDeps {
-  readonly audio: Pick<Audio, "chime" | "cry" | "hurt">;
+  readonly audio: Pick<Audio, "chime" | "cry" | "hurt" | "grow">;
   readonly pops: Pops;
   readonly state: LoopState;
   readonly announce: (callout: CalloutSpec) => void;
@@ -210,15 +234,9 @@ export const createJuice = (deps: JuiceDeps): Juice => {
   const hurt = createHurt(deps.audio);
   const novaCues = createNovaWatch();
 
-  const sound = (cue: Cue, world: World, now: number) => {
-    const chime = CHIME_FOR[cue.kind];
-    if (chime) deps.audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
-    if (cue.kind === "boss") cryFor(deps.audio, cue.when, world);
-    if (cue.kind === "hurt") hurt(cue.part, now);
-  };
-
   const play = (cue: Cue, world: World, now: number) => {
-    sound(cue, world, now);
+    soundFor(deps.audio, cue, world);
+    if (cue.kind === "hurt") hurt(cue.part, now);
     popFor(deps.pops, cue, world);
     bend(deps.state, cue, now);
     const callout = calloutFor(cue);

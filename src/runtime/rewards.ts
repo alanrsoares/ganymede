@@ -6,6 +6,7 @@ import type { HurtPart } from "~/runtime/audio";
 import { readBossHud } from "~/ui/hudState";
 import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
+import type { PathId } from "~/world/paths";
 import {
   BREAK_MAX_CHARGE,
   chainMultiplier,
@@ -16,7 +17,12 @@ import {
   shipRadius,
   waveClearScore,
 } from "~/world/tuning";
-import type { LightCycle, RunState, World } from "~/world/types";
+import {
+  CORE_KIND,
+  type LightCycle,
+  type RunState,
+  type World,
+} from "~/world/types";
 
 export type Cue =
   | { readonly kind: "kill"; readonly chain: number }
@@ -39,6 +45,8 @@ export type Cue =
   | { readonly kind: "rank"; readonly level: number }
   /** A core raised the gun. */
   | { readonly kind: "weapon"; readonly level: number }
+  /** The pilot chose what its hull becomes. */
+  | { readonly kind: "path"; readonly path: PathId }
   | {
       readonly kind: "pickup";
       readonly pickup: number;
@@ -64,6 +72,10 @@ export const pilotOf = (world: World): LightCycle | undefined =>
 export const runScoreOf = (world: World): number =>
   world.score[world.config.run?.playerTeam ?? ""] ?? 0;
 
+/** A core that raises the gun has one cue, its own, and not a pickup's too. */
+export const gunGrew = (prev: World, next: World): boolean =>
+  (next.run?.weapon ?? 1) > (prev.run?.weapon ?? 1);
+
 // A bubble is pulled in and taken between two frames, so look a little wider
 // than the reach that takes it.
 const TAKE_SLACK = 12;
@@ -75,6 +87,7 @@ const pickupCues = (prev: World, next: World): Cue[] => {
   const reach = shipRadius(pilot.level) + PICKUP_RADIUS + TAKE_SLACK;
   return prev.pickups.items
     .filter((p) => !left.has(p.id) && within(p.x, p.y, pilot.x, pilot.y, reach))
+    .filter((p) => p.kind !== CORE_KIND || !gunGrew(prev, next))
     .map((p) => ({ kind: "pickup", pickup: p.kind, x: p.x, y: p.y }));
 };
 
@@ -148,6 +161,9 @@ const chainCues = (a: RunState, b: RunState): Cue[] => {
 const weaponCues = ({ weapon: was = 1 }: RunState, b: RunState): Cue[] =>
   b.weapon && b.weapon > was ? [{ kind: "weapon", level: b.weapon }] : [];
 
+const pathCues = (a: RunState, { path }: RunState): Cue[] =>
+  path && !a.path ? [{ kind: "path", path }] : [];
+
 const runCues = (a: RunState, b: RunState): Cue[] => {
   const cues: Cue[] = [];
   if (a.waves && b.waves && b.waves.wave > a.waves.wave) {
@@ -159,7 +175,7 @@ const runCues = (a: RunState, b: RunState): Cue[] => {
     cues.push({ kind: "fort", points: FORT_CLEAR_BONUS });
   if (b.gate !== a.gate) cues.push({ kind: "gate" });
   if (isReady(b) && !isReady(a)) cues.push({ kind: "ready" });
-  cues.push(...weaponCues(a, b));
+  cues.push(...weaponCues(a, b), ...pathCues(a, b));
   if (b.lives < a.lives) cues.push({ kind: "life" });
   else if (b.playerLevel > a.playerLevel) {
     cues.push({ kind: "rank", level: b.playerLevel });

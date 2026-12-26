@@ -7,6 +7,8 @@ import {
   type BattleSound,
   heft,
   panOf,
+  VOICES,
+  voiceOf,
   WIDEST,
 } from "~/runtime/crowd";
 import {
@@ -18,6 +20,7 @@ import {
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
+  type ShotLook,
 } from "~/world";
 
 const PILOT = { x: 100, y: 200 };
@@ -73,8 +76,25 @@ test("what already sounds leaves no room, and the largest body goes first", () =
   expect(heard(many(9, BURST_IMPACT))).toHaveLength(BATTLE.impact.most);
 });
 
+test("each gun of the pilot has a voice of its own, and it grows", () => {
+  const own = (look: ShotLook) => burst(BURST_MUZZLE, { look });
+  const cage = { arm: "cage", level: 1 } as const;
+  const great = { ...cage, special: true };
+  const [shot, ...rest] = admit([own(cage), own(great)], undefined, quiet);
+  expect(rest).toEqual([]);
+  expect(shot).toMatchObject({ sound: "gun", burst: { look: great } });
+  const [young, old] = [1, 5].map((level) =>
+    voiceOf("gun", own({ ...cage, level })),
+  );
+  expect(young.takes).toEqual(VOICES.cage.takes);
+  expect(old.rate).toBeLessThan(young.rate);
+  expect(old.gain).toBeGreaterThan(young.gain);
+  // Another ship's flash has no look, and keeps the usual sound.
+  expect(voiceOf("gun", burst(BURST_MUZZLE)).takes).toBe(BATTLE.gun.takes);
+});
+
 test("each take is a file", () => {
-  for (const { takes } of Object.values(BATTLE))
+  for (const { takes } of [...Object.values(BATTLE), ...Object.values(VOICES)])
     for (const take of takes)
       expect(existsSync(`src/assets/audio/sfx/${take}.ogg`)).toBe(true);
 });

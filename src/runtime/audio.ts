@@ -16,9 +16,10 @@ import {
   BATTLE,
   type BattleSound,
   type Heard,
-  heft,
   type Noise,
   panOf,
+  VOICES,
+  voiceOf,
 } from "./crowd";
 import { type Deed, readDeeds } from "./deeds";
 import { createMusic, fetchDecode, type Scene } from "./music";
@@ -72,6 +73,8 @@ export interface Audio {
   cry(boss: CryId, when: CryMoment): void;
   /** The pilot is hit, on the shield or through it. */
   hurt(part: HurtPart): void;
+  /** The gun or the whole hull of the pilot grows. */
+  grow(part: GrowPart): void;
   /** The order on the radio now, each frame. It is spoken once. */
   order(order: Order | null): void;
 }
@@ -113,14 +116,6 @@ export const CHIMES = {
     dur: 0.45,
     gain: 0.14,
     type: "triangle",
-  },
-  // A core opens: up from below the rank's own chord.
-  weapon: {
-    notes: [0, 7, 12, 19, 24],
-    gap: 0.07,
-    dur: 0.6,
-    gain: 0.16,
-    type: "sawtooth",
   },
   pickup: { notes: [19, 24], gap: 0.05, dur: 0.18, gain: 0.13, type: "sine" },
   // A base falls: hammer blows, then the way up.
@@ -232,6 +227,15 @@ export type HurtPart = "shield" | "hull";
 /** `sfx/hurt-<part>.ogg`, and how loud. */
 const HURT_GAIN: Record<HurtPart, number> = { shield: 0.9, hull: 1.25 };
 
+/** What a core or a path does to the pilot. The break in the clip falls where the
+ * crown opens (`growth` in overlay.wgsl). */
+export type GrowPart = "gun" | "form";
+/** `sfx/grow-<part>.ogg`: how loud, and how long the crowd gives way. */
+export const GROW: Record<GrowPart, { gain: number; over: number }> = {
+  gun: { gain: 0.42, over: 1.1 },
+  form: { gain: 0.45, over: 1.8 },
+};
+
 /** How loud, and for how many seconds the crowd gives way. */
 export const DEEDS: Record<Deed, { gain: number; over: number }> = {
   missile: { gain: 0.22, over: 0.2 },
@@ -253,6 +257,8 @@ const CLIPS = new Set([
   ...Object.keys(DEEDS),
   ...CRIES.map((id) => `cry-${id}`),
   ...Object.keys(HURT_GAIN).map((part) => `hurt-${part}`),
+  ...Object.keys(GROW).map((part) => `grow-${part}`),
+  ...Object.values(VOICES).flatMap((v) => v.takes),
 ]);
 
 interface Kit {
@@ -352,13 +358,13 @@ const createCrowd = (k: Kit) => {
   let busy: { sound: BattleSound; until: number }[] = [];
   let turn = 0;
   const play = ({ sound, burst, among }: Heard, pan: number) => {
-    const { takes, gain, over }: Noise = BATTLE[sound];
+    const { over }: Noise = BATTLE[sound];
+    const { takes, gain, rate: pitch } = voiceOf(sound, burst);
     const buf = k.clips.get(takes[turn++ % takes.length]);
     if (!buf) return;
-    const body = heft(burst.gore);
-    const rate = body.rate * (0.96 + Math.random() * 0.08);
+    const rate = pitch * (0.96 + Math.random() * 0.08);
     playSample(k, buf, {
-      gain: (gain * body.gain) / Math.sqrt(1 + among),
+      gain: gain / Math.sqrt(1 + among),
       rate,
       pan,
       out: over ? k.great : k.crowd,
@@ -518,7 +524,7 @@ const buildEngine = (levels: Levels, muted: boolean, scene: Scene): Engine => {
 /** What rewards.ts asks for by name. */
 const cuesOf = (
   engine: () => Engine | null,
-): Pick<Audio, "chime" | "cry" | "hurt"> => ({
+): Pick<Audio, "chime" | "cry" | "hurt" | "grow"> => ({
   chime: (id, chain = 1) => playChime(engine()?.kit, id, chain),
   cry: (boss, when) => {
     const kit = engine()?.kit;
@@ -528,6 +534,11 @@ const cuesOf = (
   hurt: (part) => {
     const shot = { gain: HURT_GAIN[part], rate: 0.8 + Math.random() * 0.08 };
     playClip(engine()?.kit, `hurt-${part}`, shot, 0.25);
+  },
+  grow: (part) => {
+    const kit = engine()?.kit;
+    const { gain, over } = GROW[part];
+    playClip(kit, `grow-${part}`, { gain, out: kit?.great }, over);
   },
 });
 

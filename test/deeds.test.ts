@@ -1,7 +1,7 @@
 // What sounds without a burst: read from two worlds, once for each time it is.
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { DEEDS } from "~/runtime/audio";
+import { DEEDS, GROW } from "~/runtime/audio";
 import { readDeeds } from "~/runtime/deeds";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { initArcadeWorld, update, type World } from "~/world";
@@ -77,6 +77,7 @@ test("time alone makes no sound, with every ability still running", () => {
 });
 
 test("each deed is a file", () => {
-  for (const deed of Object.keys(DEEDS))
+  const grown = Object.keys(GROW).map((part) => `grow-${part}`);
+  for (const deed of [...Object.keys(DEEDS), ...grown])
     expect(existsSync(`src/assets/audio/sfx/${deed}.ogg`)).toBe(true);
 });

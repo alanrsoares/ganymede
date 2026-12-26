@@ -3,6 +3,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
 import { chainNote } from "~/runtime/audio";
+import { readDeeds } from "~/runtime/deeds";
 import { initLoopState, stepSimulation } from "~/runtime/frame";
 import { calloutFor, createJuice, WAVE_BEAT_MS } from "~/runtime/juice";
 import { type Cue, readCues } from "~/runtime/rewards";
@@ -32,8 +33,15 @@ import {
   LOW_HULL,
   NOVA_FUEL_COST,
 } from "~/world/tuning";
-import type { LightCycle } from "~/world/types";
+import { CORE_KIND, type LightCycle, type RunState } from "~/world/types";
 import { patchRun, patchWaves, runOf } from "./arcade-helpers";
+
+const SILENT = {
+  chime: () => {},
+  cry: () => {},
+  hurt: () => {},
+  grow: () => {},
+};
 
 const memory = (): Kv => {
   const map = new Map<string, string>();
@@ -113,7 +121,7 @@ test("a cleared wave slows time and holds its offer back for the beat", () => {
   const state = initLoopState();
   const chimes: string[] = [];
   const juice = createJuice({
-    audio: { chime: (id) => chimes.push(id), cry: () => {}, hurt: () => {} },
+    audio: { ...SILENT, chime: (id) => chimes.push(id) },
     pops: { show: () => {} },
     state,
     announce: () => {},
@@ -177,7 +185,7 @@ test("a hit on the pilot sounds, and says which layer took it", () => {
 test("a beam that hits on every step does not sound on every step", () => {
   const parts: string[] = [];
   const juice = createJuice({
-    audio: { chime: () => {}, cry: () => {}, hurt: (p) => parts.push(p) },
+    audio: { ...SILENT, hurt: (p) => parts.push(p) },
     pops: { show: () => {} },
     state: initLoopState(),
     announce: () => {},
@@ -190,6 +198,44 @@ test("a beam that hits on every step does not sound on every step", () => {
   }
   expect(parts.length).toBeGreaterThan(4);
   expect(parts.length).toBeLessThan(8);
+});
+
+test("a core that grows the gun, and a path, are one event each", () => {
+  const run = (patch: Partial<RunState>): World => patchRun(w, patch);
+  const pilot = w.ships.items.find((s) => s.id === w.controlledShipId);
+  if (!pilot) throw new Error("a run has a pilot");
+  const core = { id: 9999, vx: 0, vy: 0, bob: 0, kind: CORE_KIND };
+  const near = (world: World): World => ({
+    ...world,
+    pickups: { items: [{ ...core, x: pilot.x, y: pilot.y }], nextId: 10_000 },
+  });
+  const heard: string[] = [];
+  const state = initLoopState();
+  const juice = createJuice({
+    audio: {
+      ...SILENT,
+      chime: (id) => heard.push(id),
+      grow: (part) => heard.push(part),
+    },
+    pops: { show: (_x, _y, text) => heard.push(text) },
+    state,
+    announce: ({ text }) => heard.push(text),
+    onFeat: () => {},
+  });
+  const from = near(run({ weapon: 3 }));
+  const grown = later({ ...run({ weapon: 4 }), pickups: w.pickups });
+  juice.frame(from, 1000, 0);
+  juice.frame(grown, 1016, 0);
+  expect(heard).toEqual(["gun", "Your gun grows"]);
+  expect(state.slowUntil).toBeGreaterThan(1016);
+  expect(readDeeds(from, grown)).toEqual([]);
+  juice.frame(later(patchRun(grown, { path: "cage" })), 9000, 0);
+  expect(heard.slice(2)).toEqual(["form", "The Cage"]);
+  // A gun that is full takes a core like any other bubble.
+  const full = near(run({ weapon: 5 }));
+  const taken = later({ ...full, pickups: w.pickups });
+  expect(kinds(readCues(full, taken, 0))).toEqual(["pickup"]);
+  expect(readDeeds(full, taken)).toEqual(["prize"]);
 });
 
 test("Break calls once, as it fills", () => {
@@ -205,7 +251,7 @@ test("Nova calls once, as the tank can pay for it again", () => {
   const calls = (nova: number, shares: readonly number[]) => {
     const chimes: string[] = [];
     const juice = createJuice({
-      audio: { chime: (id) => chimes.push(id), cry: () => {}, hurt: () => {} },
+      audio: { ...SILENT, chime: (id) => chimes.push(id) },
       pops: { show: () => {} },
       state: initLoopState(),
       announce: () => {},

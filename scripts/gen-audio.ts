@@ -166,6 +166,189 @@ const VOICES: Record<string, () => Clip> = {
     c.drive(2);
     return c;
   }),
+  // The guns of the pilot, one for each hull and path. They sound many times a
+  // second, so each is short, and dull enough to stay under a hit on the pilot.
+  // The eel: a wet flick, up.
+  ...takes("gun-scout", 2, (pitch) => {
+    const c = new Clip(0.2);
+    c.throat([300 * pitch, 760 * pitch, 520 * pitch], 1.2, {
+      type: "triangle",
+    });
+    c.tone(210 * pitch, 95 * pitch, 0.12, 0.5);
+    c.noise(0.12, 1.3, 1800, { to: 700, grains: 70 });
+    c.drive(1.8);
+    return c;
+  }),
+  // Jaws shut: two rows of teeth, and a gulp.
+  ...takes("gun-maw", 2, (pitch) => {
+    const c = new Clip(0.26);
+    c.crack(0, 620 * pitch, 0.7);
+    c.crack(0.028, 470 * pitch, 0.8);
+    c.throat([190 * pitch, 90 * pitch, 140 * pitch], 0.6, { rasp: 28 });
+    c.drive(2);
+    return c;
+  }),
+  // Three small ones, one after the other.
+  ...takes("gun-shoal", 2, (pitch) => {
+    const c = new Clip(0.2);
+    for (const [at, hz] of [
+      [0, 620],
+      [0.035, 780],
+      [0.07, 700],
+    ])
+      c.strike(at, [
+        [hz * pitch, 0.02, 0.5],
+        [hz * 1.5 * pitch, 0.012, 0.25],
+      ]);
+    c.tone(260 * pitch, 130 * pitch, 0.12, 0.4);
+    c.noise(0.1, 0.8, 1600, { grains: 80 });
+    return c;
+  }),
+  // The skeleton: a dry knock.
+  ...takes("gun-fighter", 2, (pitch) => {
+    const c = new Clip(0.2);
+    c.crack(0, 560 * pitch, 0.8);
+    c.tone(230 * pitch, 95 * pitch, 0.13, 0.6);
+    c.noise(0.05, 1, 1500);
+    c.drive(2);
+    return c;
+  }),
+  // A row of ribs is struck from end to end.
+  ...takes("gun-cage", 2, (pitch) => {
+    const c = new Clip(0.28);
+    for (let k = 0; k < 5; k++)
+      c.crack(k * 0.019, (430 + k * 70) * pitch, 0.6 - k * 0.07);
+    c.tone(190 * pitch, 85 * pitch, 0.14, 0.5);
+    c.drive(1.8);
+    return c;
+  }),
+  // A spark jumps, and the air shuts after it.
+  ...takes("gun-storm", 2, (pitch) => {
+    const c = new Clip(0.24);
+    c.noise(0.16, 1.8, 3000, { to: 900, grains: 130 });
+    c.tone(930 * pitch, 240 * pitch, 0.1, 0.28, "square");
+    c.tone(170 * pitch, 70 * pitch, 0.18, 0.7);
+    c.drive(1.8);
+    return c;
+  }),
+  // The reef throws a lump of itself.
+  ...takes("gun-heavy", 2, (pitch) => {
+    const c = new Clip(0.3);
+    c.tone(150 * pitch, 52 * pitch, 0.24, 0.9);
+    c.tone(480 * pitch, 190 * pitch, 0.14, 0.9, "triangle");
+    c.crack(0, 340 * pitch, 0.8);
+    c.noise(0.12, 1.6, 900);
+    c.drive(2.2);
+    return c;
+  }),
+  // A furnace door opens and shuts.
+  ...takes("gun-furnace", 2, (pitch) => {
+    const c = new Clip(0.5);
+    c.tone(120 * pitch, 42 * pitch, 0.42, 0.9);
+    c.noise(0.42, 2.6, 420, { to: 1300, rise: 0.25 });
+    c.crack(0.02, 190 * pitch, 0.7);
+    c.drive(2.2);
+    return c;
+  }),
+  // Hollow mouths pop.
+  ...takes("gun-reef", 2, (pitch) => {
+    const c = new Clip(0.24);
+    c.tone(210 * pitch, 520 * pitch, 0.09, 0.8);
+    c.tone(330 * pitch, 700 * pitch, 0.13, 0.4);
+    c.crack(0.02, 380 * pitch, 0.4);
+    c.noise(0.1, 0.9, 1100, { grains: 60 });
+    c.drive(1.6);
+    return c;
+  }),
+  // The beetle stings: thin and quick.
+  ...takes("gun-interceptor", 2, (pitch) => {
+    const c = new Clip(0.16);
+    c.tone(1250 * pitch, 420 * pitch, 0.09, 0.5, "triangle");
+    c.tone(300 * pitch, 130 * pitch, 0.09, 0.5);
+    c.noise(0.07, 1.2, 2400, { to: 800 });
+    c.drive(1.6);
+    return c;
+  }),
+  // A bow of shell lets go, and the string sings.
+  ...takes("gun-needle", 2, (pitch) => {
+    const c = new Clip(0.5);
+    c.crack(0, 330 * pitch, 0.9);
+    c.strike(0, [
+      [440 * pitch, 0.07, 0.45],
+      [880 * pitch, 0.05, 0.3],
+      [1318.5 * pitch, 0.035, 0.2],
+    ]);
+    c.tone(160 * pitch, 60 * pitch, 0.24, 0.8);
+    c.noise(0.3, 1.5, 2600, { to: 500 });
+    c.drive(1.9);
+    return c;
+  }),
+  // Two blades swing: the air turns twice.
+  ...takes("gun-sickles", 2, (pitch) => {
+    const c = new Clip(0.32);
+    c.noise(0.15, 2.4, 1500 * pitch, { to: 2600, rise: 0.5 });
+    c.noise(0.17, 2.4, 1300 * pitch, { at: 0.12, to: 2300, rise: 0.5 });
+    c.tone(250 * pitch, 120 * pitch, 0.2, 0.4);
+    c.strike(0.02, [[1174.7 * pitch, 0.03, 0.12]]);
+    return c;
+  }),
+  // A core opens in the hull. Breath and bone draw in, it breaks at 0.52 s, as the
+  // crown opens (`growth` in overlay.wgsl), and a chord of A minor stands up.
+  "grow-gun"() {
+    const c = new Clip(1.9);
+    c.noise(0.52, 2.2, 260, { to: 2200, rise: 0.92 });
+    for (let k = 0; k < 6; k++)
+      c.crack(0.12 + 0.4 * (1 - 0.72 ** k), 300 + k * 60, 0.16 + k * 0.05);
+    c.crack(0.52, 170, 0.9);
+    c.crack(0.545, 390, 0.5);
+    for (const [at, hz, gain] of [
+      [0.52, 110, 0.7],
+      [0.52, 220, 0.55],
+      [0.58, 329.6, 0.45],
+      [0.64, 440, 0.45],
+      [0.7, 523.3, 0.35],
+      [0.78, 880, 0.25],
+    ])
+      c.strike(at, [
+        [hz, 0.3, gain],
+        [hz * 1.006, 0.26, gain * 0.5],
+        [hz * 2, 0.12, gain * 0.3],
+      ]);
+    c.drive(1.7);
+    c.tail(0.11, 0.3);
+    return c;
+  },
+  // The hull takes its last shape: the same, larger. The plates part one by one, it
+  // breaks, and what comes out has a voice.
+  "grow-form"() {
+    const c = new Clip(3);
+    c.throat([55, 58, 73, 110, 82, 55], 0.55, { rasp: 12, waver: 0.02 });
+    c.throat([110, 117, 147, 220, 165, 110], 0.4, { rasp: 9, waver: 0.03 });
+    c.noise(0.52, 2.4, 200, { to: 1800, rise: 0.94 });
+    for (let k = 0; k < 14; k++)
+      c.crack(
+        0.52 + 0.075 * k + roll() * 0.03,
+        150 + roll() * 330,
+        0.6 - k / 28,
+      );
+    c.tone(98, 34, 0.9, 0.8);
+    for (const [at, hz, gain] of [
+      [0.52, 110, 0.6],
+      [0.72, 165, 0.45],
+      [0.92, 220, 0.5],
+      [1.12, 261.6, 0.42],
+      [1.32, 329.6, 0.4],
+      [1.52, 440, 0.4],
+    ])
+      c.strike(at, [
+        [hz, 0.42, gain],
+        [hz * 1.007, 0.36, gain * 0.5],
+        [hz * 2, 0.16, gain * 0.3],
+      ]);
+    c.drive(1.9);
+    c.tail(0.13, 0.34);
+    return c;
+  },
   // A foe spits: lower, slower to start and wet.
   ...takes("spit", 3, (pitch) => {
     const c = new Clip(0.26);

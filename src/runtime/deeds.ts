@@ -9,7 +9,8 @@ import {
   PICKUP_RADIUS,
   shipRadius,
 } from "~/world/tuning";
-import { XP_ORB_KIND } from "~/world/types";
+import { CORE_KIND, XP_ORB_KIND } from "~/world/types";
+import { gunGrew } from "./rewards";
 
 /** Each has a clip of its name in `sfx/`. */
 export type Deed =
@@ -67,6 +68,7 @@ const tookPrize = (prev: World, next: World, pilot: LightCycle): boolean => {
   return prev.pickups.items.some(
     (p) =>
       p.kind !== XP_ORB_KIND &&
+      !(p.kind === CORE_KIND && gunGrew(prev, next)) &&
       !left.has(p.id) &&
       within(p.x, p.y, pilot.x, pilot.y, reach),
   );
