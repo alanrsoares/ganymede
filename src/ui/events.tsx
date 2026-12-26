@@ -99,6 +99,21 @@ export const EpilogueLine = memo(function EpilogueLine({
   );
 });
 
+/** For a screen reader only. The panels at the top show the same words, but
+ * among numbers that change all the time. */
+export const SpokenLine = memo(function SpokenLine({
+  line,
+}: {
+  line: Signal<LineId | "">;
+}) {
+  const id = useSignal(line);
+  return (
+    <p role="status" className="sr-only">
+      {id && shown(id)}
+    </p>
+  );
+});
+
 export const FeatToast = memo(function FeatToast({
   feat,
 }: {

@@ -15,6 +15,7 @@ import {
   CoachLine,
   EpilogueLine,
   FeatToast,
+  SpokenLine,
 } from "./events";
 import type { Feat } from "./feats";
 import { createHudPref } from "./hud";
@@ -49,6 +50,8 @@ const createUiSignals = () => ({
   banner: signal(""), // center win/draw/stage banner ("" = hidden)
   /** The line of the ending on screen now. */
   epilogue: signal<LineId | "">(""),
+  /** The line that somebody says in flight. */
+  spoken: signal<LineId | "">(""),
   cockpit: signal<CockpitHud | null>(null),
   run: signal<RunHud | null>(null),
   objective: signal<ObjectiveHud | null>(null),
@@ -204,6 +207,7 @@ const Hud = ({
       <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
       <EpilogueLine line={s.epilogue} />
+      <SpokenLine line={s.spoken} />
       <FeatToast feat={s.feat} />
     </>
   );

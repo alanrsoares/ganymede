@@ -495,7 +495,9 @@ const presentFrame = (
 /** The epilogue holds the scene, so its lines come from there. */
 const sayLine = ({ audio, sim, ui }: LiveCtx) => {
   const { run } = sim.world.config;
-  const line = ui.epilogue.val || lineFor(sim.world);
+  const flown = lineFor(sim.world);
+  const line = ui.epilogue.val || flown;
+  ui.spoken.val = flown ?? "";
   if (run) audio.say({ line, run });
 };
 
