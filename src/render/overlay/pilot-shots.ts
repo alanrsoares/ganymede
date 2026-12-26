@@ -3,6 +3,7 @@
 // are cold light with no white heart and no ink: both of those, and the
 // violet-to-coral band, belong to the enemy (shmup-readability test).
 
+import { clamp01 } from "~/engine/physics";
 import { either } from "~/render/palette";
 import { BLAST, SHAPE } from "~/render/sprites";
 import {
@@ -161,8 +162,17 @@ const sizeOf = (look: ShotLook): Size => {
 const ALPHA = 0.85;
 /** Gens in which a bolt that falls short goes out. */
 const FADE_GENS = 6;
-/** Cells from the hull at which a bolt is fully lit. */
-const CLEAR = 11;
+/** Cells from the hull at which the near edge of a bolt is fully lit. */
+const CLEAR = 9;
+
+/** Blades are wide and many, so they go dim on their way: from here to there,
+ * down to this share of their light. */
+const DIM = { from: 45, to: 120, least: 0.42 };
+
+const dimmed = (away: number): number => {
+  const gone = clamp01((away - DIM.from) / (DIM.to - DIM.from));
+  return 1 - (1 - DIM.least) * gone;
+};
 
 /** Ribs and blades curve to one side: which one this bolt shows. */
 const sideOf = ({ angle, traits }: Bullet): number =>
@@ -180,7 +190,10 @@ export const drawPilotShot = (
   away = Number.POSITIVE_INFINITY,
 ): void => {
   const [wide, long] = sizeOf(look);
-  const lit = Math.min(1, bolt.life / FADE_GENS, (away / CLEAR) ** 2);
+  const { dart } = castOf(look);
+  const lit =
+    Math.min(1, bolt.life / FADE_GENS, (away / (CLEAR + wide)) ** 2) *
+    (dart === DART.sickle ? dimmed(away) : 1);
   push(
     (bolt.x + 0.5) * cellPx,
     (bolt.y + 0.5) * cellPy,
@@ -189,7 +202,7 @@ export const drawPilotShot = (
     bolt.angle,
     SHAPE.dart,
     [...gunRgb(look.arm), ALPHA * lit],
-    castOf(look).dart * 8 + look.level + ((bolt.id * 0.618) % 1) * 0.98,
+    dart * 8 + look.level + ((bolt.id * 0.618) % 1) * 0.98,
   );
 };
 
