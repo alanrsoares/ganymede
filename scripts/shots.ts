@@ -25,16 +25,6 @@ const TABS = 4;
 // A pixel differs when a channel moves this far; a shot when enough pixels do.
 const CHANNEL = 24;
 const SHARE = 0.004;
-// Noise that rounds differently on x86 and Arm needs more room.
-const ROUGH: Record<string, number> = {
-  "blast-counter-0": 0.02,
-  "blast-explosion-0": 0.015,
-  "blast-ichor-0": 0.03,
-  "blast-impact-0": 0.015,
-  "blast-muzzle-0": 0.015,
-  "portal-0": 0.06,
-  "pulsar-0": 0.01,
-};
 
 const SOFTWARE = [
   "--enable-unsafe-webgpu",
@@ -156,7 +146,7 @@ const judge = async (page: Page, shot: Shot): Promise<string | null> => {
     if (share > 0) await Bun.write(kept, now);
     return null;
   }
-  if (share <= (ROUGH[shot.name] ?? SHARE)) return null;
+  if (share <= SHARE) return null;
   await Bun.write(`${OUT}/${shot.name}.png`, Buffer.from(sheet, "base64"));
   return `${shot.name}: ${(share * 100).toFixed(1)}% of the picture differs`;
 };
