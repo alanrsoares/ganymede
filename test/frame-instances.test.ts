@@ -125,6 +125,29 @@ test("the pilot packs after the other ships, so they can not cover it", () => {
   expect(bare.pilotPlumes).toBe(bare.plumeCount);
 });
 
+test("the pilot has no bubble at rest, so its grown hull stays in sight", () => {
+  const w = initWorld(7);
+  const [first] = w.ships.items;
+  const gear = growGear(first, null, 1);
+  const bubbles = (controlledShipId: number | null, hitFlash = 0): number =>
+    createOverlay().build({
+      cellPx: 2,
+      now: NOW,
+      world: {
+        ...w,
+        controlledShipId,
+        ships: {
+          ...w.ships,
+          items: [{ ...first, gear, shield: 1, maxShield: 1, hitFlash }],
+        },
+      },
+      showHp: true,
+    }).shieldCount;
+  expect(bubbles(first.id)).toBe(0);
+  expect(bubbles(first.id, 5)).toBe(1);
+  expect(bubbles(null)).toBe(1); // a ship that was let go
+});
+
 test("counted records carry real packed data", () => {
   const f = buildFrame(42, 30);
   const rockRadius = ROCK_LAYOUT.idx.radius;

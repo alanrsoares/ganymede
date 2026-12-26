@@ -331,6 +331,13 @@ function drawShipDistressSmoke(
 const shieldFlash = ({ hitFlash, skin, guards }: LightCycle): number =>
   Math.min(1, hitFlash / SHIELD_FLASH) * (skin || guards ? -1 : 1);
 
+/** A standing bubble would hide a horror's body, and what the pilot's hull has
+ * grown, so their shields show on hits. A ship that was let go keeps its gear. */
+const showsBody = (s: LightCycle, isControlled: boolean): boolean =>
+  Boolean(s.skin || (isControlled && s.gear)) &&
+  s.hitFlash <= 0 &&
+  s.forceFieldTime <= 0;
+
 // Shield bubble: a translucent 3D sphere drawn by the shield mesh pass. A
 // force field builds on the same orb — bigger, angrier (violet-white), and
 // always shown while active even with no shield.
@@ -340,9 +347,9 @@ function drawShipShield(
   cycle: LightCycle,
   v: ShipVisual,
   cellPx: number,
+  isControlled = false,
 ): number {
-  // A standing bubble would hide a horror's body, so its shield shows on hits.
-  if (cycle.skin && cycle.hitFlash <= 0) return shieldCount;
+  if (showsBody(cycle, isControlled)) return shieldCount;
   const forceField = cycle.forceFieldTime > 0;
   if (!(cycle.shield > 0 || forceField) || shieldCount >= MAX_SHIELDS) {
     return shieldCount;
@@ -852,6 +859,7 @@ function drawShip(
     cycle,
     v,
     cellPx,
+    isControlled,
   );
   drawShipControlledRing(push, cycle, v, cellPx, cellPy, now, isControlled);
   drawGrowth(push, cycle, around.run, v, cellPx);
