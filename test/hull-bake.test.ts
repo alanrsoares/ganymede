@@ -129,3 +129,35 @@ test("a wing with a wild finger count bakes as the nearest real one", () => {
   expect(wing(1e9)).toEqual(wing(6));
   expect(wing(Number.NaN)).toEqual(wing(2));
 });
+
+test("a drape hangs alike on both sides, opens to the front and survives junk", () => {
+  const cloth = (over: object) =>
+    buildPrim({
+      kind: "drape",
+      length: 1,
+      line: [0.1, 0.5],
+      open: [0.2, 0.2],
+      deep: 1,
+      folds: 8,
+      fold: 0.2,
+      sag: 0,
+      torn: 0.3,
+      from: 0,
+      to: 1,
+      ...over,
+    });
+  const { verts, normals = [] } = cloth({});
+  const row = verts.slice(0, 33); // 32 columns, both edges
+  row.forEach((v, i) => {
+    expect(v[0]).toBeCloseTo(-row[32 - i][0], 9);
+    expect(v[1]).toBeCloseTo(row[32 - i][1], 9);
+  });
+  // Nothing hangs in the opening, and every normal leaves the body.
+  for (const [x, , z] of verts)
+    if (z > 0) expect(Math.abs(x)).toBeGreaterThan(z * 0.7);
+  normals.forEach((n, i) => {
+    expect(n[0] * verts[i][0] + n[2] * verts[i][2]).toBeGreaterThan(-1e-6);
+  });
+  const junk = cloth({ line: [Number.NaN], open: undefined, folds: 1e9 });
+  expect(junk.verts.flat().every(Number.isFinite)).toBe(true);
+});

@@ -39,11 +39,35 @@ export type PrimDef =
       spread: number; // radians the fingers fan through
       torn: number; // 0 whole skin .. 1 rags
       skin: boolean;
+    }
+  // Cloth that hangs from the part origin along +Y: a hood, a cape, a sleeve or a
+  // robe. It is a sheet, seen from both sides, and it opens toward the viewer.
+  | {
+      kind: "drape";
+      length: number;
+      /** Half widths from the top to the hem, evenly spaced. */
+      line: readonly number[];
+      /** Share of the half turn that stands open, spaced as `line` is. */
+      open: readonly number[];
+      deep: number; // depth as a share of the width
+      folds: number;
+      fold: number; // how deep the folds are at the hem, 0 .. 0.4
+      sag: number; // how far the -X side hangs below the other
+      torn: number; // 0 whole hem .. 1 rags
+      /** Bake only a stretch, 0 top .. 1 hem, so that a border gets its colour. */
+      from: number;
+      to: number;
     };
 
 /** A whole count in range; anything that is not a number gives the least. */
 const count = (n: number, lo: number, hi: number): number =>
   Math.min(hi, Math.max(lo, Math.round(n) || lo));
+
+/** Two to eight numbers, none below zero. */
+const stops = (line: readonly number[] | undefined): number[] => {
+  const kept = (line ?? []).slice(0, 8).map((n) => Math.max(0, n) || 0);
+  return kept.length > 1 ? kept : [kept[0] ?? 0, kept[0] ?? 0];
+};
 
 /** The counts size the mesh, and the designer's agent bridge can send any
  * number. The baker and the export both read a shape through this, so one bad
@@ -52,6 +76,13 @@ export const boundPrim = (p: PrimDef): PrimDef => {
   if (p.kind === "wing") return { ...p, fingers: count(p.fingers, 2, 6) };
   if (p.kind === "tube" && p.barbs)
     return { ...p, barbs: count(p.barbs, 0, 24) };
+  if (p.kind === "drape")
+    return {
+      ...p,
+      folds: count(p.folds, 0, 24),
+      line: stops(p.line),
+      open: stops(p.open),
+    };
   return p;
 };
 
@@ -65,6 +96,7 @@ export const PALETTE = {
   carapace: [0.45, 0.38, 0.55], // void purple
   sinew: [0.28, 0.2, 0.34],
   fang: [0.88, 0.85, 0.72],
+  ivory: [0.97, 0.93, 0.76], // clean bone of Nyarlathotep: ship.wgsl lifts it out of the ink
   acid: [1.4, 2.4, 0.5], // emissive portal green
   // The cold light of the creatures' eyes, never the magenta of a shot.
   // base.wgsl finds a base's eye by its blue.
@@ -80,6 +112,9 @@ export const PALETTE = {
   brine: [0.26, 0.6, 0.48], // the Dreamer: drowned green
   kelp: [0.16, 0.36, 0.34],
   pitch: [0.3, 0.23, 0.46], // Nyarlathotep: obsidian, and what it wears over it
+  silk: [0.12, 0.1, 0.42], // the Pharaoh's robe: ship.wgsl gives it every colour
+  saffron: [1, 0.74, 0.16], // the silk of the monk of Leng, plain; `brocade` has the figures
+  brocade: [1, 0.71, 0.12], // its borders, where the red thread runs
   // ship.wgsl squares a skin colour, so a yellow starts paler than it looks.
   gold: [1, 0.8, 0.36],
   lapis: [0.14, 0.3, 0.92],

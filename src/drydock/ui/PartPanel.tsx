@@ -147,6 +147,50 @@ const WingRows = ({ prim }: { prim: Prim<"wing"> }): ReactElement => (
   </>
 );
 
+const StopRows = ({
+  prim,
+  field,
+  label,
+}: {
+  prim: Prim<"drape">;
+  field: "line" | "open";
+  label: string;
+}): ReactElement => (
+  <>
+    {prim[field].map((value, i) => (
+      <NumberRow
+        // biome-ignore lint/suspicious/noArrayIndexKey: a stop is its place
+        key={i}
+        label={`${label} ${i + 1}`}
+        value={value}
+        range={[0, 1, 0.01]}
+        onChange={(v) => {
+          prim[field] = prim[field].with(i, v);
+        }}
+      />
+    ))}
+  </>
+);
+
+const DrapeRows = ({ prim }: { prim: Prim<"drape"> }): ReactElement => (
+  <>
+    <PrimRow
+      prim={prim}
+      field="length"
+      label="Length"
+      range={[0.05, 2, 0.01]}
+    />
+    <StopRows prim={prim} field="line" label="Width" />
+    <StopRows prim={prim} field="open" label="Opening" />
+    <PrimRow prim={prim} field="deep" label="Depth" range={[0.1, 2, 0.01]} />
+    <PrimRow prim={prim} field="folds" label="Folds" range={[0, 24, 1]} />
+    <PrimRow prim={prim} field="fold" label="Fold" range={[0, 0.4, 0.01]} />
+    <PrimRow prim={prim} field="sag" label="Sag" range={[0, 2, 0.01]} />
+    <PrimRow prim={prim} field="torn" label="Torn" range={[0, 1, 0.01]} />
+    <Hint>Widths run from the top to the hem.</Hint>
+  </>
+);
+
 const SlabRows = ({ prim }: { prim: Prim<"slab"> }): ReactElement => (
   <>
     <PrimRow prim={prim} field="tx" label="Taper X" range={[0.02, 1, 0.01]} />
@@ -179,6 +223,8 @@ const PrimRows = ({ prim }: { prim: PrimDef }): ReactElement | null => {
       return <HornRows prim={prim} />;
     case "wing":
       return <WingRows prim={prim} />;
+    case "drape":
+      return <DrapeRows prim={prim} />;
     case "orb":
       return null;
   }

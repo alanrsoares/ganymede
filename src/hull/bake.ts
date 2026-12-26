@@ -436,6 +436,80 @@ const wing = (d: WingDef): Prim => {
   return { ...mesh, reach };
 };
 
+type DrapeDef = Extract<PrimDef, { kind: "drape" }>;
+const DRAPE_ROWS = 10;
+
+/** The value at `s` on a smooth line through evenly spaced stops. */
+const along = (line: readonly number[], s: number): number => {
+  const last = line.length - 1;
+  const at = Math.min(1, Math.max(0, s)) * last;
+  const i = Math.min(last - 1, Math.floor(at));
+  const t = at - i;
+  const [b, c] = [line[i], line[i + 1]];
+  const [a, d] = [line[Math.max(0, i - 1)], line[Math.min(last, i + 2)]];
+  const bend = 2 * a - 5 * b + 4 * c - d + t * (3 * b - a - 3 * c + d);
+  return Math.max(0, b + 0.5 * t * (c - a + t * bend));
+};
+
+/** Cloth at `u` round the body, from one edge of the opening to the other, and
+ * `s` of the way down. Both halves are alike, so a robe stays symmetric. */
+const drapePoint = (d: DrapeDef, u: number, s: number): V3 => {
+  const gap = along(d.open, s) * Math.PI;
+  const a = gap + u * (Math.PI - gap) * 2;
+  const b = Math.abs(a - Math.PI);
+  // Round on the ridge and sharp in the crease, as heavy cloth falls.
+  const wave = Math.sin((b * d.folds) / 2 + 0.4 * Math.sin(b * 3) + s * 0.5);
+  const ridge = 2 * Math.abs(wave) ** 0.8 - 1;
+  const lip =
+    gap > 0 ? 0.07 * Math.exp(-(((Math.PI - gap - b) / 0.12) ** 2)) : 0;
+  const w = along(d.line, s) * (1 + d.fold * s ** 0.6 * ridge + lip);
+  const rag =
+    0.55 * Math.sin(b * 6.1 + 0.7) ** 2 + 0.45 * Math.sin(b * 14.3) ** 2;
+  const x = Math.sin(a) * w;
+  return [
+    x < 0 ? x * (1 + d.sag * s * s) : x,
+    d.length * s * (1 - d.torn * rag * s ** 4),
+    Math.cos(a) * w * d.deep,
+  ];
+};
+
+/** Out of the cloth, away from what it covers. */
+const drapeNormal = (d: DrapeDef, u: number, s: number): V3 => {
+  const [u0, s0] = [Math.min(u, 0.995), Math.min(s, 0.98)];
+  const p = drapePoint(d, u0, s0);
+  const n = cross(
+    sub(drapePoint(d, u0 + 0.005, s0), p),
+    sub(drapePoint(d, u0, s0 + 0.02), p),
+  );
+  if (Math.hypot(...n) < 1e-9) return [0, 0, 1];
+  return norm(n[0] * p[0] + n[2] * p[2] < 0 ? [-n[0], -n[1], -n[2]] : n);
+};
+
+const drape = (d: DrapeDef): Prim => {
+  const across = Math.max(32, d.folds * 4);
+  const rows = Math.max(2, Math.ceil(DRAPE_ROWS * (d.to - d.from)));
+  const at = Array.from(
+    { length: (across + 1) * (rows + 1) },
+    (_, i): [number, number] => [
+      (i % (across + 1)) / across,
+      d.from + ((d.to - d.from) * Math.floor(i / (across + 1))) / rows,
+    ],
+  );
+  const up = across + 1;
+  return {
+    verts: at.map(([u, s]) => drapePoint(d, u, s)),
+    normals: at.map(([u, s]) => drapeNormal(d, u, s)),
+    faces: at.flatMap((_, i): [number, number, number][] =>
+      i >= up && i % up > 0
+        ? [
+            [i, i - 1, i - up],
+            [i - 1, i - up - 1, i - up],
+          ]
+        : [],
+    ),
+  };
+};
+
 export const buildPrim = (raw: PrimDef): Prim => {
   const def = boundPrim(raw);
   switch (def.kind) {
@@ -451,6 +525,8 @@ export const buildPrim = (raw: PrimDef): Prim => {
       return tube(def);
     case "wing":
       return wing(def);
+    case "drape":
+      return drape(def);
   }
 };
 

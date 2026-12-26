@@ -40,7 +40,7 @@ const MENUS: Record<string, readonly (string | null)[]> = {
     "paste-hull",
   ],
   Edit: ["undo", "redo", null, "select-all", "select-none", null, "palette"],
-  Add: ["add-slab", "add-hex", "add-orb", "add-tube", "add-wing"],
+  Add: ["add-slab", "add-hex", "add-orb", "add-tube", "add-wing", "add-drape"],
   Part: [
     "move",
     "rotate",

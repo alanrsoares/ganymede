@@ -33,6 +33,8 @@ const primTs = (raw: PrimDef): string => {
       return `{ kind: "tube", length: ${fmt(p.length)}, width: ${fmt(p.width)}, curl: ${fmt(p.curl)}, lift: ${fmt(p.lift)}, from: ${fmt(p.from)}, to: ${fmt(p.to)}${p.barbs ? `, barbs: ${p.barbs}` : ""} }`;
     case "wing":
       return `{ kind: "wing", span: ${fmt(p.span)}, fingers: ${p.fingers}, spread: ${fmt(p.spread)}, torn: ${fmt(p.torn)}, skin: ${p.skin} }`;
+    case "drape":
+      return `{ kind: "drape", length: ${fmt(p.length)}, line: ${vec(p.line)}, open: ${vec(p.open)}, deep: ${fmt(p.deep)}, folds: ${p.folds}, fold: ${fmt(p.fold)}, sag: ${fmt(p.sag)}, torn: ${fmt(p.torn)}, from: ${fmt(p.from)}, to: ${fmt(p.to)} }`;
     case "orb":
       return `{ kind: "orb" }`;
   }

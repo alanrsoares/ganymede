@@ -38,6 +38,19 @@ const PRIM_DEFAULTS = {
     torn: 0.4,
     skin: true,
   },
+  drape: {
+    kind: "drape",
+    length: 1,
+    line: [0.2, 0.35, 0.5],
+    open: [0, 0],
+    deep: 0.7,
+    folds: 12,
+    fold: 0.15,
+    sag: 0,
+    torn: 0.1,
+    from: 0,
+    to: 1,
+  },
 } as const satisfies { [K in PrimDef["kind"]]: PrimDef };
 
 export const PRIM_KINDS = Object.keys(PRIM_DEFAULTS) as PrimDef["kind"][];
@@ -52,7 +65,7 @@ export const defaultPrim = (kind: PrimDef["kind"]): PrimDef => ({
 
 /** What "add" puts on the hull. A wing takes two parts: its skin and its bones. */
 export const newParts = (kind: PrimDef["kind"]): PartDef[] => {
-  const size = hasTip(kind) ? 1 : 0.3;
+  const size = sizesItself(kind) ? 1 : 0.3;
   const part: PartDef = {
     prim: defaultPrim(kind),
     scale: [size, size, size],
@@ -71,12 +84,20 @@ export const newParts = (kind: PrimDef["kind"]): PartDef[] => {
 export const hasTip = (kind: PrimDef["kind"]): boolean =>
   kind === "tube" || kind === "wing";
 
-/** A horn and a wing carry their own size; the others take it from the scale. */
+/** Shapes that carry their own size and keep a scale of 1. */
+const sizesItself = (kind: PrimDef["kind"]): boolean =>
+  hasTip(kind) || kind === "drape";
+
+/** How big a part is; most shapes take it from the scale. */
 const partSize = ({ prim, scale: [x, y, z] }: PartDef): V3 => {
   if (prim.kind === "tube")
     return [prim.width * x, prim.length * y, prim.width * z];
   if (prim.kind === "wing")
     return [prim.span * x, prim.span * y, prim.span * 0.1 * z];
+  if (prim.kind === "drape") {
+    const wide = 2 * Math.max(...prim.line);
+    return [wide * x, prim.length * y, wide * prim.deep * z];
+  }
   return [x, y, z];
 };
 
@@ -90,6 +111,11 @@ export const reshapePart = (part: PartDef, kind: PrimDef["kind"]): void => {
     part.scale = [1, 1, z / x];
   } else if (next.kind === "wing") {
     next.span = y;
+    part.scale = [1, 1, 1];
+  } else if (next.kind === "drape") {
+    next.length = y;
+    next.line = next.line.map((w) => w * x);
+    next.deep = z / x;
     part.scale = [1, 1, 1];
   } else part.scale = [x, y, z];
   if (!hasTip(kind)) delete part.tip;
@@ -284,14 +310,14 @@ const V3_SCHEMA = {
 const PRIM_SCHEMA = {
   type: "object",
   description:
-    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade; wing = bat wing along +Y with its skin trailing to +X, one part for the skin and one for the bones. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
+    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade; wing = bat wing along +Y with its skin trailing to +X, one part for the skin and one for the bones; drape = hanging cloth along +Y from pos, line gives its half widths from top to hem and open how far it stands open at the front; keep its scale at 1. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
   properties: {
     kind: { type: "string", enum: PRIM_KINDS },
     tx: { type: "number", description: "slab nose x-taper 0.02–1" },
     tz: { type: "number", description: "slab nose z-taper 0.02–1" },
     bevel: { type: "number", description: "slab edge bevel 0–0.24" },
     taper: { type: "number", description: "hex nose taper 0.02–1" },
-    length: { type: "number", description: "tube length 0.05–2" },
+    length: { type: "number", description: "tube or drape length 0.05–2" },
     width: { type: "number", description: "tube root width 0.02–1" },
     curl: { type: "number", description: "tube total turn, radians clockwise" },
     lift: { type: "number", description: "tube rise toward the viewer" },
@@ -299,8 +325,28 @@ const PRIM_SCHEMA = {
     span: { type: "number", description: "wing root to tip, 0.2–2" },
     fingers: { type: "integer", description: "wing finger bones, 2–6" },
     spread: { type: "number", description: "wing fan angle, radians" },
-    torn: { type: "number", description: "wing damage 0–1" },
+    torn: { type: "number", description: "wing or drape damage 0–1" },
     skin: { type: "boolean", description: "wing: true skin, false bones" },
+    line: {
+      type: "array",
+      items: { type: "number" },
+      minItems: 2,
+      maxItems: 8,
+      description: "drape half widths, top to hem",
+    },
+    open: {
+      type: "array",
+      items: { type: "number" },
+      minItems: 2,
+      maxItems: 8,
+      description: "drape opening, top to hem, 0 closed – 1 all round",
+    },
+    deep: { type: "number", description: "drape depth / width, 0.1–2" },
+    folds: { type: "integer", description: "drape folds, 0–24" },
+    fold: { type: "number", description: "drape fold depth 0–0.4" },
+    sag: { type: "number", description: "drape sag toward -X, 0–2" },
+    from: { type: "number", description: "tube or drape: start, 0–1" },
+    to: { type: "number", description: "tube or drape: end, 0–1" },
   },
   required: ["kind"],
 } as const;

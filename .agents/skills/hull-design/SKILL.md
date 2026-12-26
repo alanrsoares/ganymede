@@ -85,9 +85,17 @@ Prims (`PrimDef`):
   bones. Root it at a negative x with a heading past 180° to make the arm rise
   behind the body and the fingers fan outward, as the Dreamer's do.
 
+- `{ kind: "drape", length, line, open, deep, folds, fold, sag, torn, from, to }`
+  — hanging cloth: a hood, cape, sleeve, robe or skirt. It hangs from `pos` along
+  +Y. `line` gives the half widths from top to hem, `open` how far it stands open
+  toward the viewer, `sag` lets the -X side hang down as a sleeve does. With
+  `folds: 0` it is a smooth turned shape, such as a crown. In `horrors.ts`, use
+  `drape()`; its `border` bakes the last stretch again in its own colour. Never
+  build cloth from slabs: they read as planks.
+
 ### The convexity contract
 
-Every prim except `tube` and `wing`, which carry their own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
+Every prim except `tube`, `wing` and `drape`, which carry their own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
 each face a flat normal flipped to point **away from the part's centre**
 (`outwardNormal`). A concave prim gets wrong-facing normals and shades inside
 out. If you add a new prim kind, keep it convex (or convex enough that
