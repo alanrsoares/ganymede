@@ -26,17 +26,18 @@ import {
   BURST_DETONATION,
   type Bullet,
   type CourtRite,
+  type Emitter,
   type LightCycle,
   TEAMS,
 } from "~/world/types";
 import { hit, killShip, type TickCtx } from "./context";
 import type { MotionState } from "./motion";
 
-type Shot = Pick<Bullet, "x" | "y" | "vx" | "vy" | "life">;
+export type Shot = Pick<Bullet, "x" | "y" | "vx" | "vy" | "life">;
 type Vec = readonly [x: number, y: number];
 
 /** The beats of a clock in [from, to): beat `k` falls at `first + k * every`. */
-const beats = (
+export const beats = (
   [from, to]: Vec,
   first: number,
   every: number,
@@ -52,7 +53,8 @@ const pilotOf = ({ moved, world }: TickCtx): LightCycle | undefined =>
   moved.find((s) => s.id === world.controlledShipId);
 
 /** Gens to cross the window at `speed`, from the top edge or from the boss. */
-const across = (speed: number): number => Math.ceil((ARENA.h + 60) / speed);
+export const across = (speed: number): number =>
+  Math.ceil((ARENA.h + 60) / speed);
 /** Gens in which a shot from a wall gets to the middle, where its half ends. */
 const toMiddle = (speed: number): number => Math.floor(ARENA.w / 2 / speed);
 
@@ -165,10 +167,11 @@ const SHOTS: Record<
   (span: Vec, from: LightCycle, pilot: LightCycle | undefined) => Shot[]
 > = { rank, flail, doors, teeth, ruin: howl };
 
-const loose = (
+type Shooter = Pick<Bullet, "team" | "rgb" | "damage" | "owner" | "kind">;
+export const loose = (
   motion: MotionState,
   shots: readonly Shot[],
-  by: Pick<Bullet, "team" | "rgb" | "damage" | "owner" | "kind">,
+  by: Shooter,
 ): void => {
   for (const s of shots) {
     const angle = angleTo([s.vx, s.vy]);
@@ -183,11 +186,25 @@ const loose = (
   }
 };
 
+/** The place itself fires: no ship does. */
+export const nobody = ({ world }: TickCtx, as: Emitter): Shooter | null => {
+  const { enemyTeams } = world.config.run ?? {};
+  const team = TEAMS.find((t) => t.name === enemyTeams?.[0]);
+  return team
+    ? {
+        team: team.name,
+        rgb: team.rgb,
+        damage: bulletDamageFor(1),
+        owner: -1,
+        kind: shotFor(as),
+      }
+    : null;
+};
+
 /** Rows from the wall of one side, level with the steps, to the middle. */
 const fireColumns = (ctx: TickCtx, motion: MotionState): void => {
-  const { enemyTeams } = ctx.world.config.run ?? {};
-  const team = TEAMS.find((t) => t.name === enemyTeams?.[0]);
-  if (!team) return;
+  const stone = nobody(ctx, "rank");
+  if (!stone) return;
   const { beat, step, speed } = COLUMN;
   for (const { t, fill, fire, side } of liveVolleys(ctx.world)) {
     const due = beats([t - ctx.steps, t], fill, beat, Math.ceil(fire / beat));
@@ -204,13 +221,7 @@ const fireColumns = (ctx: TickCtx, motion: MotionState): void => {
         });
       return row;
     });
-    loose(motion, shots, {
-      team: team.name,
-      rgb: team.rgb,
-      damage: bulletDamageFor(1),
-      owner: -1, // nobody: the stone fires
-      kind: shotFor("rank"),
-    });
+    loose(motion, shots, stone);
   }
 };
 

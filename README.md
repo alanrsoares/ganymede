@@ -65,6 +65,10 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   scroll carries it past: that clears every enemy shot, mends your shield and pays.
 - **Bones**: they lie all through Approach. A bone stops every shot, yours too, and does no
   harm to a ship that touches it: hide behind it.
+- **The breath**: the water of the Orbital Trench draws in to the middle, then pushes out to the
+  walls. It takes your ship, every shot and every drop with it. The ice turns one second before.
+- **The Door**: the window stops at it for three breaths. Keep out of its light on the breath
+  in, and stand in the dark lane on the breath out.
 - **Dead stars**: one drifts in Approach. A dead star draws in every ship and
   bends every shot, yours too. Its black core burns, but no shot crosses it: hide behind it.
 - **Elder gates**: one stands in Approach, one in the Orbital Trench, and one before the last boss. Fly between the

@@ -25,6 +25,14 @@ struct Uniforms {
     // how many of the three eyes are open. The womb has one eye: 0 is half shut.
     columns: vec2f,
     eyes: f32,
+    // The trench (world/breath.ts). How far in its ice is drawn: to exp(-ice) of
+    // its way from the middle, or from the door if this is below 0.
+    ice: f32,
+    // The middle of the door in world pixels, how far it is open, and the angle
+    // of its dark lane.
+    door: vec4f,
+    // How far the light that burns comes out of it, in pixels.
+    glare: f32,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
@@ -396,7 +404,55 @@ fn city(deep: vec3f, q: vec2f, open: f32) -> vec3f {
   return mix(col, nearCol, near.x);
 }
 
+// The light that falls from the open door. It has one dark lane, and the gap of
+// every ring lies there. `p` is from the middle of the door, y down.
+const LANE_HALF = 0.3; // DOOR.half in world/breath.ts
+fn doorLight(p: vec2f) -> vec3f {
+  let open = u.door.z;
+  if (open == 0.0) { return vec3f(0.0); }
+  let r = length(p) + 0.0001;
+  let a = atan2(p.x, p.y + 0.0001);
+  let edge = (abs(a - u.door.w) - LANE_HALF) * r;
+  let ray = noised(vec2f(a * 7.0, u.time * 0.20)).x * 0.6 + noised(vec2f(a * 19.0 + 5.0, u.time * 0.33)).x * 0.4;
+  let down = smoothstep(-0.10, 0.10, p.y);
+  let fan = smoothstep(0.0, 0.016, edge) * (0.45 + 0.75 * ray) * exp(-r * 1.1) * down;
+  let rim = exp(-abs(edge) * 170.0) * smoothstep(0.05, 0.16, r) * exp(-r * 0.8) * down;
+  var col = vec3f(0.050, 0.225, 0.130) * fan + vec3f(0.150, 0.480, 0.290) * rim;
+  // The part of it that burns has a hard rim.
+  let g = u.glare / u.resolution.y;
+  let burn = smoothstep(g, g - 0.006, r) * step(0.001, g);
+  col += (vec3f(0.140, 0.330, 0.170) * (0.35 + 0.5 * ray) + vec3f(0.40, 0.62, 0.34) * exp(min(r - g, 0.0) * 90.0)) * burn;
+  return col * open;
+}
+
+// Splinters of ice in the water, `p` in screen heights. They show how it moves.
+fn floes(p: vec2f, density: f32) -> f32 {
+  let g = p * density;
+  let cell = floor(g);
+  let rnd = hash21(cell + 17.0);
+  if (rnd < 0.62) { return 0.0; }
+  let r1 = hash21(cell + 5.3);
+  let turn = r1 * 6.28318 + u.time * (r1 - 0.5) * 0.5;
+  let d = fract(g) - (0.3 + 0.4 * vec2f(hash21(cell + 3.1), hash21(cell + 9.7)));
+  let q = vec2f(d.x * cos(turn) + d.y * sin(turn), d.y * cos(turn) - d.x * sin(turn));
+  // A long kite, lit on one side of its ridge.
+  let long = 0.10 + 0.14 * r1;
+  let inside = 1.0 - abs(q.x) / long - abs(q.y) / (long * 0.34);
+  return smoothstep(0.0, 0.18, inside) * select(0.45, 1.0, q.y > 0.0) * (0.4 + 0.6 * r1);
+}
+
 fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let door = u.door.xy / u.resolution.y - par;
+  var col = canyon(auv, par, aspect, progress, door.y);
+  col += doorLight(auv - vec2f(aspect * 0.5, door.y));
+  // Where this ice was before the water drew it in.
+  let k = exp(abs(u.ice));
+  let was = door + (auv - door) * vec2f(k, select(1.0, k, u.ice < 0.0));
+  let ice = 0.55 * floes(was + par * 0.55, 11.0) + floes(was + par * PAR_STAR_NEAR, 6.5);
+  return col + ice * vec3f(0.070, 0.135, 0.150);
+}
+
+fn canyon(auv: vec2f, par: vec2f, aspect: f32, progress: f32, doorAt: f32) -> vec3f {
   // Two walls, hazier with distance; the canyon narrows as the stage runs.
   // Front to back, so nothing hidden is ever computed. A narrow window gets
   // thinner walls, or they would meet and hide the city.
@@ -407,10 +463,10 @@ fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   let b = cliff(auv, aspect, par.y * 0.27 + 5.0, 0.32 * squeeze, 0.3);
   let mid = mix(vec3f(0.012, 0.040, 0.050), b.rgb, 0.75);
   if (b.a >= 1.0) { return mix(mid, a.rgb, a.a); }
-  let floorAt = mix(1.62, 0.98, smoothstep(0.0, 0.62, progress));
-  let q = vec2f(auv.x - aspect * 0.5, floorAt - auv.y) / mix(0.72, 1.0, room);
+  // From the feet of the house to the middle of its door is 0.225 of its size.
+  let q = vec2f(auv.x - aspect * 0.5, doorAt - auv.y) / mix(0.72, 1.0, room) + vec2f(0.0, 0.225);
   var col = abyss(auv, par, aspect, smoothstep(0.34, 0.12, progress));
-  col = city(col, q, smoothstep(0.86, 1.0, progress));
+  col = city(col, q, max(u.door.z, smoothstep(0.86, 1.0, progress)));
   return mix(mix(col, mid, b.a), a.rgb, a.a);
 }
 

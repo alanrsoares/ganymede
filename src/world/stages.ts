@@ -12,6 +12,7 @@
 // the spread emitters are the ones worth stopping to clear, so they are the
 // ones that pay. A core is worth a weapon level for the whole campaign, so it
 // comes from a weak formation that nearly every pilot shoots down.
+import { doorLanding } from "./breath";
 import {
   BYAKHEE,
   base,
@@ -491,19 +492,24 @@ export const STAGE_TWO: StageScript = {
   kit: { weapon: 2, rank: 3 },
   // Somebody built it to keep the way shut, so it stands where the city starts.
   structures: [{ at: 1260, x: 240, kind: "gate" }],
+  breath: 240,
+  landing: doorLanding(1700),
   entries: [
-    // --- Act 1: Dive-snipers + pincer Wasps + first Bastion fortress ---------
+    // --- Act 1: Dive-snipers + pincer Wasps, then two breaths with few enemies
     wave(30, 140, ENEMY_LANCER),
     wave(35, 340, ENEMY_LANCER),
-    wave(185, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
-    wave(215, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
-    wave(300, 240, ENEMY_BASTION, { drop: OVERCHARGE_KIND }),
-    wave(380, 90, ENEMY_WASP, {
+    wave(150, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(175, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(300, 90, ENEMY_WASP, {
       path: "swoop-right",
       count: 3,
       drop: CORE_KIND,
     }),
-    wave(430, 390, ENEMY_WASP, { path: "swoop-left", count: 3 }),
+    wave(410, 390, ENEMY_WASP, {
+      path: "swoop-left",
+      count: 3,
+      drop: OVERCHARGE_KIND,
+    }),
 
     // --- Act 1 Escalation: Weaver curtains + Reaper shotgun flankers ---------
     base(540, 240, COLD_HAND, "burst", SHIELD_KIND),
@@ -529,16 +535,15 @@ export const STAGE_TWO: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    base(1640, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
-    wave(1760, 240, ENEMY_LANCER, { count: 3, shape: "vee" }),
 
-    // --- Act 3 Finale: Cyclone + flanking Weavers into HYPERION-02 -----------
-    wave(1900, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(1990, 95, ENEMY_SEER),
-    wave(2030, 385, ENEMY_SEER),
-    wave(2100, 130, ENEMY_REAPER),
-    wave(2150, 350, ENEMY_REAPER),
-    wave(2240, 240, ENEMY_LANCER, { count: 3, shape: "line", level: 3 }),
+    // --- Act 3 Finale: past the Door, its guard, then into HYPERION-02 -------
+    base(1725, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
+    wave(1890, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(1975, 95, ENEMY_SEER),
+    wave(2015, 385, ENEMY_SEER),
+    wave(2095, 130, ENEMY_REAPER),
+    wave(2145, 350, ENEMY_REAPER),
+    wave(2230, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 2 }),
   ],
   flips: [
     {
@@ -587,7 +592,7 @@ export const STAGE_TWO: StageScript = {
         },
       },
       { emitter: "vortex", hpFraction: 0.45, path: "orbit" },
-      { emitter: "ring", hpFraction: 0.22, path: "prowl" },
+      { emitter: "vortex", out: "ring", hpFraction: 0.22, path: "prowl" },
     ],
   },
 };

@@ -11,6 +11,7 @@ import {
 } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { bonesOn } from "~/world/bones";
+import { breathIsNew, doorOf } from "~/world/breath";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { formMarks } from "~/world/stage";
@@ -193,10 +194,22 @@ const STRUCTURE_NOTES = {
   pulsar: "Pulsar: keep out of its beams",
 } as const;
 
+/** The dark lane matters as soon as the light has filled out. */
+const doorNote = (world: World): string => {
+  const door = doorOf(world);
+  if (!door) return "";
+  return door.glare > 0
+    ? "The Door: keep out of its light"
+    : "The Door: stand in the dark lane";
+};
+
 const structureNote = (world: World): string => {
+  const door = doorNote(world);
+  if (door) return door;
   const near = standing(world).find((s) => !isSpent(world, s));
   if (near) return STRUCTURE_NOTES[near.kind];
-  return bonesOn(world).length > 0 ? "Bones: they stop every shot" : "";
+  if (bonesOn(world).length > 0) return "Bones: they stop every shot";
+  return breathIsNew(world) ? "The water breathes: the ice turns first" : "";
 };
 
 /** The halfway fight ends with the last of its own ships. */

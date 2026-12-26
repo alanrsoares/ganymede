@@ -151,7 +151,7 @@ export const LINES = {
   "trench-dreamer-0": line(
     STAGE_TWO,
     "dreamer",
-    { at: 420 },
+    { at: 290 },
     "Sleep. It is asleep. Sleep.",
   ),
   "trench-memo-5": line(

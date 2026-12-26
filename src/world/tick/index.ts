@@ -9,6 +9,7 @@ import {
 import { stageStep } from "~/world/stage";
 import type { World } from "~/world/types";
 import { arcadeStep } from "./arcade";
+import { resolveBreath } from "./breath";
 import { createTickCtx } from "./context";
 import { resolveCourt } from "./court";
 import { finalizeTick } from "./finalize";
@@ -47,6 +48,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   const interactions = createInteractionState();
   const projectiles = createProjectileState();
 
+  resolveBreath(ctx, motion, world);
   resolveStructures(ctx, motion);
   resolveCourt(ctx, motion);
 

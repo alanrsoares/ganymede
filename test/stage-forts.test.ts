@@ -149,6 +149,7 @@ test("no authored base is on screen when the scroll stops", () => {
       if (!e.fort) continue;
       const stops = [
         ...(stage.flips ?? []).map((f) => f.at),
+        stage.landing?.at ?? Infinity,
         stage.length ?? Infinity,
       ].filter((at) => at > e.at);
       expect(Math.min(...stops) - e.at, e.fort.name).toBeGreaterThan(PASS);

@@ -164,6 +164,7 @@ test("no authored structure is on screen when the scroll stops", () => {
     for (const s of stage.structures ?? []) {
       const stops = [
         ...(stage.flips ?? []).map((f) => f.at),
+        stage.landing?.at ?? Infinity,
         stage.length ?? Infinity,
       ].filter((at) => at > s.at);
       const pass = DEFAULT_GRID_H + 2 * STRUCTURE_REACH[s.kind];

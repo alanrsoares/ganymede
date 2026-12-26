@@ -1,6 +1,6 @@
 # The four stages: one story, one rule each
 
-Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2) and stage 1 with its bones. The rules and set pieces of stages 2 and 3, and the balance, are not. Stage 4 has its own document, [black-court.md](black-court.md).
+Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2), stage 1 with its bones and stage 2 with its breath. The rule and set piece of stage 3, and the balance, are not. Stage 4 has its own document, [black-court.md](black-court.md).
 
 Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
 
@@ -161,6 +161,7 @@ About every 6 seconds the water draws in to the middle, then pushes out to the w
 - **Set piece, the Door (1,700 to 1,950):** the window stops at the house of the Dreamer. The door opens on three breaths. Out: rings of light with one gap. In: the pilot has to hold away from the door.
 - **The boss:** its whirl comes on the breath in, and its ring on the breath out.
 - The elder gate comes here from stage 1 and stands where the city starts.
+- **As built:** the first breath is at cell 240. The water moves a thing by a share of its distance from the middle, so the pull is strong at the walls and nothing in the middle. The slowest hull always flies faster. At the Door the water moves about the door, and on a phone the walls close in as they do for a boss. A light with a hard edge burns near the door on the breath in. On the breath out there are two rings, then three, then four, and their gap is a dark lane in the light. The boss breathes in its last form only: the other forms keep their own attack. To make room, the bastion at 300 and the Lancers at 1,760 are gone, the last base comes after the Door, and the last Lancers are one level weaker. Bots that steer clear 121 of 168 flights on a desktop (117 before) and 139 on a phone (149 before). The casual bot clears 62% on a desktop.
 
 ### Stage 3: Do not be seen
 

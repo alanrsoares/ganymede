@@ -77,6 +77,9 @@ const FrameUniforms = d.struct({
   scene: d.vec2f, // render/scenery.ts: place id, stage progress
   columns: d.vec2f, // and what only the court looks at
   eyes: d.f32,
+  ice: d.f32, // and what only the trench looks at
+  door: d.vec4f, // its middle, how far it is open, its dark lane
+  glare: d.f32,
 });
 const Instance = d.struct({
   posSize: d.vec4f, // [cx, cy, hx, hy]
@@ -447,6 +450,7 @@ const writeFrameUniforms = (
   scene: SceneView,
 ) => {
   const { device, canvas } = deps;
+  const { x, y, open, lane, glare } = scene.house;
   device.queue.writeBuffer(
     deps.uniformBuffer,
     0,
@@ -462,6 +466,12 @@ const writeFrameUniforms = (
       scene.progress,
       ...scene.columns,
       scene.eyes,
+      scene.ice,
+      x,
+      y,
+      open,
+      lane,
+      glare,
     ]),
   );
   device.queue.writeBuffer(

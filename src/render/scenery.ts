@@ -1,8 +1,10 @@
 // Which place the backdrop draws, packed for background.wgsl's `scene` uniform.
 
 import { clamp01 } from "~/engine/physics";
-import type { Scenery, World } from "~/world";
+import { ARENA, type Scenery, type World } from "~/world";
+import { DOOR, doorOf, iceOf } from "~/world/breath";
 import { columnFill } from "~/world/court";
+import { SCROLL_FIELD_W } from "~/world/scroll";
 import { stageTravelled } from "~/world/stage";
 import { MOULT_GENS } from "~/world/tuning";
 
@@ -24,8 +26,18 @@ export interface Place {
   readonly progress: number;
 }
 
-/** What the background draws: the place, and what its boss does to it. Only the
- * court looks at more than the place. */
+/** The house at the bottom of the trench, in world pixels and radians. */
+export interface HouseView {
+  /** The middle of its door. */
+  readonly x: number;
+  readonly y: number;
+  readonly open: number;
+  readonly lane: number;
+  readonly glare: number;
+}
+
+/** What the background draws: the place, what its boss does to it, and how its
+ * water moves. Each place looks at its own part. */
 export interface SceneView extends Place {
   /** `maskOf`. */
   readonly mask: number;
@@ -33,6 +45,9 @@ export interface SceneView extends Place {
   readonly columns: readonly [left: number, right: number];
   /** `eyesOf`. */
   readonly eyes: number;
+  /** `iceOf`, for the trench. */
+  readonly ice: number;
+  readonly house: HouseView;
 }
 
 /** Cells down the window by which a boss that arrives has the place its own. */
@@ -74,14 +89,36 @@ const wakeOf = ({ boss, winner, config }: World): number =>
 export const eyesOf = (world: World): number => {
   const { landing, length, scenery } = world.config.run?.stage ?? {};
   if (scenery === "womb") return wakeOf(world);
-  if (!landing || !length || (world.landed ?? 0) < landing.gens) return 0;
+  if (scenery !== "court" || !landing || !length) return 0;
+  if ((world.landed ?? 0) < landing.gens) return 0;
   const left = length - stageTravelled(world);
   return 3 * clamp01(1 - (left - 60) / (length - landing.at - 80));
 };
 
-export const sceneView = (world: World): SceneView => ({
+/** Where the door of the house is at the start of the stage, in windows down. */
+const FAR_DOWN = 1.45;
+
+/** The house comes up from the deep, and it stands where the Door acts when the
+ * window stops there. */
+const houseOf = (world: World, cell: number): HouseView => {
+  const { landing } = world.config.run?.stage ?? {};
+  const near = landing ? clamp01(stageTravelled(world) / landing.at) : 1;
+  const deep = FAR_DOWN + (DOOR.deep - FAR_DOWN) * smooth(near);
+  const door = doorOf(world);
+  return {
+    x: (SCROLL_FIELD_W / 2 + 0.5) * cell,
+    y: (world.scrollY + deep * ARENA.h + 0.5) * cell,
+    open: door?.open ?? 0,
+    lane: door?.lane ?? 0,
+    glare: (door?.glare ?? 0) * cell,
+  };
+};
+
+export const sceneView = (world: World, cell: number): SceneView => ({
   ...sceneOf(world),
   mask: maskOf(world),
   columns: columnFill(world),
   eyes: eyesOf(world),
+  ice: iceOf(world),
+  house: houseOf(world, cell),
 });

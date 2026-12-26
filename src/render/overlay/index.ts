@@ -262,7 +262,7 @@ export const createOverlay = (): Overlay => {
           world,
         ),
         centerPadCount,
-        scene: sceneView(world),
+        scene: sceneView(world, cellPx),
       };
     },
   };

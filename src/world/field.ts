@@ -18,10 +18,11 @@
 // A tall screen gets a taller stage window, so the pilot can fall back to the
 // bottom of it. It shows only part of the width, so the flip's arena stands on
 // its side there: the corridor's walls close in as it brakes, and all of the
-// torus is on screen. They close in for a boss as well.
+// torus is on screen. They close in for a boss as well, and at the Door of the
+// trench (breath.ts), whose light and rings fill the window.
 
 import { clampFieldX, clampFieldY } from "./math";
-import { SCROLL_FIELD_W, scrollFactor } from "./scroll";
+import { landingFactor, SCROLL_FIELD_W, scrollFactor } from "./scroll";
 import { COCKPIT_SHARE } from "./tuning";
 import {
   ARENA,
@@ -34,7 +35,7 @@ import {
 /** Everything `syncField` reads. Narrow so a world under construction — one
  * that has a config but no entities yet — can derive the field it rolls its
  * scenery onto (see init.ts). */
-export type FieldInputs = Pick<World, "config" | "scrollY" | "flip">;
+export type FieldInputs = Pick<World, "config" | "scrollY" | "flip" | "landed">;
 
 // Requested extent, set by the resize edge. Kept apart from ARENA itself so a
 // resize can never leave the field half-written mid-tick, and so a scroll stage
@@ -102,11 +103,13 @@ export const syncField = (world: FieldInputs): void => {
 const CLOSE_IN = 60;
 
 /** 1 in the open corridor, 0 where the walls stand at the arena's width. */
-const openness = ({ config, scrollY, flip }: FieldInputs): number => {
-  const script = config.run?.stage;
-  const toBoss = script?.boss ? (script.length ?? 0) + scrollY : CLOSE_IN;
+const openness = (world: FieldInputs): number => {
+  const script = world.config.run?.stage;
+  const toBoss = script?.boss ? (script.length ?? 0) + world.scrollY : CLOSE_IN;
   return (
-    scrollFactor(flip ?? null) * Math.min(1, Math.max(0, toBoss / CLOSE_IN))
+    scrollFactor(world.flip ?? null) *
+    (script?.breath === undefined ? 1 : landingFactor(world)) *
+    Math.min(1, Math.max(0, toBoss / CLOSE_IN))
   );
 };
 

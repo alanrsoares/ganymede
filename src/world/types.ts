@@ -291,6 +291,8 @@ export interface StageFlip {
 /** One bullet-pattern phase of an authored stage boss. */
 export interface BossPhase {
   readonly emitter: Emitter;
+  /** What it fires on the breath out, if it breathes with the water. */
+  readonly out?: Emitter;
   /** Phase activates once (hp + shield) / maxHp drops to or below this fraction. */
   readonly hpFraction: number;
   /** Optional movement pattern override for this phase (default "hover"). */
@@ -393,6 +395,9 @@ export interface StageScript {
   readonly flips?: readonly StageFlip[];
   readonly columns?: readonly ColumnVolley[];
   readonly landing?: StageLanding;
+  /** Cells flown when the water starts to breathe (breath.ts). A landing in such
+   * a stage is its Door. */
+  readonly breath?: number;
   /** Cells travelled when a pilot without a path is asked for one (paths.ts). */
   readonly choice?: number;
   /** What a run that starts on this stage has already grown. */

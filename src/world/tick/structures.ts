@@ -41,9 +41,13 @@ const drawTo = (at: { x: number; y: number }, star: Standing) => {
 };
 
 // Longer than a beam takes to cross a ship at rest, so one pass is one hit.
-const BEAM_COOLDOWN = 45;
+export const BEAM_COOLDOWN = 45;
 
-const burn = (ctx: TickCtx, s: Mutable<LightCycle>, cooldown: number): void => {
+export const burn = (
+  ctx: TickCtx,
+  s: Mutable<LightCycle>,
+  cooldown: number,
+): void => {
   if (s.hitCooldown > 0) return;
   hit(ctx, s, 1, "melee");
   s.hitCooldown = cooldown;

@@ -68,7 +68,7 @@ export const scrollFactor = (flip: FlipState | null): number => {
 export const LANDING_HALT_GENS = 90;
 
 /** Share of full rate on, and either side of, the landing of a stage. */
-const landingFactor = ({
+export const landingFactor = ({
   landed,
   config,
 }: Pick<World, "config" | "landed">): number => {
