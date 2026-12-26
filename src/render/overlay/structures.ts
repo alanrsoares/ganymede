@@ -2,6 +2,7 @@
 
 import { SHAPE } from "~/render/sprites";
 import type { World } from "~/world";
+import { BONE_HALF, type Bone, bonesOn } from "~/world/bones";
 import {
   beamAngle,
   isSpent,
@@ -38,11 +39,33 @@ const LOOKS: Record<Standing["kind"], (w: World, s: Standing) => Look> = {
   ],
 };
 
+/** The quad fits the arc and not its whole circle, which would be mostly empty. */
+const drawBone = (push: PushFn, cell: number, bone: Bone): void => {
+  const { r, root, tip } = bone;
+  const mid = (root + tip) / 2;
+  const half = Math.abs(tip - root) / 2;
+  const edge = (BONE_HALF + 2) / r;
+  const near = Math.cos(half) * (1 - edge) - edge;
+  const [hx, hy] = [(1 + edge - near) / 2, Math.sin(half) * (1 + edge) + edge];
+  const cx = near + hx;
+  push(
+    (bone.x + cx * r * Math.cos(mid) + 0.5) * cell,
+    (bone.y + cx * r * Math.sin(mid) + 0.5) * cell,
+    hx * r * cell,
+    hy * r * cell,
+    -mid,
+    SHAPE.bone,
+    [hx, hy, cx, half],
+    (Math.sign(tip - root) * BONE_HALF) / r,
+  );
+};
+
 export const drawStructures = (
   push: PushFn,
   cell: number,
   world: World,
 ): void => {
+  for (const bone of bonesOn(world)) drawBone(push, cell, bone);
   for (const s of standing(world)) {
     const size = wardSize(STRUCTURE_REACH[s.kind], cell);
     const [shape, tint, layer, angle = 0] = LOOKS[s.kind](world, s);

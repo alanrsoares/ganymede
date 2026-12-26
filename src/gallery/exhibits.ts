@@ -365,7 +365,23 @@ const cosmic = (
   },
 });
 
+const RIB: Exhibit = {
+  id: "rib",
+  group: "Cosmic structures",
+  name: "Rib",
+  span: 130,
+  pose: () => {
+    const bones = [
+      { at: -65, x: 0, r: 90, root: Math.PI * 1.22, tip: Math.PI * 1.75 },
+    ];
+    const stage = { name: "", entries: [], bones };
+    const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+    return { world: { ...VOID, config }, x: 0, y: 0 };
+  },
+};
+
 const COSMIC: readonly Exhibit[] = [
+  RIB,
   cosmic("dead-star", "Dead star", "star"),
   cosmic("pulsar", "Pulsar", "pulsar"),
   cosmic("elder-gate", "Elder gate", "gate", { label: "Used", steps: 2 }),

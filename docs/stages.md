@@ -1,6 +1,6 @@
 # The four stages: one story, one rule each
 
-Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2). The rules, the set pieces and the balance are not. Stage 4 has its own document, [black-court.md](black-court.md).
+Status: approved by the owner on 2026-12-26. The voices are built, and so are the small faults of story (step 2) and stage 1 with its bones. The rules and set pieces of stages 2 and 3, and the balance, are not. Stage 4 has its own document, [black-court.md](black-court.md).
 
 Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
 
@@ -150,6 +150,7 @@ Bones lie on the play plane. They stop every shot, the pilot's too, and do no ha
 - **Test (about 1,420):** the dead star comes here from stage 2, in place of the second gate. It swallows shots, so it is cover too, but it pulls.
 - **Set piece, the Ribcage (1,600 to 1,850):** the window goes through the chest of a dead leviathan. The Ossuary, the base of now, sits where its heart was, and fires between the ribs.
 - **The boss:** in its third form the Seraph fires curtains, and two ribs drift by to stand behind.
+- **As built:** the side guns of the Ossuary stand 70 cells out, so the first three pairs of ribs leave a gap of 172 cells. With a smaller gap nobody could hit them, and the whole base flew past the pilot. The wave at 1,300 has two fighters in place of three, and two waves leave a heal. Bots clear as many flights as before (83 and 92 of 168, on seven seeds).
 
 ### Stage 2: It breathes
 

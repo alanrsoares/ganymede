@@ -297,6 +297,9 @@ export interface BossPhase {
   readonly path?: StagePathKind;
   /** Optional escort wing summoned when this phase activates. */
   readonly escort?: FormationSpec;
+  /** Bones that drift down past the fight, over and over. `at` is how many cells
+   * they have drifted when the lowest edge of this one comes on screen. */
+  readonly bones?: readonly StageBone[];
 }
 
 /** Authored multi-phase boss at the end of a scroll stage. */
@@ -343,6 +346,17 @@ export interface StageStructure {
   readonly kind: "star" | "gate" | "pulsar";
 }
 
+/** An arc of bone on the play plane, which stops every shot (bones.ts). */
+export interface StageBone {
+  /** Cells of stage travelled when the middle of its circle comes on screen. */
+  readonly at: number;
+  readonly x: number;
+  readonly r: number;
+  /** Angles of its thick end and of its tip, clockwise from +x. */
+  readonly root: number;
+  readonly tip: number;
+}
+
 /** The obelisks on one side fill with light, then send rows of shots across
  * their half of the aisle (court.ts). */
 export interface ColumnVolley {
@@ -373,6 +387,7 @@ export interface StageScript {
   readonly length?: number;
   readonly entries: readonly StageEntry[];
   readonly structures?: readonly StageStructure[];
+  readonly bones?: readonly StageBone[];
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];

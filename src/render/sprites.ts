@@ -215,6 +215,7 @@ export const SHAPE = {
   relic: 13.0, // pickup; layer = PickupKind + phase (0..1)
   urchin: 14.0, // mine, out to its trigger distance; layer = 1 once armed + phase (0..1)
   ward: 16.0, // lit circle on the floor of a structure; layer = WARD kind + share of the time left (0..1)
+  bone: 26.0, // rib of a dead leviathan. colour = half the quad (x, y), its middle and half the angle of the arc, for a radius of 1; layer = half its width, below 0 if the tip is at the lower angle
   sign: 25.0, // light, shadow or stone on the steps of the court; layer = SIGN kind + how lit (0..1)
   growth: 24.0, // a core opens round the pilot; layer = new level of the gun, or 0 for a new form + age (0..1)
   dart: 23.0, // shot of the pilot's stage gun; layer = drawing (pilot-shots.ts) * 8 + level + phase (0..1)

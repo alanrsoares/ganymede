@@ -1062,6 +1062,33 @@ fn ward(kind: i32, left: f32, p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(rgb, clamp(max(a_out, sun), 0.0, 1.0));
 }
 
+// A rib of a dead leviathan, thick at one end. It stops shots, so it is paler
+// than the painted bones behind it and has a dark edge. `arc` and `width` are
+// packed as SHAPE.bone says. `sun` points to the light, in the frame of `p`.
+const BONE_TAPER = 0.62; // as in world/bones.ts
+fn ribBone(p: vec2f, arc: vec4f, width: f32, sun: vec2f, px: f32) -> vec4f {
+    let q = vec2f(arc.z + p.x * arc.x, p.y * arc.y);
+    let r = length(q);
+    let a = atan2(q.y, q.x);
+    let t = 0.5 + 0.5 * sign(width) * a / arc.w;
+    let ends = min(t, 1.0 - t) * 2.0 * arc.w; // how far the nearer end is
+    // Worn: the edge wanders, and the thick end is a knuckle.
+    let grain = fbm2(vec2f(a * 9.0, r * 21.0) + arc.w * 40.0);
+    let knuckle = 0.20 * exp(-square((t - 0.04) * 16.0));
+    let half = abs(width) * (1.0 - BONE_TAPER * t * t + knuckle - 0.16 * grain);
+    let round = clamp(1.0 - ends / half, 0.0, 1.0);
+    let s = length(vec2f((r - 1.0) / half, round));
+    let soft = px * max(arc.x, arc.y) / half;
+    let solid = 1.0 - smoothstep(1.0 - soft, 1.0, s);
+    let edge = 1.0 - smoothstep(1.0, 1.35, s);
+    let n = vec3f(q / max(r, 0.001) * (r - 1.0) / half, 0.0);
+    let up = sqrt(max(1.0 - s * s, 0.0));
+    let key = max(dot(normalize(vec3f(n.xy, up + 0.25)), normalize(vec3f(sun, 0.55))), 0.0);
+    let crack = 1.0 - smoothstep(0.0, 0.05, abs(fbm2(vec2f(a * 4.0, r * 34.0) + 7.0) - 0.47));
+    let bone = (vec3f(0.10, 0.09, 0.10) + vec3f(0.80, 0.63, 0.44) * pow(key, 1.3)) * (0.62 + 0.55 * grain) * (1.0 - 0.45 * crack);
+    return vec4f(mix(vec3f(0.012, 0.010, 0.014), bone, solid), max(solid, edge * 0.8));
+}
+
 // A dead star: a black disc, a thin ring of light bent round it, and a disc of
 // fire seen from low down, near side in front. Dust runs in from as far as it
 // pulls. `core` is the radius of the black.
@@ -1388,7 +1415,14 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     let layer_idx = u32(clamp(round(in.layer), 0.0, LAYER_MAX));
     let texColor = textureSample(t_array, s_sampler, tex_coord, layer_idx);
 
-    if in.shape > 24.5 {
+    // Which way the light comes from, in the frame of the quad.
+    let light = normalize(-0.74 * dpdx(in.local) - 0.67 * dpdy(in.local));
+
+    if in.shape > 25.5 {
+        let rib = ribBone(in.local, in.color, in.layer, light, px);
+        if rib.a < 0.004 { discard; }
+        return rib;
+    } else if in.shape > 24.5 {
         let lit = floorSign(i32(floor(in.layer)), in.local, fract(in.layer), u.time, in.color.rgb, pixel);
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);

@@ -240,7 +240,8 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
     drones: empty(),
     seed,
     score: zeroScores(),
-    baseHp: fullBaseHp(config),
+    // No fleet holds the place that a stage flies through.
+    baseHp: config.format === "scroll" ? zeroScores() : fullBaseHp(config),
     rally: null,
     age: 0,
     winner: null,

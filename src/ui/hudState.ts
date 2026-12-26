@@ -10,6 +10,7 @@ import {
   type World,
 } from "~/world";
 import { augmentTier } from "~/world/augments";
+import { bonesOn } from "~/world/bones";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { formMarks } from "~/world/stage";
@@ -194,7 +195,8 @@ const STRUCTURE_NOTES = {
 
 const structureNote = (world: World): string => {
   const near = standing(world).find((s) => !isSpent(world, s));
-  return near ? STRUCTURE_NOTES[near.kind] : "";
+  if (near) return STRUCTURE_NOTES[near.kind];
+  return bonesOn(world).length > 0 ? "Bones: they stop every shot" : "";
 };
 
 /** The halfway fight ends with the last of its own ships. */

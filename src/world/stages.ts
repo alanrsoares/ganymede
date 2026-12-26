@@ -36,10 +36,12 @@ import {
   type ColumnVolley,
   DRONE_KIND,
   type FortSpec,
+  HEAL_KIND,
   MUSTER_KIND,
   OVERCHARGE_KIND,
   SHIELD_KIND,
   SIGIL_KIND,
+  type StageBone,
   type StageScript,
   type World,
 } from "./types";
@@ -113,6 +115,17 @@ const UMBILICAL: FortSpec = {
     { dx: 44, dy: 38, hull: "heavy", level: 2, emitter: "cross" },
     { dx: 92, dy: 0, hull: "fighter", level: 3, emitter: "aimed-fan" },
   ],
+};
+
+/** A pair of ribs that arch over the aisle, thick at the walls, with a gap of
+ * `gap` cells between the tips. `at` is when the tips come on screen. */
+const ribs = (at: number, r: number, gap: number): readonly StageBone[] => {
+  const open = Math.asin(gap / 2 / r);
+  const middle = { at: at - r, x: 240, r };
+  return [
+    { ...middle, root: Math.PI * 1.1, tip: Math.PI * 1.5 - open },
+    { ...middle, root: Math.PI * 1.9, tip: Math.PI * 1.5 + open },
+  ];
 };
 
 /**
@@ -197,7 +210,7 @@ export const STAGE_ONE: StageScript = {
       drop: OVERCHARGE_KIND,
     },
     wave(560, 170, ENEMY_LANCER, { count: 1, level: 1 }),
-    wave(560, 310, ENEMY_LANCER, { count: 1, level: 1 }),
+    wave(560, 310, ENEMY_LANCER, { count: 1, level: 1, drop: HEAL_KIND }),
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
     base(640, 240, BONE_PICKET, "burst", SIGIL_KIND),
@@ -285,11 +298,12 @@ export const STAGE_ONE: StageScript = {
       at: 1300,
       x: 380,
       shape: "column",
-      count: 3,
+      count: 2,
       hull: "fighter",
       level: 2,
       path: "swoop-left",
       emitter: "aimed-fan",
+      drop: HEAL_KIND,
     },
     {
       at: 1410,
@@ -373,6 +387,20 @@ export const STAGE_ONE: StageScript = {
       emitter: "burst",
     },
   ],
+  // One rib to learn on, between the pilot and the first gunship. Then the
+  // Ribcage: the chest of a dead leviathan, with the Ossuary where its heart was.
+  // The pairs before its middle, at 1732, leave a clear shot at the guns on its
+  // sides, 70 cells out.
+  bones: [
+    { at: 235, x: 85, r: 62, root: Math.PI * 1.2, tip: Math.PI * 1.75 },
+    // The halfway fight is among these. The window stops at about 1207.
+    { at: 1035, x: 140, r: 72, root: Math.PI * 1.1, tip: Math.PI * 1.7 },
+    { at: 1010, x: 350, r: 72, root: Math.PI * 1.9, tip: Math.PI * 1.3 },
+    ...ribs(1605, 160, 172),
+    ...ribs(1670, 170, 172),
+    ...ribs(1735, 170, 172),
+    ...ribs(1805, 155, 90),
+  ],
   // The gate stands in the open. The star is between two ring gunships: it eats
   // their shots, so it is cover, but it pulls.
   structures: [
@@ -436,7 +464,16 @@ export const STAGE_ONE: StageScript = {
           path: "pincer",
         },
       },
-      { emitter: "curtain", hpFraction: 0.33, path: "lunge" },
+      {
+        emitter: "curtain",
+        hpFraction: 0.33,
+        path: "lunge",
+        // Two ribs to stand behind, one after the other.
+        bones: [
+          { at: 0, x: 170, r: 62, root: Math.PI * 1.2, tip: Math.PI * 1.75 },
+          { at: 170, x: 310, r: 62, root: Math.PI * 1.8, tip: Math.PI * 1.25 },
+        ],
+      },
     ],
   },
 };

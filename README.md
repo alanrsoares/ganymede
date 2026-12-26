@@ -63,9 +63,11 @@ A deterministic WebGPU space autobattler, with an arcade mode.
 - **Enemy bases**: two stand on the floor of each of the first three stages. A ward
   covers the core while any of its guns live. Break the guns, then the core, before the
   scroll carries it past: that clears every enemy shot, mends your shield and pays.
-- **Dead stars**: two drift in the Orbital Trench. A dead star draws in every ship and
+- **Bones**: they lie all through Approach. A bone stops every shot, yours too, and does no
+  harm to a ship that touches it: hide behind it.
+- **Dead stars**: one drifts in Approach. A dead star draws in every ship and
   bends every shot, yours too. Its black core burns, but no shot crosses it: hide behind it.
-- **Elder gates**: two stand in Approach, and one before the last boss. Fly between the
+- **Elder gates**: one stands in Approach, one in the Orbital Trench, and one before the last boss. Fly between the
   horns while the sign burns: it mends your shield and turns every enemy shot into an XP
   orb. Each gate works once, so choose the moment.
 - **Pulsars**: two turn in Ganymede Core. The two beams burn every ship they sweep, so
