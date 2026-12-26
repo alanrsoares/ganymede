@@ -42,10 +42,11 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   short, and what waits there does not keep one shape. Score, lives, rank, weapon
   level and path carry from stage to stage. Pick any stage to start from: the ship
   starts with a gun and a rank that fit it. Stage runs keep their own best-run board.
-- **Weapon cores**: some formations in the stages leave a core. Each one raises the
-  weapon one level, from 1 up to 5, and the hull and the shots grow with it. A death does
-  not take it. A core past level 5 fills the shield and the Break. The guns are plain
-  data in `src/world/arsenal.ts`.
+- **Weapon cores**: a formation with a green light carries a core and leaves it when all
+  of its ships are shot down. Each core raises the weapon one level, from 1 up to 5, and
+  the hull and the shots grow with it. If the formation gets away, a later one brings the
+  core. A death does not take the level. A core past level 5 fills the shield and the
+  Break. The guns are plain data in `src/world/arsenal.ts`.
 - **Paths**: at the start of the third stage the hull takes one of two paths, for the
   rest of the run. Each path has its own body and its own gun
   (`src/world/paths.ts`):

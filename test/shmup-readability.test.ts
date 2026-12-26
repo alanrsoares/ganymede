@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { Seed } from "~/engine/rng";
 import type { Gear } from "~/hull/gear";
 import { createOverlay } from "~/render/overlay";
+import { drawCarried } from "~/render/overlay/hazards";
 import { drawBolts, drawBursts } from "~/render/overlay/projectiles";
 import type { PushFn } from "~/render/overlay/push";
 import { drawGrowth, rendOf } from "~/render/overlay/ships";
@@ -21,11 +22,13 @@ import {
   BURST_IMPACT,
   BURST_MUZZLE,
   BURST_SHIELD,
+  CORE_KIND,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
   isPath,
   type MatchConfig,
+  OVERCHARGE_KIND,
   type PathId,
   type ShotLook,
   STAGE_ONE,
@@ -372,4 +375,21 @@ test("every blast is one drawing, gone before the sim drops it", () => {
     expect(drawnAt(1050)).toEqual([SHAPE.blast]);
     expect(drawnAt(1000 + burstLife(burst))).toEqual([]);
   }
+});
+
+test("only the ships that carry a core bear its light", () => {
+  const w = scrollWorld();
+  const [me] = w.ships.items;
+  const items = [900, 901, 902].map((id) => ({ ...me, id, x: id }));
+  const debt = { x: 0, y: 0 };
+  const lit: number[] = [];
+  drawCarried((x) => lit.push(x), 1, 1000, {
+    ...w,
+    ships: { items, nextId: 903 },
+    stageDrops: [
+      { ...debt, kind: OVERCHARGE_KIND, ids: [900] },
+      { ...debt, kind: CORE_KIND, ids: [901, 902] },
+    ],
+  });
+  expect(lit).toEqual([901.5, 902.5]);
 });

@@ -370,9 +370,10 @@ const Growing = ({ a }: { a: Archetype }) => (
   <section className="flex flex-col gap-3">
     <Eyebrow>Cores and paths · in the stages</Eyebrow>
     <Note>
-      Some formations leave a core. Each core raises your gun one level, up to{" "}
-      {MAX_WEAPON}, and you keep it when you die. On the third stage your hull
-      takes one of two paths, for good.
+      A formation with a green light carries a core. Shoot all of it down, and
+      the core raises your gun one level, up to {MAX_WEAPON}. If one ship gets
+      away, a later formation brings the core. You keep the gun when you die. On
+      the third stage your hull takes one of two paths, for good.
     </Note>
     <BothPaths hull={a} />
   </section>

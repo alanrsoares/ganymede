@@ -33,7 +33,13 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
-import { drawMines, drawPickups, drawRocks, drawShrapnel } from "./hazards";
+import {
+  drawCarried,
+  drawMines,
+  drawPickups,
+  drawRocks,
+  drawShrapnel,
+} from "./hazards";
 import { createLimbs } from "./limbs";
 import {
   drawBolts,
@@ -131,6 +137,7 @@ const drawDynamicEntities = (
   // Everything from here draws over the hulls: a shot must never hide behind a
   // body, and a body that bursts must burst in front of itself.
   const topStart = getCount();
+  drawCarried(push, cellPx, now, world);
   drawPickups(push, cellPx, cellPy, now, world);
   drawBolts(push, cellPx, cellPy, now, world);
   if (!flung) drawBursts(push, cellPx, cellPy, now, world);

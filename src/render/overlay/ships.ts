@@ -20,6 +20,7 @@ import { maskOf } from "~/render/scenery";
 import { BLAST, BLAST_SEEDS, SHAPE, silhouetteLayer } from "~/render/sprites";
 import {
   ARENA,
+  CORE_KIND,
   type LightCycle,
   type RunState,
   SCROLL_FIELD_W,
@@ -46,6 +47,7 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
+import { carriersOf, PICKUP_RGB } from "./hazards";
 import { horrorPose, moultPose, moultScale } from "./horror-pose";
 import { gunRgb } from "./pilot-shots";
 import { type Pull, pullsOf, pullsOn } from "./pulls";
@@ -213,6 +215,8 @@ function drawShipShadow(
 }
 
 const HAZE: Rgba = [0.8, 0.43, 0.16, 0.62];
+/** Behind one that carries a core. */
+const CORE_HAZE: Rgba = [...PICKUP_RGB[CORE_KIND], 0.55];
 
 /** Lamplight behind a small horror. Its skin is ink, so without this it is a
  * black shape on a black sky; a boss has its page instead. */
@@ -222,6 +226,7 @@ function drawHorrorHaze(
   v: ShipVisual,
   cellPx: number,
   cellPy: number,
+  carries: boolean,
 ) {
   const reach = v.size * 2.4;
   push(
@@ -231,7 +236,7 @@ function drawHorrorHaze(
     reach * cellPy,
     0,
     SHAPE.sigil,
-    isHunter(cycle) ? [...cycle.color, 0.5] : HAZE,
+    isHunter(cycle) ? [...cycle.color, 0.5] : carries ? CORE_HAZE : HAZE,
     1 + (cycle.id % 16) / 16,
   );
 }
@@ -379,6 +384,7 @@ interface Around {
   readonly rend: number;
   readonly pilotZoom: number;
   readonly run: World["run"];
+  readonly carriers: ReadonlySet<number>;
 }
 
 // Ship hull: one instance into the class's 3D mesh pass. The shader applies
@@ -848,7 +854,14 @@ function drawShip(
   const zoom = isControlled ? around.pilotZoom : 1;
   const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom);
   if (cycle.skin && !isBoss(cycle))
-    drawHorrorHaze(push, cycle, v, cellPx, cellPy);
+    drawHorrorHaze(
+      push,
+      cycle,
+      v,
+      cellPx,
+      cellPy,
+      around.carriers.has(cycle.id),
+    );
   // A dying boss is the light, so it throws no shadow on it.
   else if (cycle !== around.corpse) drawShipShadow(push, v, cellPx, cellPy);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
@@ -1015,6 +1028,7 @@ export function drawShips(
     rend: rendOf(world.boss?.dying ?? 0),
     pilotZoom: pilotZoom(world),
     run: world.run,
+    carriers: carriersOf(world),
   };
   const others = world.ships.items.filter((s) => s !== pilot);
   const markPilot = () => {

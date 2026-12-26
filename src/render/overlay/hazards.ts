@@ -164,3 +164,35 @@ export function drawPickups(
     );
   }
 }
+
+/** The ships that carry a core. */
+export const carriersOf = ({ stageDrops }: World): ReadonlySet<number> =>
+  new Set(stageDrops.flatMap((d) => (d.kind === CORE_KIND ? d.ids : [])));
+
+const CARRIED_SIZE = 2.4;
+
+/** The core shines through the ships that carry it, on the beat it keeps when
+ * it lies free, so the pilot sees which formation must not get away. */
+export function drawCarried(
+  push: PushFn,
+  cellPx: number,
+  now: number,
+  world: World,
+) {
+  const [r, g, b] = PICKUP_RGB[CORE_KIND];
+  const carriers = carriersOf(world);
+  const beat = 0.5 + 0.5 * Math.sin(now * 0.0042);
+  const size = CARRIED_SIZE * (0.8 + 0.4 * beat) * cellPx;
+  for (const s of world.ships.items) {
+    if (!carriers.has(s.id)) continue;
+    push(
+      (s.x + 0.5) * cellPx,
+      (s.y + 0.5) * cellPx,
+      size,
+      size,
+      0,
+      SHAPE.solid,
+      [r, g, b, 0.9],
+    );
+  }
+}
