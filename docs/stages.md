@@ -1,0 +1,187 @@
+# The four stages: one story, one rule each
+
+Status: approved by the owner on 2026-12-26. Nothing here is built yet, except where it says "now". Stage 4 has its own document, [black-court.md](black-court.md).
+
+Positions are cells along the stage. The window moves about 21 cells in a second. The numbers come from `bun run sweep` at `2e99863`: 216 flights by three bots. Two of them steer, a "casual" one and a "skilled" one.
+
+## What is wrong now
+
+**The story**
+
+1. The pilot has no voice and no reason to go down. CONTROL gives orders, and nobody answers.
+2. The bosses do not speak. A narrator describes each one ("It is older than the moon") at the moment when it could say so.
+3. CONTROL has one line in stage 2 and one in stage 3. Those lines were never recorded. The voice that betrays the pilot in stage 4 is missing from half of the game.
+4. CONTROL says "One is open" after the first boss, but the game treats the locks as a secret until the third. Nobody in the story notices the slip.
+5. The text of stage 3 says that the eye is half asleep, and that it opens at the last kill. The picture shows it wide open from about cell 1,700.
+
+**The design**
+
+1. The place and the play do not touch. Stage 1 has painted ribs, stage 2 has a door that opens, and stage 3 has an eye that looks. None of them does anything to the pilot. Only stage 4 has a rule of its own.
+2. Stages 1 to 3 are one stage three times: a base near 600, a fight at 1,200, a base near 1,600, heavy ships, then the boss.
+3. The halfway fight is the same arena three times. Only the list of ships changes.
+4. Two things stand in the wrong place. A black hole hangs inside a trench of ice. A gate that somebody built to keep the way shut stands among the bones, not at the door.
+5. The game gets easier as it goes. The casual bot clears stage 1 in 6 of 12 flights, stage 2 in 7 of 12, stage 3 in 16 of 24, and stage 4 in 22 of 24.
+6. In stages 1 to 3 no quiet stretch lasts 5 seconds on average, so there is no moment for a voice. Stage 4 has stretches of 6 to 10 seconds.
+
+## The spine
+
+Each stage asks one question, and the next stage answers it.
+
+| Stage              | The pilot asks               | The rule of the stage                     | The lock says               |
+| ------------------ | ---------------------------- | ----------------------------------------- | --------------------------- |
+| 1. Approach        | Who died here?               | The dead are cover: bone stops every shot | We watch, so that you live. |
+| 2. Orbital Trench  | What is it saying?           | It breathes: everything moves with it     | I sleep, so that it sleeps. |
+| 3. Ganymede Core   | Who sends me?                | Do not be seen: what the eye finds, burns | I am the lock.              |
+| 4. The Black Court | Who have I been speaking to? | The light is safe, and the voice lies     | You did everything I asked. |
+
+Stages 3 and 4 are a pair. In stage 3 the light that finds the pilot burns. In stage 4 the light is kind, because CONTROL wants the pilot to arrive.
+
+## Three voices
+
+What carries a voice says who speaks. This holds with the eyes shut.
+
+| Voice      | Carried by                              | On the screen    | What it is for                          |
+| ---------- | --------------------------------------- | ---------------- | --------------------------------------- |
+| CONTROL    | A bad radio: static, breaks, a squelch  | `CONTROL: ...`   | Orders. It always knows a little more   |
+| The pilot  | A small recorder: a click at each end   | `Memo four. ...` | What the pilot sees, and starts to fear |
+| The bosses | Nothing. An echo comes before each word | No name at all   | Warnings that sound like threats        |
+
+Three turns use the rule against the player:
+
+- In stage 3 the Elder has no voice, so it takes the pilot's. It leaves a memo that the pilot did not record.
+- In stage 4 the pilot opens the radio and finds it dead. From then on CONTROL has no static. It speaks inside the head, like the bosses.
+- The pilot is number four. The first three ships do not report. The last voice of the game is CONTROL, on the radio again, and it calls number five.
+
+Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage.
+
+## The lines
+
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, so there are 41 clips to make. Seven lines of stage 4 are recorded again without the radio.
+
+### Stage 1
+
+| When                 | Voice   | Line                                                             |
+| -------------------- | ------- | ---------------------------------------------------------------- |
+| The start            | CONTROL | Go down. Break what you find. (now)                              |
+| The empty aisle      | Pilot   | Memo one. This is number four. One, two and three do not report. |
+| The first bones      | CONTROL | Do not stop for the bones. (now)                                 |
+| After the first base | Pilot   | Memo two. The guns here are made of bone. Somebody's bone.       |
+| Before the fight     | CONTROL | Some still move. Shoot them. (now)                               |
+| The lost patrol      | CONTROL | They were lost before you came. (now)                            |
+| After the ribcage    | Pilot   | Memo three. That patrol flew our formation. I have flown it.     |
+| Before the boss      | CONTROL | That was one of ours. Break it. (now)                            |
+| The boss comes       | Seraph  | Valkyrie one. Valkyrie one. We see you.                          |
+| Second form          | Seraph  | The name was a mask. We were always watching.                    |
+| Third form           | Seraph  | We burn to keep it in the dark. Turn back.                       |
+| It dies              | Seraph  | Now nobody is watching.                                          |
+| Clear                | CONTROL | Good. One is open. Go down. (now)                                |
+
+### Stage 2
+
+| When                  | Voice   | Line                                                        |
+| --------------------- | ------- | ----------------------------------------------------------- |
+| The start             | CONTROL | Do not listen to it. Go down. (now, not recorded)           |
+| The first quiet       | Pilot   | Memo four. Control says one is open. I thought I killed it. |
+| The first deep breath | Dreamer | Sleep. It is asleep. Sleep.                                 |
+| After the first base  | Pilot   | Memo five. I hear singing. The radio is off.                |
+| A moment later        | CONTROL | Nobody is singing. Go down.                                 |
+| After the fight       | Pilot   | Memo six. I never told Control about the singing.           |
+| Before the boss       | CONTROL | It only sleeps. Break it.                                   |
+| The boss comes        | Dreamer | Hush, little one. You will wake it.                         |
+| Second form           | Dreamer | We wrote it in the ice. Do not wake it.                     |
+| Third form            | Dreamer | I dream so that it will not wake.                           |
+| It dies               | Dreamer | Who will sing to it now?                                    |
+| Clear                 | CONTROL | Good. Two are open. You are growing well.                   |
+
+### Stage 3
+
+| When                     | Voice                       | Line                                                            |
+| ------------------------ | --------------------------- | --------------------------------------------------------------- |
+| The start                | CONTROL                     | One more. (now, not recorded)                                   |
+| After the path is chosen | Pilot                       | Memo seven. I cannot tell where I end and the ship starts.      |
+| After the first base     | Elder, in the pilot's voice | Memo eight. Do not break the last one.                          |
+| A moment later           | Pilot                       | Memo nine. I did not record memo eight.                         |
+| The last squadron        | CONTROL                     | They came to stop you. Do not ask why.                          |
+| After the fight          | Pilot                       | Memo ten. No fleet ever launched a number three. So what is it? |
+| Before the boss          | CONTROL                     | This is the last one. Break it.                                 |
+| The boss comes           | Elder                       | I have no voice. I took yours.                                  |
+| Second form              | Elder                       | I am older than this moon. I know your name.                    |
+| Third form               | Elder                       | I am not the master here. I am the lock.                        |
+| It dies                  | Elder                       | Who told you to do this?                                        |
+| Clear                    | CONTROL                     | Good. It is open. Come in.                                      |
+
+### Stage 4 and the ending
+
+| When                     | Voice                 | Line                                                               |
+| ------------------------ | --------------------- | ------------------------------------------------------------------ |
+| The start                | CONTROL               | The lock is open. Walk. (now)                                      |
+| The last gate            | Pilot                 | Memo eleven. I opened the radio. It has been dead since the bones. |
+| The landing and after it | CONTROL, in the head  | The seven lines of now, with no radio                              |
+| The boss comes           | CONTROL, in the head  | You did everything I asked.                                        |
+| Second mask              | CONTROL, in the head  | I have a thousand masks. That was the kind one.                    |
+| Third mask               | CONTROL, in the head  | I was never on your radio.                                         |
+| It dies                  | CONTROL, in the head  | Thank you. It is awake.                                            |
+| The ending, 1            | Pilot                 | Last memo. The three were locks.                                   |
+| The ending, 2            | Pilot                 | I broke them because a voice told me to.                           |
+| The ending, 3            | Pilot                 | Somebody has to hold it shut. I am staying.                        |
+| The ending, 4            | Pilot                 | Number five, if you hear this, do not come down.                   |
+| The ending, 5            | CONTROL, on the radio | Number five. Go down. Break what you find.                         |
+
+The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.
+
+## The stages
+
+Each stage keeps its enemies and its length. It gets a rule, one set piece that uses the scenery, three quiet stretches of 5 seconds, and one phase of its boss that uses the rule.
+
+### Stage 1: The dead are cover
+
+Bones lie on the play plane. They stop every shot, the pilot's too, and do no harm to a ship that touches them.
+
+- **Teach (about 300):** one rib drifts down between the pilot and the first gunships.
+- **Test (about 1,420):** the dead star comes here from stage 2, in place of the second gate. It swallows shots, so it is cover too, but it pulls.
+- **Set piece, the Ribcage (1,600 to 1,850):** the window goes through the chest of a dead leviathan. The Ossuary, the base of now, sits where its heart was, and fires between the ribs.
+- **The boss:** in its third form the Seraph fires curtains, and two ribs drift by to stand behind.
+
+### Stage 2: It breathes
+
+About every 6 seconds the water draws in to the middle, then pushes out to the walls. It moves the pilot, the shots and the drops. The drifting ice turns one second before.
+
+- **Teach (about 250):** two breaths with few enemies.
+- **Test (about 900):** the Cantor sings, and the shots of its guards bend with the breath.
+- **Set piece, the Door (1,700 to 1,950):** the window stops at the house of the Dreamer. The door opens on three breaths. Out: rings of light with one gap. In: the pilot has to hold away from the door.
+- **The boss:** its whirl comes on the breath in, and its ring on the breath out.
+- The elder gate comes here from stage 1 and stands where the city starts.
+
+### Stage 3: Do not be seen
+
+The eye is half shut for the whole stage. When it looks, a pale column falls where the pilot is. It narrows for one second, then burns. The eye opens wide only when the Elder dies, as the text says.
+
+- **Teach (about 250):** one slow look at an empty screen.
+- **Test (about 900):** a look between the shots of the two Blooms.
+- **Set piece, the Blink (1,700 to 1,900):** the window stops under the eye. It looks five times, and each look is faster. The last two come as a pair.
+- **The boss:** the eye looks once in each of the last two phases.
+- The pulsars stay. They are its small eyes, as the codex says.
+
+### Stage 4
+
+The rule and the walk stay. The guards get harder, because this stage is the easiest for the bots now.
+
+### The halfway fight
+
+It stays in stages 1 to 3, and each one is fought by the rule of its stage: among bones, in the breath, under the eye. The bases of the fleets go away, since no fleet holds this place.
+
+## How it is judged
+
+- The casual bot clears about 65%, 60%, 55% and 50% of its flights, stage by stage. Both bots that steer clear each stage with every hull at least once.
+- A pilot who follows the rule of a set piece is never hit in it. A test flies the slowest hull through each one, as `test/stage-court.test.ts` does.
+- Every line is understood by a transcriber through its own carrier, or a person has listened to it.
+- `bun run look` shows each set piece on a desktop and on a phone, both ways.
+
+## Order of work
+
+1. The voices: the lines, the clips, and the quiet stretches that they need. This ships alone.
+2. Small faults of story: the eye half shut, the star and the gate in their places.
+3. The rule and the set piece of stage 1, then 2, then 3. Each one ships alone, after a sweep.
+4. The balance of stage 4.
+
+The voice model is for non-commercial use only. Record every line again before the game is sold.
