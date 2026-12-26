@@ -132,6 +132,20 @@ test("the ring of furniture re-centres on the window", () => {
   expect(hasBaseObjective(open)).toBe(false);
 });
 
+test("a ship that touches the star stays in the window", () => {
+  // The walls of a phone do not start at zero.
+  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, { w: 210, h: 400 });
+  const w = flyToFight(flipWorld());
+  const on = { x: CENTER_PAD.x + 8, y: CENTER_PAD.y + 8 };
+  const items = w.ships.items.map((s) =>
+    s.id === w.controlledShipId ? { ...s, ...on } : s,
+  );
+  const next = tick({ ...w, ships: { ...w.ships, items } }, 1, 0);
+  const pilot = next.ships.items.find((s) => s.id === w.controlledShipId);
+  expect(Math.abs((pilot?.x ?? 0) - on.x)).toBeLessThan(40);
+  expect(Math.abs((pilot?.y ?? 0) - on.y)).toBeLessThan(40);
+});
+
 test("wiping the ambush resumes the corridor where it stopped", () => {
   const open = flyToFight(flipWorld());
   const ids = open.flip?.ids ?? [];

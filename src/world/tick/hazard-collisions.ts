@@ -145,7 +145,7 @@ const reflectOffBase = (
   base: Base,
   bodyRad: number,
 ): { dist: number; vdot: number } =>
-  reflectOffDisc(pos, base.x, base.y, BASE_RADIUS, bodyRad, ARENA.w, ARENA.h);
+  reflectOffDisc(pos, base.x, base.y, BASE_RADIUS, bodyRad, ARENA);
 
 const shipVsBase = (ctx: TickCtx, s: Ship, base: Base): Step => {
   if (base.name === s.colorName || ctx.baseHp[base.name] <= 0) return "next";
@@ -222,8 +222,7 @@ const shipVsCenterPad = (ctx: TickCtx, s: Ship): void => {
     CENTER_PAD.y,
     CENTER_PAD_RADIUS,
     shipRadius(s.level),
-    ARENA.w,
-    ARENA.h,
+    ARENA,
   );
   if (dist >= rad || dist < 1e-3) return;
   if (vdot > 0) {
@@ -246,8 +245,7 @@ const rockVsCenterPad = (r: Rock): void => {
     CENTER_PAD.y,
     CENTER_PAD_RADIUS,
     r.size,
-    ARENA.w,
-    ARENA.h,
+    ARENA,
   );
 };
 
@@ -328,9 +326,7 @@ export const resolveHazardCollisions = (
   collideShipsRocks(ctx, motion, hazards);
   // The bases and the centre pad live at fixed all-range coordinates. A scroll
   // stage flies past where they would be, so colliding with them there would
-  // bounce ships off invisible structures — and `reflectOffDisc` would wrap the
-  // corrected position back to the zero-origin field, teleporting them out of
-  // the window entirely.
+  // bounce ships off invisible structures.
   if (hasArenaFurniture(ctx.world)) {
     collideShipsBases(ctx);
     collideRocksBases(ctx, motion, hazards);

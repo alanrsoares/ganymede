@@ -83,7 +83,7 @@ export function easeAngle(current: number, target: number, t: number): number {
  * (only when closing, so a lingering overlap can't re-bounce). Returns the
  * center distance, the pre-bounce normal velocity (`vdot`, for the caller's
  * damage gate), and the combined contact radius. A no-op (vdot -1) when the
- * body isn't overlapping the disc. Field dimensions are passed in so this stays
+ * body isn't overlapping the disc. The field is passed in so this stays
  * game-agnostic.
  */
 export function reflectOffDisc(
@@ -92,18 +92,17 @@ export function reflectOffDisc(
   cy: number,
   discRad: number,
   bodyRad: number,
-  w: number,
-  h: number,
+  field: { x0: number; y0: number; w: number; h: number },
 ): { dist: number; vdot: number; rad: number } {
-  const nx = wrapDelta(pos.x, cx, w);
-  const ny = wrapDelta(pos.y, cy, h);
+  const nx = wrapDelta(pos.x, cx, field.w);
+  const ny = wrapDelta(pos.y, cy, field.h);
   const rad = discRad + bodyRad;
   const dist = Math.hypot(nx, ny);
   if (dist >= rad || dist < 1e-3) return { dist, vdot: -1, rad };
   const ux = nx / dist;
   const uy = ny / dist;
-  pos.x = wrap(pos.x - ux * (rad - dist), w);
-  pos.y = wrap(pos.y - uy * (rad - dist), h);
+  pos.x = wrap(pos.x - ux * (rad - dist), field.w, field.x0);
+  pos.y = wrap(pos.y - uy * (rad - dist), field.h, field.y0);
   const vdot = pos.vx * ux + pos.vy * uy;
   if (vdot > 0) {
     pos.vx -= 2 * vdot * ux;
