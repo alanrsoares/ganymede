@@ -64,3 +64,8 @@ test("it flies to the last breath of a boss, before the stage is clear", () => {
   expect(boss?.dying).toBeDefined();
   expect(winner).toBeNull();
 });
+
+test("ticks after a moment run on when the moment is over", () => {
+  const { world } = flyTo("2:halt+120", WIDE);
+  expect(world.flip?.phase).not.toBe("halt");
+});

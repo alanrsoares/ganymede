@@ -105,8 +105,9 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
   if (weapon) world = grown(world, path, weapon);
   let bossGens = 0;
   let left = more;
+  let there = false; // it stays true: a halt is over before `+90` is
   for (let i = 0; i < MAX_GENS; i++) {
-    const there =
+    there ||=
       when === "look" ? eyeLooks(world, share) : reached(when, world, bossGens);
     if (there && left-- <= 0) return { world, launched };
     if (world.boss) bossGens++;
