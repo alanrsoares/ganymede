@@ -64,6 +64,7 @@ import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue, type FeatQueue } from "~/ui/events";
 import type { Feat } from "~/ui/feats";
 import { lineFor, wreckSays } from "~/ui/lines";
+import { createLoader } from "~/ui/loader";
 import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { createPadNav } from "~/ui/padNav";
@@ -97,13 +98,21 @@ const initGpu = (
   canvas: HTMLCanvasElement,
   ui: Ui,
   quality: QualityStore,
+  onStep: (share: number) => void,
 ): Promise<LastingRenderer> =>
   createLastingRenderer({
     build: async () => {
       const gpu = await acquireGpu(canvas);
       const { textureView, sampler } = await loadCycleTextures(gpu.device);
       return {
-        renderer: createRenderer(gpu, canvas, textureView, sampler, quality),
+        renderer: await createRenderer(
+          gpu,
+          canvas,
+          textureView,
+          sampler,
+          quality,
+          onStep,
+        ),
         lost: gpu.device.lost,
       };
     },
@@ -669,10 +678,8 @@ const startRuntime = (core: Core, welcome: Welcome) => {
 };
 
 const main = async () => {
-  // Show the title screen immediately — it also masks the GPU init latency and
-  // directs the composite camera over the live attract scene behind it.
+  const loader = createLoader();
   startApp(typeof __BUILD__ !== "undefined");
-  const welcome = mountWelcome();
   const overlay = createOverlay();
   const audio = createAudio();
   // Open on a tier guessed from cheap device signals; in "auto" the governor
@@ -716,10 +723,12 @@ const main = async () => {
   });
 
   try {
-    const renderer = await initGpu(canvas, ui, quality);
+    const renderer = await initGpu(canvas, ui, quality, loader.at);
     // GPU init done → the browser has settled the client layout sizing.
     updateGridDimensions(canvas);
     sim.world = titleWorld(Date.now(), lostFlight());
+    // Not before: a title that can not answer yet looks broken.
+    const welcome = mountWelcome();
     startRuntime(
       { controls, renderer, overlay, ui, sim, audio, quality, governor },
       welcome,
@@ -732,6 +741,8 @@ const main = async () => {
         ? `${e.message} — try Chrome/Edge 113+, or Safari 18+ with WebGPU enabled.`
         : String(e),
     );
+  } finally {
+    loader.done();
   }
 };
 

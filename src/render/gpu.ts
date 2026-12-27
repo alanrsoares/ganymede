@@ -2,6 +2,7 @@
 // game sprites (ships, asteroids, mines, pickups, explosions, HUD rings).
 
 import * as d from "typegpu/data";
+import { inSlices } from "~/engine/slices";
 import {
   assembleShipMesh,
   makeHullMesh,
@@ -331,26 +332,32 @@ const createLimbBuffer = (device: GPUDevice): GPUBuffer =>
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
 
-const createShipPasses = (
+const createShipPasses = async (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
   limbBuffer: GPUBuffer,
-): Record<HullId, MeshPass[]> => {
+  onStep?: (share: number) => void,
+): Promise<Record<HullId, MeshPass[]>> => {
   const passes = {} as Record<HullId, MeshPass[]>;
-  for (const cls of HULL_IDS) {
-    passes[cls] = tiersOf(cls).map((tier) =>
-      createHullPass(
-        device,
-        format,
-        ub,
-        makeHullMesh(cls, TIER_LEVELS[tier]),
-        SHIP_LAYOUT,
-        MAX_MESH_SHIPS,
-        isHorror(cls) ? [{ buffer: limbBuffer }] : [],
-      ),
-    );
-  }
+  const jobs = HULL_IDS.flatMap((cls) => {
+    const tiers: MeshPass[] = [];
+    passes[cls] = tiers;
+    return tiersOf(cls).map((tier) => () => {
+      tiers.push(
+        createHullPass(
+          device,
+          format,
+          ub,
+          makeHullMesh(cls, TIER_LEVELS[tier]),
+          SHIP_LAYOUT,
+          MAX_MESH_SHIPS,
+          isHorror(cls) ? [{ buffer: limbBuffer }] : [],
+        ),
+      );
+    });
+  });
+  await inSlices(jobs, onStep);
   return passes;
 };
 
@@ -377,17 +384,18 @@ const createPilotPasses = (
     }),
   ) as Record<ShipClass, DrawPilot>;
 
-const createMeshPasses = (
+const createMeshPasses = async (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
   sign: SignTexture,
+  onStep?: (share: number) => void,
   limbBuffer = createLimbBuffer(device),
-): MeshPasses => ({
+): Promise<MeshPasses> => ({
   limbBuffer,
   ...createOpaquePasses(device, format, ub),
   shieldPass: createShieldPass(device, format, ub, sign),
-  shipPasses: createShipPasses(device, format, ub, limbBuffer),
+  shipPasses: await createShipPasses(device, format, ub, limbBuffer, onStep),
   pilotPasses: createPilotPasses(device, format, ub),
   // Additive engine jets: no depth write (glow), still occluded by
   // hulls written just before.
@@ -680,19 +688,22 @@ const createResize =
     view.rebuild();
   };
 
-export const createRenderer = (
+// Shared frame uniforms: resolution + time + the view and the camera that
+// produced it. The typed schema is the one place their sizes are decided;
+// every WGSL `Uniforms` struct mirrors a prefix of it.
+const createFrameUniforms = (root: GpuContext["root"]): GPUBuffer =>
+  root.unwrap(root.createBuffer(FrameUniforms).$usage("uniform"));
+
+export const createRenderer = async (
   { device, format, root, vgpu }: GpuContext,
   canvas: HTMLCanvasElement,
   textureView: GPUTextureView,
   sampler: GPUSampler,
   quality: QualityStore,
-): Renderer => {
-  // Shared frame uniforms: resolution + time + the view and the camera that
-  // produced it. The typed schema is the one place their sizes are decided;
-  // every WGSL `Uniforms` struct mirrors a prefix of it.
-  const uniformBuffer = root.unwrap(
-    root.createBuffer(FrameUniforms).$usage("uniform"),
-  );
+  /** Hears the share of the hulls that is ready: they take most of the time. */
+  onStep?: (share: number) => void,
+): Promise<Renderer> => {
+  const uniformBuffer = createFrameUniforms(root);
 
   const settings = () => quality.settings();
   const backdrop = createBackdrop(
@@ -711,7 +722,8 @@ export const createRenderer = (
       textureView,
       sign,
     );
-  const meshPasses = createMeshPasses(device, format, uniformBuffer, sign);
+  const ub = uniformBuffer;
+  const meshPasses = await createMeshPasses(device, format, ub, sign, onStep);
   const bloomPass = createBloomPassManager(
     vgpu,
     canvas,
@@ -721,7 +733,6 @@ export const createRenderer = (
   );
 
   const view = createView(canvas);
-
   const resize = createResize(canvas, settings, view, bloomPass);
   resize();
   // A tier change resizes the backing store and the blur chain; the client box
