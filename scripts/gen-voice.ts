@@ -12,10 +12,10 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename } from "node:path";
 import { $ } from "bun";
-import { clipOf, isOwn, LINES, type LineId } from "~/ui/lines";
+import { clipOf, isOwn, LINES, type LineId, UP_GENS } from "~/ui/lines";
 import { ARCHETYPES } from "~/world";
 import { RATE } from "./lib/radio";
-import { heardAs, sayings, voiceOf } from "./lib/speakers";
+import { farFrom, heardAs, sayings, secondsOf, voiceOf } from "./lib/speakers";
 
 const HOST = process.env.YAPPR_HOST ?? "ai.local";
 const API = "http://127.0.0.1:8000"; // yappr listens only on its own box
@@ -23,7 +23,7 @@ const TAKES = "scripts/voices";
 const OUT = "src/assets/audio/voice";
 const TRIM =
   "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=70:p=2";
-/** Links to try before a person has to listen: a radio can break the wrong word. */
+/** Links to try for each take. */
 const LINKS = 8;
 
 const clips = (Object.keys(LINES) as LineId[]).flatMap((id) =>
@@ -46,6 +46,7 @@ const wanted = clips.filter((c) =>
 );
 
 type Voice = ReturnType<typeof voiceOf>;
+type Clip = (typeof clips)[number];
 
 // yappr reads the take from its own disk, so they go there for as long as it takes.
 const box = (
@@ -67,48 +68,73 @@ const hear = async (file: string): Promise<string> => {
   return text;
 };
 
-/** The first way to write the line that comes out clear, or else the plain one. */
-const speak = async (text: string, voice: Voice, name: string) => {
+const synthesize = async (text: string, voice: Voice, name: string) => {
   const wav = `${tmpdir()}/ganymede-${name}.wav`;
   const reference = {
     audio_path: await send(voice.take),
     transcript: voice.says,
   };
-  const say = async (saying: string) => {
-    const body = new Response(JSON.stringify({ text: saying, reference }));
-    const spoken =
-      await $`ssh ${HOST} ${`curl -fsS -X POST ${API}/synthesize -H 'content-type: application/json' --data-binary @-`} < ${body}`.quiet();
-    await Bun.write(wav, spoken.stdout);
-    return heardAs(await hear(wav)) === heardAs(text);
-  };
-  let clear = false;
-  for (const saying of sayings(text)) if (!clear) clear = await say(saying);
-  if (!clear) await say(text);
+  const body = new Response(JSON.stringify({ text, reference }));
+  const spoken =
+    await $`ssh ${HOST} ${`curl -fsS -X POST ${API}/synthesize -H 'content-type: application/json' --data-binary @-`} < ${body}`.quiet();
+  await Bun.write(wav, spoken.stdout);
+  const heard = heardAs(await hear(wav));
   const pcm =
     await $`ffmpeg -v error -i ${wav} -af ${TRIM} -f f32le -ar ${RATE} -ac 1 -`.quiet();
   await $`rm ${wav}`;
-  return new Float32Array(new Uint8Array(pcm.stdout).buffer);
+  return { heard, take: new Float32Array(new Uint8Array(pcm.stdout).buffer) };
+};
+
+/** Each way to write the line that comes out clear, or else the plain one. */
+async function* takesOf(text: string, voice: Voice, name: string) {
+  let plain: Float32Array<ArrayBuffer> | null = null;
+  let clear = 0;
+  for (const saying of sayings(text)) {
+    const { heard, take } = await synthesize(saying, voice, name);
+    plain ??= take;
+    if (heard !== heardAs(text)) continue;
+    clear++;
+    yield take;
+  }
+  if (plain && !clear) yield plain;
+}
+
+/** Make the clip in `file` in one way after another, and say what is heard. */
+async function* triesOf({ id, hull, name }: Clip, file: string) {
+  const { by, text } = LINES[id];
+  const voice = voiceOf(by, hull);
+  const links = by === "control" ? LINKS : 1;
+  for await (const take of takesOf(text, voice, name))
+    for (let link = 0; link < links; link++) {
+      await voice.air(take, file, Bun.hash.crc32(`${name}/${link}`));
+      yield await hear(file);
+    }
+}
+
+/** Keep the clip that a listener understands best. A radio can break the wrong
+ * word, and an echo can drown one. */
+const record = async (clip: Clip) => {
+  const { text } = LINES[clip.id];
+  const kept = `${OUT}/${clip.name}.ogg`;
+  const tried = `${tmpdir()}/ganymede-${clip.name}.ogg`;
+  let best = { off: Number.POSITIVE_INFINITY, heard: "" };
+  for await (const heard of triesOf(clip, tried)) {
+    const off = farFrom(heardAs(heard), heardAs(text));
+    // The text would go before the voice ends.
+    if (off >= best.off || secondsOf(tried) * 52 > UP_GENS) continue;
+    best = { off, heard };
+    await $`cp ${tried} ${kept}`;
+    if (off === 0) break;
+  }
+  await $`rm ${tried}`;
+  if (best.off > 0)
+    console.warn(
+      `${clip.name}: listen to it. Wanted "${text}", heard "${best.heard}"`,
+    );
+  console.log(`${kept}: ${text}`);
 };
 
 await mkdir(OUT, { recursive: true });
 // One at a time: the box shares its GPU.
-for (const { id, hull, name } of wanted) {
-  const { by, text } = LINES[id];
-  const voice = voiceOf(by, hull);
-  const clip = `${OUT}/${name}.ogg`;
-  const take = await speak(text, voice, name);
-  let heard = "";
-  let link = 0;
-  do {
-    await voice.air(take, clip, Bun.hash.crc32(`${name}/${link++}`));
-    heard = await hear(clip);
-  } while (
-    by === "control" &&
-    link < LINKS &&
-    heardAs(heard) !== heardAs(text)
-  );
-  if (heardAs(heard) !== heardAs(text))
-    console.warn(`${name}: listen to it. Wanted "${text}", heard "${heard}"`);
-  console.log(`${clip}: ${text}`);
-}
+for (const clip of wanted) await record(clip);
 await $`ssh ${HOST} rm -r ${box}`;

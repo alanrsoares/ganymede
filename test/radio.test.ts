@@ -1,6 +1,7 @@
 // CONTROL's radio: it breaks the voice up, and never the same line two ways.
 import { expect, test } from "bun:test";
 import { onRadio, RATE } from "../scripts/lib/radio";
+import { farFrom, heardAs } from "../scripts/lib/speakers";
 
 /** Two words of 0.6 s with a pause of 0.6 s between them. */
 const voice = Float32Array.from({ length: 1.8 * RATE }, (_, i) =>
@@ -29,4 +30,13 @@ test("static fills the open channel, but the voice stays on top", () => {
 test("a silent take is only static", () => {
   const out = onRadio(new Float32Array(RATE), 1);
   expect(out.every(Number.isFinite)).toBe(true);
+});
+
+test("the clip that is understood best is nearest to its line", () => {
+  const off = (heard: string) =>
+    farFrom(heardAs(heard), heardAs("You stopped. Shoot them."));
+  expect(off("you stopped, shoot them")).toBe(0);
+  expect(off("You stop. Shoot them.")).toBe(3);
+  expect(off("Do your stuff. Shoot them.")).toBeGreaterThan(3);
+  expect(off("")).toBe(19);
 });

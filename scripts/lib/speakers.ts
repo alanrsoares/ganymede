@@ -2,6 +2,7 @@
 // difference: CONTROL comes over a bad radio, the pilot talks to a recorder, and
 // a lock needs nothing, since it speaks inside the pilot's head.
 
+import { readFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Speaker } from "~/ui/lines";
 import type { Archetype } from "~/world";
@@ -170,12 +171,32 @@ export const heardAs = (text: string): string =>
       .match(/[a-z]+/g) ?? []
   ).join("");
 
+/** Seconds of an Opus file: the last page says how many samples came before. */
+export const secondsOf = (path: string): number => {
+  const file = readFileSync(path);
+  return file.readUInt32LE(file.lastIndexOf("OggS") + 6) / 48000;
+};
+
+/** How many letters to change, add or drop to make one text of the other. */
+export const farFrom = (a: string, b: string): number => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (const [i, x] of [...a].entries()) {
+    const next = [i + 1];
+    for (const [j, y] of [...b].entries())
+      next.push(
+        Math.min(next[j] + 1, row[j + 1] + 1, row[j] + Number(x !== y)),
+      );
+    row = next;
+  }
+  return row[b.length];
+};
+
 /** Ways to write a line. The same text gives the same take, slurred or not, so
- * the stops are what can change. */
+ * the stops are what can change. None has a "!": it makes a calm voice shout. */
 export const sayings = (text: string): string[] => [
   text,
   text.replace(/\. (?=\w)/g, ", "),
-  text.replace(/\./g, "!"),
+  text.replace(/\. (?=\w)/, ", "),
   text.replace(/\. (?=\w)/g, "... "),
   text.replace(/\.$/, "?"),
 ];
