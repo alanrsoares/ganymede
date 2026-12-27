@@ -199,4 +199,5 @@ export const sayings = (text: string): string[] => [
   text.replace(/\. (?=\w)/, ", "),
   text.replace(/\. (?=\w)/g, "... "),
   text.replace(/\.$/, "?"),
+  text.replace(" ", "... "),
 ];

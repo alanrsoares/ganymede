@@ -11,7 +11,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename } from "node:path";
 import { $ } from "bun";
-import { clipOf, isOwn, LINES, type LineId, UP_GENS } from "~/ui/lines";
+import { clipOf, isOwn, LINES, type LineId, lasts } from "~/ui/lines";
 import { ARCHETYPES } from "~/world";
 import { RATE } from "./lib/radio";
 import { farFrom, heardAs, sayings, secondsOf, voiceOf } from "./lib/speakers";
@@ -84,18 +84,21 @@ const synthesize = async (text: string, voice: Voice, name: string) => {
   return { heard, take: new Float32Array(new Uint8Array(pcm.stdout).buffer) };
 };
 
-/** Each way to write the line that comes out clear, or else the plain one. */
+/** Each way to write the line that comes out clear, or else all of them: a short
+ * one can be lost on the listener until the echo comes before it. */
 async function* takesOf(text: string, voice: Voice, name: string) {
-  let plain: Float32Array<ArrayBuffer> | null = null;
+  const unclear: Float32Array<ArrayBuffer>[] = [];
   let clear = 0;
-  for (const saying of sayings(text)) {
+  for (const saying of new Set(sayings(text))) {
     const { heard, take } = await synthesize(saying, voice, name);
-    plain ??= take;
-    if (heard !== heardAs(text)) continue;
+    if (heard !== heardAs(text)) {
+      unclear.push(take);
+      continue;
+    }
     clear++;
     yield take;
   }
-  if (plain && !clear) yield plain;
+  if (!clear) yield* unclear;
 }
 
 /** Make the clip in `file` in one way after another, and say what is heard. */
@@ -113,19 +116,26 @@ async function* triesOf({ id, hull, name }: Clip, file: string) {
 /** Keep the clip that a listener understands best. A radio can break the wrong
  * word, and an echo can drown one. */
 const record = async (clip: Clip) => {
-  const { text } = LINES[clip.id];
+  const { text, when } = LINES[clip.id];
   const kept = `${OUT}/${clip.name}.ogg`;
   const tried = `${tmpdir()}/ganymede-${clip.name}.ogg`;
   let best = { off: Number.POSITIVE_INFINITY, heard: "" };
+  let shortest = Number.POSITIVE_INFINITY;
   for await (const heard of triesOf(clip, tried)) {
     const off = farFrom(heardAs(heard), heardAs(text));
+    const seconds = secondsOf(tried);
+    shortest = Math.min(shortest, seconds);
     // The text would go before the voice ends.
-    if (off >= best.off || secondsOf(tried) * 52 > UP_GENS) continue;
+    if (off >= best.off || seconds * 52 > lasts(when)) continue;
     best = { off, heard };
     await $`cp ${tried} ${kept}`;
     if (off === 0) break;
   }
   await $`rm ${tried}`;
+  if (best.off === Number.POSITIVE_INFINITY)
+    throw new Error(
+      `${clip.name}: no take is short enough, the best has ${shortest.toFixed(1)} s`,
+    );
   if (best.off > 0)
     console.warn(
       `${clip.name}: listen to it. Wanted "${text}", heard "${best.heard}"`,
