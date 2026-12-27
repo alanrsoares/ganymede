@@ -30,8 +30,17 @@ const DEEP: FlightPlan = {
 test("the lobby opens on the last plan", () => {
   const storage = storing();
   expect(keptPlan(storage)).toEqual(FIRST);
-  keepPlan(DEEP, storage);
-  expect(keptPlan(storage)).toEqual(DEEP);
+  for (const plan of [DEEP, { ...DEEP, shape: "arena" } as const]) {
+    keepPlan(plan, storage);
+    expect(keptPlan(storage)).toEqual(plan);
+  }
+});
+
+test("a full storage costs the memory of the lobby, and not the run", () => {
+  const setItem = () => {
+    throw new Error("full");
+  };
+  expect(() => keepPlan(DEEP, { ...storing(), setItem })).not.toThrow();
 });
 
 test("a part of a plan that does not read is that of a new player", () => {

@@ -78,6 +78,11 @@ describe("story gates", () => {
     expect(metPaths(run(2))).toBe(false);
     expect(metPaths(feats("lullaby"))).toBe(true);
     expect(metPaths(run(3))).toBe(true);
+    // Five better runs can keep it off the board.
+    const fell = (stage: string) =>
+      memory({ "ganymede.last-flight.v1": { hull: "scout", stage } });
+    expect(metPaths(fell(STAGES[1].name))).toBe(false);
+    expect(metPaths(fell(STAGE_THREE.name))).toBe(true);
 
     const menus = () => {
       const lobby = <Pilots plan={keptPlan(memory())} change={() => {}} />;
@@ -107,19 +112,20 @@ test("the lobby asks who goes down, and says where the last one fell", () => {
   };
   const kept = kv.getItem("ganymede.last-flight.v1") ?? "null";
   kv.setItem("ganymede.last-flight.v1", "null");
-  for (const said of [
-    "Afraid. Goes anyway.",
-    "Has done this before.",
-    "Wants to bring somebody home.",
-    "Counts everything.",
+  for (const [who, said] of [
+    ["scout", "Afraid. Goes anyway."],
+    ["fighter", "Has done this before."],
+    ["heavy", "Wants to bring somebody home."],
+    ["interceptor", "Counts everything."],
   ])
-    expect(words()).toContain(said);
+    expect(words().replace(/\|+/g, "|")).toContain(`|${who}|${said}|`);
   expect(words()).not.toContain("The last one fell");
   const fell = { hull: "heavy", stage: STAGE_THREE.name, won: false };
   kv.setItem("ganymede.last-flight.v1", JSON.stringify(fell));
   expect(words()).toMatch(
     /bring somebody home\.\|+The last one fell in Ganymede Core\./,
   );
+  expect(words().match(/The last one fell/g)).toHaveLength(1);
   kv.setItem("ganymede.last-flight.v1", kept);
 });
 
