@@ -103,7 +103,7 @@ const Pilot = ({
   left: WhatIsLeft;
   grade: RunReport["grade"];
 }) => (
-  <section className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3">
+  <section className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 short:gap-y-1.5">
     <div
       className={`relative grid size-[min(8rem,33vw)] place-items-center sm:size-40 short:size-28 ${remembers.length > 0 ? "sm:row-span-2" : ""}`}
     >
@@ -117,7 +117,7 @@ const Pilot = ({
         className={flight.won ? "relative size-3/5" : "size-full"}
       />
     </div>
-    <div className="grid min-w-0 gap-1 text-sm leading-relaxed">
+    <div className="grid min-w-0 gap-1 text-sm leading-relaxed short:gap-0 short:leading-snug">
       <h3 className="text-base font-bold uppercase">The {flight.hull}</h3>
       {fell.map((sentence) => (
         <p key={sentence}>{sentence}</p>
@@ -129,7 +129,7 @@ const Pilot = ({
       )}
     </div>
     {remembers.length > 0 && (
-      <div className="self-start text-sm leading-relaxed max-sm:col-span-2 sm:text-xs sm:leading-relaxed">
+      <div className="self-start text-sm leading-relaxed max-sm:col-span-2 sm:text-xs sm:leading-relaxed short:leading-snug">
         <MenuSection title="it remembers">
           <div>
             {remembers.map((deed) => (
