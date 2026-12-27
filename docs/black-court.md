@@ -22,7 +22,7 @@ Positions are cells along the stage. The window moves about 21 cells in a second
 | 480–820     | The priests       | A seer on each side, a cyclone between them, leeches at the walls.                                   |
 | 820–1,080   | The seal          | A caller sings in the centre. Lines of seers cross in front.                                         |
 | 1,080–1,180 | A breath          | No enemies. The elder gate stands at 1,080.                                                          |
-| 1,180–1,560 | The guard         | Two bastions, then a reaper. One side of the aisle fires at a time, so the pilot learns the columns. |
+| 1,180–1,560 | The guard         | Two bastions, then two pairs of reapers. One side of the aisle fires at a time, to teach the lights. |
 | 1,560–1,860 | The last offering | A lotus, then five lancers of rank 3 in a V.                                                         |
 | 1,860–1,940 | A breath          | No enemies. One shield. The window slows down.                                                       |
 | 1,940       | **The Orders**    | The window stops on a landing for about 27 seconds.                                                  |

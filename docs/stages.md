@@ -151,7 +151,7 @@ Bones lie on the play plane. They stop every shot, the pilot's too, and do no ha
 - **Set piece, the Ribcage (1,600 to 1,850):** the window goes through the chest of a dead leviathan. The Ossuary, the base of now, sits where its heart was, and fires between the ribs.
 - **The boss:** in its third form the Seraph fires curtains, and two ribs drift by to stand behind.
 - **As built:** the side guns of the Ossuary stand 70 cells out, so the first three pairs of ribs leave a gap of 172 cells. With a smaller gap nobody could hit them, and the whole base flew past the pilot. The wave at 1,300 has two fighters in place of three, and two waves leave a heal. Bots clear as many flights as before (83 and 92 of 168, on seven seeds).
-- **Balance:** the lost patrol at 1,240 has three fighters in place of four, and the last two columns of scouts (2,050 and 2,100) are one level weaker. The cluster of deaths at 1,740 was a fault of the bots: they hung in the pull of the dead star. They now fly round it. The cluster at 840 stays. It is the scouts of 740, and with weaker or fewer scouts a pilot who only holds fire lives longer than `test/stage-opening.test.ts` allows. The skilled bot clears 177 of 252 flights (167 before).
+- **Balance:** the first fighters after the halfway fight, at 1,240, are three in place of four, and the last two columns of scouts (2,050 and 2,100) are one level weaker. The cluster of deaths at 1,740 was a fault of the bots: they hung in the pull of the dead star. They now fly round it. The cluster at 840 stays. It is the scouts of 740, and with weaker or fewer scouts a pilot who only holds fire lives longer than `test/stage-opening.test.ts` allows. The skilled bot clears 300 of 420 flights (278 before), on 35 seeds.
 
 ### Stage 2: It breathes
 
@@ -179,8 +179,8 @@ The eye is half shut for the whole stage. When it looks, a pale column falls whe
 
 The rule and the walk stay. The guards get harder, because this stage is the easiest for the bots now.
 
-- **As built:** four Reapers of level 4 come at 1,390, in place of two of level 3. The casual bot loses 306 lives to them in 504 flights, and the skilled bot loses 100. Two harder Bastions, a longer hold of the Bastions and a gun for the Wasps added nothing outside the noise on seven seeds, so those stay as they were.
-- **Not reached:** the casual bot clears 77%, not 50%. On seven seeds, with harder Bastions, Reapers, Wasps and Lancers and two drops less, it still cleared 73% (80% now, on the same seeds). The bots read the light, so the Orders and the boss take almost no lives from them. Only a change of the design can close that gap.
+- **As built:** four Reapers of level 4 come in place of two of level 3: a pair from the left at 1,370, then a pair from the right at 1,410. With all four at once, a fighter or a heavy in the middle had no way out of their volleys, and two pairs in turn are as hard for the casual bot. It loses 607 lives to them in 840 flights, and the skilled bot loses 378. Two harder Bastions, a longer hold of the Bastions and a gun for the Wasps added nothing outside the noise on seven seeds, so those stay as they were.
+- **Not reached:** the casual bot clears 76%, not 50%. On seven seeds, with harder Bastions, Reapers, Wasps and Lancers and two drops less, it still cleared 73%. The bots read the light, so the Orders and the boss take almost no lives from them. Only a change of the design can close that gap.
 
 ### The halfway fight
 
@@ -191,14 +191,14 @@ It stays in stages 1 to 3, and each one is fought by the rule of its stage: amon
 - The casual bot clears about 65%, 60%, 55% and 50% of its flights, stage by stage. Both bots that steer clear each stage with every hull at least once.
 - The casual bot on a desktop, before and after the balance, with bots that know the dead star:
 
-  | Stage | Target | Before     | After       | Seeds   |
-  | ----- | ------ | ---------- | ----------- | ------- |
-  | 1     | 65%    | 47% of 252 | 62% of 252  | 7 to 27 |
-  | 2     | 60%    | 58% of 252 | not changed | 7 to 27 |
-  | 3     | 55%    | 58% of 504 | not changed | 7 to 27 |
-  | 4     | 50%    | 89% of 504 | 77% of 504  | 7 to 27 |
+  | Stage | Target | Before     | After       |
+  | ----- | ------ | ---------- | ----------- |
+  | 1     | 65%    | 45% of 420 | 59% of 420  |
+  | 2     | 60%    | 59% of 420 | not changed |
+  | 3     | 55%    | 58% of 840 | not changed |
+  | 4     | 50%    | 89% of 840 | 76% of 840  |
 
-  Seven seeds move by about 5 points up or down in stage 1, and by 2 to 4 in the others. Stages 2 and 3 are inside that noise, so they stay as they are.
+  These are seeds 7 to 41. Seven of them move by about 5 points up or down in stage 1, and by 2 to 4 in the others. Stages 2 and 3 are inside that noise, so they stay as they are. Stages 1 to 3 are now equally hard for this bot, and stage 4 is still the easiest.
 - A pilot who follows the rule of a set piece is never hit in it. A test flies the slowest hull through each one, as `test/stage-court.test.ts` does.
 - Every line is understood by a transcriber through its own carrier, or a person has listened to it.
 - `bun run look` shows each set piece on a desktop and on a phone, both ways.
