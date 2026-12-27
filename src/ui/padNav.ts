@@ -237,7 +237,11 @@ const moveVertical = (
   from: HTMLElement,
   { dir, count }: Step,
 ): void => {
-  const items = controlsIn(roots).filter((el) => el !== from);
+  // Tabs stand in one row. Up and down leave it, and never change the tab.
+  const row = from.closest('[role="tablist"]');
+  const items = controlsIn(roots).filter(
+    (el) => el !== from && !row?.contains(el),
+  );
   const box = rectOf(from);
   const body = scrollBody(roots);
   if (body?.contains(from)) {
