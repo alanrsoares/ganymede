@@ -57,6 +57,6 @@ for (const css of result.outputs.filter((o) => o.path.endsWith(".css"))) {
 // at the site root next to index.html.
 await $`cp -R src/assets ${OUT}/assets`;
 
-await buildPwa(OUT);
+await buildPwa(OUT, sim);
 
 console.log(`Built ${result.outputs.length} files → ${OUT}/ (+ assets)`);

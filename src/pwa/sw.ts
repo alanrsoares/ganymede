@@ -1,17 +1,13 @@
-// Service worker: the whole game offline. The shell (page, code, sprites,
-// effects) is saved at install under a name made from its contents. Music is
-// large, so each track is saved when first played, or all at once when the page
-// says the game is installed.
+// Service worker: the whole game offline. It saves each version of the game
+// beside the one in play (store.ts), and the page decides when to change over.
 //
-// A new version waits until the page asks for it, so code never changes in the
-// middle of a run.
+// The worker itself is always the newest. If a version ever breaks before its
+// page can ask for the next one, ship a worker that calls `take` in `activate`.
 
-import { routeFor } from "./routes";
+import { fileFor } from "./routes";
+import { createStore, type Version } from "./store";
 
-declare const __SHELL__: string[];
-declare const __MUSIC__: string[];
-declare const __SHELL_HASH__: string;
-declare const __MUSIC_HASH__: string;
+declare const __VERSION__: Version;
 
 // The DOM lib has no worker types; this is the part we use.
 interface Extendable extends Event {
@@ -21,67 +17,85 @@ interface FetchLike extends Extendable {
   readonly request: Request;
   respondWith(r: Promise<Response>): void;
 }
+interface MessageLike extends Extendable {
+  readonly data: unknown;
+  readonly ports: readonly MessagePort[];
+}
 interface Worker {
   readonly registration: { readonly scope: string };
   readonly clients: { claim(): Promise<void> };
   skipWaiting(): Promise<void>;
   addEventListener(t: "install" | "activate", f: (e: Extendable) => void): void;
   addEventListener(t: "fetch", f: (e: FetchLike) => void): void;
-  addEventListener(
-    t: "message",
-    f: (e: Extendable & { data: unknown }) => void,
-  ): void;
+  addEventListener(t: "message", f: (e: MessageLike) => void): void;
 }
 const sw = self as unknown as Worker;
+const { scope } = sw.registration;
 
-const SHELL = `shell-${__SHELL_HASH__}`;
-const MUSIC = `music-${__MUSIC_HASH__}`;
-const files = new Set(__SHELL__);
+const FILES = "files";
+/** The caches of the workers before this one, a whole copy for each version. */
+const isOld = (cache: string) => /^(shell|music)-/.test(cache);
 
-/** Cache first; a miss goes to the network and, for a full reply, is saved. */
-const saved = async (cache: string, key: string): Promise<Response> => {
-  const c = await caches.open(cache);
-  const hit = await c.match(key);
-  if (hit) return hit;
-  const res = await fetch(key);
-  if (res.status === 200) await c.put(key, res.clone()).catch(() => {});
-  return res;
+const store = caches
+  .open(FILES)
+  .then((shelf) => createStore(shelf, scope, (f, init) => fetch(f, init)));
+
+let playing: Promise<Version> | null = null;
+const current = (): Promise<Version> => {
+  playing ??= store.then(async (s) => (await s.read("now")) ?? __VERSION__);
+  return playing;
+};
+
+const serve = async (request: Request): Promise<Response> => {
+  // Each page load asks again: the page may just have changed the version.
+  if (request.mode === "navigate") playing = null;
+  const { shell, music } = await current();
+  const files = { ...shell, ...music };
+  const { method, mode, url } = request;
+  const file = fileFor({ method, mode, url, scope, files });
+  if (file === null) return fetch(request);
+  // Not saved, and the host has another version by now: better than nothing.
+  return (await store).file(files, file).catch(() => fetch(request));
 };
 
 const warmMusic = async () => {
+  const { music } = await current();
   // One at a time, so the game keeps the bandwidth it needs.
-  for (const track of __MUSIC__) await saved(MUSIC, track).catch(() => {});
+  for (const track of Object.keys(music))
+    await (await store).file(music, track).catch(() => {});
 };
 
 sw.addEventListener("install", (e) => {
-  // `no-cache` checks with the server: the host lets old files live 10 minutes.
-  const wanted = ["./", ...__SHELL__].map(
-    (f) => new Request(f, { cache: "no-cache" }),
-  );
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(wanted)));
+  const install = async () => {
+    await (await store).add(__VERSION__);
+    // The page of an old worker expects a new one to wait for its word.
+    if (!(await caches.keys()).some(isOld)) await sw.skipWaiting();
+  };
+  e.waitUntil(install());
 });
 
 sw.addEventListener("activate", (e) => {
   const drop = async () => {
-    const old = (await caches.keys()).filter(
-      (k) => /^(shell|music)-/.test(k) && k !== SHELL && k !== MUSIC,
-    );
+    const old = (await caches.keys()).filter(isOld);
     await Promise.all(old.map((k) => caches.delete(k)));
+    await (await store).tidy();
     await sw.clients.claim();
   };
   e.waitUntil(drop());
 });
 
 sw.addEventListener("message", (e) => {
-  if (e.data === "update") e.waitUntil(sw.skipWaiting());
+  const answer = async (question: "next" | "take") => {
+    const s = await store;
+    const next = await (question === "take" ? s.take() : s.read("next"));
+    e.ports[0]?.postMessage(next?.sim ?? null);
+  };
+  if (e.data === "next" || e.data === "take") e.waitUntil(answer(e.data));
   if (e.data === "warm-music") e.waitUntil(warmMusic());
+  // The word of an old page, see `install`.
+  if (e.data === "update") e.waitUntil(sw.skipWaiting());
 });
 
 sw.addEventListener("fetch", (e) => {
-  const { method, mode, url } = e.request;
-  const scope = sw.registration.scope;
-  const route = routeFor({ method, mode, url, scope, shell: files });
-  if (route === "network") return;
-  const key = route === "page" ? scope : url.split(/[?#]/)[0];
-  e.respondWith(saved(route === "music" ? MUSIC : SHELL, key));
+  if (e.request.url.startsWith(scope)) e.respondWith(serve(e.request));
 });

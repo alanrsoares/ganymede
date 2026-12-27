@@ -209,8 +209,10 @@ chain sounds one note higher than the last.
 
 The live site installs as an app from the title screen, or on an iPhone or iPad
 from the share menu. The whole game then runs offline, music included. A new
-version waits on the title screen until you accept it, so it never ends a run.
-The service worker is in `src/pwa/`, and only a production build has it.
+version downloads only the files that changed, beside the version in play. The
+next launch takes it. If it can not open your saved run, it waits on the title
+screen until you accept it. The service worker is in `src/pwa/`, and only a
+production build has it.
 
 On a Mac, a controller works in the installed app only from Chromium 153. The
 title screen says so on an older one; a browser tab and the desktop app are not
@@ -248,6 +250,7 @@ bun run look 1:boss elder    # photograph a stage moment, an exhibit or the titl
 bun run look maw-5/3:boss    # the same with a hull or path, and the level of its gun
 bun run look 4:boss --vs=main # each picture beside the same one at another commit
 bun run startup    # time the built game from a cold start on a slow phone → dist/startup/
+bun run updates    # ship three versions of the built game to one player: what is downloaded, what plays, is the run safe
 bun run design chaos         # a hull before and now, what the numbers say, which parts nobody sees → dist/design/
 bun run hull:sheet --pilot   # draw what each hull of the pilot grows, on both paths → /tmp/hull-sheet.png
 bun run replay f   # fly a run again, from the file that Pause → "Save this run" gives a player

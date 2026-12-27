@@ -3,7 +3,7 @@
 // runtime/input.ts (DOM events) and runtime/frame.ts (stepping + render/HUD).
 
 import { createAccumulator, createLoop } from "~/engine/loop";
-import { startApp, takeShortcut } from "~/pwa/app";
+import { checkForUpdate, startApp, takeShortcut } from "~/pwa/app";
 import { createRenderer, loadCycleTextures, type Renderer } from "~/render/gpu";
 import { acquireGpu } from "~/render/gpu-context";
 import { createLastingRenderer, type LastingRenderer } from "~/render/lasting";
@@ -310,6 +310,7 @@ const mountScreens = (
 /** Put the scene of the title back, whatever was flying. */
 const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
   if (isTitle(sim.world)) return;
+  checkForUpdate();
   recorder.stop();
   sim.world = titleWorld(Date.now(), lostFlight());
   sim.simRate = TITLE_TEMPO;
@@ -680,7 +681,7 @@ const whyNot = (e: unknown): string =>
 
 const main = async () => {
   const loader = createLoader();
-  startApp(typeof __BUILD__ !== "undefined");
+  if (await startApp(typeof __BUILD__ !== "undefined")) return;
   const overlay = createOverlay();
   const audio = createAudio();
   // Open on a tier guessed from cheap device signals; in "auto" the governor

@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
 import { type Memory, NO_MEMORY } from "~/runtime/marks";
-import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
+import { clearRun, fitsRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
   ARENA,
@@ -128,4 +128,15 @@ test("nothing is kept of a finished run, and nothing broken is opened", () => {
   store.setItem("", text);
   clearRun(store);
   expect(loadRun(store)).toBeNull();
+});
+
+test("only a kept run holds a version with another sim back", () => {
+  const launched = buildRunConfig("heavy", "normal", "stage", STAGES[0]);
+  const store = box();
+  expect(fitsRun("another", store)).toBe(true);
+  saveRun({ world: initArcadeWorld(7, launched), launched }, store);
+  expect(fitsRun("another", store)).toBe(false);
+  expect(fitsRun("dev", store)).toBe(true);
+  clearRun(store);
+  expect(fitsRun("another", store)).toBe(true);
 });

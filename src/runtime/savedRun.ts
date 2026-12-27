@@ -99,4 +99,8 @@ export const loadRun = (store: Kv = kv): SavedRun | null => {
   }
 };
 
+/** True if a version with this sim leaves the kept run as it is. */
+export const fitsRun = (sim: string, store: Kv = kv): boolean =>
+  sim === SIM || loadRun(store) === null;
+
 export const clearRun = (store: Kv = kv): void => put(store, "");

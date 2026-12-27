@@ -13,7 +13,13 @@ import type { CSSProperties } from "react";
 import { forwardRef, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { clamp01, lerp } from "~/engine/physics";
-import { type AppOffer, acceptOffer, appOffer, isDesktop } from "~/pwa/app";
+import {
+  type AppOffer,
+  acceptOffer,
+  appOffer,
+  isDesktop,
+  updateEndsRun,
+} from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
 import { lostFlight } from "~/runtime/lastFlight";
 import { loadRun } from "~/runtime/savedRun";
@@ -196,6 +202,7 @@ const OFFER_TEXT: Record<Exclude<AppOffer, "none">, string> = {
   install: "Install · play offline",
   ios: "To install: share, then add to home screen",
   update: "New version · reload",
+  updating: "Updating…",
   pad: "To use a controller here, update your browser",
 };
 
@@ -214,9 +221,16 @@ const AppOfferLine = () => {
   if (isDesktop())
     return <LineButton onClick={() => window.close()}>Quit game</LineButton>;
   if (offer === "none") return null;
-  const text = OFFER_TEXT[offer];
-  if (offer === "ios" || offer === "pad")
-    return <p className={`m-0 ${OFFER_LOOK}`}>{text}</p>;
+  const text =
+    offer === "update" && updateEndsRun()
+      ? "New version · ends your saved run"
+      : OFFER_TEXT[offer];
+  if (offer !== "install" && offer !== "update")
+    return (
+      <p role="status" className={`m-0 ${OFFER_LOOK}`}>
+        {text}
+      </p>
+    );
   return (
     <LineButton
       onClick={(e) => {
