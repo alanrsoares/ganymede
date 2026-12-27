@@ -76,6 +76,8 @@
 
 /* A phone on its side. */
 @custom-variant short (@media (max-height: 500px));
+/* A phone, however it is held. */
+@custom-variant phone (@media (max-width: 639px) or (max-height: 500px));
 
 @layer base {
   * {

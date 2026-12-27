@@ -1,18 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Kv } from "~/drydock/env";
-import { buildRunConfig, stageBlurb } from "~/ui/arcade-lobby";
+import { type Kv, kv } from "~/drydock/env";
+import { buildRunConfig, Pilots, stageBlurb } from "~/ui/arcade-lobby";
 import { createCoach } from "~/ui/coach";
+import { Growing } from "~/ui/codex";
 import { CREATURES, creatureEntry } from "~/ui/creatures";
 import { FEATS, featName } from "~/ui/feats";
+import { keptPlan } from "~/ui/flightPlan";
 import { readObjective } from "~/ui/hudState";
 import { shown } from "~/ui/lines";
-import { metControl, stageReached } from "~/ui/progress";
+import { metControl, metPaths, stageReached } from "~/ui/progress";
 import { CardBody } from "~/ui/shipCard";
 import {
   CORE_KIND,
   initArcadeWorld,
   initWorld,
+  PATHS,
+  pathsOf,
   STAGE_THREE,
   STAGES,
   type World,
@@ -68,6 +72,55 @@ describe("story gates", () => {
     expect(featName(lock, false)).toBe("No record");
     expect(featName(lock, true)).toBe(lock.name);
   });
+
+  test("no menu shows the last bodies of a hull before the third stage", () => {
+    expect(metPaths(feats("callsign"))).toBe(false);
+    expect(metPaths(run(2))).toBe(false);
+    expect(metPaths(feats("lullaby"))).toBe(true);
+    expect(metPaths(run(3))).toBe(true);
+
+    const menus = () => {
+      const lobby = <Pilots plan={keptPlan(memory())} change={() => {}} />;
+      return [lobby, <Growing key="codex" a="fighter" />].map((menu) => {
+        const html = renderToStaticMarkup(menu);
+        return pathsOf("fighter").filter((id) =>
+          html.includes(PATHS[id].label),
+        );
+      });
+    };
+    const kept = kv.getItem("ganymede.feats.v1") ?? "[]";
+    kv.setItem("ganymede.feats.v1", '["callsign"]');
+    expect(menus()).toEqual([[], []]);
+    kv.setItem("ganymede.feats.v1", '["lullaby"]');
+    expect(menus()).toEqual([
+      ["cage", "storm"],
+      ["cage", "storm"],
+    ]);
+    kv.setItem("ganymede.feats.v1", kept);
+  });
+});
+
+test("the lobby asks who goes down, and says where the last one fell", () => {
+  const words = () => {
+    const lobby = <Pilots plan={keptPlan(memory())} change={() => {}} />;
+    return renderToStaticMarkup(lobby).replace(/<[^>]+>/g, "|");
+  };
+  const kept = kv.getItem("ganymede.last-flight.v1") ?? "null";
+  kv.setItem("ganymede.last-flight.v1", "null");
+  for (const said of [
+    "Afraid. Goes anyway.",
+    "Has done this before.",
+    "Wants to bring somebody home.",
+    "Counts everything.",
+  ])
+    expect(words()).toContain(said);
+  expect(words()).not.toContain("The last one fell");
+  const fell = { hull: "heavy", stage: STAGE_THREE.name, won: false };
+  kv.setItem("ganymede.last-flight.v1", JSON.stringify(fell));
+  expect(words()).toMatch(
+    /bring somebody home\.\|+The last one fell in Ganymede Core\./,
+  );
+  kv.setItem("ganymede.last-flight.v1", kept);
 });
 
 test("a ship with a skin reads as its creature, with no fleet class", () => {

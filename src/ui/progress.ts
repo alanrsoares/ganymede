@@ -3,7 +3,7 @@
 // lines that would give a late turn away wait for it.
 
 import { type Kv, kv } from "~/drydock/env";
-import { STAGES } from "~/world/stages";
+import { STAGE_THREE, STAGES } from "~/world/stages";
 import { earnedFeats } from "./feats";
 import { loadScores } from "./highscores";
 
@@ -33,3 +33,10 @@ export const stageReached = (storage: Kv = kv): number => {
 export const metControl = (storage: Kv = kv): boolean =>
   earnedFeats(storage).has("radio-silence") ||
   deepestRun(storage) >= STAGES.length;
+
+/**
+ * Whether the pilot has been where a hull takes one of its two last bodies. No
+ * menu shows them or names them before that.
+ */
+export const metPaths = (storage: Kv = kv): boolean =>
+  stageReached(storage) > STAGES.indexOf(STAGE_THREE);

@@ -45,7 +45,7 @@ import { earnedFeats, FEATS, featName } from "./feats";
 import { BothPaths } from "./hullForm";
 import { isTouchPrimary } from "./mobileControls";
 import { PadHints, usePrompt } from "./padPrompts";
-import { metControl } from "./progress";
+import { metControl, metPaths } from "./progress";
 import {
   ARCHETYPE_INFO,
   CLASS_TINT,
@@ -366,7 +366,7 @@ const Progression = ({ lvl }: { lvl: number }) => (
 );
 
 // --- Cores and paths --------------------------------------------------------
-const Growing = ({ a }: { a: Archetype }) => (
+export const Growing = ({ a }: { a: Archetype }) => (
   <section className="flex flex-col gap-3">
     <Eyebrow>Cores and paths · in the stages</Eyebrow>
     <Note>
@@ -375,7 +375,7 @@ const Growing = ({ a }: { a: Archetype }) => (
       away, a later formation brings the core. You keep the gun when you die. On
       the third stage your hull takes one of two paths, for good.
     </Note>
-    <BothPaths hull={a} />
+    {metPaths() && <BothPaths hull={a} />}
   </section>
 );
 

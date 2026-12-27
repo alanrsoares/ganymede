@@ -262,10 +262,10 @@ const mountScreens = (
   );
   const dialogOpts = { startHidden: true, onClose: quit };
   const setup = mountSetup(remember(starters.startMatch), dialogOpts);
-  const lobby = mountArcadeLobby(
-    remember(starters.startArcadeMatch),
-    dialogOpts,
-  );
+  const lobby = mountArcadeLobby(remember(starters.startArcadeMatch), {
+    ...dialogOpts,
+    onCodex: () => codex.toggle(),
+  });
   const results = mountResults({
     onAgain: again,
     onFrom: goFrom,

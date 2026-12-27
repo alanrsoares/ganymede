@@ -1,6 +1,7 @@
 // What is left of the pilot when a stage run ends: who flew, in which body, and
 // where it ended. The last one is kept. Until a win, the title dreams of it and
-// its wreck drifts through the next run (wreck.ts).
+// its wreck drifts through the next run (wreck.ts). The lobby says of each hull
+// where its last pilot fell.
 
 import { type Kv, kv } from "~/drydock/env";
 import type { Gear } from "~/hull/gear";
@@ -60,10 +61,32 @@ export const gearOf = ({ hull, grown }: LastFlight): Gear => {
 
 const KEY = "ganymede.last-flight.v1";
 
+const stageNamed = (name: unknown): StageScript | undefined =>
+  STAGES.find((s) => s.name === name);
+
+/** The stage where the last pilot of each hull fell, by its name. The flight of
+ * the record comes over the falls before it. */
+const keptFalls = (storage: Kv): Partial<Record<Archetype, string>> => {
+  try {
+    const { falls, hull, stage, won } =
+      JSON.parse(storage.getItem(KEY) ?? "null") ?? {};
+    return { ...falls, [hull]: won ? undefined : stage };
+  } catch {
+    return {};
+  }
+};
+
+/** Where the last pilot of this hull fell; none if that one won. */
+export const lastFall = (
+  hull: Archetype,
+  storage: Kv = kv,
+): StageScript | undefined => stageNamed(keptFalls(storage)[hull]);
+
 /** A full or closed storage costs the dream, and not the game. */
 export const keepFlight = (flight: LastFlight, storage: Kv = kv): void => {
   try {
-    const kept = { ...flight, stage: flight.stage.name };
+    const falls = keptFalls(storage);
+    const kept = { ...flight, stage: flight.stage.name, falls };
     storage.setItem(KEY, JSON.stringify(kept));
   } catch {}
 };
@@ -85,11 +108,12 @@ const isGrown = (
 export const lastFlight = (storage: Kv = kv): LastFlight | null => {
   try {
     const raw = JSON.parse(storage.getItem(KEY) ?? "null");
-    const stage = STAGES.find((s) => s.name === raw?.stage);
+    const stage = stageNamed(raw?.stage);
     const reads =
       ARCHETYPES.includes(raw?.hull) && isGrown(raw.grown, raw.hull);
     const memo = isMemo(raw?.memo) ? raw.memo : null;
-    return stage && reads ? { ...raw, stage, memo } : null;
+    if (!stage || !reads) return null;
+    return { hull: raw.hull, grown: raw.grown, stage, won: raw.won, memo };
   } catch {
     return null;
   }

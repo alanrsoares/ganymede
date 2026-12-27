@@ -3,6 +3,7 @@ import type { Kv } from "~/drydock/env";
 import {
   gearOf,
   keepFlight,
+  lastFall,
   lastFlight,
   lastFlightOf,
   lostFlight,
@@ -19,6 +20,7 @@ import {
   MAX_WEAPON,
   pathsOf,
   type RunState,
+  STAGE_FOUR,
   STAGE_THREE,
   STAGES,
 } from "~/world";
@@ -120,6 +122,33 @@ test("the pilot who fell is remembered until a win", () => {
   keepFlight({ ...flight, won: true }, storage);
   expect(lostFlight(storage)).toBeNull();
   expect(lastFlight(storage)?.won).toBe(true);
+});
+
+test("each hull remembers where its last pilot fell, until it wins", () => {
+  const map = new Map<string, string>();
+  const storage: Kv = {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => void map.set(key, value),
+  };
+  const falls = () => ARCHETYPES.map((hull) => lastFall(hull, storage)?.name);
+  const none = undefined;
+  expect(falls()).toEqual([none, none, none, none]);
+  const heavy = lastFlightOf(lost("heavy"));
+  const scout = lastFlightOf(lost("scout"));
+  if (!heavy || !scout) throw new Error("no flight");
+  // A record from before the lobby asked has the last fall alone.
+  const old = { ...heavy, stage: heavy.stage.name };
+  map.set("ganymede.last-flight.v1", JSON.stringify(old));
+  expect(lastFall("heavy", storage)).toBe(STAGE_THREE);
+
+  keepFlight({ ...scout, stage: STAGE_FOUR }, storage);
+  keepFlight({ ...scout, stage: STAGE_FOUR }, storage); // "Another" memo
+  expect(lastFall("heavy", storage)).toBe(STAGE_THREE);
+  expect(lastFall("scout", storage)).toBe(STAGE_FOUR);
+  keepFlight({ ...heavy, won: true }, storage);
+  keepFlight(scout, storage);
+  expect(lastFall("heavy", storage)).toBeUndefined();
+  expect(lastFall("scout", storage)).toBe(STAGE_THREE);
 });
 
 test("the wreck says the last memo of the run, and a win leaves none", () => {

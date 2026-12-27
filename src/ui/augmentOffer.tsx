@@ -165,12 +165,7 @@ const OfferView = ({
                       className="size-24 sm:size-44 short:size-24"
                     />
                   )}
-                  {/* You must choose, so every word shows. */}
-                  <ChoiceText
-                    title={label}
-                    blurb={blurb}
-                    className="line-clamp-none"
-                  />
+                  <ChoiceText title={label} blurb={blurb} />
                 </ChoiceCard>
               );
             })}

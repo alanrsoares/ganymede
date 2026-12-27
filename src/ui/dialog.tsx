@@ -80,11 +80,13 @@ export const mountReactDialog = (node: ReactNode): void => {
 export const MenuSection = ({
   title,
   children,
+  className,
 }: {
   title: string;
   children: ReactNode;
+  className?: string;
 }) => (
-  <Section>
+  <Section className={className}>
     <SectionTitle>{title}</SectionTitle>
     {children}
   </Section>
@@ -92,16 +94,24 @@ export const MenuSection = ({
 
 export const ChoiceText = ({
   title,
+  said,
   blurb,
   className,
 }: {
   title: string;
+  /** Stands over the blurb, also on a short screen: it is there to be read. */
+  said?: ReactNode;
   blurb: string;
   /** For the blurb. */
   className?: string;
 }) => (
   <span className="min-w-0 flex-1">
     <ChoiceCardTitle>{title}</ChoiceCardTitle>
+    {said && (
+      <span className="block text-xs leading-snug sm:text-sm phone:text-xs">
+        {said}
+      </span>
+    )}
     <ChoiceCardDescription className={className}>{blurb}</ChoiceCardDescription>
   </span>
 );
@@ -109,6 +119,7 @@ export const ChoiceText = ({
 export interface Choice<T extends string> {
   value: T;
   title: string;
+  said?: ReactNode;
   blurb: string;
   /** Per-option accent (e.g. a class tint); defaults to the theme accent. */
   tint?: string;
@@ -141,7 +152,12 @@ export const ChoiceGroup = <T extends string>({
       <RadioCard key={c.value} value={c.value} style={tint(c.tint)}>
         {c.icon}
         {/* A short screen keeps the names and drops the notes. */}
-        <ChoiceText title={c.title} blurb={c.blurb} className="short:hidden" />
+        <ChoiceText
+          title={c.title}
+          said={c.said}
+          blurb={c.blurb}
+          className="short:hidden"
+        />
       </RadioCard>
     ))}
   </RadioGroup>
@@ -150,13 +166,17 @@ export const ChoiceGroup = <T extends string>({
 export interface DialogShellProps {
   store: DialogStore;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   /** The subtitle is the point of this dialog, so a small screen keeps it. */
   keepSubtitle?: boolean;
-  onClose: () => void;
+  onClose: (reason: string) => void;
   /** Ways out that this dialog does not take. */
   ignore?: readonly ("escape-key" | "outside-press")[];
   children: ReactNode;
+  /** Which page of the menu this is: a new one starts at its top. */
+  page?: string;
+  /** Stands over the main action, in view with it. */
+  aside?: ReactNode;
   /** The main action. It sits below the scroll area, so it is always in view,
    * and Start presses it on a pad. */
   action?: { label: string; note?: string; run: () => void };
@@ -176,8 +196,11 @@ const dropRepeat = (e: KeyboardEvent) => {
   if (e.repeat && (e.key === " " || e.key === "Enter")) e.preventDefault();
 };
 
+/** The menu that this one follows can still be fading away. */
 const firstFocus = () =>
-  document.querySelector<HTMLElement>("[role=dialog] [data-pad-first]");
+  document.querySelector<HTMLElement>(
+    "[role=dialog][data-open] [data-pad-first]",
+  );
 
 /** The panel of a menu. `store` drives its visibility; ✕, Escape and a press on
  * the backdrop go through `onClose`. */
@@ -189,6 +212,8 @@ export const DialogShell = ({
   onClose,
   ignore = [],
   children,
+  page,
+  aside,
   action,
   padStart,
   wide = false,
@@ -199,7 +224,7 @@ export const DialogShell = ({
     open={useDialogOpen(store)}
     onOpenChange={(next, { reason }) => {
       if (next || ignore.some((way) => way === reason)) return;
-      onClose();
+      onClose(reason);
     }}
   >
     <DialogContent
@@ -210,20 +235,23 @@ export const DialogShell = ({
     >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription
-          className={
-            keepSubtitle
-              ? undefined
-              : "max-[474px]:hidden [@media(max-height:700px)]:hidden"
-          }
-        >
-          {subtitle}
-        </DialogDescription>
+        {subtitle && (
+          <DialogDescription
+            className={
+              keepSubtitle
+                ? undefined
+                : "max-[474px]:hidden [@media(max-height:700px)]:hidden"
+            }
+          >
+            {subtitle}
+          </DialogDescription>
+        )}
       </DialogHeader>
-      <DialogBody $columns={wide} data-pad-scroll>
+      <DialogBody key={page} $columns={wide} data-pad-scroll>
         {children}
       </DialogBody>
       <DialogFooter>
+        {aside}
         {action && (
           <Button
             $size="lg"

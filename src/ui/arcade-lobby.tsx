@@ -1,10 +1,13 @@
-// Arcade lobby: a streamlined pre-run screen that picks a ship archetype and
-// launches a pilot-first wave-survival run. Sibling to setup.tsx (autobattle);
-// shares the same dialog chrome. Also shows the persisted best runs for
-// the selected difficulty (see ui/highscores.ts).
+// The lobby, "Who goes down": four pilots, and the plan of the run. It opens on
+// the last choice (flightPlan.ts) with the focus on "Start run", so a run is two
+// presses from the title. A phone keeps the plan behind "Change". Sibling to
+// setup.tsx (autobattle).
 
-import { useEffect, useState } from "react";
+import { Button } from "@ganymede/ui/components/button";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { lastFall } from "~/runtime/lastFlight";
+import { placeOf } from "~/runtime/report";
 import {
   ARCHETYPES,
   type ArcadeDifficulty,
@@ -28,16 +31,24 @@ import {
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
-import { type Board, boardOf, type HighScore, topScores } from "./highscores";
+import {
+  DIFFICULTIES,
+  type FlightPlan,
+  flyable,
+  keepPlan,
+  keptPlan,
+  type RunFormat,
+} from "./flightPlan";
+import { boardOf, topScores } from "./highscores";
 import { BothPaths } from "./hullForm";
-import { stageReached } from "./progress";
+import { metPaths, stageReached } from "./progress";
 import { CLASS_TINT } from "./shipStats";
 
 // The hull's top-down silhouette in its class tint — the arcade picker's glyph.
 const HullGlyph = ({ a }: { a: Archetype }) => (
   <svg
     viewBox="0 0 24 24"
-    className="h-6 w-6 sm:h-7 sm:w-7 shrink-0"
+    className="size-9 shrink-0 sm:size-12 phone:size-9"
     aria-hidden="true"
   >
     <path
@@ -52,9 +63,6 @@ const HullGlyph = ({ a }: { a: Archetype }) => (
 // Arcade tempo runs a touch faster than the autobattle default — one ship, so
 // the field can move quicker without becoming unreadable.
 const ARCADE_TEMPO = 52;
-
-/** Which shape of run the lobby launches. */
-export type RunFormat = "arena" | "stage" | "daily";
 
 /** The day on the pilot's own calendar, as a number: every zone's 1 May is one. */
 export const dayOf = (now: Date): number =>
@@ -115,6 +123,8 @@ export interface LobbyOpts {
   startHidden?: boolean;
   /** Called when the player dismisses the dialog (✕ / Escape / backdrop). */
   onClose?: () => void;
+  /** Raise the codex above the lobby. */
+  onCodex?: () => void;
 }
 
 const SHAPES: readonly Choice<RunFormat>[] = [
@@ -130,21 +140,38 @@ const HULL_BLURB: Record<Archetype, string> = {
   interceptor: "Nimble · guided missiles",
 };
 
-const HULLS: readonly Choice<Archetype>[] = ARCHETYPES.map((a) => ({
-  value: a,
-  title: a,
-  blurb: HULL_BLURB[a],
-  tint: CLASS_TINT[a],
-  icon: <HullGlyph a={a} />,
-}));
-
-// A stage run ends at the last boss, so it has no Endless tier.
-const DIFFICULTIES: Record<RunFormat, readonly ArcadeDifficulty[]> = {
-  arena: ["easy", "normal", "hard", "endless"],
-  stage: ["easy", "normal", "hard"],
-  // One board a day, so one difficulty.
-  daily: ["normal"],
+/** The one sentence of each pilot. */
+const PERSON: Record<Archetype, string> = {
+  scout: "Afraid. Goes anyway.",
+  fighter: "Has done this before.",
+  heavy: "Wants to bring somebody home.",
+  interceptor: "Counts everything.",
 };
+
+/** Who the pilot is, and where the last one of that hull fell. */
+const About = ({ hull }: { hull: Archetype }) => {
+  const fell = lastFall(hull);
+  return (
+    <>
+      {PERSON[hull]}
+      {fell && (
+        <span className="block text-xs leading-snug">
+          The last one fell in {placeOf(fell)}.
+        </span>
+      )}
+    </>
+  );
+};
+
+const pilotChoices = (): readonly Choice<Archetype>[] =>
+  ARCHETYPES.map((a) => ({
+    value: a,
+    title: a,
+    said: <About hull={a} />,
+    blurb: HULL_BLURB[a],
+    tint: CLASS_TINT[a],
+    icon: <HullGlyph a={a} />,
+  }));
 
 // Stages are authored, so a tier there sets lives and aim assist, not waves.
 const tierBlurb = (key: ArcadeDifficulty, shape: RunFormat): string => {
@@ -152,53 +179,6 @@ const tierBlurb = (key: ArcadeDifficulty, shape: RunFormat): string => {
   if (shape !== "stage") return tier.blurb;
   return `${tier.lives} lives · ${key === "hard" ? "no aim assist" : "aim assist"}`;
 };
-
-// One banked run: rank, points, and the wave or stage/kills it got there on, glyphed
-// with the hull that flew it.
-const ScoreRow = ({
-  rank,
-  run,
-  shape,
-}: {
-  rank: number;
-  run: HighScore;
-  shape: RunFormat;
-}) => (
-  <li className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground tabular-nums">
-    <span className="w-4 shrink-0">{rank + 1}</span>
-    <HullGlyph a={run.archetype} />
-    <span className="text-xs font-bold text-foreground">
-      {run.score.toLocaleString()}
-    </span>
-    <span className="ml-auto">
-      {shape === "stage" ? "stage" : "wave"} {run.wave} · {run.kills} kills
-    </span>
-  </li>
-);
-
-// Best runs for the selected tier. Absent until there is something to show —
-// an empty board is just noise above the launch button.
-const ScoreBoard = ({
-  runs,
-  shape,
-}: {
-  runs: readonly HighScore[];
-  shape: RunFormat;
-}) =>
-  runs.length === 0 ? null : (
-    <MenuSection title={shape === "daily" ? "Best runs today" : "Best runs"}>
-      <ol className="flex flex-col gap-1.5">
-        {runs.map((run, i) => (
-          <ScoreRow
-            key={`${run.at}-${run.score}`}
-            rank={i}
-            run={run}
-            shape={shape}
-          />
-        ))}
-      </ol>
-    </MenuSection>
-  );
 
 // The late subtitles give the story away, so until the pilot has been that far
 // the lobby says less. The last boss goes unnamed too.
@@ -224,24 +204,6 @@ const stageChoices = (reached: number): readonly Choice<string>[] =>
 const stageNamed = (name: string): StageScript =>
   STAGES.find((st) => st.name === name) ?? STAGE_ONE;
 
-const StagePicker = ({
-  stage,
-  onSelect,
-}: {
-  stage: StageScript;
-  onSelect: (stage: StageScript) => void;
-}) => (
-  <MenuSection title="Starting stage">
-    <ChoiceGroup
-      label="Starting stage"
-      value={stage.name}
-      choices={stageChoices(stageReached())}
-      onSelect={(name) => onSelect(stageNamed(name))}
-      className="grid-cols-1"
-    />
-  </MenuSection>
-);
-
 const difficultyChoices = (
   shape: RunFormat,
 ): readonly Choice<ArcadeDifficulty>[] =>
@@ -251,93 +213,214 @@ const difficultyChoices = (
     blurb: tierBlurb(key, shape),
   }));
 
-// Re-read every time the lobby opens: the run that just ended was banked by the
-// loop between the two openings.
-const useTopRuns = (store: DialogStore, board: Board): readonly HighScore[] => {
-  const [runs, setRuns] = useState<readonly HighScore[]>([]);
-  const open = useDialogOpen(store);
-  useEffect(() => setRuns(open ? topScores(board) : []), [open, board]);
-  return runs;
+/** The plan in a few words, for a phone that keeps the rest behind "Change". */
+export const planInShort = ({
+  shape,
+  stage,
+  difficulty,
+}: FlightPlan): string => {
+  if (shape === "daily") return "Daily";
+  const where =
+    shape === "stage" ? `Stage ${STAGES.indexOf(stage) + 1}` : "Arena";
+  return `${where} · ${ARCADE_TIERS[difficulty].label}`;
+};
+
+interface PageProps {
+  plan: FlightPlan;
+  change: (part: Partial<FlightPlan>) => void;
+  className?: string;
+}
+
+/** Large text can put a card below the edge, but not the chosen one. */
+const showChosen = (page: HTMLElement | null) =>
+  page?.querySelector("[data-checked]")?.scrollIntoView({ block: "nearest" });
+
+export const Pilots = ({ plan, change, className = "" }: PageProps) => (
+  <div ref={showChosen} className={`flex flex-col gap-5 ${className}`}>
+    <MenuSection title="Pilot" className="grow">
+      <ChoiceGroup
+        label="Pilot"
+        value={plan.hull}
+        choices={pilotChoices()}
+        onSelect={(hull) => change({ hull })}
+        className="grow grid-cols-1 short:grid-cols-2"
+      />
+    </MenuSection>
+    {/* Only a campaign is long enough to choose a path. A phone has the bodies
+        in the codex. */}
+    {plan.shape === "stage" && metPaths() && (
+      <MenuSection title="What it can become" className="phone:hidden">
+        <BothPaths hull={plan.hull} className="sm:grid-cols-2" />
+      </MenuSection>
+    )}
+  </div>
+);
+
+const Plan = ({
+  plan: { shape, stage, ...plan },
+  change,
+  className = "",
+}: PageProps) => (
+  <div
+    className={`grid content-start gap-5 short:grid-cols-2 short:gap-y-1.5 ${className}`}
+  >
+    <MenuSection title="Flight plan">
+      <ChoiceGroup
+        label="Flight plan"
+        value={shape}
+        choices={SHAPES}
+        onSelect={(next) => change({ shape: next })}
+        className="grid-cols-3"
+      />
+    </MenuSection>
+    {shape === "stage" && (
+      <MenuSection
+        title="Starting stage"
+        className="short:col-start-2 short:row-span-2 short:row-start-1"
+      >
+        <ChoiceGroup
+          label="Starting stage"
+          value={stage.name}
+          choices={stageChoices(stageReached())}
+          onSelect={(name) => change({ stage: stageNamed(name) })}
+          className="grid-cols-1 short:grid-cols-2"
+        />
+      </MenuSection>
+    )}
+    {shape !== "daily" && (
+      <MenuSection title="Difficulty">
+        <ChoiceGroup
+          label="Difficulty"
+          value={plan.difficulty}
+          choices={difficultyChoices(shape)}
+          onSelect={(difficulty) => change({ difficulty })}
+          className={shape === "stage" ? "grid-cols-3" : "grid-cols-2"}
+        />
+      </MenuSection>
+    )}
+  </div>
+);
+
+/** Two halves on a wide screen. A phone has one page at a time. */
+const HALVES =
+  "grid gap-x-5 [column-span:all] sm:grid-cols-[9fr_8fr] phone:grid-cols-1";
+
+/** The line over "Start run". */
+const PlanLine = ({
+  plan,
+  best,
+  turn,
+  onCodex,
+}: {
+  plan: FlightPlan;
+  best: number;
+  /** The button to the other page of a phone. */
+  turn: {
+    label: string;
+    run: () => void;
+    ref: RefObject<HTMLButtonElement | null>;
+  };
+  onCodex: () => void;
+}) => (
+  <div className={HALVES}>
+    <div className="flex flex-wrap items-center gap-2 sm:col-start-2 phone:col-start-1">
+      <p className="mr-auto hidden phone:block">{planInShort(plan)}</p>
+      <p className="mr-auto text-muted-foreground tabular-nums phone:hidden">
+        {best > 0 && `Best ${best.toLocaleString()}`}
+      </p>
+      <div className="ml-auto flex gap-2">
+        <span className="hidden phone:contents">
+          <Button $variant="outline" ref={turn.ref} onClick={turn.run}>
+            {turn.label}
+          </Button>
+        </span>
+        <Button $variant="outline" onClick={onCodex}>
+          Codex
+        </Button>
+      </div>
+    </div>
+  </div>
+);
+
+const usePlan = () => {
+  const [plan, setPlan] = useState(keptPlan);
+  const change = (part: Partial<FlightPlan>) => {
+    const next = flyable({ ...plan, ...part });
+    setPlan(next);
+    keepPlan(next);
+  };
+  return [plan, change] as const;
 };
 
 const LobbyView = ({
   store,
   onStart,
   onClose,
+  onCodex,
 }: {
   store: DialogStore;
   onStart: (config: MatchConfig) => void;
   onClose: () => void;
+  onCodex: () => void;
 }) => {
-  const [selected, setSelected] = useState<Archetype>(ARCHETYPES[1]); // fighter
-  const [difficulty, setDifficulty] = useState<ArcadeDifficulty>("normal");
-  const [shape, setShape] = useState<RunFormat>("stage");
-  const [stage, setStage] = useState<StageScript>(STAGE_ONE);
-  const config = () => buildRunConfig(selected, difficulty, shape, stage);
-  const runs = useTopRuns(store, boardOf(config().run));
-  const pickShape = (next: RunFormat) => {
-    setShape(next);
-    if (!DIFFICULTIES[next].includes(difficulty)) setDifficulty("normal");
-  };
+  const [plan, change] = usePlan();
+  // On a phone the plan is a page of its own. A wide screen shows both.
+  const [planning, setPlanning] = useState(false);
+  const turn = useRef<HTMLButtonElement>(null);
+  const open = useDialogOpen(store);
+  useEffect(() => {
+    if (open) setPlanning(false);
+  }, [open]);
+  // At the press, and not before: a daily run asks for the day.
+  const config = () =>
+    buildRunConfig(plan.hull, plan.difficulty, plan.shape, plan.stage);
   const start = () => {
     store.close();
     onStart(config());
   };
-  const close = () => {
+  const close = (way: string) => {
+    if (planning && way === "escape-key") {
+      setPlanning(false);
+      turn.current?.focus(); // what had it goes away with the page
+      return;
+    }
     store.close();
     onClose();
   };
   return (
     <DialogShell
       store={store}
-      title="Arcade"
-      subtitle="Pilot one ship. Fly down into the moon, or hold the arena against rising waves."
+      title="Who goes down"
       onClose={close}
+      focusAction
+      page={planning ? "plan" : "pilots"}
+      aside={
+        <PlanLine
+          plan={plan}
+          best={topScores(boardOf(config().run))[0]?.score ?? 0}
+          turn={{
+            label: planning ? "Back" : "Change",
+            run: () => setPlanning(!planning),
+            ref: turn,
+          }}
+          onCodex={onCodex}
+        />
+      }
       action={{ label: "Start run", run: start }}
       wide
     >
-      <MenuSection title="Flight plan">
-        <ChoiceGroup
-          label="Flight plan"
-          value={shape}
-          choices={SHAPES}
-          onSelect={pickShape}
-          className="grid-cols-3"
+      <div className={HALVES}>
+        <Pilots
+          plan={plan}
+          change={change}
+          className={planning ? "phone:hidden" : ""}
         />
-      </MenuSection>
-      {shape === "stage" && <StagePicker stage={stage} onSelect={setStage} />}
-      <MenuSection title="Ship">
-        <ChoiceGroup
-          label="Ship"
-          value={selected}
-          choices={HULLS}
-          onSelect={setSelected}
-          // Two in a row, while the longest name fits.
-          className="grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]"
+        <Plan
+          plan={plan}
+          change={change}
+          className={planning ? "" : "phone:hidden"}
         />
-      </MenuSection>
-      {/* Only a campaign is long enough to choose a path. */}
-      {shape === "stage" && (
-        <MenuSection title="What it can become">
-          {/* A short screen keeps the names and drops the notes. */}
-          <BothPaths
-            hull={selected}
-            className="short:grid-cols-2 short:[&_p]:hidden"
-          />
-        </MenuSection>
-      )}
-      {shape !== "daily" && (
-        <MenuSection title="Difficulty">
-          <ChoiceGroup
-            label="Difficulty"
-            value={difficulty}
-            choices={difficultyChoices(shape)}
-            onSelect={setDifficulty}
-            className={shape === "stage" ? "grid-cols-3" : "grid-cols-2"}
-          />
-        </MenuSection>
-      )}
-      <ScoreBoard runs={runs} shape={shape} />
+      </div>
     </DialogShell>
   );
 };
@@ -352,6 +435,7 @@ export const mountArcadeLobby = (
       store={store}
       onStart={onStart}
       onClose={() => opts.onClose?.()}
+      onCodex={() => opts.onCodex?.()}
     />,
   );
   return {

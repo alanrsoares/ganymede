@@ -26,9 +26,10 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   on one that mends its own ships' shields and pushes intruders out. Adjust speed
   and reinforcements, take control of a ship, or set a rally point.
 - **Arcade**: pilot one ship through escalating enemy waves and set a high score.
-  Pick a hull and difficulty (Easy / Normal / Hard / Endless); each tier sets
-  enemy pressure and lives. Your five best runs per difficulty persist in the
-  browser and show in the arcade lobby.
+  Pick a pilot and a difficulty (Easy / Normal / Hard / Endless); each tier sets
+  enemy pressure and lives. The lobby opens on your last choice, so a run is two
+  presses from the title. Your five best runs per difficulty persist in the
+  browser, and the lobby shows the best one.
   **Daily** is an arena run whose waves and growth offers change each day. Its
   board is empty again at midnight.
   Kill fast, one after another, to build a chain: it multiplies your

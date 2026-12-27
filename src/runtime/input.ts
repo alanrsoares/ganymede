@@ -208,27 +208,23 @@ const handleKeyDown = (e: KeyboardEvent, c: KeyCtx) => {
 
 // ESC owns the pause menu, in a dedicated capture-phase listener so it fires
 // before the dialogs see the key: otherwise one press would close the pause menu
-// and open it again. When another surface is up (pre-game dialogs, welcome
-// splash, or the codex or controls, which can sit above the pause menu) we leave
+// and open it again. The codex can sit above the pause menu or the lobby, and one
+// press closes the codex alone. When another surface is up (pre-game dialogs,
+// welcome splash, or the controls, which can sit above the pause menu) we leave
 // the event alone so that surface can close itself. A focused slider is an
 // <input>, and ESC must work there too.
 const handleEscape = (
   e: KeyboardEvent,
+  codex: Codex,
   pause: PauseMenu,
   isCovered: () => boolean,
-  isMenuOpen: () => boolean,
 ) => {
-  if (e.key !== "Escape" || isCovered()) return;
-  if (pause.isOpen()) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    pause.close();
-    return;
-  }
-  if (isMenuOpen()) return;
+  if (e.key !== "Escape") return;
+  const top = codex.isOpen() ? codex : pause;
+  if (top === pause && isCovered()) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  pause.open();
+  top.toggle();
 };
 
 const handleKeyUp = (
@@ -361,12 +357,13 @@ export const wireInput = (
       skip: () => audio.skip(),
     },
   };
-  const pauseIsCovered = () => codex.isOpen() || controls.isOpen();
+  const pauseIsCovered = () =>
+    controls.isOpen() || (!pause.isOpen() && isMenuOpen());
 
   // Capture phase: run before a dialog's own Escape handler (see handleEscape).
   window.addEventListener(
     "keydown",
-    (e) => handleEscape(e, pause, pauseIsCovered, isMenuOpen),
+    (e) => handleEscape(e, codex, pause, pauseIsCovered),
     true,
   );
   window.addEventListener("keydown", (e) => handleKeyDown(e, ctx));
