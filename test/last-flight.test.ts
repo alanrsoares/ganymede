@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
-import { lastFlightOf } from "~/runtime/lastFlight";
+import {
+  gearOf,
+  keepFlight,
+  lastFlightOf,
+  lostFlight,
+} from "~/runtime/lastFlight";
 import { closeRun, placeOf } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { drawHull } from "~/ui/hullForm";
@@ -34,7 +39,10 @@ const SIZE = 48;
 const paint = (hull: Archetype, run: Partial<RunState>, dead: boolean) => {
   const flight = lastFlightOf(lost(hull, run));
   if (!flight) throw new Error("no flight");
-  return drawHull(hull, [flight.gear], SIZE, { tint: [0.2, 0.8, 1], dead })[0];
+  return drawHull(hull, [gearOf(flight)], SIZE, {
+    tint: [0.2, 0.8, 1],
+    dead,
+  })[0];
 };
 const sum = (rgba: Uint8ClampedArray, of: (at: number) => boolean) =>
   rgba.reduce((all, v, at) => (of(at % 4) ? all + v : all), 0);
@@ -67,6 +75,37 @@ test("only a stage has a place to fall in", () => {
     "Ganymede Core",
     "the Black Court",
   ]);
+});
+
+test("the pilot who fell is remembered until a win", () => {
+  const map = new Map<string, string>();
+  const storage: Kv = {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => void map.set(key, value),
+  };
+  expect(lostFlight(storage)).toBeNull();
+  const grown = { weapon: 4, path: "maw", augments: { hull: 2 } } as const;
+  const flight = lastFlightOf(lost("scout", grown));
+  if (!flight) throw new Error("no flight");
+  keepFlight(flight, storage);
+  expect(lostFlight(storage)).toEqual(flight);
+
+  const [[key, kept]] = [...map];
+  for (const bad of [
+    "{",
+    "7",
+    kept.replace("scout", "raft"),
+    kept.replace("scout", "heavy"), // the path is not one of its own
+    kept.replace("Ganymede Core", "Europa"),
+    kept.replace('"weapon":4', '"weapon":40'),
+    kept.replace('"hull":2', '"hull":"2"'),
+  ]) {
+    expect(bad).not.toBe(kept);
+    map.set(key, bad);
+    expect(lostFlight(storage)).toBeNull();
+  }
+  keepFlight({ ...flight, won: true }, storage);
+  expect(lostFlight(storage)).toBeNull();
 });
 
 test("a memo is noted once for the pilot who spoke it", () => {

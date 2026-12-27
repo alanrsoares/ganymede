@@ -639,6 +639,9 @@ body:has(.hud-epilogue) :is(.hud-objective, .hud-boss) {
   width: min(92vw, 42rem, 84vh);
   filter: drop-shadow(0 0 3px #04070a) drop-shadow(0 0 22px #3fd8ff59);
 }
+.splash-eye {
+  filter: drop-shadow(0 0 5px #ffb84d);
+}
 /* The corners hold the build and the settings. */
 @media (max-width: 640px) {
   .splash-bottom {

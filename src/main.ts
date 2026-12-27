@@ -40,6 +40,7 @@ import {
 import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { createJuice, type Juice } from "~/runtime/juice";
+import { lostFlight } from "~/runtime/lastFlight";
 import { sceneFor } from "~/runtime/music";
 import { createRecorder, type Recorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
@@ -49,7 +50,7 @@ import {
   flyTitle,
   hushed,
   isTitle,
-  TITLE_CONFIG,
+  TITLE_TEMPO,
   titleWorld,
   watchBoss,
 } from "~/runtime/title";
@@ -296,8 +297,8 @@ const mountScreens = (
 const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
   if (isTitle(sim.world)) return;
   recorder.stop();
-  sim.world = titleWorld(Date.now());
-  sim.simRate = TITLE_CONFIG.tempo;
+  sim.world = titleWorld(Date.now(), lostFlight());
+  sim.simRate = TITLE_TEMPO;
   endWait(loopState);
   ui.banner.val = "";
   ui.epilogue.val = "";
@@ -661,7 +662,7 @@ const main = async () => {
   // GPU init to settle the client layout (below).
   const sim: Sim = {
     world: initWorld(Date.now(), DEFAULT_CONFIG),
-    simRate: TITLE_CONFIG.tempo,
+    simRate: TITLE_TEMPO,
     reinforceRate: 0,
   };
   const ui = mountUi({
@@ -695,7 +696,7 @@ const main = async () => {
     const renderer = await initGpu(canvas, ui, quality);
     // GPU init done → the browser has settled the client layout sizing.
     updateGridDimensions(canvas);
-    sim.world = titleWorld(Date.now());
+    sim.world = titleWorld(Date.now(), lostFlight());
     startRuntime(
       { controls, renderer, overlay, ui, sim, audio, quality, governor },
       welcome,

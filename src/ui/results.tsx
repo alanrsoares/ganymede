@@ -97,7 +97,7 @@ const Feats = ({ feats }: { feats: readonly Feat[] }) =>
 
 /** The pilot of a stage run: dead where it fell, or lit inside the sign. */
 const Pilot = ({
-  left: { flight, fell },
+  left: { flight, gear, fell },
   grade,
 }: {
   left: WhatIsLeft;
@@ -110,7 +110,7 @@ const Pilot = ({
       )}
       <HullPicture
         hull={flight.hull}
-        gear={flight.gear}
+        gear={gear}
         dead={!flight.won}
         className={flight.won ? "relative size-3/5" : "size-full"}
       />

@@ -1,12 +1,19 @@
 // What the results screen says about a finished run.
+import type { Gear } from "~/hull/gear";
 import { bestScore, recordScore, runScore } from "~/ui/highscores";
 import { percent } from "~/ui/hudState";
 import { STAGES, type StageScript, stageRank, type World } from "~/world";
 import { chainMultiplier } from "~/world/tuning";
-import { type LastFlight, lastFlightOf } from "./lastFlight";
+import {
+  gearOf,
+  keepFlight,
+  type LastFlight,
+  lastFlightOf,
+} from "./lastFlight";
 
 export interface WhatIsLeft {
   readonly flight: LastFlight;
+  readonly gear: Gear;
   /** Where the pilot fell, and how far that was. Empty after a win. */
   readonly fell: readonly string[];
   /** Set when the pilot fell in a later stage than the run began in. */
@@ -56,6 +63,7 @@ const leftOf = (
   const later = start && STAGES.indexOf(from) > STAGES.indexOf(start);
   return {
     flight,
+    gear: gearOf(flight),
     fell: fellIn(world, from),
     goOn: later && !won ? { from, start } : undefined,
     tally: [
@@ -77,8 +85,13 @@ const rowsFor = (world: World): RunReport["rows"] => {
   ];
 };
 
-const LOST = "It keeps what falls. It will let you try again.";
-const LOST_BELOW = "It keeps what falls. CONTROL has another pilot.";
+const storyOf = (won: boolean, onStage: boolean): string => {
+  if (won)
+    return "The three locks are broken, and it is awake. You hold it shut.";
+  return onStage
+    ? "It keeps what falls. CONTROL has another pilot."
+    : "It keeps what falls. It will let you try again.";
+};
 
 /** Bank the finished run and describe it. `start` is the stage it began in. */
 export const closeRun = (world: World, start?: StageScript): RunReport => {
@@ -88,14 +101,11 @@ export const closeRun = (world: World, start?: StageScript): RunReport => {
   const best = bestScore(world);
   const result = runScore(world);
   if (result) recordScore(result.board, result.entry);
+  if (left) keepFlight(left.flight);
   const score = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
   return {
     title: won ? "Number four stays" : "The dark has you",
-    story: won
-      ? "The three locks are broken, and it is awake. You hold it shut."
-      : left
-        ? LOST_BELOW
-        : LOST,
+    story: storyOf(won, left !== undefined),
     score,
     best,
     // A first run beats nobody, and a run with no kill is not one to boast of.

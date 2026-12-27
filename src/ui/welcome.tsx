@@ -15,6 +15,7 @@ import { createRoot } from "react-dom/client";
 import { clamp01, lerp } from "~/engine/physics";
 import { type AppOffer, acceptOffer, appOffer, isDesktop } from "~/pwa/app";
 import { CAMERA_IDENTITY, type CameraView } from "~/render/gpu";
+import { lostFlight } from "~/runtime/lastFlight";
 import { loadRun } from "~/runtime/savedRun";
 import type { World } from "~/world";
 import { trapTab } from "./a11y";
@@ -99,9 +100,21 @@ const LETTERS = (["G", "A", "N", "Y", "M", "E", "D", "E"] as const).map(
   }),
 );
 
+/** The eye that the A holds, and its pupil: the same curves as in its outline. */
+const A_AT = LETTERS[1].x;
+const EYE = "M17 65C30 50 48 50 62 65C48 81 30 81 17 65Z";
+const PUPIL = "M39.5 55C35 61 35 69 39.5 75C44 69 44 61 39.5 55Z";
+
 type LettersRef = React.RefObject<(SVGPathElement | null)[]>;
 
-const Wordmark = ({ lettersRef }: { lettersRef: LettersRef }) => (
+/** `lit`: the moon looks at somebody. */
+const Wordmark = ({
+  lettersRef,
+  lit,
+}: {
+  lettersRef: LettersRef;
+  lit: boolean;
+}) => (
   <h1 className="m-0">
     <svg
       role="img"
@@ -131,6 +144,12 @@ const Wordmark = ({ lettersRef }: { lettersRef: LettersRef }) => (
           />
         </g>
       ))}
+      {lit && (
+        <g transform={`translate(${A_AT})`} className="splash-eye">
+          <path fill="#ffb84d" d={EYE} />
+          <path fill="#1c0d02" d={PUPIL} />
+        </g>
+      )}
     </svg>
   </h1>
 );
@@ -303,19 +322,29 @@ const playEntrance = (letters: SVGElement[], cta: HTMLElement) => {
 // --- Splash component -------------------------------------------------------
 
 // Title block: kicker + wordmark, at the top edge.
-const TopGroup = ({ lettersRef }: { lettersRef: LettersRef }) => (
+const TopGroup = ({
+  lettersRef,
+  dreams,
+}: {
+  lettersRef: LettersRef;
+  dreams: boolean;
+}) => (
   <div className="splash-top">
     <Label
-      extra
-      text="Jovian orbit · the moon is dreaming"
+      extra={!dreams}
+      text={
+        dreams
+          ? "The moon is dreaming of you"
+          : "Jovian orbit · the moon is dreaming"
+      }
       style={{
-        fontSize: "0.75rem",
+        fontSize: dreams ? "1rem" : "0.75rem",
         letterSpacing: ".16em",
         textTransform: "uppercase",
         color: "#a7d9cb",
       }}
     />
-    <Wordmark lettersRef={lettersRef} />
+    <Wordmark lettersRef={lettersRef} lit={dreams} />
   </div>
 );
 
@@ -323,6 +352,8 @@ interface SplashProps {
   onBegin: (mode: WelcomeMode) => void;
   /** The run that waits to be flown on. */
   saved: World | null;
+  /** The last stage run was lost, and the moon keeps that pilot. */
+  dreams: boolean;
 }
 
 const savedLine = ({ config, run, score }: World): string => {
@@ -337,7 +368,7 @@ const BottomGroup = ({
   saved,
   ctaRef,
   primaryRef,
-}: SplashProps & {
+}: Omit<SplashProps, "dreams"> & {
   ctaRef: React.Ref<HTMLDivElement>;
   primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
@@ -392,7 +423,7 @@ const useSplashEntrance = (
 // the launch fade/scale WAAPI animation on it (mirrors the old direct-`root`
 // closure). Entrance animation + initial focus run once on mount.
 const Splash = forwardRef<HTMLDivElement, SplashProps>(
-  ({ onBegin, saved }, ref) => {
+  ({ onBegin, saved, dreams }, ref) => {
     const lettersRef = useRef<(SVGPathElement | null)[]>([]);
     const ctaRef = useRef<HTMLDivElement>(null);
     const primaryRef = useRef<HTMLButtonElement>(null);
@@ -425,7 +456,7 @@ const Splash = forwardRef<HTMLDivElement, SplashProps>(
           }}
           text={BUILD_LABEL}
         />
-        <TopGroup lettersRef={lettersRef} />
+        <TopGroup lettersRef={lettersRef} dreams={dreams} />
         <BottomGroup
           onBegin={onBegin}
           saved={saved}
@@ -605,7 +636,14 @@ export const mountWelcome = (): Welcome => {
   };
 
   const saved = loadRun()?.world ?? null;
-  reactRoot.render(<Splash ref={splashRef} onBegin={begin} saved={saved} />);
+  reactRoot.render(
+    <Splash
+      ref={splashRef}
+      onBegin={begin}
+      saved={saved}
+      dreams={lostFlight() !== null}
+    />,
+  );
 
   return { camera: director.camera, begun, begin };
 };
