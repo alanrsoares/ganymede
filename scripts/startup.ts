@@ -49,6 +49,17 @@ await page.addInitScript(() => {
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) long.push([e.startTime, e.duration]);
   }).observe({ type: "longtask", buffered: true });
+  // The page notes it itself: the pictures below take their time.
+  const ups: number[] = [];
+  Object.assign(window, { ups });
+  let was = false;
+  const look = () => {
+    const up = !!document.querySelector('[data-pad-root="title"]');
+    if (up && !was) ups.push(performance.now());
+    was = up;
+    requestAnimationFrame(look);
+  };
+  look();
 });
 page.on("pageerror", (e) => console.error("[page]", e.message));
 await page.goto(`${server.url}`, { waitUntil: "commit" });
@@ -56,24 +67,42 @@ for (const at of [300, 900, 1500, 2500, 4000]) {
   await page.waitForFunction((t) => performance.now() > t, at);
   await page.screenshot({ path: `${OUT}/${at}.png` });
 }
-await page.waitForTimeout(8000);
+const isUp = () => !document.querySelector("#loader:not(.loaded)");
+await page.waitForFunction(isUp);
+await page.waitForTimeout(2000);
+// Then the first stage: from the press to the first frame of it.
+await page.getByRole("button", { name: "Arcade", exact: true }).click();
+await page.waitForTimeout(1500);
+const press = await page.evaluate(() => {
+  const start = [...document.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("Start run"),
+  );
+  start?.click();
+  return performance.now();
+});
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${OUT}/stage-400.png` });
+await page.waitForFunction(isUp);
+const stageAt = await page.evaluate(() => performance.now());
+await page.waitForTimeout(3000);
+await page.screenshot({ path: `${OUT}/stage.png` });
 const seen = await page.evaluate(() => ({
   paint: performance.getEntriesByType("paint").map((e) => e.startTime),
-  marks: performance
-    .getEntriesByType("mark")
-    .map((e) => `${e.name} ${Math.round(e.startTime)}`),
   long: (window as unknown as { long: [number, number][] }).long,
+  ups: (window as unknown as { ups: number[] }).ups,
 }));
 const ms = (n: number) => `${Math.round(n)} ms`;
 console.log(`processor ${cpu} times slower, 9 Mbit/s`);
 console.log("first paint     ", seen.paint.map(ms).join(", "));
-console.log("marks           ", seen.marks.join(", ") || "none");
-console.log(
-  "longest freezes ",
+console.log("title is up     ", ms(seen.ups[0]));
+console.log("stage after it  ", ms(stageAt - press));
+const freezes = (from: number, to: number) =>
   seen.long
+    .filter(([at]) => at >= from && at < to)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
+    .slice(0, 4)
     .map(([at, took]) => `${ms(took)} at ${ms(at)}`)
-    .join(", "),
-);
+    .join(", ");
+console.log("longest freezes ", freezes(0, press));
+console.log("  in the stage  ", freezes(press, Infinity));
 await browser.close();

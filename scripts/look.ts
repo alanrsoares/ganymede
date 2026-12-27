@@ -76,12 +76,31 @@ const store = (kept: (readonly string[])[]) => {
   for (const [key, value] of kept) localStorage.setItem(key, value);
 };
 
+/** The title has gone, and so has the loader that builds the stage after it. */
+const untilFlown = () =>
+  new Promise<void>((done) => {
+    let clear = 0;
+    const look = () => {
+      const covered =
+        document.querySelector('[data-pad-root="title"]') ||
+        document.querySelector("#loader:not(.loaded)");
+      // The loader comes a frame after the title goes.
+      clear = covered ? 0 : clear + 1;
+      if (clear > 5) done();
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
+
 const show = async (page: Page, url: string, name: string, inPlay: boolean) => {
   const inGame = name === "title" || isDream(name) || inPlay;
   await page.step("goto", inGame ? url : `${url}/gallery#${name}`);
   await page.step("wait-for", "canvas[data-drawn]");
   // The title screen takes the run from the storage.
-  if (inPlay) await page.step("click", "role=button:Resume");
+  if (inPlay) {
+    await page.step("click", "role=button:Resume");
+    await page.evaluate(untilFlown);
+  }
   if (inGame) return;
   await page.evaluate(() => {
     const style = document.createElement("style");

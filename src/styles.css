@@ -81,11 +81,17 @@ body {
     monospace;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  transition: opacity 0.35s;
+  /* A short wait before a stage does not show it at all. */
+  transition: opacity 0.2s 0.15s;
 }
 #loader.loaded {
   opacity: 0;
+  visibility: hidden;
+  /* It must not catch a press while it fades. */
   pointer-events: none;
+  transition:
+    opacity 0.35s,
+    visibility 0s 0.35s;
 }
 #loader svg {
   width: 6rem;

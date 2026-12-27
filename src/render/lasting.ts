@@ -74,6 +74,7 @@ export const createLastingRenderer = async ({
     resize: () => {
       if (!down) live.renderer.resize();
     },
+    missing: (cast) => live.renderer.missing(cast),
     setCamera: (x, y) => live.renderer.setCamera(x, y),
     view: () => live.renderer.view(),
     dispose: () => live.renderer.dispose(),

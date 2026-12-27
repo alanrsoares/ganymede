@@ -1,10 +1,8 @@
 // The loader is in the page itself (index.html), so it shows before any code
 // has come. This moves its bar and opens its eye, and takes it away.
 
-const FADE_MS = 350;
-
 export interface Loader {
-  /** How much is ready, from 0 to 1. */
+  /** How much is ready, from 0 to 1. Shows the loader again if it is away. */
   at(share: number): void;
   done(): void;
 }
@@ -14,13 +12,10 @@ export const createLoader = (): Loader => {
   const bar = root?.querySelector("progress");
   return {
     at: (share) => {
+      root?.classList.remove("loaded");
       if (bar) bar.value = share;
       root?.style.setProperty("--open", String(share));
     },
-    done: () => {
-      if (!root) return;
-      root.classList.add("loaded");
-      setTimeout(() => root.remove(), FADE_MS);
-    },
+    done: () => root?.classList.add("loaded"),
   };
 };

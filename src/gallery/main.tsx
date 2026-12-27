@@ -88,13 +88,7 @@ const startLoop = async (
   const gpu = await acquireGpu(canvas);
   const { textureView, sampler } = await loadCycleTextures(gpu.device);
   const quality = createQualityStore("high");
-  const renderer = await createRenderer(
-    gpu,
-    canvas,
-    textureView,
-    sampler,
-    quality,
-  );
+  const renderer = createRenderer(gpu, canvas, textureView, sampler, quality);
   const overlay = createOverlay();
   new ResizeObserver(() => renderer.resize()).observe(canvas);
   renderer.resize();

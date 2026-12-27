@@ -2,14 +2,19 @@
 // game sprites (ships, asteroids, mines, pickups, explosions, HUD rings).
 
 import * as d from "typegpu/data";
-import { inSlices } from "~/engine/slices";
+import { type Lazy, lazy } from "~/engine/lazy";
 import {
   assembleShipMesh,
   makeHullMesh,
   makePilotMesh,
   makePlumeMesh,
 } from "~/hull/bake";
-import { SHIP_CLASSES, type ShipClass, TIER_LEVELS } from "~/hull/catalog";
+import {
+  type HullTier,
+  SHIP_CLASSES,
+  type ShipClass,
+  TIER_LEVELS,
+} from "~/hull/catalog";
 import { type Gear, shownSpans } from "~/hull/gear";
 import { HULL_IDS, type HullId, isHorror, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
@@ -108,9 +113,18 @@ export const CAMERA_IDENTITY: CameraView = {
   rot: 0,
 };
 
+/** The bodies that a match draws. */
+export interface Cast {
+  readonly hulls: readonly (readonly [HullId, HullTier])[];
+  /** Whose own hull is flown, if anybody flies. */
+  readonly pilot: string | null;
+}
+
 export interface Renderer {
   render(frame: FrameInstances, time: number, camera: CameraView): void;
   resize(): void;
+  /** What still has to be built before this cast can be drawn. */
+  missing(cast: Cast): readonly (() => void)[];
   /** Move the world-space camera, in drawing-buffer pixels. This is the whole
    * of "the camera follows the scroll": one translation in the shared view. */
   setCamera(x: number, y: number): void;
@@ -205,8 +219,8 @@ interface MeshPasses {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, DrawPilot>;
+  shipPasses: ShipPasses;
+  pilotPasses: PilotPasses;
   plumePass: MeshPass;
 }
 
@@ -332,19 +346,18 @@ const createLimbBuffer = (device: GPUDevice): GPUBuffer =>
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
 
-const createShipPasses = async (
+type ShipPasses = Record<HullId, Lazy<MeshPass>[]>;
+
+const createShipPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
   limbBuffer: GPUBuffer,
-  onStep?: (share: number) => void,
-): Promise<Record<HullId, MeshPass[]>> => {
-  const passes = {} as Record<HullId, MeshPass[]>;
-  const jobs = HULL_IDS.flatMap((cls) => {
-    const tiers: MeshPass[] = [];
-    passes[cls] = tiers;
-    return tiersOf(cls).map((tier) => () => {
-      tiers.push(
+): ShipPasses => {
+  const passes = {} as ShipPasses;
+  for (const cls of HULL_IDS) {
+    passes[cls] = tiersOf(cls).map((tier) =>
+      lazy(() =>
         createHullPass(
           device,
           format,
@@ -354,10 +367,9 @@ const createShipPasses = async (
           MAX_MESH_SHIPS,
           isHorror(cls) ? [{ buffer: limbBuffer }] : [],
         ),
-      );
-    });
-  });
-  await inSlices(jobs, onStep);
+      ),
+    );
+  }
   return passes;
 };
 
@@ -367,35 +379,49 @@ type DrawPilot = (
   gear: Gear,
 ) => void;
 
+type PilotPasses = Record<ShipClass, Lazy<DrawPilot>>;
+
 // One hull per class for the piloted ship, with everything it can grow. Only
 // the parts that show are drawn.
 const createPilotPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
-): Record<ShipClass, DrawPilot> =>
-  Object.fromEntries(
-    SHIP_CLASSES.map((cls) => {
-      const mesh = makePilotMesh(cls);
-      const hull = createHullPass(device, format, ub, mesh, PILOT_LAYOUT, 1);
-      const draw: DrawPilot = (pass, row, gear) =>
-        hull.draw(pass, row, 1, 0, shownSpans(cls, mesh.spans, gear));
-      return [cls, draw];
-    }),
-  ) as Record<ShipClass, DrawPilot>;
+): PilotPasses => {
+  const createDraw = (cls: ShipClass): DrawPilot => {
+    const mesh = makePilotMesh(cls);
+    const hull = createHullPass(device, format, ub, mesh, PILOT_LAYOUT, 1);
+    return (pass, row, gear) =>
+      hull.draw(pass, row, 1, 0, shownSpans(cls, mesh.spans, gear));
+  };
+  return Object.fromEntries(
+    SHIP_CLASSES.map((cls) => [cls, lazy(() => createDraw(cls))]),
+  ) as PilotPasses;
+};
 
-const createMeshPasses = async (
+/** What builds the bodies of this cast that nobody has drawn yet. One that a
+ * cast forgets is built as it is first drawn, which can cost a frame. */
+const missingFrom =
+  ({ shipPasses, pilotPasses }: MeshPasses) =>
+  ({ hulls, pilot }: Cast): (() => void)[] => {
+    const own = SHIP_CLASSES.find((cls) => cls === pilot);
+    const passes = hulls.map(([cls, tier]) => shipPasses[cls][tier]);
+    return [...new Set([...passes, ...(own ? [pilotPasses[own]] : [])])].filter(
+      (pass) => !pass.isMade(),
+    );
+  };
+
+const createMeshPasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
   ub: GPUBuffer,
   sign: SignTexture,
-  onStep?: (share: number) => void,
   limbBuffer = createLimbBuffer(device),
-): Promise<MeshPasses> => ({
+): MeshPasses => ({
   limbBuffer,
   ...createOpaquePasses(device, format, ub),
   shieldPass: createShieldPass(device, format, ub, sign),
-  shipPasses: await createShipPasses(device, format, ub, limbBuffer, onStep),
+  shipPasses: createShipPasses(device, format, ub, limbBuffer),
   pilotPasses: createPilotPasses(device, format, ub),
   // Additive engine jets: no depth write (glow), still occluded by
   // hulls written just before.
@@ -472,8 +498,8 @@ interface ScenePassInput {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, DrawPilot>;
+  shipPasses: ShipPasses;
+  pilotPasses: PilotPasses;
   plumePass: MeshPass;
   frame: FrameInstances;
 }
@@ -483,11 +509,9 @@ const drawFleet = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
   const { instances, counts, plumes, pilotPlumes } = input.frame.ships;
   for (const cls of HULL_IDS) {
     for (const tier of tiersOf(cls)) {
-      input.shipPasses[cls][tier].draw(
-        pass,
-        instances[cls][tier],
-        counts[cls][tier],
-      );
+      const count = counts[cls][tier];
+      if (count > 0)
+        input.shipPasses[cls][tier]().draw(pass, instances[cls][tier], count);
     }
   }
   input.plumePass.draw(pass, plumes, pilotPlumes);
@@ -497,7 +521,7 @@ const drawPilot = (pass: GPURenderPassEncoder, input: ScenePassInput) => {
   const { pilot, pilotClass, pilotGear, plumes, plumeCount, pilotPlumes } =
     input.frame.ships;
   if (pilotClass && pilotGear)
-    input.pilotPasses[pilotClass](pass, pilot, pilotGear);
+    input.pilotPasses[pilotClass]()(pass, pilot, pilotGear);
   input.plumePass.draw(pass, plumes, plumeCount - pilotPlumes, pilotPlumes);
 };
 
@@ -584,8 +608,8 @@ interface RenderFnDeps {
   shieldPass: MeshPass;
   basePass: MeshPass;
   centerPadPass: MeshPass;
-  shipPasses: Record<HullId, MeshPass[]>;
-  pilotPasses: Record<ShipClass, DrawPilot>;
+  shipPasses: ShipPasses;
+  pilotPasses: PilotPasses;
   plumePass: MeshPass;
   bloomPass: BloomPassManager;
   getView: () => ViewProj;
@@ -694,15 +718,13 @@ const createResize =
 const createFrameUniforms = (root: GpuContext["root"]): GPUBuffer =>
   root.unwrap(root.createBuffer(FrameUniforms).$usage("uniform"));
 
-export const createRenderer = async (
+export const createRenderer = (
   { device, format, root, vgpu }: GpuContext,
   canvas: HTMLCanvasElement,
   textureView: GPUTextureView,
   sampler: GPUSampler,
   quality: QualityStore,
-  /** Hears the share of the hulls that is ready: they take most of the time. */
-  onStep?: (share: number) => void,
-): Promise<Renderer> => {
+): Renderer => {
   const uniformBuffer = createFrameUniforms(root);
 
   const settings = () => quality.settings();
@@ -722,8 +744,7 @@ export const createRenderer = async (
       textureView,
       sign,
     );
-  const ub = uniformBuffer;
-  const meshPasses = await createMeshPasses(device, format, ub, sign, onStep);
+  const meshPasses = createMeshPasses(device, format, uniformBuffer, sign);
   const bloomPass = createBloomPassManager(
     vgpu,
     canvas,
@@ -733,6 +754,7 @@ export const createRenderer = async (
   );
 
   const view = createView(canvas);
+
   const resize = createResize(canvas, settings, view, bloomPass);
   resize();
   // A tier change resizes the backing store and the blur chain; the client box
@@ -744,6 +766,7 @@ export const createRenderer = async (
     dispose,
     setCamera: view.setCamera,
     view: view.get,
+    missing: missingFrom(meshPasses),
     render: createRenderFn({
       getView: view.get,
       getCamera: view.camera,

@@ -10,6 +10,7 @@ import {
   type ArticulationDef,
   CLASS_SLOT,
   classEnginesForLevel,
+  type HullTier,
   hullTierForLevel,
   SHIP_CLASSES,
   type ShipClass,
@@ -94,6 +95,12 @@ const hullClass = (archetype: string): ShipClass =>
 /** The body a ship wears: its horror skin on a stage, else its class hull. */
 const hullOf = (cycle: LightCycle): HullId =>
   cycle.skin ?? hullClass(cycle.archetype);
+
+/** The hull that is drawn for a ship, and its rank or form. */
+export const bodyOf = (cycle: LightCycle): readonly [HullId, HullTier] => [
+  hullOf(cycle),
+  cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level),
+];
 
 /** Drawn half-length in cells. */
 const drawnSize = (cycle: LightCycle): number =>
@@ -482,8 +489,7 @@ function packShipHull(
   now: number,
   around: Around,
 ) {
-  const cls = hullOf(cycle);
-  const tier = cycle.skin ? (cycle.form ?? 0) : hullTierForLevel(cycle.level);
+  const [cls, tier] = bodyOf(cycle);
   const n = ships.counts[cls][tier];
   if (n >= MAX_MESH_SHIPS) return;
   const data = ships.instances[cls][tier];

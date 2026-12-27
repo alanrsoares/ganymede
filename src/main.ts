@@ -19,6 +19,7 @@ import {
 import { createGovernor, type Governor } from "~/render/quality-governor";
 import { fieldViewport, worldToScreen } from "~/render/view";
 import { type Audio, createAudio } from "~/runtime/audio";
+import { type Curtain, createCurtain } from "~/runtime/cast";
 import {
   buildAndRender,
   createResizeSync,
@@ -98,21 +99,13 @@ const initGpu = (
   canvas: HTMLCanvasElement,
   ui: Ui,
   quality: QualityStore,
-  onStep: (share: number) => void,
 ): Promise<LastingRenderer> =>
   createLastingRenderer({
     build: async () => {
       const gpu = await acquireGpu(canvas);
       const { textureView, sampler } = await loadCycleTextures(gpu.device);
       return {
-        renderer: await createRenderer(
-          gpu,
-          canvas,
-          textureView,
-          sampler,
-          quality,
-          onStep,
-        ),
+        renderer: createRenderer(gpu, canvas, textureView, sampler, quality),
         lost: gpu.device.lost,
       };
     },
@@ -156,6 +149,7 @@ interface Core {
   audio: Audio;
   quality: QualityStore;
   governor: Governor;
+  curtain: Curtain;
 }
 
 interface Runtime extends Core {
@@ -668,6 +662,7 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     syncCanvasSize();
     // Poll gamepad every frame (even while paused): it also drives the menus.
     gamepad.poll(now);
+    if (core.curtain.isDown(sim.world)) return;
     const paused = isPaused();
     if (paused && !wasPaused) flow.keepRun();
     wasPaused = paused;
@@ -677,6 +672,11 @@ const startRuntime = (core: Core, welcome: Welcome) => {
   }, core.quality.paceMs);
   loop.start();
 };
+
+const whyNot = (e: unknown): string =>
+  e instanceof Error
+    ? `${e.message} — try Chrome/Edge 113+, or Safari 18+ with WebGPU enabled.`
+    : String(e);
 
 const main = async () => {
   const loader = createLoader();
@@ -724,24 +724,25 @@ const main = async () => {
   });
 
   try {
-    const renderer = await initGpu(canvas, ui, quality, loader.at);
+    const renderer = await initGpu(canvas, ui, quality);
     // GPU init done → the browser has settled the client layout sizing.
     updateGridDimensions(canvas);
     sim.world = titleWorld(Date.now(), lostFlight());
+    const curtain = createCurtain(renderer, loader);
+    await curtain.raise(sim.world);
     // Not before: a title that can not answer yet looks broken.
     const welcome = mountWelcome();
     startRuntime(
-      { controls, renderer, overlay, ui, sim, audio, quality, governor },
+      {
+        ...{ controls, renderer, overlay, ui, sim, audio },
+        ...{ quality, governor, curtain },
+      },
       welcome,
     );
     const shortcut = takeShortcut();
     if (shortcut) welcome.begin(shortcut);
   } catch (e: unknown) {
-    ui.showError(
-      e instanceof Error
-        ? `${e.message} — try Chrome/Edge 113+, or Safari 18+ with WebGPU enabled.`
-        : String(e),
-    );
+    ui.showError(whyNot(e));
   } finally {
     loader.done();
   }
