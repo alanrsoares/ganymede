@@ -111,4 +111,10 @@ for (const step of steps) {
   await Bun.sleep(400); // a dialog opens or closes
   console.log(`${step.padEnd(12)} ${await focus(page)}`);
 }
+// A page with no window has no `:focus`, so the picture draws the ring itself.
+await page.evaluate(() => {
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at !== document.body)
+    at.style.outline = "3px solid #fff";
+});
 await page.screenshot("dist/pad.png");
