@@ -253,11 +253,21 @@ test("the results tell a win from a loss, and a best from a repeat", () => {
   expect(best).toMatchObject({ best: 5000, newBest: true });
 });
 
-test("the results of a lost stage say how far it came", () => {
-  const { rows } = closeRun({ ...cleared(STAGE_ONE), winner: null });
+test("the results of a lost stage say where the pilot fell", () => {
+  const lost = { ...cleared(STAGE_ONE), winner: null };
   const flown = Math.ceil((2000 / (STAGE_ONE.length ?? 0)) * 100);
-  expect(rows).toContainEqual(["Got to", `${flown}% of the stage`]);
-  expect(closeRun(cleared(STAGE_FOUR)).rows.flat()).not.toContain("Got to");
+  const { left, story } = closeRun(lost, STAGE_ONE);
+  expect(left?.fell).toEqual([
+    "fell in the Approach.",
+    `${flown}% of the stage.`,
+  ]);
+  expect(left?.goOn).toBeUndefined();
+  expect(story).toContain("CONTROL has another pilot.");
+  // It goes on only from a later stage than the run began in, and not from a win.
+  const deep = closeRun({ ...cleared(STAGE_FOUR), winner: null }, STAGE_ONE);
+  expect(deep.left?.goOn).toEqual({ from: STAGE_FOUR, start: STAGE_ONE });
+  const won = closeRun(cleared(STAGE_FOUR), STAGE_ONE);
+  expect(won.left).toMatchObject({ fell: [], goOn: undefined });
 });
 
 test("a restart under the clear banner is not overwritten by the next stage", () => {

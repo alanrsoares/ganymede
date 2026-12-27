@@ -21,6 +21,29 @@ const memoryKv = (): Kv => {
 export const kv: Kv =
   typeof localStorage === "undefined" ? memoryKv() : localStorage;
 
+/** A set of ids that outlives the page. A corrupt value reads as none. */
+export const keptIds = (key: string, storage: Kv = kv): ReadonlySet<string> => {
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+    return new Set(
+      Array.isArray(raw) ? raw.filter((id) => typeof id === "string") : [],
+    );
+  } catch {
+    return new Set();
+  }
+};
+
+/** Private mode or a full disk costs the record, and not the game. */
+export const keepIds = (
+  key: string,
+  ids: ReadonlySet<string>,
+  storage: Kv = kv,
+): void => {
+  try {
+    storage.setItem(key, JSON.stringify([...ids]));
+  } catch {}
+};
+
 export const prefersReducedMotion = (): boolean =>
   typeof matchMedia === "function" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;

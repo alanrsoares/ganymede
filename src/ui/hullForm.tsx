@@ -1,8 +1,8 @@
-// What a hull becomes on each of its two paths, drawn from the mesh that the
-// pilot flies, so a picture can never show an older body. A menu needs one still
+// A hull in the gear that it wears, or in its two last forms, drawn from the mesh
+// that the pilot flies, so a picture can never show an older body. A menu needs one still
 // picture, so the CPU draws it and the renderer stays out of the menus.
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { makePilotMesh } from "~/hull/bake";
 import { GEAR_CHANNELS, type Gear, shownSpans } from "~/hull/gear";
 import { meshStride } from "~/render/mesh";
@@ -25,15 +25,22 @@ type Corners = Float32Array;
 
 const FULL: Partial<Gear> = { rank: MAX_LEVEL, weapon: MAX_WEAPON };
 
-const lastForms = (hull: Archetype): readonly Corners[][] => {
+const lastForm = (id: PathId): Gear => {
+  const side = PATHS[id].side === "a" ? "pathA" : "pathB";
+  return Object.fromEntries(
+    GEAR_CHANNELS.map((c) => [c, c === side ? 1 : (FULL[c] ?? 0)]),
+  ) as Gear;
+};
+
+/** The hull in each of these gears. */
+const bodies = (
+  hull: Archetype,
+  gears: readonly Gear[],
+): readonly Corners[][] => {
   const mesh = makePilotMesh(hull);
   const stride = meshStride(mesh);
-  return pathsOf(hull).map((id) => {
-    const side = PATHS[id].side === "a" ? "pathA" : "pathB";
-    const held = Object.fromEntries(
-      GEAR_CHANNELS.map((c) => [c, c === side ? 1 : (FULL[c] ?? 0)]),
-    ) as Gear;
-    return shownSpans(hull, mesh.spans, held).flatMap(([first, count]) =>
+  return gears.map((held) =>
+    shownSpans(hull, mesh.spans, held).flatMap(([first, count]) =>
       Array.from({ length: count / 3 }, (_, t) => {
         const tri = new Float32Array(27);
         for (let c = 0; c < 3; c++) {
@@ -42,8 +49,8 @@ const lastForms = (hull: Archetype): readonly Corners[][] => {
         }
         return tri;
       }),
-    );
-  });
+    ),
+  );
 };
 
 const unit = ([x, y, z]: V3): V3 => {
@@ -56,24 +63,33 @@ const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const KEY = unit([-0.42, 0.52, 0.74]);
 const FILL = unit([0.55, -0.35, 0.45]);
 
+interface Light {
+  readonly tint: Rgb;
+  /** A dead hull has no light of its own, and little falls on it. */
+  readonly dead?: boolean;
+}
+const DEAD_GLOW = 0.05;
+const DEAD_HIDE = 0.2;
+
 /** Writes the colour of a point of the hull, 0 to 255, in the tint of its team. */
 const shade = (
   out: Uint8ClampedArray,
   at: number,
   n: V3,
   rgb: V3,
-  tint: Rgb,
+  { tint, dead }: Light,
 ): void => {
   const glows = Math.max(...rgb) > 1;
   const light =
     0.34 + 1.1 * Math.max(0, dot(n, KEY)) + 0.25 * Math.max(0, dot(n, FILL));
   const core = Math.max(0, n[2]);
   const rim = 0.16 * (1 - core) ** 3;
+  const left = dead ? (glows ? DEAD_GLOW : DEAD_HIDE) : 1;
   for (let i = 0; i < 3; i++) {
     const lit = glows
       ? rgb[i] * (0.25 + 0.45 * core * core) + 0.5 * core ** 5
       : rgb[i] * (0.45 + 0.55 * tint[i]) * light + rim;
-    out[at + i] = 255 * lit ** 0.8;
+    out[at + i] = 255 * (left * lit) ** 0.8;
   }
   out[at + 3] = 255;
 };
@@ -113,13 +129,14 @@ const eachPixel = (
     }
 };
 
-/** Both last forms of a hull at one scale, as square pictures. */
-export const drawForms = (
+/** The hull in each of these gears at one scale, as square pictures. */
+export const drawHull = (
   hull: Archetype,
+  gears: readonly Gear[],
   size: number,
-  tint: Rgb,
+  light: Light,
 ): readonly Uint8ClampedArray[] => {
-  const forms = lastForms(hull);
+  const forms = bodies(hull, gears);
   const extents = forms.map(extent);
   const scale = (size / 2 - 1) / Math.max(...extents.map((e) => e.half));
   return forms.map((tris, i) => {
@@ -135,15 +152,68 @@ export const drawForms = (
         const [, , z] = blend(t, share, 0);
         if (z <= depth[at]) return;
         depth[at] = z;
-        shade(rgba, at * 4, unit(blend(t, share, 3)), blend(t, share, 6), tint);
+        shade(
+          rgba,
+          at * 4,
+          unit(blend(t, share, 3)),
+          blend(t, share, 6),
+          light,
+        );
       });
     }
     return rgba;
   });
 };
 
+/** Both last forms of a hull. */
+export const drawForms = (hull: Archetype, size: number, tint: Rgb) =>
+  drawHull(hull, pathsOf(hull).map(lastForm), size, { tint });
+
 /** Drawn large and shown small, which smooths the edges. */
 const SIZE = 256;
+
+const Picture = ({
+  draw,
+  className,
+}: {
+  draw: () => Uint8ClampedArray;
+  className: string;
+}) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const picture = new ImageData(SIZE, SIZE);
+    picture.data.set(draw());
+    canvas.current?.getContext("2d")?.putImageData(picture, 0, 0);
+  }, [draw]);
+  return (
+    <canvas
+      ref={canvas}
+      width={SIZE}
+      height={SIZE}
+      className={`shrink-0 ${className}`}
+    />
+  );
+};
+
+/** One hull as it flew. The words beside it say what it is. */
+export const HullPicture = ({
+  hull,
+  gear,
+  dead,
+  className = "",
+}: {
+  hull: Archetype;
+  gear: Gear;
+  dead: boolean;
+  className?: string;
+}) => {
+  const draw = useCallback(
+    () => drawHull(hull, [gear], SIZE, { tint: seen(TEAMS[0].rgb), dead })[0],
+    [hull, gear, dead],
+  );
+  return <Picture draw={draw} className={className} />;
+};
+
 const drawn = new Map<string, readonly Uint8ClampedArray[]>();
 
 /** The last form of a hull on a path. The words beside it say what it is. */
@@ -154,25 +224,15 @@ export const HullForm = ({
   path: PathId;
   className?: string;
 }) => {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  const draw = useCallback(() => {
     const { hull } = PATHS[path];
     const tint = seen(TEAMS[0].rgb);
     const key = `${hull} ${tint}`;
     const forms = drawn.get(key) ?? drawForms(hull, SIZE, tint);
     drawn.set(key, forms);
-    const picture = new ImageData(SIZE, SIZE);
-    picture.data.set(forms[pathsOf(hull).indexOf(path)]);
-    canvas.current?.getContext("2d")?.putImageData(picture, 0, 0);
+    return forms[pathsOf(hull).indexOf(path)];
   }, [path]);
-  return (
-    <canvas
-      ref={canvas}
-      width={SIZE}
-      height={SIZE}
-      className={`shrink-0 ${className}`}
-    />
-  );
+  return <Picture draw={draw} className={className} />;
 };
 
 /** What a hull can become, for a menu that only tells. */

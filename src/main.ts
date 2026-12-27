@@ -59,6 +59,7 @@ import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue } from "~/ui/events";
 import { lineFor } from "~/ui/lines";
+import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { createPadNav } from "~/ui/padNav";
 import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
@@ -77,6 +78,7 @@ import {
   initWorld,
   type MatchConfig,
   type Msg,
+  type StageScript,
   update,
   type World,
 } from "./world";
@@ -161,6 +163,8 @@ interface PreGameFlow {
   welcomeRef: { current: Welcome; up: boolean };
   /** Keep the run in progress for later. Does nothing when there is none. */
   keepRun: () => void;
+  /** The stage that the run in progress began in. */
+  startedIn: () => StageScript | undefined;
   /** True once a mode was chosen and no pre-game dialog is covering the sim. */
   inMatch: () => boolean;
   looksAt: () => "menu" | "match" | "results";
@@ -213,7 +217,14 @@ const wireLaunches = (
     const { world } = rt.sim;
     if (launched && !isTitle(world)) saveRun({ world, launched });
   };
-  return { again, remember, resumeRun, keepRun };
+  const startedIn = () => launched?.run?.stage;
+  /** The same pilot again, but down from this stage. */
+  const goFrom = (stage: StageScript) => {
+    if (!launched?.run) return;
+    const run = { ...launched.run, stage };
+    remember(starters.startArcadeMatch)({ ...launched, run });
+  };
+  return { again, remember, resumeRun, keepRun, startedIn, goFrom };
 };
 
 /** Hand the player the file of this run. scripts/replay.ts flies it again. */
@@ -237,7 +248,7 @@ const mountScreens = (
   starters: ReturnType<typeof createStarters>,
   quit: () => void,
 ) => {
-  const { again, remember, resumeRun, keepRun } = wireLaunches(
+  const { again, remember, goFrom, ...launches } = wireLaunches(
     rt,
     starters,
     quit,
@@ -250,6 +261,7 @@ const mountScreens = (
   );
   const results = mountResults({
     onAgain: again,
+    onFrom: goFrom,
     onLobby: () => lobby.show(),
     onQuit: quit,
   });
@@ -277,7 +289,7 @@ const mountScreens = (
     pause,
     rt.controls,
   );
-  return { setup, lobby, results, pause, codex, resumeRun, keepRun };
+  return { setup, lobby, results, pause, codex, ...launches };
 };
 
 /** Put the scene of the title back, whatever was flying. */
@@ -410,6 +422,7 @@ interface LiveCtx extends Runtime {
   flow: PreGameFlow;
   juice: Juice;
   coach: ReturnType<typeof createCoach>;
+  noteMemo: ReturnType<typeof createMemoLog>;
 }
 
 const hands = () =>
@@ -417,7 +430,7 @@ const hands = () =>
 
 // Bank the run now; open its results once the last blast has played out.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
-  const report = closeRun(world);
+  const report = closeRun(world, c.flow.startedIn());
   clearRun();
   return () => {
     if (!c.flow.inMatch()) return;
@@ -519,12 +532,14 @@ const presentFrame = (
 };
 
 /** The epilogue holds the scene, so its lines come from there. */
-const sayLine = ({ audio, sim, ui }: LiveCtx) => {
+const sayLine = ({ audio, sim, ui, noteMemo }: LiveCtx) => {
   const { run } = sim.world.config;
   const flown = lineFor(sim.world);
   const line = ui.epilogue.val || flown;
   ui.spoken.val = flown ?? "";
-  if (run) audio.say({ line, run });
+  if (!run) return;
+  audio.say({ line, run });
+  if (line) noteMemo(line, run.playerArchetype);
 };
 
 /** World cells to CSS pixels: the inverse of the pointer's mapping. */
@@ -612,6 +627,7 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     flow,
     juice: wireJuice(rt),
     coach: createCoach(),
+    noteMemo: createMemoLog(),
   };
   const syncCanvasSize = createResizeSync(core.renderer, canvas);
   let wasPaused = false;

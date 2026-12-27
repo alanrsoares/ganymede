@@ -31,7 +31,6 @@ import { useEffect, useMemo, useState } from "react";
 import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
-import { ELDER_SIGN } from "~/render/elder-sign";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL, MAX_WEAPON } from "~/world";
 import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
@@ -41,6 +40,7 @@ import {
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
+import { ElderSign } from "./elderSign";
 import { earnedFeats, FEATS, featName } from "./feats";
 import { BothPaths } from "./hullForm";
 import { isTouchPrimary } from "./mobileControls";
@@ -436,15 +436,7 @@ const CreaturePage = () => {
     <>
       <p className="text-sm leading-relaxed">{PREMISE}</p>
       <section className="flex items-center gap-4 text-gold">
-        <svg
-          viewBox="-880 -720 1760 1520"
-          className="h-16 w-18 shrink-0"
-          fill="currentColor"
-          fillRule="evenodd"
-          aria-hidden="true"
-        >
-          <path d={ELDER_SIGN} />
-        </svg>
+        <ElderSign className="h-16 w-18 shrink-0" />
         <div>
           <h3 className="text-sm font-bold">The elder sign</h3>
           <Note>{ELDER_SIGN_NOTE}</Note>

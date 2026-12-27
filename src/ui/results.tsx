@@ -1,7 +1,8 @@
 // The end of a run: what it was worth, and one press to fly again.
 import { Button } from "@ganymede/ui/components/button";
 import { useEffect, useRef } from "react";
-import type { RunReport } from "~/runtime/report";
+import { placeOf, type RunReport, type WhatIsLeft } from "~/runtime/report";
+import type { StageScript } from "~/world";
 import { useCountUp } from "./countUp";
 import {
   createDialogStore,
@@ -10,7 +11,10 @@ import {
   mountReactDialog,
   useDialogOpen,
 } from "./dialog";
+import { ElderSign } from "./elderSign";
 import type { Feat } from "./feats";
+import { HullPicture } from "./hullForm";
+import { ENDING, shown as spoken } from "./lines";
 import { type Signal, signal, useSignal } from "./signal";
 
 export interface Results {
@@ -20,6 +24,8 @@ export interface Results {
 
 export interface ResultsOpts {
   onAgain: () => void;
+  /** The same pilot again, down from a later stage. */
+  onFrom: (stage: StageScript) => void;
   onLobby: () => void;
   onQuit: () => void;
 }
@@ -27,24 +33,27 @@ export interface ResultsOpts {
 // The run ends with a thumb still on the fire button.
 const ARM_MS = 700;
 
+const Best = ({ report, landed }: { report: RunReport; landed: boolean }) => (
+  <p
+    className={`text-sm tabular-nums ${report.newBest && landed ? "results-best font-bold text-gold" : "text-muted-foreground"}`}
+  >
+    {report.newBest && landed
+      ? "New best"
+      : report.best > 0
+        ? `Best ${report.best.toLocaleString()}`
+        : "The first score to beat"}
+  </p>
+);
+
 const Score = ({ report }: { report: RunReport }) => {
   const shown = useCountUp(report.score, 0);
-  const landed = shown === report.score;
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-      <div>
+      <div className="grid gap-2">
         <p className="text-5xl leading-none font-bold text-gold-ink tabular-nums">
           {shown.toLocaleString()}
         </p>
-        <p
-          className={`mt-2 text-sm tabular-nums ${report.newBest && landed ? "results-best font-bold text-gold" : "text-muted-foreground"}`}
-        >
-          {report.newBest && landed
-            ? "New best"
-            : report.best > 0
-              ? `Best ${report.best.toLocaleString()}`
-              : "The first score to beat"}
-        </p>
+        <Best report={report} landed={shown === report.score} />
       </div>
       {report.grade && (
         <p className="text-right">
@@ -86,10 +95,78 @@ const Feats = ({ feats }: { feats: readonly Feat[] }) =>
     </MenuSection>
   );
 
+/** The pilot of a stage run: dead where it fell, or lit inside the sign. */
+const Pilot = ({
+  left: { flight, fell },
+  grade,
+}: {
+  left: WhatIsLeft;
+  grade: RunReport["grade"];
+}) => (
+  <section className="flex items-center gap-4">
+    <div className="relative grid size-[min(8rem,33vw)] shrink-0 place-items-center sm:size-40 short:size-28">
+      {flight.won && (
+        <ElderSign className="absolute inset-0 size-full text-gold/45" />
+      )}
+      <HullPicture
+        hull={flight.hull}
+        gear={flight.gear}
+        dead={!flight.won}
+        className={flight.won ? "relative size-3/5" : "size-full"}
+      />
+    </div>
+    <div className="grid min-w-0 gap-1 text-sm leading-relaxed">
+      <h3 className="text-base font-bold uppercase">The {flight.hull}</h3>
+      {fell.map((sentence) => (
+        <p key={sentence}>{sentence}</p>
+      ))}
+      {grade && (
+        <p className="text-muted-foreground">
+          Grade <b className="text-2xl text-gold">{grade}</b>
+        </p>
+      )}
+    </div>
+  </section>
+);
+
+/** Said small: the pilot is the point here, and not the points. */
+const Worth = ({
+  report,
+  tally,
+  feats,
+}: {
+  report: RunReport;
+  tally: string;
+  feats: readonly Feat[];
+}) => {
+  const shown = useCountUp(report.score, 0);
+  return (
+    <section className="grid gap-1 border-t border-border/50 pt-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="text-2xl leading-none font-bold text-gold-ink tabular-nums">
+          {shown.toLocaleString()}
+        </p>
+        <Best report={report} landed={shown === report.score} />
+      </div>
+      {/* A phone has no room for the count. */}
+      <p className="text-xs text-muted-foreground tabular-nums max-sm:hidden short:hidden">
+        {tally}
+      </p>
+      {feats.length > 0 && (
+        <p className="text-sm text-gold">
+          {feats.length > 1 ? "New feats" : "New feat"}:{" "}
+          {feats.map((f) => f.name).join(", ")}
+        </p>
+      )}
+    </section>
+  );
+};
+
 const ResultsView = ({
   store,
   report: source,
   onAgain,
+  onFrom,
   onLobby,
   onQuit,
 }: ResultsOpts & {
@@ -109,6 +186,8 @@ const ResultsView = ({
   };
   if (!report) return null;
   const { run, feats } = report;
+  const { left } = run;
+  const goOn = left?.goOn;
   return (
     <DialogShell
       store={store}
@@ -119,19 +198,40 @@ const ResultsView = ({
       ignore={["outside-press"]}
       padArm={ARM_MS}
       focusAction
-      action={{ label: "Fly again", run: leaveTo(onAgain) }}
+      action={{
+        label: "Fly again",
+        note: goOn && `from ${placeOf(goOn.start)}`,
+        run: leaveTo(onAgain),
+      }}
     >
-      {open && <Score report={run} />}
-      <Rows rows={run.rows} />
-      <Feats feats={feats} />
+      {left && <Pilot left={left} grade={run.grade} />}
+      {left && open && <Worth report={run} tally={left.tally} feats={feats} />}
+      {!left && open && <Score report={run} />}
+      {!left && <Rows rows={run.rows} />}
+      {!left && <Feats feats={feats} />}
       <div className="grid grid-cols-2 gap-2">
+        {goOn && (
+          <Button
+            $variant="outline"
+            className="col-span-2"
+            onClick={leaveTo(() => onFrom(goOn.from))}
+          >
+            From {placeOf(goOn.from)}
+          </Button>
+        )}
         <Button $variant="outline" onClick={leaveTo(onLobby)}>
-          Change ship
+          {left ? "Change pilot" : "Change ship"}
         </Button>
         <Button $variant="outline" onClick={leaveTo(onQuit)}>
           Quit to title
         </Button>
       </div>
+      {/* The last word of the story is an order, and the press below obeys it. */}
+      {left?.flight.won && (
+        <p className="text-center text-sm">
+          {spoken(ENDING[ENDING.length - 1])}
+        </p>
+      )}
     </DialogShell>
   );
 };

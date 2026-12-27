@@ -159,7 +159,7 @@ export interface DialogShellProps {
   children: ReactNode;
   /** The main action. It sits below the scroll area, so it is always in view,
    * and Start presses it on a pad. */
-  action?: { label: string; run: () => void };
+  action?: { label: string; note?: string; run: () => void };
   /** What Start does on a pad in a menu with no `action`. */
   padStart?: string;
   /** Flow the sections in columns on any screen with the width for it, not
@@ -233,6 +233,11 @@ export const DialogShell = ({
           >
             {action.label}
           </Button>
+        )}
+        {action?.note && (
+          <p className="text-center text-xs text-muted-foreground">
+            {action.note}
+          </p>
         )}
         <PadHints back="Back" start={action?.label ?? padStart} />
       </DialogFooter>

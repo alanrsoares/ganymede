@@ -1,8 +1,18 @@
 // What the results screen says about a finished run.
 import { bestScore, recordScore, runScore } from "~/ui/highscores";
 import { percent } from "~/ui/hudState";
-import { stageRank, type World } from "~/world";
+import { STAGES, type StageScript, stageRank, type World } from "~/world";
 import { chainMultiplier } from "~/world/tuning";
+import { type LastFlight, lastFlightOf } from "./lastFlight";
+
+export interface WhatIsLeft {
+  readonly flight: LastFlight;
+  /** Where the pilot fell, and how far that was. Empty after a win. */
+  readonly fell: readonly string[];
+  /** Set when the pilot fell in a later stage than the run began in. */
+  readonly goOn?: { readonly from: StageScript; readonly start: StageScript };
+  readonly tally: string;
+}
 
 export interface RunReport {
   readonly title: string;
@@ -13,46 +23,67 @@ export interface RunReport {
   readonly newBest: boolean;
   readonly grade: string | null;
   readonly rows: readonly (readonly [label: string, value: string])[];
+  /** Set for a stage run, which shows the pilot in place of the rows. */
+  readonly left?: WhatIsLeft;
 }
 
-const reached = (world: World): readonly [string, string] => {
-  const waves = world.run?.waves;
-  return waves
-    ? ["Wave", String(waves.wave)]
-    : ["Stage", world.config.run?.stage?.name ?? ""];
-};
+/** A stage in the middle of a sentence. */
+export const placeOf = ({ name }: StageScript): string =>
+  name === "Ganymede Core" ? name : `the ${name.replace(/^The /, "")}`;
 
-/** How far into the stage a lost run came. */
-const gotTo = (world: World): RunReport["rows"] => {
-  const length = world.config.run?.stage?.length;
-  if (!length || world.winner) return [];
+/** Where in the stage a lost run ended. */
+const fellIn = (world: World, stage: StageScript): readonly string[] => {
+  if (world.winner) return [];
   const { boss } = world;
   const body = boss && world.ships.items.find((s) => s.id === boss.shipId);
-  return [
-    [
-      "Got to",
-      body
-        ? `The boss, ${percent(body.hp + body.shield, boss.maxHp)}% left`
-        : `${percent(-world.scrollY, length)}% of the stage`,
-    ],
-  ];
+  const far = body
+    ? `The boss had ${percent(body.hp + body.shield, boss.maxHp)}% left.`
+    : stage.length && `${percent(-world.scrollY, stage.length)}% of the stage.`;
+  return [`fell in ${placeOf(stage)}.`, ...(far ? [far] : [])];
+};
+
+const count = (n: number, one: string): string =>
+  `${n} ${one}${n === 1 ? "" : "s"}`;
+
+const leftOf = (
+  world: World,
+  start: StageScript | undefined,
+): WhatIsLeft | undefined => {
+  const flight = lastFlightOf(world);
+  if (!flight) return undefined;
+  const { stage: from, won } = flight;
+  const { kills = 0, maxChain = 0, grazes = 0 } = world.run ?? {};
+  const later = start && STAGES.indexOf(from) > STAGES.indexOf(start);
+  return {
+    flight,
+    fell: fellIn(world, from),
+    goOn: later && !won ? { from, start } : undefined,
+    tally: [
+      count(kills, "kill"),
+      `chain ${maxChain}`,
+      count(grazes, "graze"),
+    ].join(" · "),
+  };
 };
 
 const rowsFor = (world: World): RunReport["rows"] => {
   const run = world.run;
   const chain = run?.maxChain ?? 0;
   return [
-    reached(world),
-    ...gotTo(world),
+    ["Wave", String(run?.waves?.wave ?? 0)],
     ["Kills", String(run?.kills ?? 0)],
     ["Longest chain", `${chain} (×${chainMultiplier(chain)})`],
     ["Grazes", String(run?.grazes ?? 0)],
   ];
 };
 
-/** Bank the finished run and describe it. */
-export const closeRun = (world: World): RunReport => {
+const LOST = "It keeps what falls. It will let you try again.";
+const LOST_BELOW = "It keeps what falls. CONTROL has another pilot.";
+
+/** Bank the finished run and describe it. `start` is the stage it began in. */
+export const closeRun = (world: World, start?: StageScript): RunReport => {
   const won = world.winner !== null;
+  const left = leftOf(world, start);
   // Read before the run is banked, or it would be its own rival.
   const best = bestScore(world);
   const result = runScore(world);
@@ -62,12 +93,15 @@ export const closeRun = (world: World): RunReport => {
     title: won ? "Number four stays" : "The dark has you",
     story: won
       ? "The three locks are broken, and it is awake. You hold it shut."
-      : "It keeps what falls. It will let you try again.",
+      : left
+        ? LOST_BELOW
+        : LOST,
     score,
     best,
     // A first run beats nobody, and a run with no kill is not one to boast of.
     newBest: best > 0 && score > best && (world.run?.kills ?? 0) > 0,
     grade: won ? stageRank(world) : null,
     rows: rowsFor(world),
+    left,
   };
 };

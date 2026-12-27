@@ -1,7 +1,7 @@
 // Feats: goals that outlive a run. Each is one test on the live world, so a new
 // one is a single entry here. Kept between sessions like the high scores.
 
-import { type Kv, kv } from "~/drydock/env";
+import { type Kv, keepIds, keptIds, kv } from "~/drydock/env";
 import type { World } from "~/world";
 import { augmentTier } from "~/world/augments";
 import { STAGES } from "~/world/stages";
@@ -126,17 +126,9 @@ export const featName = (feat: Feat, earned: boolean): string =>
 
 const KEY = "ganymede.feats.v1";
 
-/** Ids earned so far. A corrupt value reads as none. */
-export const earnedFeats = (storage: Kv = kv): ReadonlySet<string> => {
-  try {
-    const raw: unknown = JSON.parse(storage.getItem(KEY) ?? "[]");
-    return new Set(
-      Array.isArray(raw) ? raw.filter((id) => typeof id === "string") : [],
-    );
-  } catch {
-    return new Set();
-  }
-};
+/** Ids earned so far. */
+export const earnedFeats = (storage: Kv = kv): ReadonlySet<string> =>
+  keptIds(KEY, storage);
 
 /** Watches the run; `check` returns the feats it has just earned. */
 export const createFeatLog = (storage: Kv = kv) => {
@@ -147,11 +139,7 @@ export const createFeatLog = (storage: Kv = kv) => {
       const fresh = FEATS.filter((f) => !earned.has(f.id) && f.done(world));
       if (fresh.length === 0) return fresh;
       for (const f of fresh) earned.add(f.id);
-      try {
-        storage.setItem(KEY, JSON.stringify([...earned]));
-      } catch {
-        // Private mode or a full disk: the feat still shows, for this session.
-      }
+      keepIds(KEY, earned, storage);
       return fresh;
     },
   };

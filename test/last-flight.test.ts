@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test";
+import type { Kv } from "~/drydock/env";
+import { lastFlightOf } from "~/runtime/lastFlight";
+import { closeRun, placeOf } from "~/runtime/report";
+import { buildRunConfig } from "~/ui/arcade-lobby";
+import { drawHull } from "~/ui/hullForm";
+import { createMemoLog, heardMemos } from "~/ui/memos";
+import {
+  ARCHETYPES,
+  type Archetype,
+  initArcadeWorld,
+  MAX_WEAPON,
+  pathsOf,
+  type RunState,
+  STAGE_THREE,
+  STAGES,
+} from "~/world";
+
+/** A pilot who is gone: the run is all that is left. */
+const lost = (hull: Archetype, run: Partial<RunState> = {}) => {
+  const world = initArcadeWorld(
+    1,
+    buildRunConfig(hull, "normal", "stage", STAGE_THREE),
+  );
+  if (!world.run) throw new Error("no run");
+  return {
+    ...world,
+    ships: { ...world.ships, items: [] },
+    run: { ...world.run, over: true, lives: 0, ...run },
+  };
+};
+
+const SIZE = 48;
+const paint = (hull: Archetype, run: Partial<RunState>, dead: boolean) => {
+  const flight = lastFlightOf(lost(hull, run));
+  if (!flight) throw new Error("no flight");
+  return drawHull(hull, [flight.gear], SIZE, { tint: [0.2, 0.8, 1], dead })[0];
+};
+const sum = (rgba: Uint8ClampedArray, of: (at: number) => boolean) =>
+  rgba.reduce((all, v, at) => (of(at % 4) ? all + v : all), 0);
+
+test("a fallen hull still wears its gun and its path, and has no light", () => {
+  for (const hull of ARCHETYPES) {
+    const bodies = [
+      { weapon: 1 },
+      { weapon: MAX_WEAPON },
+      ...pathsOf(hull).map((path) => ({ weapon: MAX_WEAPON, path })),
+    ].map((run) => paint(hull, run, true).join());
+    expect(new Set(bodies).size).toBe(bodies.length);
+
+    const [lit, dead] = [false, true].map((d) => paint(hull, {}, d));
+    const alpha = (at: number) => at === 3;
+    expect(sum(dead, alpha)).toBe(sum(lit, alpha));
+    const colour = (at: number) => at < 3;
+    expect(sum(dead, colour)).toBeLessThan(0.6 * sum(lit, colour));
+  }
+});
+
+test("only a stage has a place to fall in", () => {
+  const arena = initArcadeWorld(1, buildRunConfig("heavy", "normal"));
+  expect(lastFlightOf(arena)).toBeNull();
+  expect(closeRun(arena).left).toBeUndefined();
+  expect(closeRun(arena).story).toContain("It will let you try again.");
+  expect(STAGES.map(placeOf)).toEqual([
+    "the Approach",
+    "the Orbital Trench",
+    "Ganymede Core",
+    "the Black Court",
+  ]);
+});
+
+test("a memo is noted once for the pilot who spoke it", () => {
+  let writes = 0;
+  const map = new Map<string, string>();
+  const storage: Kv = {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      writes++;
+      map.set(key, value);
+    },
+  };
+  expect(heardMemos(storage).size).toBe(0);
+  const note = createMemoLog(storage);
+  note("approach-open", "heavy"); // CONTROL, and no memo
+  for (let frame = 0; frame < 3; frame++) note("approach-memo-1", "heavy");
+  expect(writes).toBe(1);
+  createMemoLog(storage)("approach-memo-1", "scout");
+  expect([...heardMemos(storage)]).toEqual([
+    "approach-memo-1-heavy",
+    "approach-memo-1-scout",
+  ]);
+});
