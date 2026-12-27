@@ -110,6 +110,22 @@ test("each line comes on in its turn, and the HUD shows what is said", () => {
     expect(heard(having(LINES[id].needs))).toContain(id);
 });
 
+test("mercy has three lines of its own, and one that needs the bones too", () => {
+  const news = (...marks: Mark[]) =>
+    heard(having(marks)).filter((id) => LINES[id].needs.includes("mercy"));
+  const own: LineId[] = [
+    "approach-boss-mercy",
+    "approach-seraph-2-mercy",
+    "core-squadron-mercy",
+  ];
+  expect(news("mercy")).toEqual(own);
+  expect(news("bones")).toEqual([]);
+  expect(news("bones", "mercy", "obeyed")).toEqual([
+    ...own,
+    "court-mask-1-disobeyed",
+  ]);
+});
+
 test("a mark never changes the words of the line that is up", () => {
   for (const world of VISITS)
     for (const mark of MARK_IDS) {
