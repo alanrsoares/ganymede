@@ -1,6 +1,7 @@
 // A recorded run, flown again from its text, ends in the very same world.
 
 import { afterEach, expect, test } from "bun:test";
+import { NO_MEMORY } from "~/runtime/marks";
 import { createRecorder, playBack } from "~/runtime/replay";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
@@ -22,7 +23,7 @@ const fly = (launched: MatchConfig, gens: number) => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
   const recorder = createRecorder();
   let world: World = initArcadeWorld(11, launched);
-  recorder.begin({ world, launched });
+  recorder.begin({ world, launched, memory: NO_MEMORY }); // as a resumed run
   const send = (msg: Msg) => {
     recorder.note(msg);
     world = update(msg, world);

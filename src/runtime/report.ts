@@ -17,12 +17,15 @@ import {
   type LastFlight,
   lastFlightOf,
 } from "./lastFlight";
+import { type Marks, remembered } from "./marks";
 
 export interface WhatIsLeft {
   readonly flight: LastFlight;
   readonly gear: Gear;
   /** Where the pilot fell, and how far that was. Empty after a win. */
   readonly fell: readonly string[];
+  /** What the pilot did, by the marks of the run. */
+  readonly remembers: readonly string[];
   /** Set when the pilot fell in a later stage than the run began in. */
   readonly goOn?: { readonly from: StageScript; readonly start: StageScript };
   readonly tally: string;
@@ -56,13 +59,16 @@ const scoreOf = ({ score, config }: World): number =>
   score[config.run?.playerTeam ?? ""] ?? 0;
 
 /** Null when the run is lost, or has no stage left. */
-export const clearedStage = (world: World): ClearedStage | null => {
+export const clearedStage = (
+  world: World,
+  marks?: Marks,
+): ClearedStage | null => {
   const next = nextStage(world);
   return (
     next && {
       next,
       locks: STAGES.indexOf(next),
-      said: lineFor(world),
+      said: lineFor(world, marks),
       grade: stageRank(world),
       score: scoreOf(world),
     }
@@ -90,6 +96,7 @@ const count = (n: number, one: string): string =>
 const leftOf = (
   world: World,
   start: StageScript | undefined,
+  marks: Marks,
 ): WhatIsLeft | undefined => {
   const flight = lastFlightOf(world);
   if (!flight) return undefined;
@@ -100,6 +107,7 @@ const leftOf = (
     flight,
     gear: gearOf(flight),
     fell: fellIn(world, from),
+    remembers: remembered(marks),
     goOn: later && !won ? { from, start } : undefined,
     tally: [
       count(kills, "kill"),
@@ -129,9 +137,13 @@ const storyOf = (won: boolean, onStage: boolean): string => {
 };
 
 /** Bank the finished run and describe it. `start` is the stage it began in. */
-export const closeRun = (world: World, start?: StageScript): RunReport => {
+export const closeRun = (
+  world: World,
+  start?: StageScript,
+  marks: Marks = {},
+): RunReport => {
   const won = world.winner !== null;
-  const left = leftOf(world, start);
+  const left = leftOf(world, start, marks);
   // Read before the run is banked, or it would be its own rival.
   const best = bestScore(world);
   const result = runScore(world);

@@ -15,6 +15,7 @@
 //   bun run look run.json                       # the end of a recorded run
 //   bun run look 4:boss title --vs=main         # each beside another commit
 //   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
+//   bun run look 4:landed+990 --marks=bones,obeyed  # with marks of the pilot
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
 // all of them on dist/look/sheet.png, or on sheet-1.png and so on. Needs a GPU and belt-webdriver, as
@@ -27,7 +28,15 @@ import { FLIGHTS } from "~/gallery/flights";
 import { stageWindow } from "~/render/view";
 import type { StageWindow } from "~/world";
 import { BELT, call, openPage, type Page, serve } from "./lib/browser";
-import { dreamt, endOf, flyTo, isDream, isMoment, packed } from "./lib/moment";
+import {
+  dreamt,
+  endOf,
+  flyTo,
+  having,
+  isDream,
+  isMoment,
+  packed,
+} from "./lib/moment";
 import { treeOf } from "./lib/tree";
 
 const OUT = "dist/look";
@@ -44,6 +53,7 @@ const settings = flag("set", "")
   .filter(Boolean)
   .map((s) => s.split(":"));
 const presses = flag("press", "").filter(Boolean);
+const memory = having(flag("marks", "").filter(Boolean));
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
 const known = (name: string): boolean =>
@@ -86,7 +96,7 @@ interface Job {
 /** What the page finds in its storage, for the title to read. */
 const keptFor = async (name: string, window: StageWindow) => {
   if (isDream(name)) return [dreamt(name, window)];
-  if (isMoment(name)) return [packed(flyTo(name, window))];
+  if (isMoment(name)) return [packed({ ...flyTo(name, window), memory })];
   return name.endsWith(".json") ? [packed(await endOf(name))] : [];
 };
 

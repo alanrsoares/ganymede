@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test";
 import type { Kv } from "~/drydock/env";
+import type { Memory } from "~/runtime/marks";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import {
@@ -91,6 +92,23 @@ test("a cleared stage is kept as the start of the next one", () => {
   expect(saved && runOf(saved.world)).toMatchObject({ over: false, kills: 31 });
   // The live world is still on screen.
   expect(ARENA.y0).toBe(-2000);
+});
+
+test("a resumed run keeps its marks, and a save without them opens", () => {
+  const launched = buildRunConfig("heavy", "normal", "stage", STAGES[3]);
+  const world = initArcadeWorld(7, launched);
+  const memory: Memory = {
+    marks: { bones: "approach-bones", listened: null },
+    stop: null,
+    song: 30,
+    orders: 2,
+  };
+  const store = box();
+  saveRun({ world, launched, memory }, store);
+  expect(loadRun(store)?.memory).toEqual(memory);
+  saveRun({ world, launched }, store);
+  expect(loadRun(store)).toMatchObject({ launched });
+  expect(loadRun(store)?.memory).toBeUndefined();
 });
 
 test("nothing is kept of a finished run, and nothing broken is opened", () => {

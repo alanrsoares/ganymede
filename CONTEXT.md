@@ -76,7 +76,8 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   the pilot's.
 - The pilot stays and holds the door shut: the pilot is the fourth lock. The next
   run is number five.
-- `src/ui/lines.ts` holds every line that is spoken.
+- `src/ui/lines.ts` holds every line that is spoken. A mark (`src/runtime/marks.ts`)
+  is a thing that the pilot did in this run, and it changes words only.
 - CONTROL gives the orders. It is Nyarlathotep, and it wants the locks broken. It
   waits in the Black Court behind the third lock.
 

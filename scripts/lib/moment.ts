@@ -3,6 +3,7 @@
 import type { Kv } from "~/drydock/env";
 import { spare, weave } from "~/gallery/autopilot";
 import { keepFlight, lastFlightOf } from "~/runtime/lastFlight";
+import { MARKS, type Memory, NO_MEMORY } from "~/runtime/marks";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -139,6 +140,16 @@ const fly = (name: string, window: StageWindow): SavedRun => {
 export const flyTo = (name: string, window: StageWindow): SavedRun => {
   const run = fly(name, window);
   return name.endsWith("!") ? fallen(run) : run;
+};
+
+/** What a run remembers that had these marks before the moment. */
+export const having = (marks: readonly string[]): Memory => {
+  const lost = marks.filter((m) => !(m in MARKS));
+  if (lost.length) throw new Error(`no such mark: ${lost}`);
+  return {
+    ...NO_MEMORY,
+    marks: Object.fromEntries(marks.map((m) => [m, null])),
+  };
 };
 
 /** Where a recorded run stopped, from its file. */

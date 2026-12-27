@@ -97,14 +97,16 @@ const Feats = ({ feats }: { feats: readonly Feat[] }) =>
 
 /** The pilot of a stage run: dead where it fell, or lit inside the sign. */
 const Pilot = ({
-  left: { flight, gear, fell },
+  left: { flight, gear, fell, remembers },
   grade,
 }: {
   left: WhatIsLeft;
   grade: RunReport["grade"];
 }) => (
-  <section className="flex items-center gap-4">
-    <div className="relative grid size-[min(8rem,33vw)] shrink-0 place-items-center sm:size-40 short:size-28">
+  <section className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3">
+    <div
+      className={`relative grid size-[min(8rem,33vw)] place-items-center sm:size-40 short:size-28 ${remembers.length > 0 ? "sm:row-span-2" : ""}`}
+    >
       {flight.won && (
         <ElderSign className="absolute inset-0 size-full text-gold/45" />
       )}
@@ -126,6 +128,17 @@ const Pilot = ({
         </p>
       )}
     </div>
+    {remembers.length > 0 && (
+      <div className="self-start text-sm leading-relaxed max-sm:col-span-2 sm:text-xs sm:leading-relaxed">
+        <MenuSection title="it remembers">
+          <div>
+            {remembers.map((deed) => (
+              <p key={deed}>{deed}</p>
+            ))}
+          </div>
+        </MenuSection>
+      </div>
+    )}
   </section>
 );
 

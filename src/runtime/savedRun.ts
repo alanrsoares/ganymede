@@ -14,6 +14,7 @@ import {
   type World,
 } from "~/world";
 import { ARCADE_TIERS } from "~/world/tuning";
+import type { Memory } from "./marks";
 
 const KEY = "ganymede.run.v1";
 
@@ -24,6 +25,8 @@ export interface SavedRun {
   readonly world: World;
   /** What the lobby launched, for a restart. */
   readonly launched: MatchConfig;
+  /** Missing in a save from before the marks, and at the end of a recording. */
+  readonly memory?: Memory;
 }
 
 export interface PackedRun extends SavedRun {
@@ -61,10 +64,11 @@ const settled = (world: World): World => {
   return next;
 };
 
-export const packRun = ({ world, launched }: SavedRun): string => {
+export const packRun = ({ world, launched, memory }: SavedRun): string => {
   const kept: PackedRun = {
     sim: SIM,
     launched,
+    memory,
     world: {
       ...world,
       // Bursts are timed by the page's clock, which starts again. Nobody holds
@@ -82,7 +86,7 @@ export const unpackRun = (text: string): PackedRun | null =>
 export const saveRun = (saved: SavedRun, store: Kv = kv): void => {
   const world = settled(saved.world);
   if (!world.run || world.run.over) return;
-  put(store, packRun({ world, launched: saved.launched }));
+  put(store, packRun({ ...saved, world }));
 };
 
 /** The kept run, or null for none, a broken one, or one of another build. */

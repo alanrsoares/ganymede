@@ -13,6 +13,7 @@ import {
   skipLine,
   stepWait,
 } from "~/runtime/frame";
+import { type Memory, NO_MEMORY, remember } from "~/runtime/marks";
 import { createRecorder } from "~/runtime/replay";
 import { clearedStage, closeRun } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -143,7 +144,12 @@ const starters = (r: ReturnType<typeof runtime>) =>
   createStarters(r.sim, r.ui, r.state, createRecorder());
 
 const runtime = (stage: StageScript) => {
-  const sim: Sim = { world: cleared(stage), simRate: 0, reinforceRate: 0 };
+  const sim: Sim = {
+    world: cleared(stage),
+    memory: NO_MEMORY,
+    simRate: 0,
+    reinforceRate: 0,
+  };
   const ui = {
     banner: signal(""),
     epilogue: signal(""),
@@ -295,6 +301,37 @@ test("a restart before the way down opens is not overwritten by the next stage",
   const restarted = r.sim.world;
   r.pass(4000);
   expect(r.sim.world).toBe(restarted);
+});
+
+test("the way down keeps the marks, and only a new run forgets them", () => {
+  const memory: Memory = { ...NO_MEMORY, marks: { listened: null }, orders: 1 };
+  const r = runtime(STAGE_THREE);
+  r.sim.memory = memory;
+  expect(clearedStage(r.sim.world, memory.marks)?.said).toBe(
+    "core-clear-listened",
+  );
+  const above = r.sim.world;
+  r.go();
+  expect(remember(memory, above, r.sim.world)).toBe(memory);
+
+  const launched = buildRunConfig("heavy", "normal", "stage", STAGE_THREE);
+  starters(r).startArcadeMatch(launched);
+  expect(r.sim.memory).toEqual(NO_MEMORY);
+  // A save of another build may not know the count of the orders.
+  const { orders: _, ...older } = memory;
+  const saved = { world: r.sim.world, launched, memory: older as Memory };
+  starters(r).resumeRun(saved);
+  expect(r.sim.memory).toEqual({ ...memory, orders: 0 });
+});
+
+test("the results name what the pilot did, and nothing that they did not", () => {
+  const lost = { ...cleared(STAGE_ONE), winner: null };
+  expect(closeRun(lost, STAGE_ONE).left?.remembers).toEqual([]);
+  const marks = { obeyed: null, bones: "approach-move" } as const;
+  expect(closeRun(lost, STAGE_ONE, marks).left?.remembers).toEqual([
+    "You waited behind the bones.",
+    "You stood where CONTROL said.",
+  ]);
 });
 
 test("a launch opens the stick toggle on the format's own control model", () => {

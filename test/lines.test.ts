@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { CRIES } from "~/runtime/audio";
+import { MARKS, type Mark, type Marks } from "~/runtime/marks";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -27,9 +28,14 @@ import {
   type World,
 } from "~/world";
 import { BOSS_CLEAR_GENS, MOULT_GENS } from "~/world/tuning";
+import { secondsOf } from "../scripts/lib/speakers";
 
 const VOICE = "src/assets/audio/voice";
 const IDS = Object.keys(LINES) as LineId[];
+const MARK_IDS = Object.keys(MARKS) as Mark[];
+/** A run that had these marks before its first line. */
+const having = (marks: readonly Mark[]): Marks =>
+  Object.fromEntries(marks.map((m) => [m, null]));
 
 const start = (stage: StageScript): World =>
   initArcadeWorld(5, buildRunConfig("fighter", "normal", "stage", stage));
@@ -78,16 +84,38 @@ const visit = (stage: StageScript): World[] => {
   ];
 };
 
-test("each line comes on in its turn, and the HUD shows what is said", () => {
+const VISITS = STAGES.flatMap(visit);
+
+/** The lines of all stages, as a run with these marks hears them. */
+const heard = (marks: Marks): LineId[] => {
   const seen = new Set<LineId>();
-  for (const world of STAGES.flatMap(visit)) {
-    const line = lineFor(world);
+  for (const world of VISITS) {
+    const line = lineFor(world, marks);
     if (!line) continue;
     seen.add(line);
-    const hud = readBossHud(world)?.says ?? readObjective(world)?.note;
-    expect(hud).toBe(shown(line));
+    const boss = readBossHud(world, marks)?.says;
+    expect(boss ?? readObjective(world, marks)?.note).toBe(shown(line));
   }
-  expect([...seen, ...ENDING]).toEqual(IDS);
+  return [...seen, ...ENDING];
+};
+
+test("each line comes on in its turn, and the HUD shows what is said", () => {
+  const needy = (id?: LineId) => !!id && LINES[id].needs.length > 0;
+  expect(heard({})).toEqual(IDS.filter((id) => !needy(id)));
+  // With every mark, a line gives its place to the one after it that needs one.
+  expect(heard(having(MARK_IDS))).toEqual(
+    IDS.filter((_, i) => !needy(IDS[i + 1])),
+  );
+  for (const id of IDS.filter(needy))
+    expect(heard(having(LINES[id].needs))).toContain(id);
+});
+
+test("a mark never changes the words of the line that is up", () => {
+  for (const world of VISITS)
+    for (const mark of MARK_IDS) {
+      const up = lineFor(world);
+      expect(lineFor(world, { [mark]: up })).toBe(up);
+    }
 });
 
 test("the voice says where to stand as the columns fill, and lies once", () => {
@@ -144,14 +172,11 @@ test("the files, the lines and the bosses agree", () => {
   expect(STAGES.map((s) => String(s.boss?.skin))).toEqual([...CRIES]);
 });
 
-/** Seconds of an Opus file: the last page says how many samples came before. */
-const secondsOf = (clip: string): number => {
-  const file = readFileSync(`${VOICE}/${clip}.ogg`);
-  return file.readUInt32LE(file.lastIndexOf("OggS") + 6) / 48000;
-};
-/** The same for the slowest pilot. */
+/** Seconds of the clip of a line, for the slowest pilot. */
 const longest = (id: LineId): number =>
-  Math.max(...ARCHETYPES.map((hull) => secondsOf(clipOf(id, hull))));
+  Math.max(
+    ...ARCHETYPES.map((hull) => secondsOf(`${VOICE}/${clipOf(id, hull)}.ogg`)),
+  );
 const CELLS = 52 * SCROLL_RATE; // a second
 
 /** The lines of the walk through a stage, and the cells that each one takes. */
@@ -180,8 +205,10 @@ test("a boss has said its last words when the stage clears", () => {
 test("no line is said over the next, and nothing comes in during a long memo", () => {
   for (const stage of STAGES) {
     const lines = walked(stage);
-    for (const [i, { id, by, at, end }] of lines.entries()) {
-      expect(lines[i + 1]?.at ?? Infinity, id).toBeGreaterThan(end);
+    for (const { id, by, at, end } of lines) {
+      // Those of one moment take the place of each other.
+      const next = lines.find((l) => l.at > at);
+      expect(next?.at ?? Infinity, id).toBeGreaterThan(end);
       // A wave needs a second to come on screen. The first scouts only pass by.
       const comes = stage.entries.filter(
         (e) =>

@@ -5,13 +5,14 @@
 //   bun run pad A stick:0,-1 wait:2000 START
 //   bun run pad A --size=360x640   # a menu at the size of a phone
 //   bun run pad --from=1:clear+285 A wait:3000 START   # A resumes this moment
+//   bun run pad --from=1:clear+285 --marks=bones A     # with marks of the pilot
 //
 // Buttons: A B X Y LB RB LT RT SELECT START LS RS U D L R. The last view goes
 // to dist/pad.png. Needs a GPU and belt-webdriver, as scripts/look.ts does.
 
 import { stageWindow } from "~/render/view";
 import { call, openPage, type Page, serve } from "./lib/browser";
-import { flyTo, packed } from "./lib/moment";
+import { flyTo, having, packed } from "./lib/moment";
 
 const BUTTONS = "A B X Y LB RB LT RT SELECT START LS RS U D L R".split(" ");
 const args = process.argv.slice(2);
@@ -19,6 +20,10 @@ const steps = args.filter((a) => !a.startsWith("--"));
 const size = args.find((a) => a.startsWith("--size="))?.slice(7) ?? "1280x800";
 const [width, height] = size.split("x").map(Number);
 const from = args.find((a) => a.startsWith("--from="))?.slice(7);
+const marks = args
+  .find((a) => a.startsWith("--marks="))
+  ?.slice(8)
+  .split(",");
 
 /** Stands in for the browser's own list of controllers. */
 const plugIn = () => {
@@ -86,7 +91,12 @@ const focus = (page: Page) =>
   });
 
 using server = await serve();
-const kept = from && packed(flyTo(from, stageWindow(width, height)));
+const kept =
+  from &&
+  packed({
+    ...flyTo(from, stageWindow(width, height)),
+    memory: having(marks ?? []),
+  });
 const keep = ([key, text]: readonly string[]) =>
   localStorage.setItem(key, text);
 await using page = await openPage(

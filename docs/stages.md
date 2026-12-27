@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull, so there are 112 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the eight lines for a pilot with a mark, below, there are 120 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -135,6 +135,33 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 | The ending, 3            | Pilot                 | Somebody has to hold it shut. I am staying.                        |
 | The ending, 4            | Pilot                 | Number five, if you hear this, do not come down.                   |
 | The ending, 5            | CONTROL, on the radio | Number five. Go down. Break what you find.                         |
+
+### Lines for a pilot with a mark
+
+Built on 2026-12-27. A run remembers what its pilot did, and some lines then have other words. A mark is earned by flying. It changes words and never the fight. The results list the marks of the run under "it remembers".
+
+| Mark     | How it is earned                                                                             | The results say               |
+| -------- | -------------------------------------------------------------------------------------------- | ----------------------------- |
+| Bones    | The ship stands still for two seconds, right under a bone                                    | You waited behind the bones.  |
+| Listened | The ship is near a Cantor for four seconds of one song                                       | You stayed near the song.     |
+| Obeyed   | The ship stands on the side that CONTROL names, each time that a true order of stage 4 burns | You stood where CONTROL said. |
+
+Each of these lines takes the place of the one that comes at the same moment:
+
+| Stage and moment        | Voice                | Mark     | Line                                                |
+| ----------------------- | -------------------- | -------- | --------------------------------------------------- |
+| 1, before the fight     | CONTROL              | Bones    | You stopped. Some still move. Shoot them.           |
+| 2, after the first base | CONTROL              | Listened | You stayed to listen. Nobody is singing. Go down.   |
+| 2, the boss comes       | Dreamer              | Listened | You listened. Hush now. You will wake it.           |
+| 3, clear                | CONTROL              | Listened | Good. It is open. Follow the singing. Come in.      |
+| 4, after the orders     | CONTROL, in the head | Obeyed   | You obey well. That was the last order.             |
+| 4, the walk to the boss | CONTROL, in the head | Bones    | I can see you now. You stopped for the bones.       |
+| 4, the boss comes       | CONTROL, in the head | Obeyed   | You stood where I said. You did everything I asked. |
+| 4, second mask          | CONTROL, in the head | Listened | I have a thousand masks. You listened to them all.  |
+
+- A mark lasts for the run: over the way down, and over a save. A new run and "Go down again" start with none.
+- A line that is up when the mark comes keeps its words. The next one remembers.
+- The rules are in `src/runtime/marks.ts`, outside the sim, so a change there does not break saved runs.
 
 The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.
 

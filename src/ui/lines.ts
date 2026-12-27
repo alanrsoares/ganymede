@@ -4,6 +4,7 @@
 //
 // `bun run gen-voice` records the lines. They live outside src/world, since a
 // change there would make every saved run unreadable.
+import type { Mark, Marks } from "~/runtime/marks";
 import {
   type Archetype,
   bossForm,
@@ -45,6 +46,8 @@ export interface Line {
   readonly by: Speaker;
   readonly when: When;
   readonly text: string;
+  /** What the run must remember for it (src/runtime/marks.ts). */
+  readonly needs: readonly Mark[];
 }
 
 const line = (
@@ -52,10 +55,12 @@ const line = (
   by: Speaker,
   when: When,
   text: string,
-): Line => ({ stage, by, when, text });
+  ...needs: Mark[]
+): Line => ({ stage, by, when, text, needs });
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
- * of the notes on its gates and its bases. */
+ * of the notes on its gates and its bases. A line that needs a mark stands after
+ * the one that it takes the place of. */
 export const LINES = {
   "approach-open": line(
     STAGE_ONE,
@@ -86,6 +91,13 @@ export const LINES = {
     "control",
     { at: 1025 },
     "Some still move. Shoot them.",
+  ),
+  "approach-move-bones": line(
+    STAGE_ONE,
+    "control",
+    { at: 1025 },
+    "You stopped. Some still move. Shoot them.",
+    "bones",
   ),
   "approach-patrol": line(
     STAGE_ONE,
@@ -166,6 +178,13 @@ export const LINES = {
     { at: 981 },
     "Nobody is singing. Go down.",
   ),
+  "trench-nobody-listened": line(
+    STAGE_TWO,
+    "control",
+    { at: 981 },
+    "You stayed to listen. Nobody is singing. Go down.",
+    "listened",
+  ),
   "trench-memo-6": line(
     STAGE_TWO,
     "pilot",
@@ -183,6 +202,13 @@ export const LINES = {
     "dreamer",
     { form: 0 },
     "Hush, little one. You will wake it.",
+  ),
+  "trench-dreamer-1-listened": line(
+    STAGE_TWO,
+    "dreamer",
+    { form: 0 },
+    "You listened. Hush now. You will wake it.",
+    "listened",
   ),
   "trench-dreamer-2": line(
     STAGE_TWO,
@@ -278,6 +304,13 @@ export const LINES = {
     { dying: 280 },
     "Good. It is open. Come in.",
   ),
+  "core-clear-listened": line(
+    STAGE_THREE,
+    "control",
+    { dying: 280 },
+    "Good. It is open. Follow the singing. Come in.",
+    "listened",
+  ),
 
   "court-open": line(
     STAGE_FOUR,
@@ -309,18 +342,46 @@ export const LINES = {
     { landed: 975 },
     "That was the last order.",
   ),
+  "court-last-obeyed": line(
+    STAGE_FOUR,
+    "inside",
+    { landed: 975 },
+    "You obey well. That was the last order.",
+    "obeyed",
+  ),
   "court-seen": line(STAGE_FOUR, "inside", { at: 2060 }, "I can see you now."),
+  "court-seen-bones": line(
+    STAGE_FOUR,
+    "inside",
+    { at: 2060 },
+    "I can see you now. You stopped for the bones.",
+    "bones",
+  ),
   "court-mask-1": line(
     STAGE_FOUR,
     "inside",
     { form: 0 },
     "You did everything I asked.",
   ),
+  "court-mask-1-obeyed": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 0 },
+    "You stood where I said. You did everything I asked.",
+    "obeyed",
+  ),
   "court-mask-2": line(
     STAGE_FOUR,
     "inside",
     { form: 1 },
     "I have a thousand masks. That was the kind one.",
+  ),
+  "court-mask-2-listened": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 1 },
+    "I have a thousand masks. You listened to them all.",
+    "listened",
   ),
   "court-mask-3": line(
     STAGE_FOUR,
@@ -437,12 +498,14 @@ const isUp = (world: World, { when }: Line): boolean => {
   return gens >= 0 && (gens < most || most === Infinity);
 };
 
-/** The line that somebody says now. */
-export const lineFor = (world: World): LineId | null => {
+/** The line that somebody says now, to a run with these marks. */
+export const lineFor = (world: World, marks: Marks = {}): LineId | null => {
   const stage = world.config.run?.stage;
   if (!stage || isLost(world)) return null;
-  const now = ALL.findLast(
+  const up = ALL.filter(
     ([, l]) => l.stage.name === stage.name && isUp(world, l),
   );
-  return now?.[0] ?? null;
+  const plain = up.findLast(([, l]) => l.needs.length === 0)?.[0];
+  const counts = (m: Mark) => m in marks && marks[m] !== plain;
+  return up.findLast(([, l]) => l.needs.every(counts))?.[0] ?? null;
 };

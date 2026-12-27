@@ -42,6 +42,7 @@ import { createGamepadPoller } from "~/runtime/gamepad";
 import { updateGridDimensions, wireInput } from "~/runtime/input";
 import { createJuice, type Juice } from "~/runtime/juice";
 import { lostFlight } from "~/runtime/lastFlight";
+import { NO_MEMORY, remember } from "~/runtime/marks";
 import { sceneFor } from "~/runtime/music";
 import { createRecorder, type Recorder } from "~/runtime/replay";
 import { clearedStage, closeRun } from "~/runtime/report";
@@ -219,8 +220,8 @@ const wireLaunches = (
     starters.resumeRun(saved);
   };
   const keepRun = () => {
-    const { world } = rt.sim;
-    if (launched && !isTitle(world)) saveRun({ world, launched });
+    const { world, memory } = rt.sim;
+    if (launched && !isTitle(world)) saveRun({ world, launched, memory });
   };
   const startedIn = () => launched?.run?.stage;
   /** The same pilot again, but down from this stage. */
@@ -443,9 +444,10 @@ const hands = () =>
 // Bank the run now; open its results once the last blast has played out. A run
 // that goes on has nothing to bank, and opens the way down.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
-  const cleared = clearedStage(world);
+  const { marks } = c.sim.memory;
+  const cleared = clearedStage(world, marks);
   if (cleared) return () => c.flow.wayDown.show(cleared, c.toasts.take());
-  const report = closeRun(world, c.flow.startedIn());
+  const report = closeRun(world, c.flow.startedIn(), marks);
   clearRun();
   return () => {
     if (!c.flow.inMatch()) return;
@@ -531,7 +533,7 @@ const presentFrame = (
     () => rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
     beats,
   );
-  updateHud(c.ui, told, c.loopState.best);
+  updateHud(c.ui, told, c.loopState.best, c.sim.memory.marks);
   const flown = c.ui.controlledShip.val;
   seeThrough(flown && fieldToScreen(c.renderer)(flown.x, flown.y));
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
@@ -543,7 +545,7 @@ const presentFrame = (
 /** The epilogue holds the scene, so its lines come from there. */
 const sayLine = ({ audio, sim, ui, noteMemo }: LiveCtx) => {
   const { run } = sim.world.config;
-  const flown = lineFor(sim.world);
+  const flown = lineFor(sim.world, sim.memory.marks);
   const line = ui.epilogue.val || flown;
   ui.spoken.val = flown ?? "";
   if (!run) return;
@@ -597,7 +599,9 @@ const createRuntime = (core: Core): Runtime => {
       )
         skipLine(core.ui, loopState);
       recorder.note(msg);
-      sim.world = update(msg, sim.world);
+      const before = sim.world;
+      sim.world = update(msg, before);
+      sim.memory = remember(sim.memory, before, sim.world);
     },
     offerUp: () => {
       const run = sim.world.run;
@@ -675,6 +679,7 @@ const main = async () => {
   // GPU init to settle the client layout (below).
   const sim: Sim = {
     world: initWorld(Date.now(), DEFAULT_CONFIG),
+    memory: NO_MEMORY,
     simRate: TITLE_TEMPO,
     reinforceRate: 0,
   };

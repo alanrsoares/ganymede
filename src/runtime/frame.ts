@@ -34,6 +34,7 @@ import {
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
+import { type Marks, type Memory, NO_MEMORY } from "./marks";
 import type { Recorder } from "./replay";
 import type { SavedRun } from "./savedRun";
 
@@ -46,6 +47,8 @@ export const DEPLOY_INTERVAL_S = 0.17;
 // the whole world; ticks swap it each frame via `dispatch`.
 export interface Sim {
   world: World;
+  /** What the run remembers of its pilot. */
+  memory: Memory;
   simRate: number;
   reinforceRate: number;
 }
@@ -418,10 +421,10 @@ const put = <T>(s: Signal<T>, next: T) => {
 };
 
 // Push per-frame world state into the reactive HUD handles.
-export const updateHud = (ui: Ui, world: World, best: number) => {
-  const boss = readBossHud(world);
+export const updateHud = (ui: Ui, world: World, best: number, marks: Marks) => {
+  const boss = readBossHud(world, marks);
   put(ui.bossHud, boss);
-  put(ui.objective, boss ? null : readObjective(world));
+  put(ui.objective, boss ? null : readObjective(world, marks));
   put(ui.teams, readTeams(world));
   put(ui.run, readRunHud(world, best));
   put(ui.cockpit, readCockpit(world));
@@ -480,6 +483,8 @@ export const createStarters = (
     const { world } = run;
     recorder.begin(run);
     sim.world = world;
+    // Another build may have kept less.
+    sim.memory = { ...NO_MEMORY, ...run.memory };
     sim.reinforceRate = 0;
     reset(world.config);
     loopState.deployRemaining = 0;

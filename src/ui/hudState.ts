@@ -1,6 +1,7 @@
 // What the HUD says about the world, as plain values. The loop reads these each
 // frame and writes only the ones that changed, so a still HUD costs no render.
 
+import type { Marks } from "~/runtime/marks";
 import { rgbCss } from "~/ui/shipStats";
 import {
   type Archetype,
@@ -230,12 +231,12 @@ const fightNote = ({ flip, ships }: World): string => {
 };
 
 /** What somebody says now, as text. */
-const lineNote = (world: World): string => {
-  const line = lineFor(world);
+const lineNote = (world: World, marks?: Marks): string => {
+  const line = lineFor(world, marks);
   return line ? shown(line) : "";
 };
 
-const stageObjective = (world: World): ObjectiveHud | null => {
+const stageObjective = (world: World, marks?: Marks): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
   const flown = Math.max(0, -world.scrollY);
@@ -244,7 +245,7 @@ const stageObjective = (world: World): ObjectiveHud | null => {
     note:
       fightNote(world) ||
       gazeNote(world) ||
-      lineNote(world) ||
+      lineNote(world, marks) ||
       riteNote(world) ||
       fortNote(world) ||
       structureNote(world),
@@ -279,11 +280,14 @@ const battleObjective = (world: World): ObjectiveHud | null =>
         knobs: battleStart(world),
       };
 
-export const readObjective = (world: World): ObjectiveHud | null => {
+export const readObjective = (
+  world: World,
+  marks?: Marks,
+): ObjectiveHud | null => {
   const run = world.run;
   if (!run) return battleObjective(world);
   if (run.over && !lineFor(world)) return null;
-  return waveObjective(run) ?? stageObjective(world);
+  return waveObjective(run) ?? stageObjective(world, marks);
 };
 
 /** The sides of an autobattle. A run has one pilot, so it has no table. */
@@ -313,7 +317,10 @@ export const matchWinner = (world: World): string | null => {
   return left.length > 1 ? null : (left[0]?.name ?? "draw");
 };
 
-export const readBossHud = (world: World): BossHudState | null => {
+export const readBossHud = (
+  world: World,
+  marks?: Marks,
+): BossHudState | null => {
   const boss = world.boss;
   const spec = world.config.run?.stage?.boss;
   if (!boss || !spec || world.run?.over) return null;
@@ -331,6 +338,6 @@ export const readBossHud = (world: World): BossHudState | null => {
     form: form > 0 ? spec.forms?.[form] : undefined,
     marks: formMarks(spec),
     moulting,
-    says: lineNote(world),
+    says: lineNote(world, marks),
   };
 };

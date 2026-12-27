@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { DEFAULT_GRID_H, DEFAULT_GRID_W, setGridBounds } from "~/world";
-import { flyTo, isMoment } from "../scripts/lib/moment";
+import { flyTo, having, isMoment } from "../scripts/lib/moment";
 
 afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
 
@@ -68,4 +68,13 @@ test("it flies to the last breath of a boss, before the stage is clear", () => {
 test("ticks after a moment run on when the moment is over", () => {
   const { world } = flyTo("2:halt+120", WIDE);
   expect(world.flip?.phase).not.toBe("halt");
+});
+
+test("a picture can ask for marks, and only for those that exist", () => {
+  expect(having([]).marks).toEqual({});
+  expect(having(["bones", "obeyed"]).marks).toEqual({
+    bones: null,
+    obeyed: null,
+  });
+  expect(() => having(["bone"])).toThrow("no such mark: bone");
 });
