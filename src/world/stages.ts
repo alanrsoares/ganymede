@@ -835,7 +835,10 @@ export const STAGE_FOUR: StageScript = {
     // --- The guard: a wall, while one side of the aisle fires at a time ------
     wave(1180, 140, ENEMY_BASTION),
     wave(1180, 340, ENEMY_BASTION, { drop: DRONE_KIND }),
-    wave(1390, 240, ENEMY_REAPER, { count: 4, level: 4 }),
+    // One pair, then the other: with all four at once, a slow hull in the middle
+    // had no way out of their volleys.
+    wave(1370, 100, ENEMY_REAPER, { level: 4 }),
+    wave(1410, 380, ENEMY_REAPER, { level: 4 }),
     wave(1480, 240, ENEMY_WASP, { count: 5, path: "pincer" }),
 
     // --- The last offering ---------------------------------------------------
