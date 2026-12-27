@@ -24,6 +24,7 @@ import {
   createResizeSync,
   createStarters,
   endWait,
+  goDown,
   handleArcadeEnd,
   handleMatchEnd,
   initLoopState,
@@ -43,7 +44,7 @@ import { createJuice, type Juice } from "~/runtime/juice";
 import { lostFlight } from "~/runtime/lastFlight";
 import { sceneFor } from "~/runtime/music";
 import { createRecorder, type Recorder } from "~/runtime/replay";
-import { closeRun } from "~/runtime/report";
+import { clearedStage, closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
 import {
@@ -58,7 +59,8 @@ import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
-import { createAnnouncer, createFeatQueue } from "~/ui/events";
+import { createAnnouncer, createFeatQueue, type FeatQueue } from "~/ui/events";
+import type { Feat } from "~/ui/feats";
 import { lineFor } from "~/ui/lines";
 import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
@@ -72,6 +74,7 @@ import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
 import { mountUi, type Ui } from "~/ui/ui";
 import { wireUiSound } from "~/ui/uiSound";
+import { mountWayDown, type WayDown } from "~/ui/wayDown";
 import { mountWelcome, type Welcome } from "~/ui/welcome";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import {
@@ -157,6 +160,7 @@ interface PreGameFlow {
   setup: Setup;
   lobby: Lobby;
   results: Results;
+  wayDown: WayDown;
   codex: ReturnType<typeof wireInput>;
   /** Desktop ESC pause menu; its `isOpen()` freezes the sim. */
   pause: PauseMenu;
@@ -266,6 +270,10 @@ const mountScreens = (
     onLobby: () => lobby.show(),
     onQuit: quit,
   });
+  const wayDown = mountWayDown({
+    onGo: () => goDown(rt.loopState, rt.dispatch),
+    onLeave: quit, // the page froze the match, and that kept the run
+  });
   const pause = mountPauseMenu({
     onRestart: again,
     onQuit: quit,
@@ -285,12 +293,12 @@ const mountScreens = (
     rt.dispatch,
     rt.ui,
     () => rt.sim.world,
-    chromeGate([setup, lobby, results], welcomeRef, rt.offerUp),
+    chromeGate([setup, lobby, results, wayDown], welcomeRef, rt.offerUp),
     rt.audio,
     pause,
     rt.controls,
   );
-  return { setup, lobby, results, pause, codex, ...launches };
+  return { setup, lobby, results, wayDown, pause, codex, ...launches };
 };
 
 /** Put the scene of the title back, whatever was flying. */
@@ -365,7 +373,8 @@ const adaptQuality = (
   quality.setAutoTier(stepTier(quality.tier(), verdict === "up" ? 1 : -1));
 };
 
-// What freezes a live match: the pause menu, the codex, and a growth offer.
+// What freezes a live match: the pause menu, the codex, the page between two
+// stages, and a growth offer.
 // Returns the offer's dialog handle plus the single predicate the loop asks
 // before advancing anything.
 const wireFreeze = (rt: Runtime, flow: PreGameFlow) => {
@@ -378,6 +387,7 @@ const wireFreeze = (rt: Runtime, flow: PreGameFlow) => {
       rt.renderer.isDown() ||
       flow.codex.isOpen() ||
       flow.pause.isOpen() ||
+      flow.wayDown.isOpen() ||
       rt.offerUp(),
   };
 };
@@ -394,7 +404,7 @@ const wireGamepad = (
     dispatch: rt.dispatch,
     getWorld: () => rt.sim.world,
     isMenuOpen: chromeGate(
-      [flow.setup, flow.lobby, flow.results],
+      [flow.setup, flow.lobby, flow.results, flow.wayDown],
       flow.welcomeRef,
       rt.offerUp,
     ),
@@ -422,6 +432,7 @@ interface LiveCtx extends Runtime {
   advanceSim: (dt: number) => number;
   flow: PreGameFlow;
   juice: Juice;
+  toasts: FeatQueue;
   coach: ReturnType<typeof createCoach>;
   noteMemo: ReturnType<typeof createMemoLog>;
 }
@@ -429,8 +440,11 @@ interface LiveCtx extends Runtime {
 const hands = () =>
   inputMode.val === "keys" && isTouchPrimary() ? "touch" : inputMode.val;
 
-// Bank the run now; open its results once the last blast has played out.
+// Bank the run now; open its results once the last blast has played out. A run
+// that goes on has nothing to bank, and opens the way down.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
+  const cleared = clearedStage(world);
+  if (cleared) return () => c.flow.wayDown.show(cleared, c.toasts.take());
   const report = closeRun(world, c.flow.startedIn());
   clearRun();
   return () => {
@@ -467,13 +481,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   c.ui.hint.val =
     hands() === "touch" && c.ui.feat.val ? "" : c.coach(c.sim.world, hands());
   if (c.sim.world.run)
-    handleArcadeEnd(
-      c.sim.world,
-      c.ui,
-      c.loopState,
-      c.dispatch,
-      closeAndShow(c),
-    );
+    handleArcadeEnd(c.sim.world, c.ui, c.loopState, closeAndShow(c));
   else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
 };
 
@@ -560,13 +568,16 @@ const fieldToScreen = (renderer: Renderer) => (x: number, y: number) => {
   );
 };
 
-const wireJuice = ({ renderer, ui, audio, loopState }: Runtime) =>
+const wireJuice = (
+  { renderer, ui, audio, loopState }: Runtime,
+  onFeat: (feat: Feat) => void,
+) =>
   createJuice({
     audio,
     state: loopState,
     pops: mountPops(fieldToScreen(renderer)),
     announce: createAnnouncer(ui.callout),
-    onFeat: createFeatQueue(ui.feat, ui.banner),
+    onFeat,
   });
 
 const createRuntime = (core: Core): Runtime => {
@@ -622,11 +633,13 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     if (cue === "focus") gamepad.rumble(0, 0.15, 25);
     else gamepad.rumble(0.15, 0.35, 45);
   });
+  const toasts = createFeatQueue(ui.feat);
   const live: LiveCtx = {
     ...rt,
     advanceSim: createAccumulator(() => sim.simRate),
     flow,
-    juice: wireJuice(rt),
+    juice: wireJuice(rt, toasts.push),
+    toasts,
     coach: createCoach(),
     noteMemo: createMemoLog(),
   };

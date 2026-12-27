@@ -6,6 +6,7 @@ import { kv } from "~/drydock/env";
 import {
   createStarters,
   EPILOGUE_LINE_MS,
+  goDown,
   handleArcadeEnd,
   initLoopState,
   type Sim,
@@ -13,7 +14,7 @@ import {
   stepWait,
 } from "~/runtime/frame";
 import { createRecorder } from "~/runtime/replay";
-import { closeRun } from "~/runtime/report";
+import { clearedStage, closeRun } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
 import { ENDING } from "~/ui/lines";
@@ -26,6 +27,7 @@ import {
   nextStage,
   STAGE_FOUR,
   STAGE_ONE,
+  STAGE_THREE,
   STAGE_TWO,
   type StageScript,
   setGridBounds,
@@ -150,33 +152,29 @@ const runtime = (stage: StageScript) => {
   const state = initLoopState();
   let shown = 0;
   const end = () =>
-    handleArcadeEnd(
-      sim.world,
-      ui,
-      state,
-      (msg) => {
-        sim.world = update(msg, sim.world);
-      },
-      () => () => {
-        shown += 1;
-      },
-    );
+    handleArcadeEnd(sim.world, ui, state, () => () => {
+      shown += 1;
+    });
+  const go = () =>
+    goDown(state, (msg) => {
+      sim.world = update(msg, sim.world);
+    });
   /** Frames of a running match. A paused one has none. */
   const pass = (ms: number) => {
     for (let t = 0; t < ms; t += 50) stepWait(state, 0.05);
   };
-  return { sim, ui, state, end, pass, resultsShown: () => shown };
+  return { sim, ui, state, end, go, pass, resultsShown: () => shown };
 };
 
-test("the runtime flies the next stage, and opens the results after the last", () => {
+test("a cleared stage waits for a press, and the last one speaks first", () => {
   const mid = runtime(STAGE_ONE);
   mid.end();
-  expect(mid.ui.banner.val).toContain(`Next: ${STAGE_TWO.name}`);
-  expect(mid.ui.banner.val).toContain("One is quiet.");
-  mid.pass(5000);
+  mid.pass(600_000);
+  expect(mid.resultsShown()).toBe(1);
+  expect(mid.sim.world.config.run?.stage).toBe(STAGE_ONE);
+  mid.go();
   expect(mid.sim.world.config.run?.stage).toBe(STAGE_TWO);
   expect(mid.state.resetScheduled).toBe(false);
-  expect(mid.resultsShown()).toBe(0);
 
   const last = runtime(STAGE_FOUR);
   last.end();
@@ -253,6 +251,24 @@ test("the results tell a win from a loss, and a best from a repeat", () => {
   expect(best).toMatchObject({ best: 5000, newBest: true });
 });
 
+test("the way down says how many locks are open, and who spoke last", () => {
+  expect(clearedStage(cleared(STAGE_ONE))).toEqual({
+    next: STAGE_TWO,
+    locks: 1,
+    said: "approach-clear",
+    grade: "A",
+    score: 4200,
+  });
+  expect(clearedStage(cleared(STAGE_THREE))).toMatchObject({
+    next: STAGE_FOUR,
+    locks: 3,
+    said: "core-clear",
+  });
+  expect(clearedStage(cleared(STAGE_FOUR))).toBeNull();
+  const lost = { ...cleared(STAGE_ONE), winner: null };
+  expect(clearedStage(lost)).toBeNull();
+});
+
 test("the results of a lost stage say where the pilot fell", () => {
   const lost = { ...cleared(STAGE_ONE), winner: null };
   const flown = Math.ceil((2000 / (STAGE_ONE.length ?? 0)) * 100);
@@ -270,7 +286,7 @@ test("the results of a lost stage say where the pilot fell", () => {
   expect(won.left).toMatchObject({ fell: [], goOn: undefined });
 });
 
-test("a restart under the clear banner is not overwritten by the next stage", () => {
+test("a restart before the way down opens is not overwritten by the next stage", () => {
   const r = runtime(STAGE_ONE);
   r.end();
   starters(r).startArcadeMatch(

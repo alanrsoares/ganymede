@@ -337,17 +337,17 @@ test("a feat is earned once and outlives the session", () => {
   expect(new Set(FEATS.map((f) => f.id)).size).toBe(FEATS.length);
 });
 
-test("a feat waits for the plate, and starts again after it", () => {
+test("a page takes the feats that nobody has read yet", () => {
   const slot = signal<Feat | null>(null);
-  const plate = signal("");
-  const earn = createFeatQueue(slot, plate);
-  earn(FEATS[0]);
+  const { push, take } = createFeatQueue(slot);
+  push(FEATS[0]);
   expect(slot.val).toBe(FEATS[0]);
-  plate.val = "THE HOLLOW WING";
-  earn(FEATS[1]);
+  push(FEATS[1]);
+  expect(take()).toEqual([FEATS[0], FEATS[1]]);
   expect(slot.val).toBeNull();
-  plate.val = "";
-  expect(slot.val).toBe(FEATS[0]);
+  expect(take()).toEqual([]);
+  push(FEATS[2]);
+  expect(slot.val).toBe(FEATS[2]);
 });
 
 test("the coach waits for the pilot, then never comes back", () => {

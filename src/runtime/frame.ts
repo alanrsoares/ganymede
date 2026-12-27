@@ -28,9 +28,7 @@ import {
   type MatchConfig,
   type Msg,
   nextStage,
-  STAGES,
   setOrbitPhase,
-  stageRank,
   syncField,
   type World,
 } from "~/world";
@@ -197,26 +195,6 @@ export const handleMatchEnd = (
   }
 };
 
-// The bosses are locks. The pilot learns it here, one kill too late.
-const LOCK_LINES = [
-  "One is quiet.",
-  "Two are quiet.",
-  "That was the last lock. Something opens its eye.",
-];
-
-const stageClearBanner = (world: World, next: string): string => {
-  const run = world.config.run;
-  const pts = world.score[run?.playerTeam ?? ""] ?? 0;
-  const line = run?.stage ? LOCK_LINES[STAGES.indexOf(run.stage)] : "";
-  return (
-    `Stage clear · Grade ${stageRank(world)}\n` +
-    `${line}\n` +
-    `${pts.toLocaleString()} points. Longest chain ${world.run?.maxChain ?? 0}.\n` +
-    `Next: ${next}`
-  );
-};
-
-const STAGE_BANNER_MS = 5000; // four lines to read
 /** The last blast plays out before the results cover it. */
 const RESULTS_DELAY_MS = 1500;
 /** As long as the animation of .hud-epilogue, and longer than any of its clips. */
@@ -249,35 +227,38 @@ export const skipLine = (ui: Ui, state: LoopState): void => {
 };
 
 // Run end: the pilot burned their last life or cleared the stage. `close` banks
-// the run at once and hands back what opens its results, so a quit or a restart
-// in the delay still keeps the score. A stage with another after it flies on.
+// the run at once and hands back what opens its last screen, so a quit or a
+// restart in the delay still keeps the score. A stage with another after it
+// opens the way down (see goDown).
 export const handleArcadeEnd = (
   world: World,
   ui: Ui,
   state: LoopState,
-  dispatch: (msg: Msg) => void,
   close: (world: World) => () => void,
 ) => {
   if (!world.run?.over || state.resetScheduled) return;
   state.resetScheduled = true;
-  const next = nextStage(world);
-  const showResults = next ? null : close(world);
-  if (next) ui.banner.val = stageClearBanner(world, next.name);
+  const show = close(world);
   state.wait = {
-    ms: next ? STAGE_BANNER_MS : RESULTS_DELAY_MS,
+    ms: RESULTS_DELAY_MS,
     run: () => {
-      ui.banner.val = "";
-      if (!showResults) {
-        dispatch({ kind: "nextStage" });
-        state.resetScheduled = false;
-      } else if (world.winner)
+      if (world.winner && !nextStage(world))
         sayThen(ENDING, ui, state, () => {
           kv.setItem(ENDING_KEY, "1");
-          showResults();
+          show();
         });
-      else showResults();
+      else show();
     },
   };
+};
+
+/** The pilot goes on to the next stage. */
+export const goDown = (
+  state: LoopState,
+  dispatch: (msg: Msg) => void,
+): void => {
+  dispatch({ kind: "nextStage" });
+  state.resetScheduled = false;
 };
 
 /** Where across the field the view looks, eased: a respawn moves the pilot. */

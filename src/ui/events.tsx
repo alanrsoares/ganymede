@@ -31,27 +31,35 @@ export const createAnnouncer = (slot: Signal<Callout | null>) => {
 
 const FEAT_MS = 3600;
 
-/** Shows feats one after another, so two at once are both read. A plate takes
- * the middle of a phone, so a feat waits for it, or starts again after it. */
-export const createFeatQueue = (
-  slot: Signal<Feat | null>,
-  plate: Signal<string>,
-) => {
+export interface FeatQueue {
+  push: (feat: Feat) => void;
+  /** Hands over those not yet read, for a page that says them itself. */
+  take: () => readonly Feat[];
+}
+
+/** Shows feats one after another, so two at once are both read. */
+export const createFeatQueue = (slot: Signal<Feat | null>): FeatQueue => {
   const waiting: Feat[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const show = () => {
     clearTimeout(timer);
-    slot.val = plate.val ? null : (waiting[0] ?? null);
+    slot.val = waiting[0] ?? null;
     if (!slot.val) return;
     timer = setTimeout(() => {
       waiting.shift();
       show();
     }, FEAT_MS);
   };
-  plate.subscribe(show);
-  return (feat: Feat): void => {
-    waiting.push(feat);
-    if (!slot.val) show();
+  return {
+    push: (feat) => {
+      waiting.push(feat);
+      if (!slot.val) show();
+    },
+    take: () => {
+      const unread = waiting.splice(0);
+      show();
+      return unread;
+    },
   };
 };
 

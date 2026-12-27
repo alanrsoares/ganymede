@@ -47,7 +47,7 @@ const createUiSignals = () => ({
   // Player control model (#29): true flies the direct/positional stick, false
   // Ganymede's inertial thrust. Each format opens on its own.
   directOn: signal(false),
-  banner: signal(""), // center win/draw/stage banner ("" = hidden)
+  banner: signal(""), // center win/draw banner ("" = hidden)
   /** The line of the ending on screen now. */
   epilogue: signal<LineId | "">(""),
   /** The line that somebody says in flight. */
@@ -154,23 +154,14 @@ const ErrorBox = memo(function ErrorBox({ error }: { error: Signal<string> }) {
   );
 });
 
-// Center win/draw/stage banner, shown when `banner` is non-empty.
+// Center win/draw banner, shown when `banner` is non-empty.
 const Banner = memo(function Banner({ banner }: { banner: Signal<string> }) {
   const val = useSignal(banner);
   if (!val) return null;
-  const [title, ...story] = val.split("\n");
   return (
     <div className="pointer-events-none hud-banner fixed inset-x-0 top-1/3 z-40 px-4 text-center font-mono">
       <div className="banner inline-block rounded-xl border border-signal/40 bg-deep/80 px-8 py-4 text-[clamp(1.125rem,3vw,1.75rem)] font-bold tracking-[0.12em] text-mint uppercase backdrop-blur-[4px] [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:py-2">
-        {title}
-        {story.map((line) => (
-          <span
-            key={line}
-            className="banner-story mt-2 block text-sm font-normal tracking-[0.02em] normal-case"
-          >
-            {line}
-          </span>
-        ))}
+        {val}
       </div>
     </div>
   );

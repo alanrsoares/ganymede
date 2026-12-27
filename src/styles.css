@@ -264,8 +264,8 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
   }
-  /* A cleared stage has nothing left to fly for, and lines to read. */
-  body:has(.banner-story, .hud-epilogue) [data-mobile-controls] {
+  /* Nothing is left to fly for, and there are lines to read. */
+  body:has(.hud-epilogue) [data-mobile-controls] {
     visibility: hidden;
   }
 }

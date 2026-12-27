@@ -39,7 +39,7 @@ interface OfferStore {
 }
 
 /** It opens mid-fight, where a thumb never rests, and a pick is for good. */
-const ARM_MS = 700;
+export const ARM_MS = 700;
 
 export const createOfferStore = (now = () => performance.now()): OfferStore => {
   let current: readonly OfferId[] | null = null;
@@ -102,7 +102,7 @@ const STEPS: Partial<Record<string, number>> = {
   ArrowUp: -1,
 };
 
-const stepFocus = (e: KeyboardEvent<HTMLElement>) => {
+export const stepFocus = (e: KeyboardEvent<HTMLElement>) => {
   const step = STEPS[e.code];
   if (!step || e.defaultPrevented) return;
   e.preventDefault();

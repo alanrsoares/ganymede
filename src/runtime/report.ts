@@ -2,7 +2,14 @@
 import type { Gear } from "~/hull/gear";
 import { bestScore, recordScore, runScore } from "~/ui/highscores";
 import { percent } from "~/ui/hudState";
-import { STAGES, type StageScript, stageRank, type World } from "~/world";
+import { type LineId, lineFor } from "~/ui/lines";
+import {
+  nextStage,
+  STAGES,
+  type StageScript,
+  stageRank,
+  type World,
+} from "~/world";
 import { chainMultiplier } from "~/world/tuning";
 import {
   gearOf,
@@ -33,6 +40,34 @@ export interface RunReport {
   /** Set for a stage run, which shows the pilot in place of the rows. */
   readonly left?: WhatIsLeft;
 }
+
+/** A cleared stage with another one after it. */
+export interface ClearedStage {
+  readonly next: StageScript;
+  /** The bosses are locks: how many of them are open now. */
+  readonly locks: number;
+  /** The last words over the cleared stage. */
+  readonly said: LineId | null;
+  readonly grade: string;
+  readonly score: number;
+}
+
+const scoreOf = ({ score, config }: World): number =>
+  score[config.run?.playerTeam ?? ""] ?? 0;
+
+/** Null when the run is lost, or has no stage left. */
+export const clearedStage = (world: World): ClearedStage | null => {
+  const next = nextStage(world);
+  return (
+    next && {
+      next,
+      locks: STAGES.indexOf(next),
+      said: lineFor(world),
+      grade: stageRank(world),
+      score: scoreOf(world),
+    }
+  );
+};
 
 /** A stage in the middle of a sentence. */
 export const placeOf = ({ name }: StageScript): string =>
@@ -102,7 +137,7 @@ export const closeRun = (world: World, start?: StageScript): RunReport => {
   const result = runScore(world);
   if (result) recordScore(result.board, result.entry);
   if (left) keepFlight(left.flight);
-  const score = world.score[world.config.run?.playerTeam ?? ""] ?? 0;
+  const score = scoreOf(world);
   return {
     title: won ? "Number four stays" : "The dark has you",
     story: storyOf(won, left !== undefined),
