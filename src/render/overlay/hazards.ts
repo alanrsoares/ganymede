@@ -25,6 +25,15 @@ export const PICKUP_RGB: readonly (readonly [number, number, number])[] = [
   [0.45, 1.0, 0.88], // 13 core — the cool light of the pilot's own fire
 ];
 
+const ROCK_GENS = 24;
+/** The rocks of the halfway fight grow out of its edges. The sim has no age for
+ * a rock, so only the first ones do. */
+const rockGrown = ({ flip }: World): number => {
+  if (flip?.phase !== "fight") return 1;
+  const left = 1 - clamp01((flip.gens + 1) / ROCK_GENS);
+  return 1 - left * left;
+};
+
 // Drifting asteroids are drawn by the 3D mesh pass (rockInstances), not the
 // sprite pass. Pack a per-rock transform: screen center, pixel radius, a
 // 3-axis tumble (rz reuses the sim spin; rx/ry animate off the clock), and a
@@ -37,6 +46,7 @@ export function drawRocks(
   world: World,
 ): number {
   let rockCount = 0;
+  const grown = rockGrown(world);
   for (const rock of world.asteroids.items) {
     if (rockCount >= MAX_ROCKS) break;
     const frac = clamp01(rock.hp / Math.max(1, rock.maxHp));
@@ -44,7 +54,7 @@ export function drawRocks(
     const R = ROCK_LAYOUT.idx;
     rockInstances[o + R.cx] = (rock.x + 0.5) * cellPx;
     rockInstances[o + R.cy] = (rock.y + 0.5) * cellPy;
-    rockInstances[o + R.radius] = rock.size * cellPx;
+    rockInstances[o + R.radius] = rock.size * grown * cellPx;
     rockInstances[o + R.rx] = now * 0.0006 + rock.id * 1.3;
     rockInstances[o + R.ry] = now * 0.0009 + rock.id * 2.1;
     rockInstances[o + R.rz] = rock.spin; // sim tumble

@@ -14,21 +14,30 @@ const BLOOD: Rgb = [1.0, 0.13, 0.1];
 
 type Spot = { readonly x: number; readonly y: number };
 
+/** `layer` as `SHAPE.seal` says. */
+export const drawSeal = (
+  push: PushFn,
+  cell: number,
+  at: Spot,
+  layer: number,
+  { reach = SEAL_REACH, rgb = BLOOD, alpha = 1 } = {},
+): void => {
+  const size = wardSize(reach, cell);
+  const [x, y] = [(at.x + 0.5) * cell, (at.y + 0.5) * cell];
+  push(x, y, size, size, 0, SHAPE.seal, [...rgb, alpha], layer);
+};
+
 export const drawRites = (
   push: PushFn,
   cell: number,
   now: number,
   world: World,
 ): void => {
-  const size = wardSize(SEAL_REACH, cell);
-  const draw = (at: Spot, layer: number, rgb: Rgb = BLOOD) => {
-    const [x, y] = [(at.x + 0.5) * cell, (at.y + 0.5) * cell];
-    push(x, y, size, size, 0, SHAPE.seal, [...rgb, 1], layer);
-  };
   for (const s of world.ships.items)
-    if (s.calls) draw(s, Math.min(0.999, riteShare(s)));
+    if (s.calls) drawSeal(push, cell, s, Math.min(0.999, riteShare(s)));
   for (const b of world.bursts.items) {
     const t = (now - b.start) / burstLife(b);
-    if (b.kind === BURST_RITE && t >= 0 && t < 1) draw(b, 1 + t, b.rgb);
+    if (b.kind === BURST_RITE && t >= 0 && t < 1)
+      drawSeal(push, cell, b, 1 + t, { rgb: b.rgb });
   }
 };

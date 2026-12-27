@@ -118,7 +118,7 @@ const drawBaseWards = (
 };
 
 /** Pack the team bases. Their plates show their health (hull/stations.ts). */
-export function drawBases(
+function drawBases(
   baseInstances: Float32Array<ArrayBuffer>,
   cellPx: number,
   cellPy: number,
@@ -148,11 +148,7 @@ export function drawBases(
 // portal shines like a shot. The pair turns opposite ways (layer = spin sign).
 const PORTAL_LIGHT: Rgba = [0.36, 0.78, 0.62, 1];
 
-export function drawPortals(
-  push: PushFn,
-  cellPx: number,
-  cellPy: number,
-): void {
+function drawPortals(push: PushFn, cellPx: number, cellPy: number): void {
   PORTALS.forEach((gate, i) => {
     push(
       (gate.x + 0.5) * cellPx,
@@ -209,7 +205,7 @@ const padSpin = (age: number): number =>
     ? ((Math.PI * 2) / 3) * 3 * (1 - phaseLeft(age))
     : 0;
 
-export function drawWards(
+function drawWards(
   push: PushFn,
   cellPx: number,
   cellPy: number,
@@ -233,7 +229,7 @@ export function drawWards(
 }
 
 /** Pack the center pad: the star the arena turns round. */
-export function drawCenterPad(
+function drawCenterPad(
   centerPadInstances: Float32Array<ArrayBuffer>,
   cellPx: number,
   cellPy: number,
@@ -253,6 +249,28 @@ export function drawCenterPad(
   );
   return 1;
 }
+
+export interface StationRows {
+  readonly baseInstances: Float32Array<ArrayBuffer>;
+  readonly centerPadInstances: Float32Array<ArrayBuffer>;
+}
+
+/** All that stands in an arena. The circles and the portals go to `push`: they
+ * lie on the floor, under all else. */
+export const drawStations = (
+  push: PushFn,
+  { baseInstances, centerPadInstances }: StationRows,
+  cell: number,
+  now: number,
+  world: World,
+) => {
+  drawWards(push, cell, cell, world);
+  drawPortals(push, cell, cell);
+  return {
+    baseCount: drawBases(baseInstances, cell, cell, now, world),
+    centerPadCount: drawCenterPad(centerPadInstances, cell, cell, now, world),
+  };
+};
 
 // Hostile-red reticle over the piloted ship's locked target: two counter-
 // rotating rings so it reads as an active lock, not scenery.

@@ -26,6 +26,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
 - **Pickup**: a power-up, an icon in a dark drop that three bone talons hold
   (heal / shield / speed). **Heal pad**, **Portal**, **Team base**: fixed field
   furniture of the arena. A corridor draws none of it, so there it touches nothing.
+- **Halfway fight** (`World.flip`): in stages 1 to 3 the window stops and its walls
+  become an arena, so the furniture is there too. The picture of it is in
+  `render/overlay/halfway.ts`: a sign burns, a ring lights the four edges, which stay
+  lit while they wrap, and each ship of the ambush comes out of a seal.
 - **Weapon core**: the pickup that some formations of a stage leave. It raises the
   **weapon level** (1–5) of the run, which a death does not take. A run in the arena
   has none.

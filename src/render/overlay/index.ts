@@ -2,6 +2,7 @@
 // gpu.ts. It only reads the world. Animation is derived from `now`, but
 // for the limbs of a horror, which remember how they swung (limbs.ts).
 
+import { prefersReducedMotion } from "~/drydock/env";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { sceneView } from "~/render/scenery";
 import { CLIP, clipLayer } from "~/render/sprites";
@@ -9,12 +10,10 @@ import { hasArenaFurniture, type LightCycle, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
 import { drawCourt } from "./court";
 import {
-  drawBases,
-  drawCenterPad,
   drawLockReticle,
-  drawPortals,
   drawRallyBeacon,
-  drawWards,
+  drawStations,
+  type StationRows,
 } from "./field";
 import { drawFortFloors, drawForts } from "./forts";
 import {
@@ -35,6 +34,7 @@ import {
   type ShipBuckets,
 } from "./frame";
 import { drawGaze } from "./gaze";
+import { drawAmbushSeals, drawHalfway, type Look } from "./halfway";
 import {
   drawCarried,
   drawMines,
@@ -74,27 +74,8 @@ export interface Overlay {
 // Re-export the seam value so consumers can `import { … } from "~/render/overlay"`.
 export * from "./frame";
 
-const drawFieldFurniture = (
-  push: PushFn,
-  baseInstances: Float32Array<ArrayBuffer>,
-  centerPadInstances: Float32Array<ArrayBuffer>,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-  world: World,
-) => {
-  const baseCount = drawBases(baseInstances, cellPx, cellPy, now, world);
-  const centerPadCount = drawCenterPad(
-    centerPadInstances,
-    cellPx,
-    cellPy,
-    now,
-    world,
-  );
-  drawRallyBeacon(push, cellPx, cellPy, now, world);
-  drawLockReticle(push, cellPx, cellPy, now, world);
-  return { baseCount, centerPadCount };
-};
+/** The low graphics level goes without the ring that fills the screen. */
+const RING_DETAIL = 0.5;
 
 const drawDynamicEntities = (
   push: PushFn,
@@ -187,26 +168,40 @@ const createOverlayBuffers = () => ({
   ships: createShipBuckets(),
 });
 
+/** Arena furniture belongs to the all-range field. A scroll stage flies past
+ * fixed structures that sit at world zero, so it draws none of them, but for its
+ * halfway fight. */
+const drawArena = (
+  push: PushFn,
+  rows: StationRows,
+  cell: number,
+  now: number,
+  world: World,
+  look: Look,
+) => {
+  const { flip } = world;
+  if (flip) return drawHalfway(push, rows, cell, now, world, flip, look);
+  return hasArenaFurniture(world)
+    ? drawStations(push, rows, cell, now, world)
+    : { baseCount: 0, centerPadCount: 0 };
+};
+
 const drawFloor = (
   push: PushFn,
   cell: number,
   now: number,
   world: World,
-  arena: boolean,
 ): void => {
-  if (arena) {
-    drawWards(push, cell, cell, world);
-    drawPortals(push, cell, cell);
-  }
   drawStructures(push, cell, world);
   drawCourt(push, cell, world);
   drawGaze(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
+  drawAmbushSeals(push, cell, world);
   drawRites(push, cell, now, world);
   drawCastSigns(push, cell, cell, now, world);
 };
 
-export const createOverlay = (): Overlay => {
+export const createOverlay = (still = prefersReducedMotion()): Overlay => {
   const bufs = createOverlayBuffers();
   const { push, reset, getCount } = createPusher(bufs.instances);
 
@@ -216,27 +211,23 @@ export const createOverlay = (): Overlay => {
       // Cells are square on screen, so the two axes take the same scale. Every
       // draw helper names both: one value twice is the seam, not a coincidence.
 
-      // Arena furniture — bases, portals, heal pads, the orbit ring — belongs
-      // to the all-range field. A scroll stage flies past fixed structures that
-      // sit at world zero, so it draws none of them (its own scenery is #30's).
-      const arena = hasArenaFurniture(world);
-
       // The floor goes FIRST so it occupies the leading instances: the renderer
       // draws that slice before the 3D passes, letting objects fly over it.
-      drawFloor(push, cellPx, now, world, arena);
+      const { baseCount, centerPadCount } = drawArena(
+        push,
+        bufs,
+        cellPx,
+        now,
+        world,
+        { still, ring: !still && detail >= RING_DETAIL },
+      );
+      drawFloor(push, cellPx, now, world);
       const portalCount = getCount();
 
-      const { baseCount, centerPadCount } = arena
-        ? drawFieldFurniture(
-            push,
-            bufs.baseInstances,
-            bufs.centerPadInstances,
-            cellPx,
-            cellPx,
-            now,
-            world,
-          )
-        : { baseCount: 0, centerPadCount: 0 };
+      if (hasArenaFurniture(world)) {
+        drawRallyBeacon(push, cellPx, cellPx, now, world);
+        drawLockReticle(push, cellPx, cellPx, now, world);
+      }
       const { rockCount, shieldCount, topStart } = drawDynamicEntities(
         push,
         getCount,

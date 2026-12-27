@@ -736,6 +736,39 @@ const FIGHTS: readonly Exhibit[] = STAGES.flatMap((stage, i) => {
   };
 });
 
+const HALFWAY_FROM = 18; // gens into the brake
+const HALFWAY_GENS = 61;
+
+/** The halfway fight of the first stage, from the middle of its brake. */
+const flyHalfway = (): readonly World[] => {
+  const [{ scenery, flips = [] }] = STAGES;
+  const [beat] = flips.map((f) => ({ ...f, at: 0 }));
+  const stage = { name: "", scenery, length: 1, entries: [], flips: [beat] };
+  const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+  let w: World = initArcadeWorld(1, config);
+  const kept: World[] = [];
+  for (let i = 0; i < HALFWAY_FROM + HALFWAY_GENS; i++) {
+    w = tick(w, 1, i * 16);
+    if (i >= HALFWAY_FROM) kept.push(w);
+  }
+  syncField(VOID);
+  return kept;
+};
+
+let halfway: readonly World[] = [];
+const HALFWAY: Exhibit = {
+  id: "fight-halfway",
+  group: "Boss fights",
+  name: "The halfway fight",
+  span: DEFAULT_GRID_H,
+  dial: { label: "Time", steps: HALFWAY_GENS },
+  pose: (p) => {
+    if (halfway.length === 0) halfway = flyHalfway();
+    const world = halfway[stop(p.dial, HALFWAY_GENS)];
+    return { world, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
+  },
+};
+
 export const EXHIBITS: readonly Exhibit[] = [
   ...SHIPS,
   ...GROWN,
@@ -747,6 +780,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...COSMIC,
   ...SUMMONS,
   ...FIGHTS,
+  HALFWAY,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

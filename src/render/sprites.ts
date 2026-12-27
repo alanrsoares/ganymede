@@ -237,6 +237,11 @@ export const SIGN = {
   stone: 4,
   gaze: 5,
   burn: 6,
+  // The floor of the halfway fight (overlay/halfway.ts). An edge and the ring
+  // have one colour, so theirs carries numbers, as `openEdge` and `openRing` say.
+  edge: 7,
+  ring: 8,
+  elder: 9,
 } as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */

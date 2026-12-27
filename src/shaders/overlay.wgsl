@@ -1260,7 +1260,8 @@ fn seal(p: vec2f, k: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let letters = runeRing(q, t * 0.05, 28.0, 0.872, 0.062);
     let cut = 1.0 - smoothstep(line, line + px, letters.x);
     let awake = step(letters.y / 28.0, min(k, 1.0));
-    ink = max(ink, cut * (0.35 + 0.65 * awake));
+    // The letters of a small one would be one thick band.
+    ink = max(ink, cut * (0.35 + 0.65 * awake) * (1.0 - smoothstep(0.035, 0.055, px)));
 
     // The floor inside goes dark, then something under it starts to glow.
     let done = min(k, 1.0);
@@ -1294,6 +1295,77 @@ fn eyeLight(burns: bool, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) 
     let falls = smoothstep(0.0, 0.12, lit * 10.0 - 0.5 * (p.y + 1.0));
     let edge = exp(-side * 0.40) * (0.35 + 0.65 * lit);
     return vec4f(tint, (edge + (0.07 + 0.20 * lit * lit) * dust) * inside * falls);
+}
+
+// The floor of the halfway fight (render/overlay/halfway.ts). Its edges and the
+// ring that lights them are one light, that of the portals: it means a way
+// through.
+const HALFWAY_LIGHT = vec3f(0.36, 0.78, 0.62);
+const EDGE_DEPTH = 16.0; // cells, each way
+
+// An edge that a ship flies through: mist with no line in it, or it reads as a
+// wall, and motes that drift out over it. `p.y` is -1 outside the field. `way`:
+// where the pilot is along it, how near, and how much of it the ring has lit, all
+// in half lengths. The mist swells where the pilot can go out or come in. `lit`:
+// half its length in cells / 1024, and 0.5 more where nothing may move.
+fn openEdge(p: vec2f, lit: f32, way: vec3f, t: f32) -> vec4f {
+    let still = lit >= 0.5;
+    let long = (lit - select(0.0, 0.5, still)) * 1024.0;
+    let clock = select(t, 0.0, still);
+    let along = p.x * long;
+    let deep = p.y * EDGE_DEPTH;
+    let part = way.y * exp(-square((p.x - way.x) * long / 22.0));
+    var mote = 0.0;
+    for (var i = 0.0; i < 2.0; i += 1.0) {
+        let slot = along / 17.0 + i * 0.5;
+        let h = hash21(vec2f(floor(slot), 5.0 + i));
+        let run = fract(clock * (0.30 + 0.30 * h) + h * 9.0);
+        // Dust, and not streaks: a row of those points into the field like spikes.
+        let fall = (deep - EDGE_DEPTH * (0.8 - 1.5 * run)) / 1.9;
+        let aside = (fract(slot) - 0.2 - 0.6 * fract(h * 17.0)) * 17.0 / (0.5 + 0.4 * h);
+        let seen = smoothstep(0.0, 0.3, run) * (1.0 - smoothstep(0.6, 1.0, run));
+        mote = max(mote, exp(-fall * fall - aside * aside) * seen);
+    }
+    // Tongues of mist, round at the top, so that no straight border shows.
+    let off = length(vec2f(deep, 4.0)) - 4.0;
+    let tongue = valueNoise2(vec2f(along * 0.11 + clock * 0.10, clock * 0.23));
+    let mist = (0.12 + 0.26 * tongue) * exp(-off / (2.5 + 7.0 * tongue * tongue + 5.0 * part));
+    let front = abs(way.z - abs(p.x)) * long;
+    let lum = mist * (1.0 + part) + 0.16 * part * exp(-off / 9.0) + 0.45 * mote
+        + 0.4 * exp(-front / 10.0 - off / 5.0);
+    let shown = 1.0 - smoothstep(way.z - 14.0 / long, way.z, abs(p.x));
+    return vec4f(mix(HALFWAY_LIGHT, vec3f(1.0), 0.4 * mote), lum * shown * (1.0 - smoothstep(0.2, 1.0, abs(p.y))));
+}
+
+// The ring that runs out over the floor. It ends at the edges, `half` away in
+// its own radii, and `cells` is its radius.
+fn openRing(p: vec2f, half: vec2f, cells: f32, px: f32) -> vec4f {
+    let r = length(p);
+    if r > 1.0 || any(abs(p) > half) { return vec4f(0.0); }
+    let back = (1.0 - r) * cells;
+    let a = atan2(p.y, p.x);
+    let rays = 0.45 + 0.9 * valueNoise2(vec2f(a * 14.0, 3.0));
+    let room = half - abs(p);
+    let lum = (0.75 * exp(-back / 1.4) + 0.24 * rays * exp(-back / 16.0)) * smoothstep(0.0, 6.0, min(room.x, room.y) * cells);
+    return vec4f(mix(HALFWAY_LIGHT, vec3f(1.0), 0.45 * exp(-back / 1.4)), lum * (1.0 - smoothstep(1.0 - 2.0 * px, 1.0, r)));
+}
+
+// The elder sign as it burns into the floor, from its flame outward. `burnt` is
+// 1 when only embers are left.
+fn floorFire(p: vec2f, burnt: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let r = length(p);
+    if r > 1.0 || burnt * 1.5 + 0.1 < r { return vec4f(0.0); }
+    let past = burnt * 1.5 - r - 0.22 * (fbm2(p * 5.0) - 0.45);
+    let d = elderSign(p, 0.96);
+    if past <= 0.0 || d > 0.25 { return vec4f(0.0); }
+    let ink = 1.0 - smoothstep(-px, px, d);
+    let on = smoothstep(0.0, 0.06, past);
+    let hot = on * exp(-past * 5.5);
+    let glow = max(exp(-max(d, 0.0) * 16.0) - 0.02, 0.0) * (0.10 + 0.55 * hot);
+    var ember = 0.0;
+    if ink > 0.0 { ember = 0.12 + 0.30 * smoothstep(0.35, 0.75, fbm2(p * 7.0 + vec2f(0.0, t * 0.25))); }
+    let lum = (ink * mix(ember, 1.0, hot) + glow) * on;
+    return vec4f(mix(tint * vec3f(1.0, 0.72, 0.5), mix(tint, vec3f(1.0), 0.5), hot), lum * (1.0 - smoothstep(0.97, 1.0, r)));
 }
 
 // What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
@@ -1445,7 +1517,15 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if rib.a < 0.004 { discard; }
         return rib;
     } else if in.shape > 24.5 {
-        let lit = floorSign(i32(floor(in.layer)), in.local, fract(in.layer), u.time, in.color.rgb, pixel);
+        let kind = i32(floor(in.layer));
+        let share = fract(in.layer);
+        var lit = vec4f(0.0);
+        switch kind {
+            case 7: { lit = openEdge(in.local, share, in.color.rgb, u.time); }
+            case 8: { lit = openRing(in.local, in.color.rg, share * 1024.0, px); }
+            case 9: { lit = floorFire(in.local, share, u.time, in.color.rgb, px); }
+            default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
+        }
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);
     } else if in.shape > 23.5 {

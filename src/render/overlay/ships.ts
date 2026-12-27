@@ -50,6 +50,7 @@ import {
   SHIP_LAYOUT,
   type ShipBuckets,
 } from "./frame";
+import { type Hatching, hatching } from "./halfway";
 import { carriersOf, PICKUP_RGB } from "./hazards";
 import { horrorPose, moultPose, moultScale } from "./horror-pose";
 import { gunRgb } from "./pilot-shots";
@@ -440,7 +441,14 @@ interface Around {
   readonly floor: number;
   readonly run: World["run"];
   readonly carriers: ReadonlySet<number>;
+  readonly hatching: Hatching;
 }
+
+const zoomOf = (cycle: LightCycle, isControlled: boolean, around: Around) => {
+  if (isControlled) return around.pilotZoom;
+  const { ships, grown } = around.hatching;
+  return ships.includes(cycle) ? grown : 1;
+};
 
 /** What a creature adds to its hull: the pose of its limbs and eyes. */
 function packHorror(
@@ -916,7 +924,7 @@ function drawShip(
   isControlled: boolean,
   around: Around,
 ): number {
-  const zoom = isControlled ? around.pilotZoom : 1;
+  const zoom = zoomOf(cycle, isControlled, around);
   const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom, around.floor);
   if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(
@@ -1088,6 +1096,23 @@ const emptyBuckets = (ships: ShipBuckets): void => {
   ships.pilotClass = null;
 };
 
+const aroundOf = (
+  world: World,
+  pilot: LightCycle | undefined,
+  corpse: LightCycle | null,
+): Around => ({
+  pilot,
+  tell: tellOf(world),
+  pulls: pullsOf(world, pilot),
+  corpse,
+  rend: rendOf(world.boss?.dying ?? 0),
+  pilotZoom: pilotZoom(world),
+  floor: floorOf(world),
+  run: world.run,
+  carriers: carriersOf(world),
+  hatching: hatching(world),
+});
+
 /** The pilot comes last, so nothing of it hides under another hull. */
 export function drawShips(
   push: PushFn,
@@ -1105,25 +1130,16 @@ export function drawShips(
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
   emptyBuckets(ships);
   const corpse = dyingBody(world);
-  const tell = tellOf(world);
-  const around = {
-    pilot,
-    tell,
-    pulls: pullsOf(world, pilot),
-    corpse,
-    rend: rendOf(world.boss?.dying ?? 0),
-    pilotZoom: pilotZoom(world),
-    floor: floorOf(world),
-    run: world.run,
-    carriers: carriersOf(world),
-  };
+  const around = aroundOf(world, pilot, corpse);
   const others = world.ships.items.filter((s) => s !== pilot);
   const markPilot = () => {
     ships.pilotSprites = getCount();
     ships.pilotPlumes = ships.plumeCount;
   };
   drawDarkHulls(push, ships, dark, cellPx, cellPy, now, around);
-  const bodies = [corpse, ...others, pilot].filter((s) => s != null);
+  const bodies = [corpse, ...around.hatching.ships, ...others, pilot].filter(
+    (s) => s != null,
+  );
   for (const cycle of bodies) {
     if (cycle === pilot) markPilot();
     if (cycle.guards) {
