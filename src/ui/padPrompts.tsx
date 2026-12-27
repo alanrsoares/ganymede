@@ -180,10 +180,17 @@ export const watchInputMode = (): void => {
   inputMode.subscribe(publish);
   // padNav presses keys of its own; only the player's count.
   window.addEventListener("keydown", (e) => e.isTrusted && toKeys(), true);
-  window.addEventListener("pointerdown", (e) => e.isTrusted && toKeys(), true);
+  // The switch takes the button line out of a menu, which moves the button that
+  // is under the finger. So a press on a control counts once it has landed.
+  window.addEventListener("click", (e) => e.isTrusted && toKeys(), true);
+  window.addEventListener(
+    "pointerdown",
+    (e) => e.isTrusted && e.target instanceof HTMLCanvasElement && toKeys(),
+    true,
+  );
   // A bumped desk must not steal the prompts.
   window.addEventListener("pointermove", (e) => {
-    if (Math.hypot(e.movementX, e.movementY) > 2) toKeys();
+    if (e.buttons === 0 && Math.hypot(e.movementX, e.movementY) > 2) toKeys();
   });
 };
 
