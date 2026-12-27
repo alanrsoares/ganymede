@@ -69,6 +69,7 @@ import { lineFor, wreckSays } from "~/ui/lines";
 import { createLoader } from "~/ui/loader";
 import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
+import { createOpening, type Opening } from "~/ui/opening";
 import { createPadNav } from "~/ui/padNav";
 import { inputMode, notePad, padInUse, watchInputMode } from "~/ui/padPrompts";
 import { mountPauseMenu, type PauseMenu } from "~/ui/pauseMenu";
@@ -152,6 +153,7 @@ interface Core {
   quality: QualityStore;
   governor: Governor;
   curtain: Curtain;
+  opening: Opening;
 }
 
 interface Runtime extends Core {
@@ -347,8 +349,8 @@ const wirePreGame = (
     wireBegun(welcomeRef.current);
   });
   const { setup, lobby, results } = screens;
-  // The welcome CTA is the first user gesture — the only moment the browser
-  // lets us start the AudioContext.
+  // The welcome CTA is a user gesture, so the browser lets the sound start here,
+  // if the press that ended the opening did not start it.
   const wireBegun = (w: Welcome) =>
     w.begun.then((mode) => {
       begun = true;
@@ -432,6 +434,7 @@ const wireGamepad = (
       notePad(id);
       session.wake();
     },
+    cover: rt.opening.takesPad,
     // A flat battery must not cost a ship.
     onLost: () => {
       if (!padInUse()) return;
@@ -630,7 +633,7 @@ const createRuntime = (core: Core): Runtime => {
   };
 };
 
-const startRuntime = (core: Core, welcome: Welcome) => {
+const startRuntime = (core: Core, welcome: Welcome): Session => {
   const { sim, ui, audio } = core;
   const rt = createRuntime(core);
   const pauseMatch = () => {
@@ -672,7 +675,7 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     syncCanvasSize();
     // Poll gamepad every frame (even while paused): it also drives the menus.
     gamepad.poll(now);
-    if (core.curtain.isDown(sim.world)) return;
+    if (core.curtain.isDown(sim.world) || core.opening.hides()) return;
     const paused = isPaused();
     if (paused && !wasPaused) flow.keepRun();
     wasPaused = paused;
@@ -681,12 +684,25 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     presentFrame(live, augmentOffer, gamepad, now);
   }, core.quality.paceMs);
   loop.start();
+  return session;
 };
 
 const whyNot = (e: unknown): string =>
   e instanceof Error
     ? `${e.message} — try Chrome/Edge 113+, or Safari 18+ with WebGPU enabled.`
     : String(e);
+
+/** A shortcut of the app goes straight to its mode. Else the opening plays, with
+ * the title ready behind it. */
+const openTitle = async (
+  welcome: Welcome,
+  opening: Opening,
+  session: Session,
+) => {
+  const shortcut = takeShortcut();
+  if (shortcut) welcome.begin(shortcut);
+  else if (await opening.play(session.hear)) welcome.enter();
+};
 
 const main = async () => {
   const loader = createLoader();
@@ -742,15 +758,15 @@ const main = async () => {
     await curtain.raise(sim.world);
     // Not before: a title that can not answer yet looks broken.
     const welcome = mountWelcome();
-    startRuntime(
+    const opening = createOpening();
+    const session = startRuntime(
       {
         ...{ controls, renderer, overlay, ui, sim, audio },
-        ...{ quality, governor, curtain },
+        ...{ quality, governor, curtain, opening },
       },
       welcome,
     );
-    const shortcut = takeShortcut();
-    if (shortcut) welcome.begin(shortcut);
+    await openTitle(welcome, opening, session);
   } catch (e: unknown) {
     ui.showError(whyNot(e));
   } finally {

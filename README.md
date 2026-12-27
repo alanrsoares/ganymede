@@ -21,6 +21,11 @@ A deterministic WebGPU space autobattler, with an arcade mode.
 
 ## Modes
 
+The game opens with five seconds of static, the elder sign and an eye
+(`src/ui/opening.ts`). One press of anything skips them, and turns the sound on.
+They do not play for a player who asks the system for less motion, nor when a
+shortcut of the installed app names a mode.
+
 - **Autobattle**: 2–4 AI teams fight around a central gravity well, raiding each
   other's bases, until one team remains. The elder sign means safe: a base stands
   on one that mends its own ships' shields and pushes intruders out. Adjust speed
@@ -249,7 +254,7 @@ bun run shots      # draw every asset and boss fight, compare with test/shots/ (
 bun run look 1:boss elder    # photograph a stage moment, an exhibit or the title on the real GPU → dist/look/
 bun run look maw-5/3:boss    # the same with a hull or path, and the level of its gun
 bun run look 4:boss --vs=main # each picture beside the same one at another commit
-bun run startup    # time the built game from a cold start on a slow phone → dist/startup/
+bun run startup    # time the built game from a cold start on a slow phone, and count the frames of its opening → dist/startup/
 bun run updates    # ship three versions of the built game to one player: what is downloaded, what plays, is the run safe
 bun run design chaos         # a hull before and now, what the numbers say, which parts nobody sees → dist/design/
 bun run hull:sheet --pilot   # draw what each hull of the pilot grows, on both paths → /tmp/hull-sheet.png
@@ -264,7 +269,8 @@ bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headles
 
 `look`, `pad`, `cost` and `hero` drive the browser through
 [belt-webdriver](https://github.com/alanrsoares/belt) 0.21 or later. No tool here
-opens a window.
+opens a window. They go to the title without the opening:
+`bun run look title --set=ganymede.opening:on --wait=0,1500,900` photographs it.
 
 ## Build & deploy
 

@@ -97,6 +97,9 @@ export interface GamepadOpts {
   menu?: (input: MenuInput | null, now: number) => void;
   /** The player pressed something or moved a stick from rest. */
   onUse?: (padId: string) => void;
+  /** Ask on each poll. True while something covers the menus too: then the
+   * pad goes no further, and nor does the press that ends it. */
+  cover?: (pressed: boolean) => boolean;
   /** The pad in use went away. */
   onLost?: () => void;
   /** Injectable source for tests; defaults to `navigator.getGamepads()`. */
@@ -472,7 +475,7 @@ export const createGamepadPoller = (opts: GamepadOpts): GamepadPoller => {
       if (pad) {
         state.activeIndex = pad.index;
         reportUse(pad, state, opts);
-        pollPad(pad, state, opts, now);
+        if (!opts.cover?.(hasPress(state, pad))) pollPad(pad, state, opts, now);
       }
       state.held = new Map(
         pads.map((p) => [

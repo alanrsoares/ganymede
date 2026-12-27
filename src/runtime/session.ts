@@ -9,9 +9,11 @@ export interface Session {
   /** Call from each launch: starts the sound, and takes the full screen on a
    * touch browser. */
   begin(): void;
+  /** The sound may start, from here on. Call from a press. */
+  hear(): void;
   /** Call each frame. `playing` holds the screen on. */
   sync(playing: boolean): void;
-  /** Start the sound if the match has begun and the browser held it back. */
+  /** Start the sound if it may start and the browser held it back. */
   wake(): void;
 }
 
@@ -51,7 +53,7 @@ export const createSession = (opts: {
   onHide: () => void;
 }): Session => {
   const lock = createScreenLock();
-  let begun = false;
+  let heard = false;
   document.addEventListener("visibilitychange", () => {
     opts.audio.sleep(document.hidden);
     if (document.hidden) opts.onHide();
@@ -59,17 +61,24 @@ export const createSession = (opts: {
   });
   // A shortcut launch has no gesture, and a phone call can stop the sound.
   const wakeSound = () => {
-    if (begun) opts.audio.resume();
+    if (heard) opts.audio.resume();
+  };
+  const hear = () => {
+    heard = true;
+    wakeSound();
   };
   window.addEventListener("pointerdown", wakeSound);
+  // A finger may start it when it leaves the glass, and not before. On the way
+  // down, as the opening takes the click that ends it.
+  window.addEventListener("click", wakeSound, true);
   window.addEventListener("keydown", wakeSound);
   return {
     begin() {
-      begun = true;
-      wakeSound();
+      hear();
       if (!isTouchPrimary() || isInstalled()) return;
       enterFullscreen();
     },
+    hear,
     sync: (playing) => lock.set(playing),
     wake: wakeSound,
   };

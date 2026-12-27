@@ -128,6 +128,59 @@ body {
   }
 }
 
+/* --- Opening -----------------------------------------------------------------
+   It plays on the loader's cover (ui/opening.ts), under the eye. */
+#loader.opening label,
+#loader.opening progress {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+[class^="opening-"] {
+  position: absolute;
+  z-index: -1;
+}
+/* The jumps are the static. All of it stays equally bright: nothing flashes. */
+.opening-static {
+  inset: -96px;
+  opacity: 0;
+  background-size: 384px 256px;
+  image-rendering: pixelated;
+  animation: openingStatic 0.56s steps(1) infinite;
+}
+@keyframes openingStatic {
+  14% {
+    translate: -61px 43px;
+  }
+  28% {
+    translate: 77px -29px;
+  }
+  42% {
+    translate: -23px -81px;
+  }
+  57% {
+    translate: 91px 67px;
+  }
+  71% {
+    translate: -85px 11px;
+  }
+  85% {
+    translate: 37px 89px;
+  }
+}
+.opening-halo {
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% calc(50% + var(--drop)),
+    rgb(255 150 50 / 0.3),
+    rgb(200 80 20 / 0.12) 30vmin,
+    transparent 62vmin
+  );
+}
+
 /* --- HUD layout --------------------------------------------------------------
    Everything hangs off four edges: menu and score in the top corners, the
    objective between them, the cockpit at the bottom. A phone gives the bottom

@@ -10,8 +10,9 @@
 
 import tw from "@styled-cva/react";
 import type { CSSProperties } from "react";
-import { forwardRef, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import { prefersReducedMotion } from "~/drydock/env";
 import { clamp01, lerp } from "~/engine/physics";
 import {
   type AppOffer,
@@ -44,11 +45,10 @@ export interface Welcome {
   readonly begun: Promise<WelcomeMode>;
   /** Launch without a click, for an app shortcut. */
   begin(mode: WelcomeMode): void;
+  /** Come in again, as the opening goes away: the eye in the A is open first,
+   * and the title comes up round it. */
+  enter(): void;
 }
-
-const reduceMotion = () =>
-  typeof matchMedia === "function" &&
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const easeOutCubic = (k: number) => 1 - (1 - k) ** 3;
 const easeInCubic = (k: number) => k * k * k;
@@ -111,16 +111,8 @@ const A_AT = LETTERS[1].x;
 const EYE = "M17 65C30 50 48 50 62 65C48 81 30 81 17 65Z";
 const PUPIL = "M39.5 55C35 61 35 69 39.5 75C44 69 44 61 39.5 55Z";
 
-type LettersRef = React.RefObject<(SVGPathElement | null)[]>;
-
 /** `lit`: the moon looks at somebody. */
-const Wordmark = ({
-  lettersRef,
-  lit,
-}: {
-  lettersRef: LettersRef;
-  lit: boolean;
-}) => (
+const Wordmark = ({ lit }: { lit: boolean }) => (
   <h1 className="m-0">
     <svg
       role="img"
@@ -139,23 +131,19 @@ const Wordmark = ({
         <stop offset="0.35" stopColor="#f1fff9" />
         <stop offset="1" stopColor="#7cc9ba" />
       </linearGradient>
-      {LETTERS.map(({ path, x }, i) => (
+      {LETTERS.map(({ path, x }) => (
         <g key={x} transform={`translate(${x})`}>
-          <path
-            ref={(el) => {
-              lettersRef.current[i] = el;
-            }}
-            fill="url(#bone)"
-            d={path}
-          />
+          <path className="splash-letter" fill="url(#bone)" d={path} />
         </g>
       ))}
-      {lit && (
-        <g transform={`translate(${A_AT})`} className="splash-eye">
-          <path fill="#ffb84d" d={EYE} />
-          <path fill="#1c0d02" d={PUPIL} />
-        </g>
-      )}
+      <g
+        transform={`translate(${A_AT})`}
+        className="splash-eye"
+        opacity={lit ? 1 : 0}
+      >
+        <path fill="#ffb84d" d={EYE} />
+        <path fill="#1c0d02" d={PUPIL} />
+      </g>
     </svg>
   </h1>
 );
@@ -248,16 +236,14 @@ const AppOfferLine = () => {
 const CtaRow = ({
   onBegin,
   saved,
-  ctaRef,
   primaryRef,
 }: {
   onBegin: (mode: WelcomeMode) => void;
   saved: boolean;
-  ctaRef: React.Ref<HTMLDivElement>;
   primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
   <div
-    ref={ctaRef}
+    className="splash-cta"
     style={{
       marginTop: "6px",
       display: "flex",
@@ -307,9 +293,9 @@ const BUILD_LABEL = `build ${typeof __BUILD__ === "string" ? __BUILD__ : "dev"}`
 
 // --- Entrance animation (WAAPI, skipped under reduced motion) --------------
 
-const playEntrance = (letters: SVGElement[], cta: HTMLElement) => {
-  if (reduceMotion()) return;
-  letters.forEach((l, i) => {
+const playEntrance = (root: Element | null) => {
+  if (!root || prefersReducedMotion()) return;
+  root.querySelectorAll(".splash-letter").forEach((l, i) => {
     // Each letter comes up out of the dark, one after another.
     l.animate(
       [
@@ -324,7 +310,7 @@ const playEntrance = (letters: SVGElement[], cta: HTMLElement) => {
       },
     );
   });
-  cta.animate(
+  root.querySelector(".splash-cta")?.animate(
     [
       { opacity: 0, transform: "translateY(10px)" },
       { opacity: 1, transform: "translateY(0)" },
@@ -333,16 +319,19 @@ const playEntrance = (letters: SVGElement[], cta: HTMLElement) => {
   );
 };
 
+/** The opening leaves the eye open. It goes out when the title stands, or stays
+ * if it looks at somebody. */
+const coolEye = (root: Element | null) =>
+  root?.querySelector(".splash-eye")?.animate([{ opacity: 1 }, {}], {
+    duration: 900,
+    delay: 1500,
+    fill: "backwards",
+  });
+
 // --- Splash component -------------------------------------------------------
 
 // Title block: kicker + wordmark, at the top edge.
-const TopGroup = ({
-  lettersRef,
-  dreams,
-}: {
-  lettersRef: LettersRef;
-  dreams: boolean;
-}) => (
+const TopGroup = ({ dreams }: { dreams: boolean }) => (
   <div className="splash-top">
     <Label
       extra={!dreams}
@@ -358,7 +347,7 @@ const TopGroup = ({
         color: "#a7d9cb",
       }}
     />
-    <Wordmark lettersRef={lettersRef} lit={dreams} />
+    <Wordmark lit={dreams} />
   </div>
 );
 
@@ -368,6 +357,8 @@ interface SplashProps {
   saved: World | null;
   /** The last stage run was lost, and the moon keeps that pilot. */
   dreams: boolean;
+  /** The splash itself: `mountWelcome` moves it. */
+  rootRef: React.RefObject<HTMLDivElement | null>;
 }
 
 const savedLine = ({ config, run, score }: World): string => {
@@ -380,10 +371,8 @@ const savedLine = ({ config, run, score }: World): string => {
 const BottomGroup = ({
   onBegin,
   saved,
-  ctaRef,
   primaryRef,
-}: Omit<SplashProps, "dreams"> & {
-  ctaRef: React.Ref<HTMLDivElement>;
+}: Pick<SplashProps, "onBegin" | "saved"> & {
   primaryRef: React.Ref<HTMLButtonElement>;
 }) => (
   <div className="splash-bottom">
@@ -398,12 +387,7 @@ const BottomGroup = ({
         color: "#c4eadd",
       }}
     />
-    <CtaRow
-      onBegin={onBegin}
-      saved={saved !== null}
-      ctaRef={ctaRef}
-      primaryRef={primaryRef}
-    />
+    <CtaRow onBegin={onBegin} saved={saved !== null} primaryRef={primaryRef} />
     {saved && (
       <p className="m-0 rounded-lg bg-deep/75 px-3 py-1.5 font-mono text-2xs text-[#8fe6ff]">
         {savedLine(saved)}
@@ -414,73 +398,49 @@ const BottomGroup = ({
   </div>
 );
 
-// Run the once-on-mount entrance: focus the primary button, then play the
-// letter/CTA reveal animation.
-const useSplashEntrance = (
-  lettersRef: LettersRef,
-  ctaRef: React.RefObject<HTMLDivElement | null>,
-  primaryRef: React.RefObject<HTMLButtonElement | null>,
-) => {
+// Full overlay tree. Entrance animation + initial focus run once on mount.
+const Splash = ({ onBegin, saved, dreams, rootRef }: SplashProps) => {
+  const primaryRef = useRef<HTMLButtonElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount only; refs are stable identities.
   useEffect(() => {
     // Land focus on the primary button; Enter/Space then activate
     // it natively, so no global key hijack is needed.
     queueMicrotask(() => primaryRef.current?.focus());
-    const letters = lettersRef.current.filter(
-      (el): el is SVGPathElement => el !== null,
-    );
-    if (ctaRef.current) playEntrance(letters, ctaRef.current);
+    playEntrance(rootRef.current);
   }, []);
-};
 
-// Full overlay tree. `ref` exposes the root node so `mountWelcome` can drive
-// the launch fade/scale WAAPI animation on it (mirrors the old direct-`root`
-// closure). Entrance animation + initial focus run once on mount.
-const Splash = forwardRef<HTMLDivElement, SplashProps>(
-  ({ onBegin, saved, dreams }, ref) => {
-    const lettersRef = useRef<(SVGPathElement | null)[]>([]);
-    const ctaRef = useRef<HTMLDivElement>(null);
-    const primaryRef = useRef<HTMLButtonElement>(null);
-    useSplashEntrance(lettersRef, ctaRef, primaryRef);
-
-    return (
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Ganymede welcome"
-        data-pad-root="title"
-        // The browser shows a pad on its first press, and that press may launch.
-        data-pad-arm={0}
-        tabIndex={-1}
-        style={{
-          position: "absolute",
-          inset: 0,
-          zIndex: 50,
-          overflow: "hidden",
-          cursor: "pointer",
-          color: MINT,
+  return (
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ganymede welcome"
+      data-pad-root="title"
+      // The browser shows a pad on its first press, and that press may launch.
+      data-pad-arm={0}
+      tabIndex={-1}
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 50,
+        overflow: "hidden",
+        cursor: "pointer",
+        color: MINT,
+      }}
+      onKeyDown={(e) => trapTab(e.currentTarget, e.nativeEvent)}
+    >
+      <CornerTag
+        pos={{
+          bottom: "max(22px, env(safe-area-inset-bottom))",
+          left: "max(24px, env(safe-area-inset-left))",
         }}
-        onKeyDown={(e) => trapTab(e.currentTarget, e.nativeEvent)}
-      >
-        <CornerTag
-          pos={{
-            bottom: "max(22px, env(safe-area-inset-bottom))",
-            left: "max(24px, env(safe-area-inset-left))",
-          }}
-          text={BUILD_LABEL}
-        />
-        <TopGroup lettersRef={lettersRef} dreams={dreams} />
-        <BottomGroup
-          onBegin={onBegin}
-          saved={saved}
-          ctaRef={ctaRef}
-          primaryRef={primaryRef}
-        />
-      </div>
-    );
-  },
-);
+        text={BUILD_LABEL}
+      />
+      <TopGroup dreams={dreams} />
+      <BottomGroup onBegin={onBegin} saved={saved} primaryRef={primaryRef} />
+    </div>
+  );
+};
 
 // --- Camera director --------------------------------------------------------
 // Each phase is a small pure-ish mutator over the shared `camera`, kept
@@ -523,6 +483,8 @@ type Phase = "enter" | "idle" | "launch" | "done";
 
 interface Director {
   readonly camera: CameraView;
+  /** Push in again from the start. */
+  enter(): void;
   begin(): void;
   stop(): void;
 }
@@ -551,11 +513,12 @@ const createCameraDirector = (reduce: boolean): Director => {
     rot: 0,
   };
   // Less motion: the view holds still, and the launch is a cut.
-  if (reduce) return { camera, begin() {}, stop: () => stopAt(camera) };
+  if (reduce)
+    return { camera, enter() {}, begin() {}, stop: () => stopAt(camera) };
   window.addEventListener("pointermove", onPointerMove);
 
   let phase: Phase = "enter";
-  const t0 = performance.now();
+  let t0 = performance.now();
   let launchT0 = 0;
   const launchFrom: CameraView = { ...camera };
   let raf = 0;
@@ -588,6 +551,10 @@ const createCameraDirector = (reduce: boolean): Director => {
 
   return {
     camera,
+    enter() {
+      t0 = performance.now();
+      phase = "enter";
+    },
     begin() {
       Object.assign(launchFrom, camera);
       launchT0 = performance.now();
@@ -605,7 +572,7 @@ const createCameraDirector = (reduce: boolean): Director => {
 // --- Public entry ------------------------------------------------------------
 
 export const mountWelcome = (): Welcome => {
-  const reduce = reduceMotion();
+  const reduce = prefersReducedMotion();
   const director = createCameraDirector(reduce);
 
   let resolveBegun: (mode: WelcomeMode) => void = () => {};
@@ -618,7 +585,7 @@ export const mountWelcome = (): Welcome => {
   const reactRoot = createRoot(container);
   // Plain ref object (not a hook — we're outside a component): React accepts
   // any object shaped `{ current }` as a ref target.
-  const splashRef: { current: HTMLDivElement | null } = { current: null };
+  const rootRef: { current: HTMLDivElement | null } = { current: null };
 
   let dismissed = false;
   const finish = (mode: WelcomeMode) => {
@@ -631,7 +598,7 @@ export const mountWelcome = (): Welcome => {
     if (dismissed) return;
     dismissed = true;
     director.begin();
-    const root = splashRef.current;
+    const root = rootRef.current;
     if (reduce || !root) return finish(mode);
     // Fade + scale the chrome out while the camera dives in; reveal on finish.
     const anim = root.animate(
@@ -652,12 +619,18 @@ export const mountWelcome = (): Welcome => {
   const saved = loadRun()?.world ?? null;
   reactRoot.render(
     <Splash
-      ref={splashRef}
+      rootRef={rootRef}
       onBegin={begin}
       saved={saved}
       dreams={lostFlight() !== null}
     />,
   );
 
-  return { camera: director.camera, begun, begin };
+  const enter = () => {
+    if (dismissed) return;
+    director.enter();
+    playEntrance(rootRef.current);
+    coolEye(rootRef.current);
+  };
+  return { camera: director.camera, begun, begin, enter };
 };

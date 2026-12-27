@@ -10,6 +10,7 @@ import { join, normalize } from "node:path";
 import { $ } from "bun";
 import { chromium, type Page } from "playwright";
 import { stageWindow } from "~/render/view";
+import { NO_OPENING } from "./lib/browser";
 import { flyTo, packed } from "./lib/moment";
 import { buildWorker } from "./pwa";
 
@@ -60,6 +61,7 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-webgpu", "--use-angle=metal"],
 });
 const context = await browser.newContext();
+await context.addInitScript(NO_OPENING);
 const playing = async (page: Page) => {
   await page.waitForSelector('[data-pad-root="title"]');
   return page.evaluate(() => document.documentElement.dataset.version);

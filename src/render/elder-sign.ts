@@ -1,7 +1,8 @@
 // The elder sign: one shape for the shaders and the UI, in thousandths of its
 // radius, y down, with the flame of its eye at the middle.
 
-const STROKES: readonly string[] = [
+/** Its strokes, one by one, as SVG path data. */
+export const SIGN_STROKES: readonly string[] = [
   "M-439 863 -443 863 -482 840 -489 830 -497 752 -502 634 -499 523 -491 409 -467 245 -438 119 -414 45 -365 -82 -337 -147 -315 -189 -311 -192 -294 -180 -289 -172 -354 -16 -372 41 -378 74 -385 127 -397 262 -402 397 -405 402 -409 400 -429 372 -433 367 -437 369 -456 474 -461 540 -461 568 -458 570 -425 495 -417 484 -413 484 -422 585 -421 674 -417 676 -347 595 -262 505 -196 442 -131 384 -123 382 -81 421 -176 523 -259 621Z",
   "M719 695 711 698 670 691 581 673 503 651 433 627 356 597 278 562 196 520 127 479 -16 384 -142 290 -200 242 -266 180 -329 110 -332 102 -324 74 -318 74 -184 185 -113 237 -16 296 94 211 196 141 589 -98 592 -102 585 -105 458 -118 364 -130 348 -151 347 -160 527 -165 658 -175 859 -198 953 -204 952 -200 793 -128 630 -49 360 91 286 134 204 186 110 253 22 323 25 327 86 373 139 407 146 405 172 375 180 372 184 374 274 438 358 491 356 494 343 491 237 457 232 458 235 462 286 491 376 532 474 569 536 585 544 585 531 576 454 537 433 523 442 522 515 545 564 555 589 558 593 557 595 552 558 446 517 347 413 127 413 123 425 116 474 97 482 98 540 221 599 364 659 523Z",
   "M548 470 548 473 544 471 459 372 418 331 417 327 442 313 450 312 506 392 541 454Z",
@@ -15,11 +16,11 @@ const STROKES: readonly string[] = [
 ];
 
 /** SVG path data. The view box is -1000 -1000 2000 2000. */
-export const ELDER_SIGN = STROKES.join("");
+export const ELDER_SIGN = SIGN_STROKES.join("");
 
 type Edge = readonly [ax: number, ay: number, bx: number, by: number];
 
-const EDGES: readonly Edge[] = STROKES.flatMap((stroke) => {
+const EDGES: readonly Edge[] = SIGN_STROKES.flatMap((stroke) => {
   const n = stroke
     .slice(1, -1)
     .split(" ")

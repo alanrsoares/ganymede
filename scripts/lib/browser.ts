@@ -55,13 +55,19 @@ interface Step {
 export const call = <A, R>(fn: (arg: A) => R, arg?: A): string =>
   `(${fn})(${JSON.stringify(arg)})`;
 
+/** Source that takes the opening away: the title comes at once. It must run ahead
+ * of the page's own scripts. A blank page has no storage. */
+export const NO_OPENING =
+  'try { localStorage.setItem("ganymede.opening", "off") } catch {}';
+
 /** The browser driver, 0.21 or later: https://github.com/alanrsoares/belt.
  * BELT=<path> picks another build than the one on the PATH. */
 export const { BELT = "belt-webdriver" } = process.env;
 
 /** A page on the real GPU, with a profile of its own and no window: a window
  * would take the focus from whoever works on this machine. `before` runs ahead
- * of the page's own scripts. Hold it with `await using`.
+ * of the page's own scripts. The game opens on its title, without the opening:
+ * `before` can set "ganymede.opening" to "on". Hold it with `await using`.
  *
  * CHROME=<path> picks another browser than the one belt finds. */
 export const openPage = async (
@@ -70,7 +76,7 @@ export const openPage = async (
 ) => {
   const dir = await mkdtemp(join(tmpdir(), "ganymede-page-"));
   const script = join(dir, "before.js");
-  await Bun.write(script, before);
+  await Bun.write(script, `${NO_OPENING};\n${before}`);
   const { CHROME } = process.env;
   const metal = process.platform === "darwin" ? ["--use-angle=metal"] : [];
   const flags = ["--enable-unsafe-webgpu", ...metal];

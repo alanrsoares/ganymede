@@ -61,6 +61,7 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
     other: null as GamepadLike | null,
     shipIds: [1, 2, 5],
     run: null as object | null,
+    covered: false,
   };
   const menu: (MenuInput | null)[] = [];
   const used: string[] = [];
@@ -100,6 +101,11 @@ const makeHarness = (initialPad: GamepadLike | null = makePad()) => {
     },
     menu: (input) => menu.push(input),
     onUse: (id) => used.push(id),
+    cover: (pressed) => {
+      const { covered } = s;
+      if (pressed) s.covered = false;
+      return covered;
+    },
     onLost: () => {
       lost += 1;
     },
@@ -525,4 +531,26 @@ test("the controls menu takes the next button, and the game does not see it", ()
   expect(got).toEqual([BTN.X, BTN.Y + ALT, BTN.LT, null]);
   expect(h.msgs.filter((m) => m.kind === "action")).toEqual([]);
   expect(h.state.paused).toBe(false);
+});
+
+test("what covers the menus takes the pad, and the press that ends it", () => {
+  const { poller, state, menu, used } = makeHarness();
+  state.menuOpen = true;
+  state.covered = true;
+  state.pad = makePad({ axes: [1, 0, 0, 0] });
+  poller.poll();
+  expect(state.covered).toBe(true);
+  state.pad = makePad({ buttons: { [BTN.A]: true } });
+  poller.poll();
+  expect(state.covered).toBe(false);
+  expect(menu).toEqual([]);
+  expect(used).toHaveLength(2);
+  // Still down: it is the same press.
+  poller.poll();
+  expect(menu.map((m) => m?.confirm)).toEqual([false]);
+  state.pad = makePad();
+  poller.poll();
+  state.pad = makePad({ buttons: { [BTN.A]: true } });
+  poller.poll();
+  expect(menu.at(-1)?.confirm).toBe(true);
 });

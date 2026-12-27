@@ -8,6 +8,7 @@
 //   bun run look 3:boss@0.12! --wait=4000       # the last fall, and its results
 //   bun run look title --wait=3000,3000         # the title screen
 //   bun run look title! maw-4/title!            # the title after a loss
+//   bun run look title --set=ganymede.opening:on --wait=0,1000,1000  # what comes before it
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
