@@ -40,6 +40,15 @@ export type PrimDef =
       torn: number; // 0 whole skin .. 1 rags
       skin: boolean;
     }
+  // One layer of feathers of a bird's wing, rooted at the part origin. The arm
+  // runs along +Y and the feathers trail toward +X (hull/plumage.ts).
+  | {
+      kind: "plumage";
+      span: number; // shoulder to the tip of the longest feather
+      quills: number;
+      long: number; // the longest feather, as a share of the span
+      torn: number; // 0 whole .. 1 many are broken off
+    }
   // Cloth that hangs from the part origin along +Y: a hood, a cape, a sleeve or a
   // robe. It is a sheet, seen from both sides, and it opens toward the viewer.
   | {
@@ -74,6 +83,7 @@ const stops = (line: readonly number[] | undefined): number[] => {
  * draft cannot stop the designer from opening. */
 export const boundPrim = (p: PrimDef): PrimDef => {
   if (p.kind === "wing") return { ...p, fingers: count(p.fingers, 2, 6) };
+  if (p.kind === "plumage") return { ...p, quills: count(p.quills, 1, 24) };
   if (p.kind === "tube" && p.barbs)
     return { ...p, barbs: count(p.barbs, 0, 24) };
   if (p.kind === "drape")
@@ -151,6 +161,8 @@ export interface RigDef {
   grip?: number;
   /** limb: radians the tip runs behind the root; 0 or less feels no water. eye: 0 round, 1 slit, 2 bar. */
   lag?: number;
+  /** limb: radians it turns, all of it, to cover the face (`HorrorPose.veil`). */
+  veil?: number;
   /** Extra phase for the mirrored copy; unset keeps a pair in step. */
   stagger?: number;
   /** limb: the rest curve of a boneless arm, so its centre line can bend. `heading` and `curl` in radians. Unset: the part turns as a blade.

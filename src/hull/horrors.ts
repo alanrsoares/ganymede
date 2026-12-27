@@ -146,6 +146,56 @@ const batWings = (w: {
     ...extra({ ...w, mirror: true }),
   }));
 
+/** Long flight feathers, the coverts over them, and small ones over those. In
+ * the last form of a body the long ones burn. */
+const LAYERS = [
+  { quills: 11, long: 0.56, tip: "fang", z: 0, from: 1, to: 4 },
+  { quills: 11, long: 0.6, tip: "ichor", z: 0, from: 5, to: 5 },
+  { quills: 13, long: 0.32, tip: "fang", z: 0.04, from: 1, to: 5 },
+  { quills: 16, long: 0.15, tip: "ivory", z: 0.08, from: 1, to: 5 },
+] as const;
+
+/** A pair of feathered wings. The feathers trail clockwise of the arm, so a wing
+ * that spreads to the left is rooted left of the spine and mirrored. */
+const angelWing = (w: {
+  at: readonly [number, number, number];
+  heading: number;
+  span: number;
+  swing: number;
+  phase: number;
+  /** Degrees that it turns to cover the face. */
+  veil?: number;
+  minLevel?: number;
+  maxLevel?: number;
+}): PartDef[] =>
+  LAYERS.flatMap(({ quills, long, tip, z, from, to }) => {
+    const minLevel = Math.max(from, w.minLevel ?? 1);
+    const maxLevel = Math.min(to, w.maxLevel ?? 5);
+    if (minLevel > maxLevel) return [];
+    const part: PartDef = {
+      prim: { kind: "plumage", span: w.span, quills, long, torn: 0.35 },
+      scale: [1, 1, 1],
+      rot: [0, 0, 0 - w.heading * RAD],
+      pos: [w.at[0], w.at[1], w.at[2] + z],
+      color: "carapace",
+      tip,
+      rig: {
+        kind: "limb",
+        pivot: [w.at[0], w.at[1]],
+        length: w.span,
+        phase: w.phase,
+        swing: w.swing,
+        grip: 0.35,
+        lag: 1.1,
+        ...(w.veil ? { veil: w.veil * RAD } : {}),
+      },
+      mirror: true,
+      minLevel,
+      maxLevel,
+    };
+    return [part];
+  });
+
 // Absent keys stay absent, so recipes survive a JSON round-trip verbatim.
 const extra = (e: Extra): Extra => ({
   ...(e.mirror ? { mirror: true } : {}),
@@ -828,51 +878,34 @@ const NIGHTGAUNT: PartDef[] = [
 /** Seraph: a shroud of feathers, then six ragged wings round a lidless eye,
  * then a burning wheel. */
 const SERAPH: PartDef[] = [
-  // Shrouded: two layers of feathers crossed over the eye, down to a point.
-  ...[0, 1].flatMap((row) =>
-    [0, 1, 2, 3].flatMap((k) =>
-      limb({
-        at: [0.1 + k * 0.07, -0.42 + k * 0.07, 0.34 - row * 0.2 - k * 0.05],
-        heading: 34 + k * 12 + row * 14,
-        curl: -11 - k * 3 - row * 2,
-        joints: 6,
-        length: 1.5 - k * 0.13 - row * 0.1,
-        width: 0.3 - k * 0.02,
-        flat: 0.5,
-        color: (k + row) % 2 ? "carapace" : "bone",
-        tip: "fang",
-        mirror: true,
-        paired: true,
-        swing: 0.07,
-        phase: 0 - k * 0.5 - row * 0.8,
-        maxLevel: 2,
-      }),
-    ),
-  ),
-  ...[24, 76, 124].flatMap((h, i) =>
-    [0, 1, 2, 3].flatMap((k) =>
-      limb({
-        at: [
-          0.12 + k * 0.03,
-          0.16 - i * 0.16 - k * 0.03,
-          0.1 - i * 0.06 - k * 0.03,
-        ],
-        heading: h + k * 12,
-        curl: 13 - k * 2,
-        joints: 6,
-        length: 1.42 - i * 0.16 - k * 0.24,
-        width: 0.21 - k * 0.025,
-        color: k % 2 ? "carapace" : "bone",
-        mirror: true,
-        paired: true,
-        swing: 0.2,
-        phase: 0 - i * 0.9 - k * 0.45,
-        minLevel: 3,
-        // The last pair burns away.
-        ...(i === 2 ? { maxLevel: 4 } : {}),
-      }),
-    ),
-  ),
+  // With two wings it covers its face. They stay with it to the end.
+  ...angelWing({
+    at: [-0.15, -0.42, 0.5],
+    heading: -98,
+    span: 1.75,
+    veil: 97,
+    swing: 0.06,
+    phase: 0,
+  }),
+  // With two it covers its feet, and in the end they burn away.
+  ...angelWing({
+    at: [-0.1, -0.1, -0.12],
+    heading: -48,
+    span: 1.45,
+    swing: 0.12,
+    phase: -0.9,
+    minLevel: 3,
+    maxLevel: 4,
+  }),
+  // And with two it flies.
+  ...angelWing({
+    at: [-0.14, -0.3, -0.06],
+    heading: -142,
+    span: 1.7,
+    swing: 0.1,
+    phase: -1.8,
+    minLevel: 3,
+  }),
   orb([0, 0.12, 0.06], [0.5, 0.56, 0.46], "flesh"),
   orb([0, -0.16, 0.02], [0.4, 0.5, 0.38], "flesh"),
   orb([0, -0.42, 0], [0.26, 0.44, 0.26], "sinew"),
@@ -891,13 +924,37 @@ const SERAPH: PartDef[] = [
     }),
   ),
   // Second form: every wing opens an eye.
-  ...[45, 95, 145].flatMap((h) =>
-    eye(Math.sin(h * RAD) * 0.66, 0.05 + Math.cos(h * RAD) * 0.66, 0.16, 0.15, {
-      mirror: true,
-      minLevel: 3,
-    }),
-  ),
-  // Last form: a wheel of fire behind it, and flames uneven along the rim.
+  ...(
+    [
+      [0.78, -0.62, 0.66],
+      [0.56, 0.2, 0.1],
+      [0.66, -1.12, 0.1],
+    ] as const
+  ).flatMap(([x, y, z]) => eye(x, y, z, 0.15, { mirror: true, minLevel: 3 })),
+  // Last form, as Ezekiel saw it: a wheel in a wheel, and their rims are full of
+  // eyes.
+  ...radial(10, 18, (h) => [
+    ...limb({
+      at: [Math.sin(h * RAD) * 0.76, 0.02 + Math.cos(h * RAD) * 0.76, -0.24],
+      heading: h + 90,
+      curl: 18,
+      joints: 2,
+      length: 0.56,
+      width: 0.08,
+      color: "ichor",
+      minLevel: 5,
+    }).map(({ rig, ...arc }) => arc),
+    ...eye(
+      Math.sin(h * RAD) * 0.92,
+      0.02 + Math.cos(h * RAD) * 0.92,
+      -0.2,
+      0.13,
+      {
+        minLevel: 5,
+      },
+    ),
+  ]),
+  // The outer wheel is of fire, and the flames are uneven along its rim.
   ...radial(10, 0, (h, i) => {
     const at = [
       Math.sin(h * RAD) * 1.05,
@@ -930,23 +987,14 @@ const SERAPH: PartDef[] = [
     ];
   }),
   // Two tall wings rise over it, and the rest catch fire.
-  ...[158, 170].flatMap((h, k) =>
-    limb({
-      at: [0.12 + k * 0.02, -0.3, -0.02 - k * 0.04],
-      heading: h,
-      curl: -8 + k * 3,
-      joints: 6,
-      length: 1.3 - k * 0.2,
-      width: 0.27,
-      color: k ? "carapace" : "bone",
-      tip: "ichor",
-      mirror: true,
-      paired: true,
-      swing: 0.16,
-      phase: 0 - k * 0.5,
-      minLevel: 5,
-    }),
-  ),
+  ...angelWing({
+    at: [-0.1, -0.34, -0.12],
+    heading: -172,
+    span: 1.8,
+    swing: 0.12,
+    phase: -2.6,
+    minLevel: 5,
+  }),
   ...[36, 64, 92, 120, 146].flatMap((h, i) =>
     limb({
       at: [0.14, 0.1 - i * 0.08, 0.14],

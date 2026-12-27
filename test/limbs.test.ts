@@ -209,3 +209,32 @@ test("every limb in a mesh has its own row, and the biggest body has room", () =
     expect(length).toBeLessThan(MAX_LIMBS / 4);
   }
 });
+
+test("the Seraph comes in with its face covered, and opens both wings alike", () => {
+  // It flies no water here, so all that turns a wing is the veil.
+  const comes = (age: number, over: Partial<LightCycle> = {}) =>
+    ship({
+      skin: "seraph",
+      stagePath: { kind: "prowl", age, anchorX: 0 },
+      ...over,
+    });
+  const veil = (s: LightCycle) => horrorPose(s, 0, undefined, 0).veil;
+  expect([0, 40, 130, 500].map((age) => veil(comes(age)))).toEqual([
+    1, 1, 0, 0,
+  ]);
+  expect(veil(comes(0, { form: 1 }))).toBe(0);
+  expect(veil(comes(0, { skin: "dreamer" }))).toBe(0);
+
+  const limbs = hullLimbs("seraph", 0);
+  const wings = limbs.flatMap((l, n) => (l.veil ? [{ l, n }] : []));
+  expect(wings).toHaveLength(2);
+  const across = (age: number) => {
+    const p = pool("seraph");
+    p.swim(comes(age));
+    return wings.map(({ n }) => p.tip(n).x);
+  };
+  const [left, right] = across(130);
+  expect(left).toBeLessThan(-1);
+  expect(right).toBeGreaterThan(1);
+  for (const x of across(0)) expect(Math.abs(x)).toBeLessThan(0.4);
+});

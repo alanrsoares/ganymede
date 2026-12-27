@@ -106,7 +106,15 @@ const bent = (
   level: number,
   pose: StillPose,
 ): Float32Array<ArrayBuffer> => {
-  const still = { clench: 0, dragX: 0, dragY: 0, gaze: 0, moult: 0, heat: 0 };
+  const still = {
+    clench: 0,
+    dragX: 0,
+    dragY: 0,
+    gaze: 0,
+    moult: 0,
+    heat: 0,
+    veil: 0,
+  };
   limbs.begin();
   limbs.bend({
     hull,

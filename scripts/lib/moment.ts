@@ -27,16 +27,18 @@ import { maxHpFor } from "~/world/tuning";
 const MAX_GENS = 30_000;
 /** Gens for a boss to come in, or to change to the form of its hit points. */
 const SETTLE = 260;
+/** Gens of the boss that each of these moments waits for. */
+const BOSS_IN: Record<string, number> = { comes: 0, boss: SETTLE };
 
 /** `<stage>:<moment>`, where a moment is a number of ticks, `<n>c` (cells of the
- * stage flown, as its script and its lines count them), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `boss`,
+ * stage flown, as its script and its lines count them), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `comes` (the boss's first tick), `boss`,
  * `boss@<share of its hit points>`, `look` (the eye of stage 3 looks), `look@<share>`
  * (it looks in the fight with the boss) or `clear`, the boss's last breath. `+90`
  * after it flies 90 ticks more. With `!` at the end the pilot falls there for
  * the last time, in a run that began in stage 1.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|clear|(?:boss|look)(@[\d.]+)?)(\+\d+)?!?$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|comes|clear|(?:boss|look)(@[\d.]+)?)(\+\d+)?!?$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -77,7 +79,7 @@ const reached = (when: string, world: World, bossGens: number): boolean => {
   if (when === "fight")
     return world.flip?.phase === "fight" && world.flip.gens > 50;
   if (when === "landed") return world.landed !== undefined;
-  if (when === "boss") return bossGens > SETTLE;
+  if (when in BOSS_IN) return bossGens > BOSS_IN[when];
   if (when === "clear") return world.boss?.dying !== undefined;
   if (when.endsWith("c")) return -world.scrollY >= Number(when.slice(0, -1));
   return world.age >= Number(when);

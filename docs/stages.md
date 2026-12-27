@@ -79,7 +79,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 | The lost patrol      | CONTROL | They were lost before you came. (now)                            |
 | After the ribcage    | Pilot   | Memo three. That patrol flew our formation. I have flown it.     |
 | Before the boss      | CONTROL | That was one of ours. Break it. (now)                            |
-| The boss comes       | Seraph  | Valkyrie one. Valkyrie one. We see you.                          |
+| The boss comes       | Seraph  | Be not afraid, child. (as it takes its wings from its eye)       |
 | Second form          | Seraph  | The name was a mask. We were always watching.                    |
 | Third form           | Seraph  | We burn to keep it in the dark. Turn back.                       |
 | It dies              | Seraph  | Now nobody is watching.                                          |

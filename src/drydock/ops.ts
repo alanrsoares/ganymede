@@ -38,6 +38,7 @@ const PRIM_DEFAULTS = {
     torn: 0.4,
     skin: true,
   },
+  plumage: { kind: "plumage", span: 1, quills: 11, long: 0.5, torn: 0.2 },
   drape: {
     kind: "drape",
     length: 1,
@@ -82,7 +83,7 @@ export const newParts = (kind: PrimDef["kind"]): PartDef[] => {
 
 /** Shapes that fade from `color` at the root to `tip` at the end. */
 export const hasTip = (kind: PrimDef["kind"]): boolean =>
-  kind === "tube" || kind === "wing";
+  kind === "tube" || kind === "wing" || kind === "plumage";
 
 /** Shapes that carry their own size and keep a scale of 1. */
 const sizesItself = (kind: PrimDef["kind"]): boolean =>
@@ -92,7 +93,7 @@ const sizesItself = (kind: PrimDef["kind"]): boolean =>
 const partSize = ({ prim, scale: [x, y, z] }: PartDef): V3 => {
   if (prim.kind === "tube")
     return [prim.width * x, prim.length * y, prim.width * z];
-  if (prim.kind === "wing")
+  if (prim.kind === "wing" || prim.kind === "plumage")
     return [prim.span * x, prim.span * y, prim.span * 0.1 * z];
   if (prim.kind === "drape") {
     const wide = 2 * Math.max(...prim.line);
@@ -109,7 +110,7 @@ export const reshapePart = (part: PartDef, kind: PrimDef["kind"]): void => {
     next.width = x;
     next.length = y;
     part.scale = [1, 1, z / x];
-  } else if (next.kind === "wing") {
+  } else if (next.kind === "wing" || next.kind === "plumage") {
     next.span = y;
     part.scale = [1, 1, 1];
   } else if (next.kind === "drape") {
@@ -310,7 +311,7 @@ const V3_SCHEMA = {
 const PRIM_SCHEMA = {
   type: "object",
   description:
-    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade; wing = bat wing along +Y with its skin trailing to +X, one part for the skin and one for the bones; drape = hanging cloth along +Y from pos, line gives its half widths from top to hem and open how far it stands open at the front; keep its scale at 1. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
+    'A convex primitive. slab = tapered box along +Y (tx/tz taper the nose quad, bevel rounds edges); hex = tapered hex prism; orb = sphere; tube = horn or blade that grows from pos along +Y, tapers and curls. A tube has its own length and width, so keep its scale at [1,1,z]; z below 0.5 flattens it into a wing blade; wing = bat wing along +Y with its skin trailing to +X, one part for the skin and one for the bones; plumage = one layer of the feathers of a wing along +Y, trailing to +X, so put two or three in one place, the shorter ones on top; drape = hanging cloth along +Y from pos, line gives its half widths from top to hem and open how far it stands open at the front; keep its scale at 1. e.g. {"kind":"slab","tx":0.4,"tz":0.5,"bevel":0.06}',
   properties: {
     kind: { type: "string", enum: PRIM_KINDS },
     tx: { type: "number", description: "slab nose x-taper 0.02–1" },
@@ -322,10 +323,12 @@ const PRIM_SCHEMA = {
     curl: { type: "number", description: "tube total turn, radians clockwise" },
     lift: { type: "number", description: "tube rise toward the viewer" },
     barbs: { type: "integer", description: "tube teeth along the curl, 0–14" },
-    span: { type: "number", description: "wing root to tip, 0.2–2" },
+    span: { type: "number", description: "wing or plumage span, 0.2–2" },
+    quills: { type: "integer", description: "plumage feathers, 1–24" },
+    long: { type: "number", description: "plumage longest feather / span" },
     fingers: { type: "integer", description: "wing finger bones, 2–6" },
     spread: { type: "number", description: "wing fan angle, radians" },
-    torn: { type: "number", description: "wing or drape damage 0–1" },
+    torn: { type: "number", description: "wing, plumage or drape damage 0–1" },
     skin: { type: "boolean", description: "wing: true skin, false bones" },
     line: {
       type: "array",

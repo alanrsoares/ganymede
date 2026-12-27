@@ -89,6 +89,11 @@ Prims (`PrimDef`):
   bones. Root it at a negative x with a heading past 180° to make the arm rise
   behind the body and the fingers fan outward, as the Dreamer's do.
 
+- `{ kind: "plumage", span, quills, long, torn }`: one layer of the feathers of a
+  bird's wing (`src/hull/plumage.ts`). The arm runs along +Y and the feathers trail
+  toward +X. `angelWing()` in `horrors.ts` puts three layers in one place, the short
+  ones on top. Each feather fades from `color` at its root to `tip` at its end, and
+  that is what shows the layers.
 - `{ kind: "drape", length, line, open, deep, folds, fold, sag, torn, from, to }`
   — hanging cloth: a hood, cape, sleeve, robe or skirt. It hangs from `pos` along
   +Y. `line` gives the half widths from top to hem, `open` how far it stands open
@@ -99,7 +104,7 @@ Prims (`PrimDef`):
 
 ### The convexity contract
 
-Every prim except `tube`, `wing` and `drape`, which carry their own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
+Every prim except `tube`, `wing`, `plumage` and `drape`, which carry their own normals, MUST be convex. Normals are not authored: `assembleShipMesh` gives
 each face a flat normal flipped to point **away from the part's centre**
 (`outwardNormal`). A concave prim gets wrong-facing normals and shades inside
 out. If you add a new prim kind, keep it convex (or convex enough that
@@ -208,6 +213,9 @@ Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
   `bun run hull:sheet bosses --levels --moult`. A sheet shows a boss upside down:
   in play its +Y side hangs toward the pilot.
 
+- `veil` on a limb's rig is the angle that it turns to cover the face. The Seraph
+  comes in like that and opens (`veilOf` in `horror-pose.ts`). Check it with
+  `bun run hull:sheet seraph --veil`, then `bun run look 1:comes --wait=900,300,300`.
 - Set `supple` on a limb in `horrors.ts` to make it a tentacle: smooth, with
   suckers, rings enough to coil, and a rolled tip. Leave it off for claws, horns
   and legs. `src/render/overlay/limbs.ts` bends every limb as a chain of joints

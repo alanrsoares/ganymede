@@ -356,6 +356,7 @@ const sameSight = (a: LimbInput, b: LimbInput): boolean =>
   a.pose.dragX === b.pose.dragX &&
   a.pose.dragY === b.pose.dragY &&
   a.pose.clench === b.pose.clench &&
+  a.pose.veil === b.pose.veil &&
   samePulls(a.pulls, b.pulls);
 
 /** The body as the last frame left it, unless it is another one by now. One
@@ -415,7 +416,8 @@ const writeLimb = (
   if (steps < 0) swim(c, SETTLE_STEPS, 1);
   else swim(c, steps, DAMPING);
   rows[o] = stretchOf(l, k, i.pose.clench);
-  for (let j = 0; j < JOINTS; j++) rows[o + 1 + j] = pose[j] + c.bend[j];
+  const veil = l.veil * i.pose.veil;
+  for (let j = 0; j < JOINTS; j++) rows[o + 1 + j] = pose[j] + c.bend[j] + veil;
 };
 
 export const createLimbs = (): Limbs => {

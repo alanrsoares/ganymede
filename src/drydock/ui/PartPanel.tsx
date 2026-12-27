@@ -147,6 +147,23 @@ const WingRows = ({ prim }: { prim: Prim<"wing"> }): ReactElement => (
   </>
 );
 
+const PlumageRows = ({ prim }: { prim: Prim<"plumage"> }): ReactElement => (
+  <>
+    <PrimRow prim={prim} field="span" label="Span" range={[0.2, 2, 0.01]} />
+    <PrimRow prim={prim} field="quills" label="Feathers" range={[1, 24, 1]} />
+    <PrimRow
+      prim={prim}
+      field="long"
+      label="Longest"
+      range={[0.1, 0.8, 0.01]}
+    />
+    <PrimRow prim={prim} field="torn" label="Torn" range={[0, 1, 0.01]} />
+    <Hint>
+      A wing is two or three layers in one place, the short ones on top.
+    </Hint>
+  </>
+);
+
 const StopRows = ({
   prim,
   field,
@@ -223,6 +240,8 @@ const PrimRows = ({ prim }: { prim: PrimDef }): ReactElement | null => {
       return <HornRows prim={prim} />;
     case "wing":
       return <WingRows prim={prim} />;
+    case "plumage":
+      return <PlumageRows prim={prim} />;
     case "drape":
       return <DrapeRows prim={prim} />;
     case "orb":

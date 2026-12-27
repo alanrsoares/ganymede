@@ -13,7 +13,8 @@
 //   bun run hull:sheet bosses --levels --moult   # each form as it arrives
 //   bun run hull:sheet --levels     # all 4 classes × L1 / L3 / L5 progression
 //   bun run hull:sheet --pilot [class]   # what the pilot grows, see pilotRows
-//   OUT=docs/hull-sheet.png bun run hull:sheet
+//   bun run hull:sheet seraph --veil      # it takes its wings from its face
+//   OUT=docs/hull-sheet.png CELL=320 bun run hull:sheet
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { makeHullMesh, makePilotMesh } from "~/hull/bake";
@@ -41,7 +42,7 @@ import {
   packInstance as pack,
 } from "./lib/studio";
 
-const CELL = 160;
+const CELL = Number(process.env.CELL ?? 160);
 const PAD = 12;
 const SS = 2;
 const RENDER_SIZE = CELL * SS;
@@ -80,6 +81,14 @@ const MOULT: readonly AngleSpec[] = [0.12, 0.34, 0.5, 0.62, 0.74, 0.88].map(
     };
   },
 );
+
+// --veil: the Seraph takes its wings from its face.
+const VEIL: readonly AngleSpec[] = [1, 0.75, 0.5, 0.25, 0].map((veil) => ({
+  tilt: deg(28),
+  roll: 0,
+  rgb: CYAN,
+  pose: { clock: 0, veil },
+}));
 
 const TINY_RADII = [9, 14, 22] as const;
 
@@ -271,11 +280,13 @@ const pilotRows = (cls: ShipClass): Row[] =>
   [undefined, ...pathsOf(cls)].map((path) => pilotRow(cls, path));
 
 const args = process.argv.slice(2);
-const views = args.includes("--moult")
-  ? MOULT
-  : args.includes("--motion")
-    ? MOTION
-    : ANGLES;
+const views = args.includes("--veil")
+  ? VEIL
+  : args.includes("--moult")
+    ? MOULT
+    : args.includes("--motion")
+      ? MOTION
+      : ANGLES;
 const showLevels = args.includes("--levels");
 const clsArg = args.find((a) => !a.startsWith("--")) as
   | HullId

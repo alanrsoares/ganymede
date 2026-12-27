@@ -16,6 +16,8 @@ export interface HorrorPose {
   /** Light leaking through the skin while it changes. Below 0 it has no light
    * left of its own: a hull that went dark. */
   heat: number;
+  /** 1 as its wings cover its face, 0 once they are open (`RigDef.veil`). */
+  veil: number;
 }
 
 /** Gens before a shot in which the limbs coil, then the gens they whip open. */
@@ -75,6 +77,15 @@ export const moultScale = (s: LightCycle): number => {
   );
 };
 
+/** The Seraph comes in with its face covered, and opens its wings from it as it
+ * begins to speak: in gens since it came. */
+const UNVEIL = [42, 130] as const;
+
+const veilOf = ({ skin, form, stagePath }: LightCycle): number =>
+  skin === "seraph" && !form && stagePath
+    ? 1 - ramp(...UNVEIL, stagePath.age)
+    : 0;
+
 const restClench = (s: LightCycle, now: number): number =>
   s.bodyRadius ? bossClench(now, s.fireCooldown) : clenchFor(s.fireCooldown);
 
@@ -105,5 +116,6 @@ export const horrorPose = (
     gaze: Math.atan2(gx, gy),
     moult: 1 - t,
     heat: s.dark === undefined ? Math.max(change.heat, tell?.heat ?? 0) : -1,
+    veil: veilOf(s),
   };
 };

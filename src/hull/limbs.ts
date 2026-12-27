@@ -21,6 +21,8 @@ export interface LimbRest {
   readonly swing: number;
   readonly grip: number;
   readonly lag: number;
+  /** Radians it turns to cover the face. */
+  readonly veil: number;
   /** It bends along its centre line. A blade turns about its root instead. */
   readonly boneless: boolean;
   /** An octopus's arm, not a claw or a horn. */
@@ -50,6 +52,7 @@ const atRest = ({ rot }: PartDef, rig: RigDef, mx: number): LimbRest => ({
   swing: (rig.swing ?? 0) * mx,
   grip: (rig.grip ?? 0) * mx,
   lag: rig.lag ?? 0,
+  veil: (rig.veil ?? 0) * mx,
   boneless: rig.arm !== undefined,
   tentacle: rig.arm?.girth !== undefined,
 });

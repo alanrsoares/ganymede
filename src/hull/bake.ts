@@ -20,6 +20,7 @@ import { GEAR_CHANNELS, pilotParts } from "./gear";
 import { type FormPart, formParts, type HullId, isHorror } from "./ids";
 import { type LimbRest, limbKey, limbsOf } from "./limbs";
 import type { GearPart, Wearer } from "./pilot/kit";
+import { plumage } from "./plumage";
 
 type Tri = [V3, V3, V3];
 
@@ -47,6 +48,8 @@ interface Prim {
   normals?: V3[];
   /** 0 at the root .. 1 at the tip, for prims that bend along themselves. */
   reach?: number[];
+  /** Where a part's colour fades to its tip, when that is not along `reach`. */
+  fade?: number[];
 }
 
 /**
@@ -527,6 +530,8 @@ export const buildPrim = (raw: PrimDef): Prim => {
       return wing(def);
     case "drape":
       return drape(def);
+    case "plumage":
+      return plumage(def);
   }
 };
 
@@ -739,7 +744,9 @@ const bakePart = <P extends PartDef>(
       norm(place([n[0] / sx, n[1] / sy, n[2] / sz])),
     );
     const rig = verts.map((v, i) => row(def, mx, v, prim.reach?.[i], centre));
-    const cols = verts.map((_, i) => partColor(def, prim.reach?.[i] ?? 0));
+    const cols = verts.map((_, i) =>
+      partColor(def, (prim.fade ?? prim.reach)?.[i] ?? 0),
+    );
     for (const [a, b, c] of prim.faces) {
       out.push({
         tri: [verts[a], verts[b], verts[c]],

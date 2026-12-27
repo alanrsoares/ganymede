@@ -137,7 +137,8 @@ export const LINES = {
     STAGE_ONE,
     "seraph",
     { form: 0 },
-    "Valkyrie one. Valkyrie one. We see you.",
+    // It takes its wings from its face as it says this (UNVEIL, horror-pose.ts).
+    "Be not afraid, child.",
   ),
   "approach-seraph-2": line(
     STAGE_ONE,

@@ -130,6 +130,26 @@ test("a wing with a wild finger count bakes as the nearest real one", () => {
   expect(wing(Number.NaN)).toEqual(wing(2));
 });
 
+test("a layer of plumage lies flat, fades along each feather and survives junk", () => {
+  const layer = (quills: number) =>
+    buildPrim({ kind: "plumage", span: 1.4, quills, long: 0.5, torn: 0.3 });
+  const { verts, normals = [], reach = [], fade = [] } = layer(11);
+  expect(verts).toHaveLength(normals.length);
+  // Every feather faces the viewer, and none is longer than the wing.
+  for (const n of normals) expect(n[2]).toBeGreaterThan(0.5);
+  for (const v of verts) expect(Math.hypot(v[0], v[1])).toBeLessThan(1.6);
+  expect(Math.max(...reach)).toBeGreaterThan(0.9);
+  // Eleven dark roots and eleven pale ends.
+  const each = fade.length / 11;
+  for (let i = 0; i < 11; i++) {
+    expect(fade[i * each]).toBeCloseTo(0.3, 9);
+    expect(fade[(i + 1) * each - 1]).toBe(1);
+  }
+  expect(layer(Number.NaN)).toEqual(layer(1));
+  expect(layer(1e9)).toEqual(layer(24));
+  expect(layer(1).verts.flat().every(Number.isFinite)).toBe(true);
+});
+
 test("a drape hangs alike on both sides, opens to the front and survives junk", () => {
   const cloth = (over: object) =>
     buildPrim({
