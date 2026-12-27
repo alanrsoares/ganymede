@@ -50,9 +50,12 @@ const flag = (name: string, fallback: string): string[] =>
   ).split(",");
 const sizes = flag("size", "1280x800");
 const waits = flag("wait", "1300").map(Number);
+// A value can be JSON, with commas and colons of its own.
 const settings = flag("set", "")
+  .join()
+  .split(/,(?=[\w.-]+:)/)
   .filter(Boolean)
-  .map((s) => s.split(":"));
+  .map((s) => [s.slice(0, s.indexOf(":")), s.slice(s.indexOf(":") + 1)]);
 const presses = flag("press", "").filter(Boolean);
 const marks = flag("marks", "").filter(Boolean);
 having(marks); // a wrong name stops the tool here

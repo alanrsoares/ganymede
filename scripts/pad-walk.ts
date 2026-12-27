@@ -1,9 +1,11 @@
 // Walk the game with a controller that is not there, and print which control
-// has the focus after each step.
+// has the focus after each step. Keys and the mouse can walk it too.
 //
 //   bun run pad D D A          # down, down, A from the title screen
+//   bun run pad A wait:300 A   # a menu ignores the pad while it comes up
 //   bun run pad A stick:0,-1 wait:2000 START
 //   bun run pad A --size=360x640   # a menu at the size of a phone
+//   bun run pad key:Enter 'click:Start run'
 //   bun run pad --from=1:clear+285 A wait:3000 START   # A resumes this moment
 //   bun run pad --from=1:clear+285 --marks=bones A     # with marks of the pilot
 //
@@ -67,6 +69,8 @@ const take = async (page: Page, step: string) => {
     return page.evaluate((axes) => {
       Object.assign((window as unknown as Pretend).pretendPad.axes, axes);
     }, value.split(",").map(Number));
+  if (kind === "key") return page.step("press", value);
+  if (kind === "click") return page.step("click", `role=button:${value}`);
   const index = BUTTONS.indexOf(step);
   if (index < 0) throw new Error(`no button ${step}`);
   await hold(page, index, true);
