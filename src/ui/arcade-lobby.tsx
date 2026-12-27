@@ -250,7 +250,7 @@ export const Pilots = ({ plan, change, className = "" }: PageProps) => (
         in the codex. */}
     {plan.shape === "stage" && metPaths() && (
       <MenuSection title="What it can become" className="phone:hidden">
-        <BothPaths hull={plan.hull} className="sm:grid-cols-2" />
+        <BothPaths hull={plan.hull} className="lg:grid-cols-2" />
       </MenuSection>
     )}
   </div>
