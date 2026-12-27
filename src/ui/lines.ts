@@ -615,9 +615,9 @@ export const lineFor = (
 };
 
 /** The memo that comes from the wreck now (src/runtime/wreck.ts). It is not said
- * by who flies, so it is no line of the stage, and the next one ends it. */
-export const wreckSays = (world: World, told: Told): LineId | null => {
-  const { memo = null, at = null } = told.wreck ?? {};
-  if (at === null || world.age - at >= UP_GENS || isLost(world)) return null;
-  return lineFor(world, told) ? null : memo;
+ * by who flies, so it is no line of the stage, and gives way to one. */
+export const wreckSays = (world: World, { wreck }: Told): LineId | null => {
+  const { memo = null, at = null } = wreck ?? {};
+  const speaks = at !== null && world.age - at < UP_GENS && !isLost(world);
+  return speaks ? memo : null;
 };

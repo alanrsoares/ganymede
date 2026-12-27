@@ -417,6 +417,11 @@ test("a clip that is asked for is said each time, and a line ends it", async () 
   say(15, "approach-bones");
   expect(starts).toEqual([10, 10, 10, 13, 14]);
   expect(hushed.at(-1)).toEqual([0, 14]);
+  // One that loads too long does not come over a line.
+  const late = voice.recall("court-memo-11-heavy");
+  say(17, "approach-memo-2");
+  await late;
+  expect(starts).toEqual([10, 10, 10, 13, 14, 17]);
 });
 
 test("who stops the voice hears nothing more, and the music comes back", async () => {
@@ -439,6 +444,8 @@ test("who stops the voice hears nothing more, and the music comes back", async (
   await third;
   expect(starts).toEqual([10, 11]);
   // With nobody to stop, the music stays as it is.
+  say(15);
+  await voice.recall("court-memo-11-heavy");
   say(20);
   const before = ducks.length;
   voice.stop();

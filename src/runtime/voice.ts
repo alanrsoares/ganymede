@@ -113,7 +113,9 @@ export const createVoice = (
     // Without the clip the screen still shows the words.
     const held = clips.get(clip);
     const buf = held ?? (await fetchClip(ctx, clip).catch(() => null));
-    if (buf && due === mine) mouth.speak(buf, true);
+    if (due !== mine) return;
+    due = null;
+    if (buf) mouth.speak(buf, true);
   };
 
   /** Call each frame of a run. */

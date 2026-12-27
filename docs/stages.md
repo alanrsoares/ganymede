@@ -190,7 +190,7 @@ Five more lines answer what the pilot did a moment ago. They take the place of n
 Built on 2026-12-27. The last stage run leaves something for the next one:
 
 - After a run that ended, lost or won, memo one is "Memo one. The others went down before me. They do not report." It has no number, because the pilot is no longer number four.
-- After a lost run, the wreck of that pilot drifts through the first stage of the next run. A pilot who flies within 60 cells of it hears one of its memos, in the voice of the pilot who fell. It says it once, gives no bonus, and nothing can hit it.
+- After a lost run, the wreck of that pilot drifts through the first stage of the next run. A pilot who flies within 60 cells of it hears one of its memos, in the voice of the pilot who fell. It waits while somebody speaks or the eye looks. It says it once, gives no bonus, and nothing can hit it.
 - Without a pick it is the last memo of the lost run. "Another" on the results steps back through the memos of that run, says each one, and keeps the pick. A pilot who recorded nothing leaves a silent wreck.
 - It comes on at cell 300, 380, 130 or 100 of stage 1 to 4. For most of the time that it is on the screen, there is room for a whole memo before the next line. `test/wreck.test.ts` flies each stage to check this, also with the window of a phone.
 - It is the plain hull of its class, grey and with no lamp and no engine. There is no wreck in the arena, in the daily run or after a win.

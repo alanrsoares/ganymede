@@ -37,6 +37,7 @@ import {
   type World,
 } from "~/world";
 import { tick } from "~/world/tick";
+import { DEFAULT_CONFIG } from "~/world/tuning";
 import { patchRun, runOf } from "./arcade-helpers";
 
 afterEach(() => {
@@ -337,6 +338,9 @@ test("a wreck is found on a stage after a loss, and nowhere else", () => {
   expect(launch("daily")).toEqual(nobody);
   closeRun(cleared(STAGE_FOUR));
   expect(launch("stage")).toEqual({ follows: true, hull: undefined });
+  // A battle with no pilot has nothing to remember either.
+  starters(r).startMatch(DEFAULT_CONFIG);
+  expect(r.sim.memory).toEqual(NO_MEMORY);
 });
 
 test("the results name what the pilot did, and nothing that they did not", () => {

@@ -287,7 +287,10 @@ export const remember = (
   };
   const deed = deedOf(memory, held, fresh) ?? memory.reply;
   const reply = replyOf(deed, world, memory);
-  const quiet = () => !reply && isQuiet(world, MEMO_CELLS);
+  const told = { ...memory, marks, reply };
+  // An answer that is over stays in memory. The eye's note hides every other.
+  const quiet = () =>
+    !lineFor(world, told) && !world.looks && isQuiet(world, MEMO_CELLS);
   return {
     ...{ marks, stop, song, orders, held, drift, reply },
     follows: memory.follows,

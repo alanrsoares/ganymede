@@ -12,19 +12,27 @@ import { type Memory, memoryAfter, NO_MEMORY, remember } from "~/runtime/marks";
 import { wreckBody, wreckClip } from "~/runtime/wreck";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { readObjective } from "~/ui/hudState";
-import { lineFor, shown, UP_GENS, wreckSays } from "~/ui/lines";
+import {
+  isReply,
+  type LineId,
+  lineFor,
+  shown,
+  UP_GENS,
+  wreckSays,
+} from "~/ui/lines";
 import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
   STAGE_ONE,
+  STAGE_TWO,
   STAGES,
   type StageScript,
   setGridBounds,
   update,
   type World,
 } from "~/world";
-import { runOf } from "./arcade-helpers";
+import { patchRun, runOf } from "./arcade-helpers";
 
 const LAST: LastFlight = {
   hull: "heavy",
@@ -51,12 +59,11 @@ const steer = (world: World, [x, y]: Goal): [before: World, after: World] => {
   return [before, update({ kind: "tick", steps: 1, now: w.age * 16 }, before)];
 };
 
-/** What a frame shows of the wreck, and that nobody speaks over it. */
+/** What a frame shows of the wreck, and that nothing hides what it says. */
 const look = (world: World, memory: Memory) => {
   const says = wreckSays(world, memory);
   if (says) expect(lineFor(world, memory)).toBeNull();
-  if (says && !world.looks)
-    expect(readObjective(world, memory)?.note).toBe(shown(says));
+  if (says) expect(readObjective(world, memory)?.note).toBe(shown(says));
   return { seen: wreckBody(world, memory.wreck) !== null, says: says !== null };
 };
 
@@ -66,6 +73,7 @@ const fly = (stage: StageScript, plan: Plan, last = LAST) => {
   const run = buildRunConfig("fighter", "normal", "stage", stage);
   let world = initArcadeWorld(5, run);
   const clips: string[] = [];
+  const answers = new Set<LineId>();
   const gens = { seen: 0, says: 0 };
   while (memory.wreck) {
     const [before, after] = steer(world, plan(world, memory));
@@ -77,8 +85,10 @@ const fly = (stage: StageScript, plan: Plan, last = LAST) => {
     const { seen, says } = look(world, memory);
     gens.seen += Number(seen);
     gens.says += Number(says);
+    const line = lineFor(world, memory);
+    if (line && isReply(line)) answers.add(line);
   }
-  return { clips, gens };
+  return { clips, gens, answers: [...answers] };
 };
 
 /** Beside the wreck once it is well on the screen, and else in the middle. */
@@ -109,6 +119,45 @@ test.each(PLACES)(
     }
   },
 );
+
+test("the wreck waits for an answer to the pilot, and not for ever", () => {
+  /** Beside the wall, with the stick let go until the water has the ship. */
+  const drift: Plan = (world, memory) => {
+    if ("carried" in memory.marks) return toTheWreck(world, memory);
+    const me = world.ships.items.find((s) => s.id === world.controlledShipId);
+    const free = world.scrollY < -240 && me;
+    return free ? [me.x, me.y - world.scrollY] : [100, 200];
+  };
+  for (const [w, h] of Object.values(WINDOWS)) {
+    setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, stageWindow(w, h));
+    const { clips, gens, answers } = fly(STAGE_TWO, drift);
+    expect(answers).toEqual(["trench-dreamer-carried", "trench-steer"]);
+    expect(clips).toEqual(["trench-memo-4-heavy"]);
+    expect(gens.says).toBe(UP_GENS);
+  }
+  // Nor does an answer come over the wreck.
+  const run = buildRunConfig("fighter", "normal", "stage", STAGE_TWO);
+  const world = { ...initArcadeWorld(5, run), scrollY: -500 };
+  const next = { ...world, age: world.age + 1 };
+  const { wreck } = memoryAfter(LAST);
+  const answered = (at: number | null) => {
+    const reply = { to: "carried", at: null } as const;
+    const told = wreck && { ...wreck, at };
+    const memory = { ...NO_MEMORY, reply, wreck: told };
+    return remember(memory, world, next).reply?.at;
+  };
+  expect(answered(null)).toBe(next.age);
+  expect(answered(world.age)).toBeNull();
+});
+
+test("a pilot who dies hears no more of it", () => {
+  const run = buildRunConfig("fighter", "normal", "stage", STAGE_ONE);
+  const world = initArcadeWorld(5, run);
+  const { wreck } = memoryAfter(LAST);
+  const told = { ...NO_MEMORY, wreck: wreck && { ...wreck, at: world.age } };
+  expect(wreckSays(world, told)).toBe("trench-memo-4");
+  expect(wreckSays(patchRun(world, { over: true }), told)).toBeNull();
+});
 
 test("a pilot who recorded nothing leaves a silent wreck", () => {
   const { clips, gens } = fly(STAGE_ONE, toTheWreck, { ...LAST, memo: null });

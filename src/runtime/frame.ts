@@ -478,6 +478,7 @@ export const createStarters = (
   const startMatch = (cfg: MatchConfig) => {
     recorder.stop();
     sim.world = initWorld(Date.now(), { ...cfg, initialShips: 0 });
+    sim.memory = NO_MEMORY;
     sim.reinforceRate = cfg.reinforceRate;
     reset(cfg);
     loopState.deployRemaining = cfg.initialShips;
