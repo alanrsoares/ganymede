@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
+import {
+  Children,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Kv, kv } from "~/drydock/env";
+import { BARE, HullPicture } from "~/ui/hullForm";
 import { clipOf, ENDING, isFor, isMemo, LINES, type LineId } from "~/ui/lines";
 import { createMemoLog, recorderOf } from "~/ui/memos";
 import { PilotMemos } from "~/ui/pilotMemos";
@@ -65,14 +72,21 @@ test("a pilot who left all of them has none of the Elder or of another", () => {
   }
 });
 
-test("the page says so while a memo is missing, and names no body", () => {
-  const page = (...ids: LineId[]) => {
-    kv.setItem(KEY, JSON.stringify(ids.map((id) => clipOf(id, "heavy"))));
-    return renderToStaticMarkup(<PilotMemos hull="heavy" say={() => {}} />);
-  };
+/** What this gives while the browser of the player holds these memos. */
+const holding = <T,>(ids: readonly LineId[], read: () => T): T => {
   const kept = kv.getItem(KEY) ?? "[]";
-  const [none, all] = [page(), page(...MEMOS)];
+  kv.setItem(KEY, JSON.stringify(ids.map((id) => clipOf(id, "heavy"))));
+  const found = read();
   kv.setItem(KEY, kept);
+  return found;
+};
+
+test("the page says so while a memo is missing, and names no body", () => {
+  const page = (...ids: LineId[]) =>
+    holding(ids, () =>
+      renderToStaticMarkup(<PilotMemos hull="heavy" say={() => {}} />),
+    );
+  const [none, all] = [page(), page(...MEMOS)];
   expect(none).toContain("Wants to bring somebody home.");
   expect(none.match(/No record\./g)).toHaveLength(1);
   expect(none).not.toContain("<button");
@@ -80,4 +94,26 @@ test("the page says so while a memo is missing, and names no body", () => {
   expect(all).toContain(LINES["trench-alone-heavy"].text);
   for (const { label } of Object.values(PATHS))
     expect(none + all).not.toContain(label);
+});
+
+interface Part {
+  readonly children?: ReactNode;
+  readonly onClick?: () => void;
+}
+
+const partsOf = (node: ReactNode): ReactElement<Part>[] =>
+  Children.toArray(node).flatMap((el) =>
+    isValidElement<Part>(el) ? [el, ...partsOf(el.props.children)] : [],
+  );
+
+test("a press says the memo of that pilot, and the picture keeps the secret", () => {
+  const said: string[] = [];
+  const parts = holding(["approach-memo-2", "trench-alone-heavy"], () =>
+    partsOf(PilotMemos({ hull: "heavy", say: (clip) => said.push(clip) })),
+  );
+  for (const { props } of parts) props.onClick?.();
+  expect(said).toEqual(["approach-memo-2-heavy", "trench-alone-heavy"]);
+  const picture = parts.find(({ type }) => type === HullPicture);
+  expect(picture?.props).toMatchObject({ hull: "heavy", gear: BARE });
+  expect(BARE).toMatchObject({ pathA: 0, pathB: 0 });
 });
