@@ -138,10 +138,15 @@ test("mercy has three lines of its own, and one that needs the bones too", () =>
   ];
   expect(news("mercy")).toEqual(own);
   expect(news("bones")).toEqual([]);
-  expect(news("bones", "mercy", "obeyed")).toEqual([
+  // Who disobeyed twice gets no praise before the boss says so.
+  const all = ["bones", "mercy", "obeyed"] as const;
+  expect(news(...all)).toEqual([
     ...own,
+    "court-last-disobeyed",
     "court-mask-1-disobeyed",
   ]);
+  expect(heard(having(all))).not.toContain("court-last-obeyed");
+  expect(LINES["court-last-disobeyed"].text).toBe(LINES["court-last"].text);
 });
 
 test("an answer comes in its turn, and ends", () => {

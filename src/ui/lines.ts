@@ -410,6 +410,16 @@ export const LINES = {
     "You obey well. That was the last order.",
     "obeyed",
   ),
+  // To this pilot the boss says "You disobeyed me twice.", so no praise here.
+  "court-last-disobeyed": line(
+    STAGE_FOUR,
+    "inside",
+    { landed: 975 },
+    "That was the last order.",
+    "obeyed",
+    "bones",
+    "mercy",
+  ),
   "court-seen": line(STAGE_FOUR, "inside", { at: 2060 }, "I can see you now."),
   "court-seen-bones": line(
     STAGE_FOUR,
