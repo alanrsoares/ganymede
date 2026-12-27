@@ -5,3 +5,6 @@ plugins = ["bun-plugin-tailwind"]
 # A workspace defaults to isolated installs, where the render code cannot see
 # @vgpu/wgsl, which only vgpu depends on.
 linker = "hoisted"
+
+[test]
+preload = ["./test/setup.ts"]

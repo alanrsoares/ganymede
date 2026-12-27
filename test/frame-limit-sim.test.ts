@@ -4,13 +4,11 @@ import { expect, test } from "bun:test";
 import { createAccumulator } from "~/engine/loop";
 import { stageWindow } from "~/render/view";
 import { initLoopState, stepSimulation } from "~/runtime/frame";
-import { update } from "~/world";
+import { update, type World } from "~/world";
 import { flyTo } from "../scripts/lib/moment";
 
-const start = flyTo("1:boss", stageWindow(390, 844)).world;
-
 /** Four seconds of the run at this many frames a second. */
-const flown = (hz: number, most?: number) => {
+const flown = (start: World, hz: number, most?: number) => {
   const state = initLoopState();
   const steps = createAccumulator(() => start.config.tempo);
   let world = start;
@@ -24,5 +22,6 @@ const flown = (hz: number, most?: number) => {
 };
 
 test("a frame limit does not change the run", () => {
-  expect(flown(30, 1)).toEqual(flown(60));
+  const start = flyTo("1:boss", stageWindow(390, 844)).world;
+  expect(flown(start, 30, 1)).toEqual(flown(start, 60));
 });
