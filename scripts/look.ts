@@ -6,6 +6,7 @@
 //   bun run look maw-5/3:400 scout-1/1:600      # hull or path, and gun level
 //   bun run look 4:landed+260 4:boss@0.8+40     # ticks after a moment
 //   bun run look title --wait=3000,3000         # the title screen
+//   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
@@ -39,6 +40,7 @@ const waits = flag("wait", "1300").map(Number);
 const settings = flag("set", "")
   .filter(Boolean)
   .map((s) => s.split(":"));
+const presses = flag("press", "").filter(Boolean);
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
 const known = (name: string): boolean =>
@@ -89,6 +91,8 @@ const look = async ({ url, name, at, tag }: Job) => {
     call(store, run ? [...settings, packed(run)] : settings),
   );
   await show(page, url, name, inPlay);
+  for (const button of presses)
+    await page.step("click", `role=button:${button}`);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
   const label = path.replace(/[:/+]/g, "-");
   const taken: string[] = [];
