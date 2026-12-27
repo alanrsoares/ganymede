@@ -52,7 +52,7 @@ Three turns use the rule against the player:
 - In stage 4 the pilot opens the radio and finds it dead. From then on CONTROL has no static. It speaks inside the head, like the bosses.
 - The pilot is number four. The first three ships do not report. The last voice of the game is CONTROL, on the radio again, and it calls number five.
 
-Each hull has a pilot of its own. All four say the same words, and the Elder takes the voice of the hull in play:
+Each hull has a pilot of its own. All four say the same words, but for one memo in stage 2 that is each pilot's alone. The Elder takes the voice of the hull in play:
 
 | Hull        | The pilot                                |
 | ----------- | ---------------------------------------- |
@@ -61,11 +61,11 @@ Each hull has a pilot of its own. All four say the same words, and the Elder tak
 | Heavy       | A worn cargo pilot, past fifty           |
 | Interceptor | A young woman, cold and exact, who hunts |
 
-Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage. Only a memo is said again: by the wreck, and by a press on the results.
+Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage. Only a memo is said again: by the wreck, and by a press on the results or in the codex.
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, and the memo of a pilot who follows another, both below, there are 134 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another and the four memos of one pilot alone, all below, there are 138 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -95,12 +95,22 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 | After the first base  | Pilot   | Memo five. I hear singing. The radio is off.                |
 | A moment later        | CONTROL | Nobody is singing. Go down.                                 |
 | After the fight       | Pilot   | Memo six. I never told Control about the singing.           |
+| The Door is past      | Pilot   | A memo of this pilot alone, below.                          |
 | Before the boss       | CONTROL | It only sleeps. Break it.                                   |
 | The boss comes        | Dreamer | Hush, little one. You will wake it.                         |
 | Second form           | Dreamer | We wrote it in the ice. Do not wake it.                     |
 | Third form            | Dreamer | I dream so that it will not wake.                           |
 | It dies               | Dreamer | Who will sing to it now?                                    |
 | Clear                 | CONTROL | Good. Two are open. You are growing well.                   |
+
+Behind the Door each pilot records one memo that the other three do not have:
+
+| Hull        | Memo                                                                   |
+| ----------- | ---------------------------------------------------------------------- |
+| Scout       | Memo, not for the log. I am afraid. I fly faster then.                 |
+| Fighter     | Memo, not for the log. I have done this before. I came back.           |
+| Heavy       | Memo, not for the log. I keep one seat empty. Somebody is coming home. |
+| Interceptor | Memo, not for the log. I count everything. Nobody is counting me.      |
 
 ### Stage 3
 
@@ -194,7 +204,8 @@ Built on 2026-12-27. The last stage run leaves something for the next one:
 - After a lost run, the wreck of that pilot drifts through the first stage of the next run. A pilot who flies within 60 cells of it hears one of its memos, in the voice of the pilot who fell. It waits while somebody speaks or the eye looks. It says it once, gives no bonus, and nothing can hit it.
 - Without a pick it is the last memo of the lost run. "Another" on the results steps back through the memos of that run, says each one, and keeps the pick. A pilot who recorded nothing leaves a silent wreck.
 - It comes on at cell 300, 380, 130 or 100 of stage 1 to 4. For most of the time that it is on the screen, there is room for a whole memo before the next line. `test/wreck.test.ts` flies each stage to check this, also with the window of a phone.
-- It is the plain hull of its class, grey and with no lamp and no engine. There is no wreck in the arena, in the daily run or after a win.
+- The codex keeps each memo on the page of its pilot. Memo one stands there once: with its number if the player heard that, else without. Memo eight is the Elder's, so it is not there. The memos of the ending come only when the last of them was heard.
+- The wreck is the plain hull of its class, grey and with no lamp and no engine. There is no wreck in the arena, in the daily run or after a win.
 - The rules are in `src/runtime/wreck.ts`, outside the sim. Only the overlay draws it, so no saved or recorded run depends on it.
 
 The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.

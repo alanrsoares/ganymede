@@ -9,7 +9,7 @@ import {
   stageWindow,
   type ViewProj,
 } from "~/render/view";
-import { type Codex, mountCodex } from "~/ui/codex";
+import { type Codex, type CodexVoice, mountCodex } from "~/ui/codex";
 import type { PauseMenu } from "~/ui/pauseMenu";
 import { mountShipCard } from "~/ui/shipCard";
 import type { Ui } from "~/ui/ui";
@@ -298,13 +298,13 @@ export const wireInput = (
   ui: Ui,
   getWorld: () => World,
   isMenuOpen: () => boolean,
-  audio: { toggleMute(): void; skip(): void },
+  audio: CodexVoice & { toggleMute(): void; skip(): void },
   pause: PauseMenu,
   /** The controls menu, which can sit above the pause menu like the codex. */
   controls: { isOpen(): boolean },
 ): Codex => {
   const card = mountShipCard();
-  const codex = mountCodex();
+  const codex = mountCodex(audio);
   window.addEventListener("resize", () => {
     updateGridDimensions(canvas);
     renderer.resize();

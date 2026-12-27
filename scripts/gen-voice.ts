@@ -11,7 +11,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename } from "node:path";
 import { $ } from "bun";
-import { clipOf, isOwn, LINES, type LineId, lasts } from "~/ui/lines";
+import { clipOf, isFor, isOwn, LINES, type LineId, lasts } from "~/ui/lines";
 import { ARCHETYPES } from "~/world";
 import { RATE } from "./lib/radio";
 import { farFrom, heardAs, sayings, secondsOf, voiceOf } from "./lib/speakers";
@@ -26,11 +26,9 @@ const TRIM =
 const LINKS = 8;
 
 const clips = (Object.keys(LINES) as LineId[]).flatMap((id) =>
-  (isOwn(id) ? ARCHETYPES : ARCHETYPES.slice(0, 1)).map((hull) => ({
-    id,
-    hull,
-    name: clipOf(id, hull),
-  })),
+  ARCHETYPES.filter((hull) => isFor(id, hull))
+    .slice(0, isOwn(id) ? ARCHETYPES.length : 1)
+    .map((hull) => ({ id, hull, name: clipOf(id, hull) })),
 );
 const asked = process.argv.slice(2);
 const unknown = asked.filter(

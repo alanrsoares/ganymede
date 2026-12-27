@@ -1,9 +1,10 @@
 // The memos that the player has had on the screen, each by the pilot who spoke
 // it. The text counts and not the sound, so a player with no sound has them too.
+// The codex lists them on the page of that pilot.
 
 import { type Kv, keepIds, keptIds, kv } from "~/drydock/env";
 import type { Archetype } from "~/world";
-import { clipOf, isMemo, type LineId } from "./lines";
+import { clipOf, ENDING, isFor, isMemo, LINES, type LineId } from "./lines";
 
 const KEY = "ganymede.memos.v1";
 
@@ -20,4 +21,34 @@ export const createMemoLog = (storage: Kv = kv) => {
     heard.add(clip);
     keepIds(KEY, heard, storage);
   };
+};
+
+/** The Elder recorded it, so no pilot left it. */
+const NOT_THEIRS: LineId = "core-memo-8";
+const LAST_MEMO = ENDING.findLast(isMemo);
+
+/** What the player has of one pilot, in the order of the story, and if there is
+ * more to hear. */
+export const recorderOf = (
+  hull: Archetype,
+  storage: Kv = kv,
+): { readonly memos: readonly LineId[]; readonly more: boolean } => {
+  const heard = heardMemos(storage);
+  const has = (id?: LineId) => !!id && heard.has(clipOf(id, hull));
+  const all = (Object.keys(LINES) as LineId[]).filter(
+    (id) =>
+      isMemo(id) &&
+      isFor(id, hull) &&
+      id !== NOT_THEIRS &&
+      // Memo one has two versions, and a page has one: the first, once heard.
+      id !==
+        (has("approach-memo-1")
+          ? "approach-memo-1-follows"
+          : "approach-memo-1"),
+  );
+  // Half an ending would give the rest of it away.
+  const memos = all.filter(
+    (id) => has(id) && (LINES[id].when !== "ending" || has(LAST_MEMO)),
+  );
+  return { memos, more: memos.length < all.length };
 };

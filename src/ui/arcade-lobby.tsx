@@ -123,8 +123,8 @@ export interface LobbyOpts {
   startHidden?: boolean;
   /** Called when the player dismisses the dialog (✕ / Escape / backdrop). */
   onClose?: () => void;
-  /** Raise the codex above the lobby. */
-  onCodex?: () => void;
+  /** Raise the codex above the lobby, at the page of this pilot. */
+  onCodex?: (hull: Archetype) => void;
 }
 
 const SHAPES: readonly Choice<RunFormat>[] = [
@@ -141,7 +141,7 @@ const HULL_BLURB: Record<Archetype, string> = {
 };
 
 /** The one sentence of each pilot. */
-const PERSON: Record<Archetype, string> = {
+export const PERSON: Record<Archetype, string> = {
   scout: "Afraid. Goes anyway.",
   fighter: "Has done this before.",
   heavy: "Wants to bring somebody home.",
@@ -361,7 +361,7 @@ const LobbyView = ({
   store: DialogStore;
   onStart: (config: MatchConfig) => void;
   onClose: () => void;
-  onCodex: () => void;
+  onCodex: (hull: Archetype) => void;
 }) => {
   const [plan, change] = usePlan();
   // On a phone the plan is a page of its own. A wide screen shows both.
@@ -403,7 +403,7 @@ const LobbyView = ({
             run: () => setPlanning(!planning),
             ref: turn,
           }}
-          onCodex={onCodex}
+          onCodex={() => onCodex(plan.hull)}
         />
       }
       action={{ label: "Start run", run: start }}
@@ -435,7 +435,7 @@ export const mountArcadeLobby = (
       store={store}
       onStart={onStart}
       onClose={() => opts.onClose?.()}
-      onCodex={() => opts.onCodex?.()}
+      onCodex={(hull) => opts.onCodex?.(hull)}
     />,
   );
   return {

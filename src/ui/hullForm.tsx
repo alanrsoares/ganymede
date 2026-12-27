@@ -23,14 +23,18 @@ type V3 = readonly [number, number, number];
 /** Three corners, nine numbers each: place, normal, colour. */
 type Corners = Float32Array;
 
-const FULL: Partial<Gear> = { rank: MAX_LEVEL, weapon: MAX_WEAPON };
+const wearing = (worn: Partial<Gear>): Gear =>
+  Object.fromEntries(GEAR_CHANNELS.map((c) => [c, worn[c] ?? 0])) as Gear;
 
-const lastForm = (id: PathId): Gear => {
-  const side = PATHS[id].side === "a" ? "pathA" : "pathB";
-  return Object.fromEntries(
-    GEAR_CHANNELS.map((c) => [c, c === side ? 1 : (FULL[c] ?? 0)]),
-  ) as Gear;
-};
+/** A hull that has grown nothing yet. */
+export const BARE = wearing({ rank: 1, weapon: 1 });
+
+const lastForm = (id: PathId): Gear =>
+  wearing({
+    rank: MAX_LEVEL,
+    weapon: MAX_WEAPON,
+    [PATHS[id].side === "a" ? "pathA" : "pathB"]: 1,
+  });
 
 /** The hull in each of these gears. */
 const bodies = (
@@ -181,9 +185,18 @@ const Picture = ({
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const picture = new ImageData(SIZE, SIZE);
-    picture.data.set(draw());
-    canvas.current?.getContext("2d")?.putImageData(picture, 0, 0);
+    const el = canvas.current;
+    if (!el) return;
+    // A phone hides some pictures, and must not pay for one that it hides.
+    const shows = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width === 0) return;
+      shows.disconnect();
+      const picture = new ImageData(SIZE, SIZE);
+      picture.data.set(draw());
+      el.getContext("2d")?.putImageData(picture, 0, 0);
+    });
+    shows.observe(el);
+    return () => shows.disconnect();
   }, [draw]);
   return (
     <canvas

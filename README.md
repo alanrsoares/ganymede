@@ -34,7 +34,8 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   board is empty again at midnight.
   Kill fast, one after another, to build a chain: it multiplies your
   score up to ×5. Let an enemy shot pass close to your hull and the graze gives
-  you fuel. Feats are goals that last between runs; the codex lists them.
+  you fuel. Feats are goals that last between runs; the codex lists them, and
+  plays again each memo that you heard from a pilot.
   Leave whenever you like: the run is kept, and **Resume** on the title screen flies it
   on. It is one slot, and an update that changes the battle rules empties it.
 - **Arcade stages** (the default flight plan): a descent into the moon, which is alive and asleep. A vertical

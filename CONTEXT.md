@@ -72,9 +72,10 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
 - The three bosses are locks that keep Ganymede asleep. The pilot learns this
   too late: the last kill wakes it. The codex must not reveal this.
 - The pilot is number four, and records memos. Each hull has a pilot with a voice
-  of its own, and all four say the same words. The Elder has no voice, so it takes
-  the pilot's. The lobby has one sentence for each pilot, and says where the last
-  one of that hull fell.
+  of its own. All four say the same words, but for one memo in stage 2 that is each
+  pilot's alone. The Elder has no voice, so it takes the pilot's. The lobby has one
+  sentence for each pilot, and says where the last one of that hull fell. The codex
+  keeps the memos that the player heard, but none of the ending before its end.
 - The two last bodies of a hull stay secret until the player has been in the third
   stage: no menu shows them or names them before that (`metPaths`).
 - The pilot stays and holds the door shut: the pilot is the fourth lock. The next

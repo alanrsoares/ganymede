@@ -17,6 +17,7 @@ import {
   clipsOf,
   ENDING,
   givesWay,
+  isFor,
   LINES,
   type LineId,
   lasts,
@@ -53,6 +54,7 @@ const having = (needs: readonly Need[]): Told => ({
 /** What is said to each pilot, whatever they do. */
 const TOLD = IDS.filter((id) => {
   const { when } = LINES[id];
+  if (!isFor(id, "fighter")) return false;
   return when === "ending" || !("reply" in when);
 });
 
@@ -128,6 +130,20 @@ test("each line comes on in its turn, and the HUD shows what is said", () => {
   );
   for (const id of IDS.filter(needy))
     expect(heard(having(LINES[id].needs))).toContain(id);
+});
+
+test("each pilot has one memo alone, and the others neither hear nor load it", () => {
+  const alone = IDS.filter((id) => LINES[id].hull);
+  expect(alone.map((id) => LINES[id].hull)).toEqual([...ARCHETYPES]);
+  for (const hull of ARCHETYPES) {
+    const run = buildRunConfig(hull, "normal", "stage", STAGE_TWO);
+    const world = initArcadeWorld(5, run);
+    const mine = alone.filter((id) => LINES[id].hull === hull);
+    const up = upTo(2300).map((c) => lineFor(flown(world, c)));
+    expect(alone.filter((id) => up.includes(id))).toEqual(mine);
+    const clips = run.run ? clipsOf(run.run) : [];
+    expect(clips.filter((c) => c.startsWith("trench-alone"))).toEqual(mine);
+  }
 });
 
 test("mercy has three lines of its own, and one that needs the bones too", () => {

@@ -7,7 +7,7 @@ export const Tabs = tw(TabsPrimitive.Root, "flex flex-col gap-4").withProps({
 
 export const TabsList = tw(
   TabsPrimitive.List,
-  "grid auto-cols-fr grid-flow-col border-b",
+  "grid auto-cols-auto grid-flow-col border-b sm:auto-cols-fr",
 ).withProps({ "data-slot": "tabs-list" });
 
 export const TabsTrigger = tw(TabsPrimitive.Tab, [

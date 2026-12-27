@@ -50,6 +50,8 @@ export interface Line {
   readonly text: string;
   /** What the run must remember for it (src/runtime/marks.ts). */
   readonly needs: readonly Need[];
+  /** The one pilot who says it. The others are silent then. */
+  readonly hull?: Archetype;
 }
 
 const line = (
@@ -59,6 +61,13 @@ const line = (
   text: string,
   ...needs: Need[]
 ): Line => ({ stage, by, when, text, needs });
+
+/** A memo of one pilot alone. The Door is behind the ship then, and its light is
+ * out. The next base comes in with its guns still far away. */
+const alone = (hull: Archetype, text: string): Line => ({
+  ...line(STAGE_TWO, "pilot", { at: 1730 }, text),
+  hull,
+});
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
  * of the notes on its gates and its bases. A line that needs something stands
@@ -245,6 +254,22 @@ export const LINES = {
     "pilot",
     { at: 1205 },
     "Memo six. I never told Control about the singing.",
+  ),
+  "trench-alone-scout": alone(
+    "scout",
+    "Memo, not for the log. I am afraid. I fly faster then.",
+  ),
+  "trench-alone-fighter": alone(
+    "fighter",
+    "Memo, not for the log. I have done this before. I came back.",
+  ),
+  "trench-alone-heavy": alone(
+    "heavy",
+    "Memo, not for the log. I keep one seat empty. Somebody is coming home.",
+  ),
+  "trench-alone-interceptor": alone(
+    "interceptor",
+    "Memo, not for the log. I count everything. Nobody is counting me.",
   ),
   "trench-boss": line(
     STAGE_TWO,
@@ -526,15 +551,23 @@ export const isMemo = (id: unknown): id is LineId =>
   id in LINES &&
   (LINES as Record<string, Line>)[id].by === "pilot";
 
+/** Can a run in this hull hear it? */
+export const isFor = (id: LineId, hull: Archetype): boolean =>
+  (LINES[id].hull ?? hull) === hull;
+
 /** The file that says a line to the pilot of this hull. */
 export const clipOf = (id: LineId, hull: Archetype): string =>
-  isOwn(id) ? `${id}-${hull}` : id;
+  isOwn(id) && !LINES[id].hull ? `${id}-${hull}` : id;
+
+/** All lines of the stage of this run, in their order. */
+const linesOf = ({ stage, playerArchetype }: RunConfig) =>
+  ALL.filter(
+    ([id, l]) => l.stage.name === stage?.name && isFor(id, playerArchetype),
+  );
 
 /** The clips that a run on this stage may need. */
-export const clipsOf = ({ stage, playerArchetype }: RunConfig): string[] =>
-  ALL.filter(([, l]) => l.stage.name === stage?.name).map(([id]) =>
-    clipOf(id, playerArchetype),
-  );
+export const clipsOf = (run: RunConfig): string[] =>
+  linesOf(run).map(([id]) => clipOf(id, run.playerArchetype));
 
 /** What the screen shows. Only the radio gives a name: a memo says what it is,
  * and a voice in the head does not say. */
@@ -626,11 +659,9 @@ export const lineFor = (
   world: World,
   { marks, reply, follows }: Told = UNTOLD,
 ): LineId | null => {
-  const stage = world.config.run?.stage;
-  if (!stage || isLost(world)) return null;
-  const up = ALL.filter(
-    ([, l]) => l.stage.name === stage.name && isUp(world, l, reply),
-  );
+  const { run } = world.config;
+  if (!run?.stage || isLost(world)) return null;
+  const up = linesOf(run).filter(([, l]) => isUp(world, l, reply));
   const plain = up.findLast(([, l]) => l.needs.length === 0)?.[0];
   const counts = (need: Need) =>
     need === "follows" ? follows : need in marks && marks[need] !== plain;

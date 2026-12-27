@@ -1,5 +1,5 @@
-// Ship Codex: a toggle-able full-screen reference for the four class
-// archetypes. Unlike the hover inspector (shipCard.ts, which needs a live ship
+// Codex: a toggle-able full-screen reference for the four class archetypes, the
+// creatures, the feats and the pilots (pilotMemos.tsx). Unlike the hover inspector (shipCard.ts, which needs a live ship
 // under the cursor), this browses all classes at once — comparative stat bars,
 // a selectable rank, the rock-paper-scissors counter web, and the shared
 // L1→L5 progression tree. The only bespoke art is raw SVG: the schematic hull
@@ -27,10 +27,11 @@ import {
 } from "@ganymede/ui/components/tabs";
 import { tint } from "@ganymede/ui/lib/utils";
 import tw from "@styled-cva/react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import type { Audio } from "~/runtime/audio";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL, MAX_WEAPON } from "~/world";
 import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
@@ -45,6 +46,7 @@ import { earnedFeats, FEATS, featName } from "./feats";
 import { BothPaths } from "./hullForm";
 import { isTouchPrimary } from "./mobileControls";
 import { PadHints, usePrompt } from "./padPrompts";
+import { PilotMemos } from "./pilotMemos";
 import { metControl, metPaths } from "./progress";
 import {
   ARCHETYPE_INFO,
@@ -54,6 +56,7 @@ import {
   statsFor,
   TIERS,
 } from "./shipStats";
+import { type Signal, signal, useSignal } from "./signal";
 
 const cap = (a: string) => a[0].toUpperCase() + a.slice(1);
 
@@ -496,12 +499,13 @@ const FeatPage = () => {
   );
 };
 
-type Page = "ships" | "creatures" | "feats";
+type Page = "ships" | "creatures" | "feats" | "pilots";
 
 const PAGE_NOTE = {
   ships: "Four classes. Each beats one and fears one.",
   creatures: "What grew here.",
   feats: "Goals that outlive a run.",
+  pilots: "What they left on the recorder.",
 } satisfies Record<Page, string>;
 
 const PageControl = ({
@@ -513,6 +517,7 @@ const PageControl = ({
 }) => (
   <RadioGroup
     $layout="segments"
+    className="flex-wrap"
     aria-label="Codex page"
     value={page}
     onValueChange={(next) => setPage(next as Page)}
@@ -520,36 +525,61 @@ const PageControl = ({
     <RadioSegment value="ships">Ships</RadioSegment>
     <RadioSegment value="creatures">Creatures</RadioSegment>
     <RadioSegment value="feats">Feats</RadioSegment>
+    <RadioSegment value="pilots">Pilots</RadioSegment>
   </RadioGroup>
 );
 
-const ShipPage = ({ lvl }: { lvl: number }) => {
-  const [active, setActive] = useState<Archetype>("fighter");
-  return (
-    <>
-      <Tabs value={active} onValueChange={(a) => setActive(a as Archetype)}>
-        <TabsList activateOnFocus aria-label="Ship class">
-          {ARCHETYPES.map((a) => (
-            <TabsTrigger key={a} value={a} style={tint(CLASS_TINT[a])}>
-              <span className="size-2 rounded-full bg-(--tint)" />
-              {cap(a)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          {ARCHETYPES.map((a) => (
-            <TabsContent tabIndex={-1} key={a} value={a} className="flex-1">
-              <ClassCard a={a} lvl={lvl} />
-            </TabsContent>
-          ))}
-          <CounterWeb active={active} onSelect={setActive} />
-        </div>
-      </Tabs>
-      <Growing a={active} />
-      <Progression lvl={lvl} />
-    </>
-  );
-};
+/** The hull that is chosen, on the two pages that have one. */
+interface Chosen {
+  hull: Archetype;
+  setHull: (a: Archetype) => void;
+}
+
+const HullTabs = ({
+  label,
+  hull,
+  setHull,
+  children,
+}: Chosen & { label: string; children: ReactNode }) => (
+  <Tabs value={hull} onValueChange={(a) => setHull(a as Archetype)}>
+    <TabsList activateOnFocus aria-label={label}>
+      {ARCHETYPES.map((a) => (
+        <TabsTrigger key={a} value={a} style={tint(CLASS_TINT[a])}>
+          <span className="size-2 rounded-full bg-(--tint)" />
+          {cap(a)}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+    {children}
+  </Tabs>
+);
+
+const ShipPage = ({ lvl, hull, setHull }: Chosen & { lvl: number }) => (
+  <>
+    <HullTabs label="Ship class" hull={hull} setHull={setHull}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        {ARCHETYPES.map((a) => (
+          <TabsContent tabIndex={-1} key={a} value={a} className="flex-1">
+            <ClassCard a={a} lvl={lvl} />
+          </TabsContent>
+        ))}
+        <CounterWeb active={hull} onSelect={setHull} />
+      </div>
+    </HullTabs>
+    <Growing a={hull} />
+    <Progression lvl={lvl} />
+  </>
+);
+
+const PilotPage = ({ say, ...chosen }: Chosen & { say: Audio["recall"] }) => (
+  <HullTabs label="Pilot" {...chosen}>
+    {ARCHETYPES.map((a) => (
+      <TabsContent tabIndex={-1} key={a} value={a}>
+        <PilotMemos hull={a} say={say} />
+      </TabsContent>
+    ))}
+  </HullTabs>
+);
 
 // --- Panel ------------------------------------------------------------------
 // ←/→ cycles rank from anywhere while the ship page is up. A focused rank or tab
@@ -575,15 +605,40 @@ const useRankKeys = (
   }, [active, setLvl]);
 };
 
-const CodexPanel = ({ store }: { store: DialogStore }) => {
-  const open = useDialogOpen(store);
-  const [lvl, setLvl] = useState(3);
-  const [page, setPage] = useState<Page>("ships");
+/** How the shown page is worked, for whoever holds a pad or has keys. */
+const useTip = (page: Page): string => {
   const lb = usePrompt("", BTN.LB);
   const rb = usePrompt("", BTN.RB);
+  const swap = (what: string) => (lb ? ` ${lb} / ${rb} change ${what}.` : "");
+  if (page === "pilots") return swap("pilot");
+  if (page !== "ships") return "";
   // A finger has the rank buttons, and no arrow keys.
-  const keys = isTouchPrimary() ? "" : " ←/→ change rank.";
-  const tip = lb ? ` ${lb} / ${rb} change class.` : keys;
+  return swap("class") || (isTouchPrimary() ? "" : " ←/→ change rank.");
+};
+
+/** What the codex is open at. It stays there until the next time. */
+interface Place {
+  readonly page: Page;
+  readonly hull: Archetype;
+}
+
+const CodexPanel = ({
+  store,
+  place,
+  say,
+}: {
+  store: DialogStore;
+  place: Signal<Place>;
+  say: Audio["recall"];
+}) => {
+  const open = useDialogOpen(store);
+  const [lvl, setLvl] = useState(3);
+  const { page, hull } = useSignal(place);
+  const tip = useTip(page);
+  const go = (to: Partial<Place>) => {
+    place.val = { ...place.val, ...to };
+  };
+  const chosen: Chosen = { hull, setHull: (a) => go({ hull: a }) };
   useRankKeys(open && page === "ships", setLvl);
 
   return (
@@ -593,17 +648,18 @@ const CodexPanel = ({ store }: { store: DialogStore }) => {
           <DialogTitle>Codex</DialogTitle>
           <DialogDescription>
             {PAGE_NOTE[page]}
-            {page === "ships" && tip}
+            {tip}
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap justify-between gap-2 pb-3">
-          <PageControl page={page} setPage={setPage} />
+          <PageControl page={page} setPage={(to) => go({ page: to })} />
           {page === "ships" && <RankControl lvl={lvl} setLvl={setLvl} />}
         </div>
         <DialogScroll data-pad-scroll className="flex flex-col gap-5">
-          {page === "ships" && <ShipPage lvl={lvl} />}
+          {page === "ships" && <ShipPage lvl={lvl} {...chosen} />}
           {page === "creatures" && <CreaturePage />}
           {page === "feats" && <FeatPage />}
+          {page === "pilots" && <PilotPage say={say} {...chosen} />}
         </DialogScroll>
         <DialogFooter>
           <PadHints back="Close" />
@@ -615,15 +671,34 @@ const CodexPanel = ({ store }: { store: DialogStore }) => {
 
 export interface Codex {
   toggle: () => void;
+  /** Opens at the page of this pilot. */
+  showPilot: (hull: Archetype) => void;
   hide: () => void;
   isOpen: () => boolean;
 }
 
-export const mountCodex = (): Codex => {
+export type CodexVoice = Pick<Audio, "recall" | "hush">;
+
+export const mountCodex = ({ recall, hush }: CodexVoice): Codex => {
   const store = createDialogStore(false);
-  mountReactDialog(<CodexPanel store={store} />);
+  const place = signal<Place>({ page: "ships", hull: "fighter" });
+  let spoke = false;
+  const say = (clip: string) => {
+    spoke = true;
+    recall(clip);
+  };
+  // A memo goes with its page. A line of the stage that still speaks does not.
+  store.subscribe(() => {
+    if (!store.isOpen() && spoke) hush();
+    spoke = false;
+  });
+  mountReactDialog(<CodexPanel store={store} place={place} say={say} />);
   return {
     toggle: () => (store.isOpen() ? store.close() : store.open()),
+    showPilot: (hull) => {
+      place.val = { page: "pilots", hull };
+      store.open();
+    },
     hide: () => store.close(),
     isOpen: () => store.isOpen(),
   };

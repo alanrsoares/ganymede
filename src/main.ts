@@ -273,7 +273,7 @@ const mountScreens = (
   const setup = mountSetup(remember(starters.startMatch), dialogOpts);
   const lobby = mountArcadeLobby(remember(starters.startArcadeMatch), {
     ...dialogOpts,
-    onCodex: () => codex.toggle(),
+    onCodex: (hull) => codex.showPilot(hull),
   });
   const results = mountResults({
     onAgain: again,
@@ -555,12 +555,13 @@ const presentFrame = (
 };
 
 /** The epilogue holds the scene, so its lines come from there. */
-const sayLine = ({ audio, sim, ui, noteMemo }: LiveCtx) => {
+const sayLine = ({ audio, sim, ui, noteMemo, flow }: LiveCtx) => {
   const { run } = sim.world.config;
   const flown = lineFor(sim.world, sim.memory);
   const line = ui.epilogue.val || flown;
   ui.spoken.val = flown ?? wreckSays(sim.world, sim.memory) ?? "";
-  if (!run) return;
+  // The codex says old memos. The line that is up must not cut them off.
+  if (!run || flow.codex.isOpen()) return;
   audio.say({ line, run });
   if (line) noteMemo(line, run.playerArchetype);
 };

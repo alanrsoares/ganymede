@@ -21,6 +21,8 @@ export const XIcon = icon(<path d="M4 4l8 8M12 4l-8 8" />);
 
 export const ChevronIcon = icon(<path d="M4 6l4 4 4-4" />);
 
+export const PlayIcon = icon(<path d="M5 3.5v9L12 8z" />);
+
 export const SkipIcon = icon(<path d="M4 3.5v9L10.5 8zM12.5 3.5v9" />);
 
 export const SlidersIcon = icon(

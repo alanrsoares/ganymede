@@ -7,7 +7,7 @@ import { MARKS, type Memory, memoryAfter, NO_MEMORY } from "~/runtime/marks";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
-import { isMemo, LINES, type LineId } from "~/ui/lines";
+import { isFor, isMemo, LINES, type LineId } from "~/ui/lines";
 import {
   type Archetype,
   DEFAULT_GRID_H,
@@ -147,10 +147,13 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
 
 /** The memos that a pilot has recorded who flew here from the first stage. */
 const memosTo = ({ config, scrollY }: World): LineId[] => {
-  const here = STAGES.findIndex((s) => s.name === config.run?.stage?.name);
+  const { run } = config;
+  if (!run) return [];
+  const here = STAGES.findIndex((s) => s.name === run.stage?.name);
   return (Object.keys(LINES) as LineId[]).filter((id) => {
     const { stage, when, needs } = LINES[id];
-    if (!isMemo(id) || needs.length || typeof when === "string") return false;
+    if (!isMemo(id) || !isFor(id, run.playerArchetype)) return false;
+    if (needs.length || typeof when === "string") return false;
     const past = here - STAGES.indexOf(stage);
     return past > 0 || (past === 0 && "at" in when && when.at < -scrollY);
   });
