@@ -29,6 +29,34 @@ export const RIG_FLOATS = 12;
 export const meshStride = (m: Mesh): number =>
   (m.hasColor ? 9 : 6) + (m.rigged ? RIG_FLOATS : 0);
 
+/** How far back to look for a vertex: the triangles that share one lie close. */
+const LOOK_BACK = 64;
+
+/** Each vertex once, and `order`, the vertex of each corner. The GPU then works
+ * a vertex out once, and not again for each triangle round it. */
+export const shareVertices = (
+  mesh: Mesh,
+): { data: Uint32Array<ArrayBuffer>; order: Uint32Array<ArrayBuffer> } => {
+  const stride = meshStride(mesh);
+  const { buffer, byteOffset, length } = mesh.data;
+  const all = new Uint32Array(buffer, byteOffset, length);
+  const kept = new Uint32Array(length);
+  let count = 0;
+  const find = (v: number): number => {
+    for (let k = count - 1; k >= Math.max(0, count - LOOK_BACK); k--) {
+      let f = 0;
+      while (f < stride && kept[k * stride + f] === all[v * stride + f]) f++;
+      if (f === stride) return k;
+    }
+    kept.set(all.subarray(v * stride, (v + 1) * stride), count * stride);
+    return count++;
+  };
+  const order = Uint32Array.from({ length: mesh.vertexCount }, (_, v) =>
+    find(v),
+  );
+  return { data: kept.slice(0, count * stride), order };
+};
+
 type V3 = [number, number, number];
 
 const norm = ([x, y, z]: V3): V3 => {

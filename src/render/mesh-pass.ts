@@ -4,7 +4,7 @@
 // a third 3D effect (a bloom sphere, a missile trail) is one more config object,
 // not another ~57 lines of copy-pasted pipeline wiring.
 
-import { type Mesh, meshStride, type Span } from "./mesh";
+import { type Mesh, meshStride, type Span, shareVertices } from "./mesh";
 
 // Mesh vertices live at fixed high shader locations so per-instance attributes
 // (0..N-1) never collide with them, regardless of how many an instance has.
@@ -130,13 +130,21 @@ const createPipeline = <T extends string>(
   });
 };
 
-const uploadMesh = (device: GPUDevice, { data }: Mesh): GPUBuffer => {
-  const buffer = device.createBuffer({
-    size: data.byteLength,
-    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(buffer, 0, data);
-  return buffer;
+const uploadMesh = (device: GPUDevice, mesh: Mesh) => {
+  const { data, order } = shareVertices(mesh);
+  const upload = (from: Uint32Array<ArrayBuffer>, usage: number) => {
+    const buffer = device.createBuffer({
+      size: from.byteLength,
+      usage: usage | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, from);
+    return buffer;
+  };
+  return {
+    vertices: upload(data, GPUBufferUsage.VERTEX),
+    order: upload(order, GPUBufferUsage.INDEX),
+    corners: mesh.vertexCount,
+  };
 };
 
 export const createMeshPass = <T extends string>(
@@ -144,8 +152,7 @@ export const createMeshPass = <T extends string>(
   spec: MeshPassSpec<T>,
 ): MeshPass => {
   const { layout } = spec;
-  let meshBuffer = uploadMesh(device, spec.mesh);
-  let { vertexCount } = spec.mesh;
+  let mesh = uploadMesh(device, spec.mesh);
   const instanceBuffer = device.createBuffer({
     size: spec.maxInstances * layout.floats * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -163,8 +170,8 @@ export const createMeshPass = <T extends string>(
   });
 
   return {
-    draw(pass, data, count, first = 0, spans = [[0, vertexCount]]) {
-      if (count === 0 || vertexCount === 0) return;
+    draw(pass, data, count, first = 0, spans = [[0, mesh.corners]]) {
+      if (count === 0 || mesh.corners === 0) return;
       device.queue.writeBuffer(
         instanceBuffer,
         first * layout.floats * 4,
@@ -175,18 +182,15 @@ export const createMeshPass = <T extends string>(
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.setVertexBuffer(0, instanceBuffer);
-      pass.setVertexBuffer(1, meshBuffer);
-      for (const [from, vertices] of spans)
-        pass.draw(vertices, count, from, first);
+      pass.setVertexBuffer(1, mesh.vertices);
+      pass.setIndexBuffer(mesh.order, "uint32");
+      for (const [from, corners] of spans)
+        pass.drawIndexed(corners, count, from, 0, first);
     },
     setMesh(next) {
-      ({ vertexCount } = next);
-      if (next.data.byteLength <= meshBuffer.size) {
-        device.queue.writeBuffer(meshBuffer, 0, next.data);
-        return;
-      }
-      meshBuffer.destroy();
-      meshBuffer = uploadMesh(device, next);
+      mesh.vertices.destroy();
+      mesh.order.destroy();
+      mesh = uploadMesh(device, next);
     },
   };
 };
