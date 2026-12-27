@@ -232,6 +232,20 @@ test("the ring is for full motion on a fast machine", () => {
   expect(edge.layer - SIGN.edge).toBeGreaterThan(0.5);
 });
 
+test("a run that is lost in the beat keeps its seals and its edges", () => {
+  const { beat } = beatOf(PHONE);
+  for (const world of [beat[30], beat[FLIP_HALT_GENS + 5]]) {
+    const { run } = world;
+    const over = { ...world, run: run && { ...run, over: true } };
+    const shapes = (w: World) =>
+      drawnOf(w).marks.filter(
+        (m) => m.shape === SHAPE.seal || m.shape === SHAPE.sign,
+      );
+    expect(shapes(over)).toEqual(shapes(world));
+    expect(hatching(over)).toEqual(hatching(world));
+  }
+});
+
 test("a run that is resumed in the beat draws the same picture", () => {
   const { beat, launched } = beatOf(PHONE);
   for (const at of [12, 30, FLIP_HALT_GENS + 6, beat.length - 20]) {

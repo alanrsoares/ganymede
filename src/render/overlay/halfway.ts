@@ -87,7 +87,8 @@ const inFight = <T>(
 const planted = (world: World, flip: FlipState): readonly LightCycle[] =>
   inFight(world, flip, (rest) => {
     const brake: FlipState = { ...flip, phase: "halt", gens: LAST, ids: [] };
-    const open = flipStep({ ...rest, flip: brake }, 1);
+    // Without its run, or a run that is lost in the beat plants nothing.
+    const open = flipStep({ ...rest, run: null, flip: brake }, 1);
     return open.ships.items.filter((s) => open.flip?.ids.includes(s.id));
   });
 
