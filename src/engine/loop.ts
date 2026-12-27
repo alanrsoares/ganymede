@@ -19,6 +19,23 @@ export const createAccumulator = (
   };
 };
 
+/** A frame this early is on time: the frames of a screen are never even. Under
+ * half of one at 144Hz, or a limit would let too many through. */
+const SLACK_MS = 3;
+
+/** Says which of the screen's frames to draw, so that they come no more often
+ * than one each `interval` ms. 0 is the screen's own rate. */
+export function createPacer(): (now: number, interval: number) => boolean {
+  let due = 0;
+  return (now, interval) => {
+    if (interval === 0) return true;
+    if (now < due - SLACK_MS) return false;
+    // A frame far too late starts the count again, or the next ones bunch.
+    due = Math.max(due + interval, now + interval / 2);
+    return true;
+  };
+}
+
 export interface Loop {
   start(): void;
   stop(): void;
@@ -27,19 +44,25 @@ export interface Loop {
 /**
  * rAF driver. Calls `frame(dt, now)` each animation frame with dt clamped to
  * `maxDt` (seconds) so a backgrounded tab doesn't produce a huge catch-up step.
+ * A frame that `interval` (see `createPacer`) passes over adds its time to the
+ * next one, so a limit does not slow what `frame` advances.
  */
 export function createLoop(
   frame: (dt: number, now: number) => void,
+  interval: () => number = () => 0,
   maxDt = 0.1,
 ): Loop {
   let last = 0;
   let running = false;
+  const isDue = createPacer();
 
   const tick = (now: number) => {
     if (!running) return;
-    const dt = Math.min((now - last) / 1000, maxDt);
-    last = now;
-    frame(dt, now);
+    if (isDue(now, interval())) {
+      const dt = Math.min((now - last) / 1000, maxDt);
+      last = now;
+      frame(dt, now);
+    }
     requestAnimationFrame(tick);
   };
 

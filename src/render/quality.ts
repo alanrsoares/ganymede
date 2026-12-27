@@ -16,6 +16,10 @@ export type QualityMode = QualityTier | "auto";
 export const TIERS = ["low", "medium", "high", "ultra"] as const;
 export const MODES = ["auto", ...TIERS] as const;
 
+/** Frames a second at most; "off" draws each frame of the screen. */
+export const LIMITS = ["off", "60", "30"] as const;
+export type FrameLimit = (typeof LIMITS)[number];
+
 export interface QualitySettings {
   /** Ceiling on `devicePixelRatio` before `renderScale` is applied. */
   readonly dprCap: number;
@@ -102,6 +106,16 @@ const saveMode = (mode: QualityMode) => {
   kv.setItem(MODE_KEY, mode);
 };
 
+const LIMIT_KEY = "ganymede.gfx.limit";
+
+const isLimit = (v: string | null): v is FrameLimit =>
+  v !== null && (LIMITS as readonly string[]).includes(v);
+
+const loadLimit = (): FrameLimit => {
+  const raw = kv.getItem(LIMIT_KEY);
+  return isLimit(raw) ? raw : "off";
+};
+
 // --- First-run guess ---------------------------------------------------------
 
 /**
@@ -136,6 +150,22 @@ export const guessTier = (caps: DeviceCaps): QualityTier => {
 
 // --- Store -------------------------------------------------------------------
 
+const createLimit = (
+  changed: () => void,
+): Pick<QualityStore, "limit" | "setLimit" | "paceMs"> => {
+  let limit = loadLimit();
+  return {
+    limit: () => limit,
+    setLimit: (next) => {
+      if (next === limit) return;
+      limit = next;
+      kv.setItem(LIMIT_KEY, next);
+      changed();
+    },
+    paceMs: () => (limit === "off" ? 0 : 1000 / Number(limit)),
+  };
+};
+
 export interface QualityStore {
   /** What the player picked: a fixed tier, or "auto". */
   mode(): QualityMode;
@@ -148,7 +178,13 @@ export interface QualityStore {
   setMode(mode: QualityMode): void;
   /** Governor-only. Ignored unless the mode is "auto"; never persisted. */
   setAutoTier(tier: QualityTier): void;
-  /** Fires on any effective-tier change. Returns an unsubscribe. */
+  limit(): FrameLimit;
+  /** Player-facing. Persists. */
+  setLimit(next: FrameLimit): void;
+  /** The least time from one frame to the next, in ms; 0 with no limit. */
+  paceMs(): number;
+  /** Fires on a change of the tier in force or of the limit. Returns an
+   * unsubscribe. */
   subscribe(cb: () => void): () => void;
 }
 
@@ -161,9 +197,11 @@ export const createQualityStore = (
   const subs = new Set<() => void>();
   const tier = (): QualityTier => (mode === "auto" ? autoTier : mode);
 
-  const emit = (before: QualityTier) => {
-    if (tier() === before) return;
+  const tell = () => {
     for (const cb of subs) cb();
+  };
+  const emit = (before: QualityTier) => {
+    if (tier() !== before) tell();
   };
 
   return {
@@ -187,6 +225,7 @@ export const createQualityStore = (
       autoTier = next;
       emit(before);
     },
+    ...createLimit(tell),
     subscribe: (cb) => {
       subs.add(cb);
       return () => {

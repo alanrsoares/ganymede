@@ -37,13 +37,19 @@ export interface GovernorOpts {
 
 export interface Governor {
   /** Feed one frame's delta in ms. Only call it for frames actually rendered.
-   *  `belowStart` says the tier is under the one the session opened on. */
-  sample(dtMs: number, belowStart?: boolean): QualityVerdict;
+   *  `belowStart` says the tier is under the one the session opened on, and
+   *  `pacedMs` how far apart a frame limit holds the frames (0 with none). */
+  sample(dtMs: number, belowStart?: boolean, pacedMs?: number): QualityVerdict;
   /** Restart the window. Call after any tier change, manual or automatic. */
   settle(): void;
   /** The smoothed frame time, for the settings readout. NaN before warm-up. */
   frameMs(): number;
 }
+
+/** A limit puts the frames far apart by design. Slow is then as far past the
+ * limit as `downMs` is past a 60Hz screen. */
+const slowAbove = (downMs: number, pacedMs: number): number =>
+  Math.max(downMs, pacedMs * (downMs / (1000 / 60)));
 
 export const createGovernor = (opts: GovernorOpts = {}): Governor => {
   const {
@@ -60,9 +66,8 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
 
   let ema = Number.NaN;
   let settling = settleFrames;
-  let slow = 0;
-  let fast = 0;
-  let steady = 0;
+  // Frames in a row: slow ones, fast ones, and ones that were not slow.
+  let [slow, fast, steady] = [0, 0, 0];
   // Doubles whenever a promotion is followed by a demotion — the machine sits
   // on the boundary, so make the next promotion progressively harder to earn.
   let penalty = 1;
@@ -110,11 +115,12 @@ export const createGovernor = (opts: GovernorOpts = {}): Governor => {
   return {
     settle,
     frameMs: () => ema,
-    sample: (dtMs, belowStart = false) => {
+    sample: (dtMs, belowStart = false, pacedMs = 0) => {
       if (!accept(dtMs)) return "hold";
-      slow = ema > downMs ? slow + 1 : 0;
+      const slowMs = slowAbove(downMs, pacedMs);
+      slow = ema > slowMs ? slow + 1 : 0;
       fast = ema < upMs ? fast + 1 : 0;
-      steady = ema > downMs ? 0 : steady + 1;
+      steady = ema > slowMs ? 0 : steady + 1;
 
       const verdict = verdictFor(belowStart);
       if (verdict !== "hold") commit(verdict);

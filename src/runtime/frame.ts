@@ -109,10 +109,13 @@ export const stepSimulation = (
   now: number,
   reinforceRate: number,
   state: LoopState,
+  /** The most steps that one tick takes. */
+  most = Number.POSITIVE_INFINITY,
 ) => {
   if (now < state.hitstopUntil) return;
-  const steps = advanceSim(now < state.slowUntil ? dt * state.slowRate : dt);
-  if (steps > 0) {
+  const due = advanceSim(now < state.slowUntil ? dt * state.slowRate : dt);
+  for (let left = due; left > 0; left -= most) {
+    const steps = Math.min(left, most);
     dispatch({ kind: "tick", steps, now });
     state.gen += steps;
     if (reinforceRate > 0) {
@@ -278,11 +281,16 @@ export const handleArcadeEnd = (
 };
 
 /** Where across the field the view looks, eased: a respawn moves the pilot. */
-export const panTo = (world: World, state: LoopState): number => {
+export const panTo = (
+  world: World,
+  state: LoopState,
+  /** Frames of a 60Hz screen that this frame stands for. */
+  beats = 1,
+): number => {
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
   if (pilot) {
     const share = Math.min(1, Math.max(0, (pilot.x - ARENA.x0) / ARENA.w));
-    state.pan += (share - state.pan) * 0.15;
+    state.pan += (share - state.pan) * (1 - 0.85 ** beats);
   }
   return state.pan;
 };
@@ -396,6 +404,7 @@ export const updateScreenShake = (
   scale = 1,
   /** Optional haptic hook fired when a fresh explosion punches the screen. */
   onBoom?: () => void,
+  beats = 1,
 ) => {
   syncResetTrackers(world, state);
   state.prevAge = world.age;
@@ -408,8 +417,8 @@ export const updateScreenShake = (
     }
   }
   if (boomed && scale > 0) onBoom?.();
-  state.shake *= 0.86;
-  state.flash *= 0.84;
+  state.shake *= 0.86 ** beats;
+  state.flash *= 0.84 ** beats;
   // The decay still runs at full strength so the scale is a pure presentation
   // knob — turning it back up mid-explosion doesn't resurrect an old punch.
   const amp = state.shake * scale;

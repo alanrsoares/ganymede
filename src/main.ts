@@ -343,7 +343,11 @@ const adaptQuality = (
   governor: Governor,
   dt: number,
 ) => {
-  const verdict = governor.sample(dt * 1000, quality.belowStart());
+  const verdict = governor.sample(
+    dt * 1000,
+    quality.belowStart(),
+    quality.paceMs(),
+  );
   if (verdict === "hold") return;
   quality.setAutoTier(stepTier(quality.tier(), verdict === "up" ? 1 : -1));
 };
@@ -434,7 +438,17 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   stepDeploy(c.dispatch, dt, c.loopState);
   const reinforceRate =
     c.loopState.deployRemaining > 0 ? 0 : c.sim.reinforceRate;
-  stepSimulation(c.advanceSim, c.dispatch, dt, now, reinforceRate, c.loopState);
+  // A frame limit puts more steps in a frame. A tick applies some rules once,
+  // a hit among them, so each step then needs a tick of its own.
+  stepSimulation(
+    c.advanceSim,
+    c.dispatch,
+    dt,
+    now,
+    reinforceRate,
+    c.loopState,
+    c.quality.paceMs() ? 1 : undefined,
+  );
   // On a phone a feat takes the place of the hint, which waits for it.
   c.ui.hint.val =
     hands() === "touch" && c.ui.feat.val ? "" : c.coach(c.sim.world, hands());
@@ -469,6 +483,9 @@ const presentFrame = (
   const gfx = c.quality.settings();
   const title = isTitle(c.sim.world);
   const shake = c.ui.shakeOn.val && !title ? gfx.shake : 0;
+  // The pan and the shake ease once a frame. Under a limit of 30, one frame
+  // does the work of two, or they would last twice as long.
+  const beats = Math.max(1, c.quality.paceMs() / (1000 / 60));
   // First, so a wave cleared on this frame holds its offer back.
   const told = title ? hushed(c.sim.world) : c.sim.world;
   c.juice.frame(told, now, c.loopState.best);
@@ -481,10 +498,16 @@ const presentFrame = (
     c.ui.hpOn.val && !c.ui.chromeHidden.val && !c.ui.epilogue.val,
     c.flow.welcomeRef.current.camera,
     gfx.detail,
-    panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState),
+    panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState, beats),
   );
-  updateScreenShake(canvas, c.sim.world, now, c.loopState, shake, () =>
-    rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
+  updateScreenShake(
+    canvas,
+    c.sim.world,
+    now,
+    c.loopState,
+    shake,
+    () => rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
+    beats,
   );
   updateHud(c.ui, told, c.loopState.best);
   const flown = c.ui.controlledShip.val;
@@ -602,7 +625,7 @@ const startRuntime = (core: Core, welcome: Welcome) => {
     session.sync(flow.inMatch() && !paused);
     if (!paused) stepLive(live, dt, now);
     presentFrame(live, augmentOffer, gamepad, now);
-  });
+  }, core.quality.paceMs);
   loop.start();
 };
 
