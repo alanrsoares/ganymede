@@ -1302,6 +1302,7 @@ fn eyeLight(burns: bool, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) 
 // through.
 const HALFWAY_LIGHT = vec3f(0.36, 0.78, 0.62);
 const EDGE_DEPTH = 16.0; // cells, each way
+const EDGE_PAST = 12.0; // cells past each corner
 
 // An edge that a ship flies through: mist with no line in it, or it reads as a
 // wall, and motes that drift out over it. `p.y` is -1 outside the field. `way`:
@@ -1333,7 +1334,8 @@ fn openEdge(p: vec2f, lit: f32, way: vec3f, t: f32) -> vec4f {
     let front = abs(way.z - abs(p.x)) * long;
     let lum = mist * (1.0 + part) + 0.16 * part * exp(-off / 9.0) + 0.45 * mote
         + 0.4 * exp(-front / 10.0 - off / 5.0);
-    let shown = 1.0 - smoothstep(way.z - 14.0 / long, way.z, abs(p.x));
+    let shown = (1.0 - smoothstep(way.z - 14.0 / long, way.z, abs(p.x)))
+        * (1.0 - smoothstep(long - 1.2 * EDGE_PAST, long, abs(along)));
     return vec4f(mix(HALFWAY_LIGHT, vec3f(1.0), 0.4 * mote), lum * shown * (1.0 - smoothstep(0.2, 1.0, abs(p.y))));
 }
 
@@ -1343,6 +1345,8 @@ fn openRing(p: vec2f, half: vec2f, cells: f32, px: f32) -> vec4f {
     let r = length(p);
     if r > 1.0 || any(abs(p) > half) { return vec4f(0.0); }
     let back = (1.0 - r) * cells;
+    // Too faint to see from here in, and the noise costs much on a full screen.
+    if back > 80.0 { return vec4f(0.0); }
     let a = atan2(p.y, p.x);
     let rays = 0.45 + 0.9 * valueNoise2(vec2f(a * 14.0, 3.0));
     let room = half - abs(p);
@@ -1364,7 +1368,7 @@ fn floorFire(p: vec2f, burnt: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     let glow = max(exp(-max(d, 0.0) * 16.0) - 0.02, 0.0) * (0.10 + 0.55 * hot);
     var ember = 0.0;
     if ink > 0.0 { ember = 0.12 + 0.30 * smoothstep(0.35, 0.75, fbm2(p * 7.0 + vec2f(0.0, t * 0.25))); }
-    let lum = (ink * mix(ember, 1.0, hot) + glow) * on;
+    let lum = (ink * mix(ember, 0.8, hot) + glow) * on;
     return vec4f(mix(tint * vec3f(1.0, 0.72, 0.5), mix(tint, vec3f(1.0), 0.5), hot), lum * (1.0 - smoothstep(0.97, 1.0, r)));
 }
 

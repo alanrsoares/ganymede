@@ -3,11 +3,13 @@
 
 import { afterEach, expect, test } from "bun:test";
 import { spare, weave } from "~/gallery/autopilot";
+import type { HullId } from "~/hull/ids";
 import { createOverlay } from "~/render/overlay";
 import {
   FLOATS_PER_INSTANCE,
   MAX_INSTANCES,
   ROCK_LAYOUT,
+  SHIP_LAYOUT,
 } from "~/render/overlay/frame";
 import { hatching } from "~/render/overlay/halfway";
 import { SHAPE, SIGN } from "~/render/sprites";
@@ -28,6 +30,7 @@ import { flyTo } from "../scripts/lib/moment";
 afterEach(() => setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H));
 
 const FIGHT_GENS = 70;
+const QUAD = 1.1; // a sprite's quad is this much larger than its size
 const ONE_GEN = 1.5; // cells that a ship of an ambush flies at most
 type Place = readonly [name: string, moment: string, w: number, h: number];
 const PLACES = STAGES.flatMap(({ flips = [] }, i) =>
@@ -119,6 +122,17 @@ const drawnOf = (world: World, detail = 1, still = false) => {
       ["pad", f.centerPadCount ? pad[idx.radius] : 0],
       ...onFloor.map((m) => [spots([m])[0], m.size]),
     ]) as Record<string, number>,
+    /** The size of each hull but the pilot's own, largest first. */
+    hulls: Object.entries(f.ships.instances)
+      .flatMap(([id, tiers]) =>
+        tiers.flatMap((row, tier) =>
+          Array.from(
+            { length: f.ships.counts[id as HullId][tier] },
+            (_, i) => row[i * SHIP_LAYOUT.floats + SHIP_LAYOUT.idx.radius],
+          ),
+        ),
+      )
+      .sort((a, b) => b - a),
     rocks: Array.from(
       { length: f.rockCount },
       (_, i) => f.rockInstances[i * floats + idx.radius],
@@ -143,6 +157,13 @@ test.each(PLACES)(
       const { marks } = drawnOf(world);
       const seals = marks.filter((m) => m.shape === SHAPE.seal);
       expect(farthest(seals, ambush, 0.5)).toBeLessThan(ONE_GEN);
+      const gens =
+        world.flip?.phase === "halt" ? world.flip.gens : FLIP_HALT_GENS;
+      const shown = gens >= 6 ? 1 : 0.01;
+      for (const { color, size } of seals) {
+        expect(color[3]).toBeGreaterThanOrEqual(shown);
+        expect(size).toBeGreaterThan(8);
+      }
     }
     const { ships, grown } = hatching(beat[FLIP_HALT_GENS - 1]);
     expect(farthest(ships, ambush)).toBeLessThan(ONE_GEN);
@@ -164,21 +185,23 @@ test("a picture of the beat leaves the field as it was", () => {
 test("the edges light in the brake, stay lit, and go out as the window moves on", () => {
   const { beat } = beatOf(PHONE);
   const lit = beat.map((w) => drawnOf(w).signs(SIGN.edge));
-  const halt = lit.slice(0, FLIP_HALT_GENS);
-  expect(halt[2].every(({ color }) => color[2] <= 0)).toBe(true);
+  expect(lit[2].every(({ color }) => color[2] <= 0)).toBe(true);
+  const fight = beat[FLIP_HALT_GENS + 5];
+  syncField(fight);
+  const { x0, y0, w, h } = ARENA;
   for (const edges of lit.slice(
     FLIP_HALT_GENS - 1,
     FLIP_HALT_GENS + FIGHT_GENS,
   )) {
     expect(edges).toHaveLength(4);
-    // The ring has lit them from end to end.
-    expect(edges.every(({ color }) => color[2] >= 0.99 && color[3] === 1)).toBe(
-      true,
-    );
+    // The ring has lit them from corner to corner.
+    edges.forEach(({ color, size }, i) => {
+      const side = (i < 2 ? w : h) / 2;
+      expect(size * QUAD).toBeGreaterThanOrEqual(side);
+      expect(color[2] * size * QUAD).toBeGreaterThan(side - 0.1);
+      expect(color[3]).toBe(1);
+    });
   }
-  const fight = beat[FLIP_HALT_GENS + 5];
-  syncField(fight);
-  const { x0, y0, w, h } = ARENA;
   expect(spots(lit[FLIP_HALT_GENS + 5])).toEqual(
     spots([
       { x: x0 + w / 2, y: y0 },
@@ -188,6 +211,51 @@ test("the edges light in the brake, stay lit, and go out as the window moves on"
     ]),
   );
   expect(lit.at(-1)).toEqual([]);
+});
+
+test("each ship of the ambush grows out of its seal before the fight", () => {
+  const { beat } = beatOf(PHONE);
+  const alone = (i: number) => {
+    const { ships, controlledShipId } = beat[i];
+    const items = ships.items.filter((s) => s.id === controlledShipId);
+    return drawnOf({ ...beat[i], ships: { ...ships, items } }).hulls;
+  };
+  const whole = alone(FLIP_HALT_GENS - 1);
+  expect(whole).toHaveLength(beat[FLIP_HALT_GENS].flip?.ids.length ?? 0);
+  const sizes = [23, 26, 29, 32, 35].map((i) => alone(i)[0] ?? 0);
+  expect(sizes[0]).toBe(0);
+  expect(sizes[1]).toBeLessThan(whole[0] / 2);
+  expect(sizes).toEqual(sizes.toSorted((a, b) => a - b));
+  // No step in size at the change to the fight.
+  const { flip, ships } = beat[FLIP_HALT_GENS];
+  const items = ships.items.filter(({ id }) => flip?.ids.includes(id));
+  const fight = drawnOf({
+    ...beat[FLIP_HALT_GENS],
+    ships: { ...ships, items },
+  }).hulls;
+  expect(fight[0]).toBeCloseTo(whole[0], 1);
+});
+
+test("an edge swells near the pilot, and so does the place across the field", () => {
+  const world = beatOf(PHONE).beat[FLIP_HALT_GENS + 5];
+  syncField(world);
+  const [x, y] = [ARENA.x0 + 1, ARENA.y0 + ARENA.h / 2 - 40];
+  const items = world.ships.items.map((s) =>
+    s.id === world.controlledShipId ? { ...s, x, y } : s,
+  );
+  const beside = { ...world, ships: { ...world.ships, items } };
+  const edges = drawnOf(beside).signs(SIGN.edge);
+  const near = edges.map(({ color }) => color[1]);
+  expect(near.slice(0, 2)).toEqual([0, 0]);
+  expect(Math.min(...near.slice(2))).toBeGreaterThan(0.95);
+  // The two sides are turned opposite ways, so one place has two signs.
+  const [left, right] = edges
+    .slice(2)
+    .map(({ color, size }) => color[0] * size * QUAD);
+  expect([Math.abs(left), left + right]).toEqual([
+    expect.closeTo(40, 3),
+    expect.closeTo(0, 3),
+  ]);
 });
 
 test("the stations and the rocks grow, and the stations sink again", () => {

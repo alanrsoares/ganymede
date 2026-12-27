@@ -41,6 +41,7 @@ const SEAL_GENS = 28; // the seal is whole by then, and opens
 const SEAL_FLARE = 26;
 const HATCH_GENS = 12; // the ship is whole when the fight can touch it
 const EDGE_DEPTH = 16; // cells, each way; as in overlay.wgsl
+const EDGE_PAST = 12; // cells past each corner, in which it fades; also there
 const PARTS_AT = 45; // cells from an edge at which it starts to part
 
 const smooth = (t: number): number => {
@@ -172,7 +173,8 @@ const drawEdges = (
   const { mx, my, corner } = middle();
   const ring = look.ring ? ringAt(flip) : 2 * corner;
   const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
-  const edge = (dx: number, dy: number, half: number, long: number) => {
+  const edge = (dx: number, dy: number, half: number, side: number) => {
+    const long = side + EDGE_PAST;
     const run = Math.sqrt(Math.max(0, ring * ring - half * half));
     const [x, y] = [mx + dx * half, my + dy * half];
     const [ox, oy] = pilot ? [pilot.x - x, pilot.y - y] : [half, half];
@@ -247,12 +249,9 @@ export const drawHalfway = (
         push(x, y, hx * k, hy * k, rot, shape, [r, g, b, a * k], layer);
     };
     const counts = drawStations(rising, rows, cell, now, rest);
-    const grow = (row: Float32Array, count: number) => {
-      const { cx, cy, radius } = ROCK_LAYOUT.idx;
-      for (let o = 0; o < count * ROCK_LAYOUT.floats; o += ROCK_LAYOUT.floats)
-        row[o + radius] *= rise(row[o + cx] / cell, row[o + cy] / cell);
-    };
-    grow(rows.baseInstances, counts.baseCount);
-    grow(rows.centerPadInstances, counts.centerPadCount);
+    // The one body among them: a stage has no bases.
+    const { cx, cy, radius } = ROCK_LAYOUT.idx;
+    const pad = rows.centerPadInstances;
+    pad[radius] *= rise(pad[cx] / cell, pad[cy] / cell);
     return counts;
   });
