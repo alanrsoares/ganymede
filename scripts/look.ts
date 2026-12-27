@@ -5,6 +5,7 @@
 //   bun run look 2:1260c 2:1640c                # cells of the stage flown
 //   bun run look maw-5/3:400 scout-1/1:600      # hull or path, and gun level
 //   bun run look 4:landed+260 4:boss@0.8+40     # ticks after a moment
+//   bun run look 3:boss@0.12! --wait=4000       # the last fall, and its results
 //   bun run look title --wait=3000,3000         # the title screen
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
@@ -94,7 +95,7 @@ const look = async ({ url, name, at, tag }: Job) => {
   for (const button of presses)
     await page.step("click", `role=button:${button}`);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
-  const label = path.replace(/[:/+]/g, "-");
+  const label = path.replace(/[:/+]/g, "-").replace("!", "-lost");
   const taken: string[] = [];
   for (const wait of waits) {
     await Bun.sleep(wait);

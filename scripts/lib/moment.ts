@@ -28,10 +28,11 @@ const SETTLE = 260;
  * stage flown, as its script and its lines count them), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `boss`,
  * `boss@<share of its hit points>`, `look` (the eye of stage 3 looks), `look@<share>`
  * (it looks in the fight with the boss) or `clear`, the boss's last breath. `+90`
- * after it flies 90 ticks more.
+ * after it flies 90 ticks more. With `!` at the end the pilot falls there for
+ * the last time, in a run that began in stage 1.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|clear|(?:boss|look)(@[\d.]+)?)(\+\d+)?$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|clear|(?:boss|look)(@[\d.]+)?)(\+\d+)?!?$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -80,7 +81,7 @@ const reached = (when: string, world: World, bossGens: number): boolean => {
 
 /** `<hull or path>-<level>/<stage>:<moment>@<share>+<ticks>`, in its parts. */
 const parts = (name: string) => {
-  const [place, who] = name.split("/").toReversed();
+  const [place, who] = name.replace("!", "").split("/").toReversed();
   const [scene, more = "0"] = place.split("+");
   const [stage, moment] = scene.split(":");
   const [arm, weapon] = who?.split("-") ?? ["fighter"];
@@ -97,7 +98,24 @@ const parts = (name: string) => {
   };
 };
 
-export const flyTo = (name: string, window: StageWindow): SavedRun => {
+/** The pilot is gone, and no life is left to come back with. The run began in
+ * stage 1, so its results offer the way back to this stage. */
+const fallen = ({ world, launched }: SavedRun): SavedRun => ({
+  launched: {
+    ...launched,
+    run: launched.run && { ...launched.run, stage: STAGES[0] },
+  },
+  world: {
+    ...world,
+    run: world.run && { ...world.run, lives: 1 },
+    ships: {
+      ...world.ships,
+      items: world.ships.items.filter((s) => s.id !== world.controlledShipId),
+    },
+  },
+});
+
+const fly = (name: string, window: StageWindow): SavedRun => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
   const { stage, when, share, more, hull, path, weapon } = parts(name);
   const launched = buildRunConfig(hull, "normal", "stage", stage);
@@ -114,6 +132,11 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
     world = weave(spare(world, share));
   }
   throw new Error(`${name} did not come in ${MAX_GENS} ticks`);
+};
+
+export const flyTo = (name: string, window: StageWindow): SavedRun => {
+  const run = fly(name, window);
+  return name.endsWith("!") ? fallen(run) : run;
 };
 
 /** Where a recorded run stopped, from its file. */
