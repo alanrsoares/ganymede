@@ -11,41 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { call, openPage, type Page, serve } from "./lib/browser";
+import { type Held, holdFrames, median } from "./lib/hold";
 
 const BATCHES = 9;
 const SCREENS = [
   { name: "desktop", width: 1920, height: 1080, dpr: 1 },
   { name: "phone", width: 390, height: 844, dpr: 3 },
 ] as const;
-
-interface Held {
-  device: GPUDevice;
-  errors: number;
-  hold: boolean;
-  queue: FrameRequestCallback[];
-  clock: number;
-}
-
-/** Runs before the page: keeps its device, and its frames once `hold` is set. */
-const holdFrames = () => {
-  const held = {
-    errors: 0,
-    hold: false,
-    queue: [],
-    clock: 0,
-  } as unknown as Held;
-  Object.assign(window, { held });
-  const request = GPUAdapter.prototype.requestDevice;
-  GPUAdapter.prototype.requestDevice = async function (...args) {
-    held.device = await request.apply(this, args);
-    held.device.addEventListener("uncapturederror", () => held.errors++);
-    return held.device;
-  };
-  const raf = window.requestAnimationFrame.bind(window);
-  const keep = (f: FrameRequestCallback) => held.queue.push(f);
-  window.requestAnimationFrame = (f) =>
-    held.hold ? keep(f) : raf((t) => void (held.hold ? keep(f) : f(t)));
-};
 
 const open = async (
   url: string,
@@ -79,9 +51,6 @@ const batch = (page: Page): Promise<number> =>
     if (held.errors) throw new Error(`${held.errors} WebGPU errors`);
     return (performance.now() - from) / frames;
   });
-
-const median = (all: readonly number[]): number =>
-  all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)];
 
 const inTurns = async (old: Page, now: Page): Promise<[number, number]> => {
   const times: [number[], number[]] = [[], []];
