@@ -2,15 +2,18 @@
 // menu, and it changes words only (src/ui/lines.ts). It lives outside the sim,
 // so no saved or recorded run depends on it.
 
-import { type LineId, lineFor } from "~/ui/lines";
-import { ARENA, type LightCycle, type World } from "~/world";
+import { type LineId, lineFor, spokenFor } from "~/ui/lines";
+import { ARENA, type LightCycle, STAGE_ONE, type World } from "~/world";
 import { bonesOn, stops } from "~/world/bones";
+import { breathIsNew, waterOf } from "~/world/breath";
 import { riteShare } from "~/world/calls";
 
 /** Each mark in the order of the story, and what the results say of it. */
 export const MARKS = {
   bones: "You waited behind the bones.",
   mercy: "You left the lost patrol alive.",
+  answered: "You held your fire when it spoke.",
+  carried: "You let the water take you.",
   listened: "You stayed near the song.",
   obeyed: "You stood where CONTROL said.",
 } as const;
@@ -21,6 +24,10 @@ const ALL = Object.keys(MARKS) as Mark[];
  * line keeps its words: the mark counts from the next one on. */
 export type Marks = Readonly<Partial<Record<Mark, LineId | null>>>;
 
+/** What the pilot did that a voice answers: held fire once, held it again, or
+ * let the water take the ship. */
+export type Deed = "heard" | "again" | "carried";
+
 export interface Memory {
   readonly marks: Marks;
   /** Where on the screen the pilot stopped behind a bone, and for how long. */
@@ -29,9 +36,25 @@ export interface Memory {
   readonly song: number;
   /** Orders of CONTROL that the pilot obeyed. */
   readonly orders: number;
+  /** Gens of fire held while the Seraph asks for it. */
+  readonly held: number;
+  /** Gens with the stick let go, and how far the water took the ship. */
+  readonly drift: { readonly gens: number; readonly cells: number };
+  /** The answer to a deed, and the age of the stage at which it began. It waits,
+   * with no age, while somebody else speaks. */
+  readonly reply: { readonly to: Deed; readonly at: number | null } | null;
 }
 
-export const NO_MEMORY: Memory = { marks: {}, stop: null, song: 0, orders: 0 };
+const NO_DRIFT = { gens: 0, cells: 0 };
+export const NO_MEMORY: Memory = {
+  marks: {},
+  stop: null,
+  song: 0,
+  orders: 0,
+  held: 0,
+  drift: NO_DRIFT,
+  reply: null,
+};
 
 /** Two seconds behind a bone. */
 const STOP_GENS = 104;
@@ -48,6 +71,18 @@ const NEAR = 96;
 
 /** The fourth order is the lie. */
 const TRUE_ORDERS = 3;
+
+/** From the first word of the Seraph in a new form to its first shot. */
+const HUSH_GENS = 94;
+const HELD_GENS = 40;
+
+/** One second with the stick let go: two cost a hurt pilot a life now and then.
+ * In the middle the water moves nothing. */
+const DRIFT_GENS = 52;
+const DRIFT_CELLS = 8;
+
+/** Cells that an answer needs before the next line of the stage. */
+const REPLY_CELLS = 150;
 
 type Pilot = LightCycle | undefined;
 
@@ -102,6 +137,69 @@ const obeyedIn = (before: World, world: World, pilot: Pilot): number => {
 const isMercy = ({ adrift }: World): boolean =>
   !!adrift && adrift.hulls.length === adrift.ids.length;
 
+const formOf = ({ boss, ships }: World): number =>
+  ships.items.find((s) => s.id === boss?.shipId)?.form ?? 0;
+
+/** Has the Seraph changed, and does it speak and not fire yet? The other bosses
+ * have no answer to a pilot who holds fire. */
+const isAsking = (world: World): boolean => {
+  const form = formOf(world);
+  if (world.config.run?.stage?.name !== STAGE_ONE.name || !form) return false;
+  const spoken = spokenFor(world, form);
+  return spoken >= 0 && spoken < HUSH_GENS;
+};
+
+const heldOf = (
+  held: number,
+  world: World,
+  pilot: Pilot,
+  steps: number,
+): number => {
+  if (!pilot || !isAsking(world)) return 0;
+  // Once is enough for one change, whatever the trigger does after it.
+  return held >= HELD_GENS || !world.controlKeys.space ? held + steps : 0;
+};
+
+const isSteered = ({ controlKeys: k }: World): boolean =>
+  k.up || k.down || k.left || k.right || !!k.sx || !!k.sy;
+
+const driftOf = (
+  { gens, cells }: Memory["drift"],
+  before: World,
+  world: World,
+  pilot: Pilot,
+  steps: number,
+): Memory["drift"] => {
+  if (!pilot || !breathIsNew(world) || isSteered(world)) return NO_DRIFT;
+  const to = waterOf(before, steps)?.(pilot) ?? pilot;
+  return { gens: gens + steps, cells: cells + Math.abs(to.x - pilot.x) };
+};
+
+/** Does nobody speak now, or before an answer would be over? A boss that cries
+ * has its words still to say. */
+const isQuiet = (world: World): boolean =>
+  !lineFor(world) &&
+  !lineFor({ ...world, scrollY: world.scrollY - REPLY_CELLS }) &&
+  !(world.boss && spokenFor(world, formOf(world)) < 0);
+
+/** An answer begins when all is quiet, and the next line of the stage ends it. */
+const replyOf = (reply: Memory["reply"], world: World): Memory["reply"] => {
+  if (!reply) return null;
+  if (reply.at !== null) return lineFor(world) ? null : reply;
+  return isQuiet(world) ? { ...reply, at: world.age } : reply;
+};
+
+/** What a voice has to answer since this tick. */
+const deedOf = (
+  { held: had, marks }: Memory,
+  held: number,
+  fresh: readonly Mark[],
+): Memory["reply"] => {
+  if (had < HELD_GENS && held >= HELD_GENS)
+    return { to: "answered" in marks ? "again" : "heard", at: null };
+  return fresh.includes("carried") ? { to: "carried", at: null } : null;
+};
+
 /** What the run remembers after a tick. */
 export const remember = (
   memory: Memory,
@@ -114,9 +212,13 @@ export const remember = (
   const stop = stopOf(memory.stop, world, pilot, steps);
   const song = songOf(memory.song, world, pilot, steps);
   const orders = memory.orders + obeyedIn(before, world, pilot);
+  const held = heldOf(memory.held, world, pilot, steps);
+  const drift = driftOf(memory.drift, before, world, pilot, steps);
   const earned: Record<Mark, boolean> = {
     bones: (stop?.gens ?? 0) >= STOP_GENS,
     mercy: isMercy(world),
+    answered: held >= HELD_GENS,
+    carried: drift.gens >= DRIFT_GENS && drift.cells >= DRIFT_CELLS,
     listened: song >= SONG_GENS,
     obeyed: orders === TRUE_ORDERS,
   };
@@ -125,7 +227,8 @@ export const remember = (
     ...memory.marks,
     ...Object.fromEntries(fresh.map((m) => [m, lineFor(world)])),
   };
-  return { marks, stop, song, orders };
+  const reply = replyOf(deedOf(memory, held, fresh) ?? memory.reply, world);
+  return { marks, stop, song, orders, held, drift, reply };
 };
 
 /** What the results say, in the order of the story. */

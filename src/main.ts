@@ -444,10 +444,10 @@ const hands = () =>
 // Bank the run now; open its results once the last blast has played out. A run
 // that goes on has nothing to bank, and opens the way down.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
-  const { marks } = c.sim.memory;
-  const cleared = clearedStage(world, marks);
+  const { memory } = c.sim;
+  const cleared = clearedStage(world, memory);
   if (cleared) return () => c.flow.wayDown.show(cleared, c.toasts.take());
-  const report = closeRun(world, c.flow.startedIn(), marks);
+  const report = closeRun(world, c.flow.startedIn(), memory.marks);
   clearRun();
   return () => {
     if (!c.flow.inMatch()) return;
@@ -533,7 +533,7 @@ const presentFrame = (
     () => rumble(gamepad, shake, c.ui.vibrateOn.val && c.flow.inMatch()),
     beats,
   );
-  updateHud(c.ui, told, c.loopState.best, c.sim.memory.marks);
+  updateHud(c.ui, told, c.loopState.best, c.sim.memory);
   const flown = c.ui.controlledShip.val;
   seeThrough(flown && fieldToScreen(c.renderer)(flown.x, flown.y));
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
@@ -545,7 +545,7 @@ const presentFrame = (
 /** The epilogue holds the scene, so its lines come from there. */
 const sayLine = ({ audio, sim, ui, noteMemo }: LiveCtx) => {
   const { run } = sim.world.config;
-  const flown = lineFor(sim.world, sim.memory.marks);
+  const flown = lineFor(sim.world, sim.memory);
   const line = ui.epilogue.val || flown;
   ui.spoken.val = flown ?? "";
   if (!run) return;

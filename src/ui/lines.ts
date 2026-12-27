@@ -4,7 +4,7 @@
 //
 // `bun run gen-voice` records the lines. They live outside src/world, since a
 // change there would make every saved run unreadable.
-import type { Mark, Marks } from "~/runtime/marks";
+import type { Deed, Mark, Memory } from "~/runtime/marks";
 import {
   type Archetype,
   bossForm,
@@ -38,6 +38,8 @@ type When =
   | { readonly form: number }
   /** Gens since the boss took its killing blow. */
   | { readonly dying: number }
+  /** From when to when it is up, in gens since a voice began to answer this. */
+  | { readonly reply: Deed; readonly from: number; readonly to: number }
   /** Over the held scene, after the last stage (`ENDING`). */
   | "ending";
 
@@ -149,6 +151,24 @@ export const LINES = {
     { form: 2 },
     "We burn to keep it in the dark. Turn back.",
   ),
+  "approach-seraph-heard": line(
+    STAGE_ONE,
+    "seraph",
+    { reply: "heard", from: 0, to: 170 },
+    "You heard us.",
+  ),
+  "approach-lies": line(
+    STAGE_ONE,
+    "control",
+    { reply: "heard", from: 170, to: 330 },
+    "It lies. Break it.",
+  ),
+  "approach-seraph-again": line(
+    STAGE_ONE,
+    "seraph",
+    { reply: "again", from: 0, to: 330 },
+    "You held again. Go home.",
+  ),
   "approach-seraph-4": line(
     STAGE_ONE,
     "seraph",
@@ -179,6 +199,19 @@ export const LINES = {
     "dreamer",
     { at: 290 },
     "Sleep. It is asleep. Sleep.",
+  ),
+  "trench-dreamer-carried": line(
+    STAGE_TWO,
+    "dreamer",
+    { reply: "carried", from: 0, to: 300 },
+    "There. Now it carries you.",
+  ),
+  "trench-steer": line(
+    STAGE_TWO,
+    "control",
+    // No longer: the note of the first base comes on next.
+    { reply: "carried", from: 300, to: 430 },
+    "Steer. Go down.",
   ),
   "trench-memo-5": line(
     STAGE_TWO,
@@ -510,29 +543,57 @@ const inForm = ({ boss, ships, config }: World, form: number): number => {
   return (body.stagePath?.age ?? 0) + (form > 0 ? MOULT_GENS : 0);
 };
 
+/** Gens since the boss began its words in this form, below 0 before it does. */
+export const spokenFor = (world: World, form: number): number =>
+  inForm(world, form) - CRY_GENS;
+
+/** What the lines must know of the run (src/runtime/marks.ts). */
+export type Told = Pick<Memory, "marks" | "reply">;
+const UNTOLD: Told = { marks: {}, reply: null };
+
 /** Gens since this line came on, below 0 before it does. */
-const since = (world: World, when: When): number => {
+const since = (world: World, when: When, reply: Told["reply"]): number => {
   if (when === "ending") return -1;
   if ("dying" in when) return dyingFor(world) - when.dying;
-  if ("form" in when) return inForm(world, when.form) - CRY_GENS;
+  if ("form" in when) return spokenFor(world, when.form);
+  if ("reply" in when)
+    return when.reply === reply?.to
+      ? world.age - (reply.at ?? Infinity) - when.from
+      : -1;
   if (world.boss) return -1;
   if ("landed" in when) return (world.landed ?? -1) - when.landed;
   return (Math.max(0, -world.scrollY) - when.at) / SCROLL_RATE;
 };
 
-const isUp = (world: World, { when }: Line): boolean => {
-  const gens = since(world, when);
+/** Is it said to a pilot for what they did a moment ago? */
+export const isReply = (id: LineId): boolean => {
+  const { when }: Line = LINES[id];
+  return when !== "ending" && "reply" in when;
+};
+
+/** Gens that the text stays up. */
+export const lasts = (when: When): number => {
+  if (when === "ending") return UP_GENS;
   // The last one stays up over a cleared stage.
-  const most = when !== "ending" && "dying" in when ? Infinity : UP_GENS;
+  if ("dying" in when) return Infinity;
+  return "reply" in when ? when.to - when.from : UP_GENS;
+};
+
+const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
+  const gens = since(world, when, reply);
+  const most = lasts(when);
   return gens >= 0 && (gens < most || most === Infinity);
 };
 
-/** The line that somebody says now, to a run with these marks. */
-export const lineFor = (world: World, marks: Marks = {}): LineId | null => {
+/** The line that somebody says now, to a run that remembers this. */
+export const lineFor = (
+  world: World,
+  { marks, reply }: Told = UNTOLD,
+): LineId | null => {
   const stage = world.config.run?.stage;
   if (!stage || isLost(world)) return null;
   const up = ALL.filter(
-    ([, l]) => l.stage.name === stage.name && isUp(world, l),
+    ([, l]) => l.stage.name === stage.name && isUp(world, l, reply),
   );
   const plain = up.findLast(([, l]) => l.needs.length === 0)?.[0];
   const counts = (m: Mark) => m in marks && marks[m] !== plain;

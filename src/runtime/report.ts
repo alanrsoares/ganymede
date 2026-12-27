@@ -2,7 +2,7 @@
 import type { Gear } from "~/hull/gear";
 import { bestScore, recordScore, runScore } from "~/ui/highscores";
 import { percent } from "~/ui/hudState";
-import { type LineId, lineFor } from "~/ui/lines";
+import { type LineId, lineFor, type Told } from "~/ui/lines";
 import {
   nextStage,
   STAGES,
@@ -61,14 +61,14 @@ const scoreOf = ({ score, config }: World): number =>
 /** Null when the run is lost, or has no stage left. */
 export const clearedStage = (
   world: World,
-  marks?: Marks,
+  told?: Told,
 ): ClearedStage | null => {
   const next = nextStage(world);
   return (
     next && {
       next,
       locks: STAGES.indexOf(next),
-      said: lineFor(world, marks),
+      said: lineFor(world, told),
       grade: stageRank(world),
       score: scoreOf(world),
     }

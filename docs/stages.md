@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the twelve lines for a pilot with a mark, below, there are 124 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, below, there are 129 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -140,12 +140,14 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 Built on 2026-12-27. A run remembers what its pilot did, and some lines then have other words. A mark is earned by flying. It changes words and never the fight. The results list the marks of the run under "it remembers".
 
-| Mark     | How it is earned                                                                             | The results say                 |
-| -------- | -------------------------------------------------------------------------------------------- | ------------------------------- |
-| Bones    | The ship stands still for two seconds, right under a bone                                    | You waited behind the bones.    |
-| Mercy    | All eight ships of the lost patrol are dark, and none was finished off                       | You left the lost patrol alive. |
-| Listened | The ship is near a Cantor for four seconds of one song                                       | You stayed near the song.       |
-| Obeyed   | The ship stands on the side that CONTROL names, each time that a true order of stage 4 burns | You stood where CONTROL said.   |
+| Mark     | How it is earned                                                                             | The results say                   |
+| -------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| Bones    | The ship stands still for two seconds, right under a bone                                    | You waited behind the bones.      |
+| Mercy    | All eight ships of the lost patrol are dark, and none was finished off                       | You left the lost patrol alive.   |
+| Answered | The pilot does not fire for most of a second, as the Seraph speaks in a new form             | You held your fire when it spoke. |
+| Carried  | The stick is free for a second in the first breaths of stage 2, and the water moves the ship | You let the water take you.       |
+| Listened | The ship is near a Cantor for four seconds of one song                                       | You stayed near the song.         |
+| Obeyed   | The ship stands on the side that CONTROL names, each time that a true order of stage 4 burns | You stood where CONTROL said.     |
 
 Each of these lines takes the place of the one that comes at the same moment:
 
@@ -164,6 +166,20 @@ Each of these lines takes the place of the one that comes at the same moment:
 | 4, the boss comes       | CONTROL, in the head | Bones and Mercy | You disobeyed me twice. It opened all the same.     |
 | 4, second mask          | CONTROL, in the head | Listened        | I have a thousand masks. You listened to them all.  |
 
+Five more lines answer what the pilot did a moment ago. They take the place of no other line:
+
+| Stage | Voice   | When                                                  | Line                       |
+| ----- | ------- | ----------------------------------------------------- | -------------------------- |
+| 1     | Seraph  | The pilot holds fire as it speaks, for the first time | You heard us.              |
+| 1     | CONTROL | Right after it                                        | It lies. Break it.         |
+| 1     | Seraph  | The pilot holds fire as it speaks, once more          | You held again. Go home.   |
+| 2     | Dreamer | The water takes the pilot                             | There. Now it carries you. |
+| 2     | CONTROL | Right after it                                        | Steer. Go down.            |
+
+- The Seraph fires no shot from the start of a change to 1.8 seconds after its first word. A pilot who holds fire in that time gets the mark, and must begin before the last 0.8 seconds of it. Escorts and older shots can still hurt.
+- On a phone the thumb on the stick also fires, so a pilot there lifts the thumb for both marks.
+- An answer waits until nobody speaks, so it can come some seconds late. The Seraph's comes 8.4 seconds after a change at the earliest, and often only in the last form. If the fight ends first, it is not said, and the mark stays.
+- The next line of the stage ends an answer, on the screen and in the ear.
 - A mark lasts for the run: over the way down, and over a save. A new run and "Go down again" start with none.
 - A line that is up when the mark comes keeps its words. The next one remembers.
 - Where a pilot has the marks for two lines of one moment, the last of them in `src/ui/lines.ts` is said.

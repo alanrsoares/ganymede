@@ -307,9 +307,7 @@ test("the way down keeps the marks, and only a new run forgets them", () => {
   const memory: Memory = { ...NO_MEMORY, marks: { listened: null }, orders: 1 };
   const r = runtime(STAGE_THREE);
   r.sim.memory = memory;
-  expect(clearedStage(r.sim.world, memory.marks)?.said).toBe(
-    "core-clear-listened",
-  );
+  expect(clearedStage(r.sim.world, memory)?.said).toBe("core-clear-listened");
   const above = r.sim.world;
   r.go();
   expect(remember(memory, above, r.sim.world)).toBe(memory);
@@ -317,8 +315,8 @@ test("the way down keeps the marks, and only a new run forgets them", () => {
   const launched = buildRunConfig("heavy", "normal", "stage", STAGE_THREE);
   starters(r).startArcadeMatch(launched);
   expect(r.sim.memory).toEqual(NO_MEMORY);
-  // A save of another build may not know the count of the orders.
-  const { orders: _, ...older } = memory;
+  // A save of another build may not know all that this one counts.
+  const { orders: _, drift: __, reply: ___, ...older } = memory;
   const saved = { world: r.sim.world, launched, memory: older as Memory };
   starters(r).resumeRun(saved);
   expect(r.sim.memory).toEqual({ ...memory, orders: 0 });

@@ -190,10 +190,10 @@ chain sounds one note higher than the last.
 - **Voice** is CONTROL on the radio, the pilot's memos, and the bosses in the
   pilot's head. Each hull has a pilot with a voice of its own. `src/ui/lines.ts`
   holds the lines, and the HUD shows each one. Some lines change with what the pilot
-  did in this run (`src/runtime/marks.ts`). `bun run gen-voice` records them with
-  yappr over ssh, each from one take in `scripts/voices`, and adds the radio, the
-  recorder or the echo. The voice model, Breeze TTS 2, is for non-commercial use
-  only: record the lines again before the game is sold.
+  did in this run, and some answer it (`src/runtime/marks.ts`). `bun run gen-voice`
+  records them with yappr over ssh, each from one take in `scripts/voices`, and adds
+  the radio, the recorder or the echo. The voice model, Breeze TTS 2, is for
+  non-commercial use only: record the lines again before the game is sold.
 - **Music** is in `src/assets/audio/music/*.ogg`, made with
   [Suno](https://suno.com) v6.1 on a Pro plan. Its terms allow commercial use of
   songs that were downloaded on that plan, and forbid hiding where they came from.

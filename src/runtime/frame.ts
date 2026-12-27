@@ -16,7 +16,7 @@ import {
   readRunHud,
   readTeams,
 } from "~/ui/hudState";
-import { ENDING, type LineId } from "~/ui/lines";
+import { ENDING, type LineId, type Told } from "~/ui/lines";
 import type { Setup } from "~/ui/setup";
 import type { Signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
@@ -34,7 +34,7 @@ import {
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
-import { type Marks, type Memory, NO_MEMORY } from "./marks";
+import { type Memory, NO_MEMORY } from "./marks";
 import type { Recorder } from "./replay";
 import type { SavedRun } from "./savedRun";
 
@@ -421,10 +421,10 @@ const put = <T>(s: Signal<T>, next: T) => {
 };
 
 // Push per-frame world state into the reactive HUD handles.
-export const updateHud = (ui: Ui, world: World, best: number, marks: Marks) => {
-  const boss = readBossHud(world, marks);
+export const updateHud = (ui: Ui, world: World, best: number, told: Told) => {
+  const boss = readBossHud(world, told);
   put(ui.bossHud, boss);
-  put(ui.objective, boss ? null : readObjective(world, marks));
+  put(ui.objective, boss ? null : readObjective(world, told));
   put(ui.teams, readTeams(world));
   put(ui.run, readRunHud(world, best));
   put(ui.cockpit, readCockpit(world));

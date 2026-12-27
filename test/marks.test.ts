@@ -2,7 +2,7 @@
 // the story is told to them that they did not do.
 
 import { expect, test } from "bun:test";
-import { spare } from "~/gallery/autopilot";
+import { spare, weave } from "~/gallery/autopilot";
 import {
   type Mark,
   type Memory,
@@ -11,8 +11,9 @@ import {
   remembered,
 } from "~/runtime/marks";
 import { buildRunConfig } from "~/ui/arcade-lobby";
-import { LINES, type LineId, lineFor, shown } from "~/ui/lines";
+import { LINES, type LineId, lineFor, shown, spokenFor } from "~/ui/lines";
 import {
+  ARCHETYPES,
   type Archetype,
   initArcadeWorld,
   STAGE_FOUR,
@@ -20,10 +21,12 @@ import {
   STAGE_THREE,
   STAGE_TWO,
   type StageScript,
+  syncField,
   update,
   type World,
 } from "~/world";
 import { BREAK_MAX_CHARGE } from "~/world/tuning";
+import { flyTo } from "../scripts/lib/moment";
 
 /** Where on the screen a pilot wants to be: across, and down from the top. */
 type Goal = readonly [x: number, y: number];
@@ -42,6 +45,14 @@ const stick = (world: World, goal: Goal | null) => {
   return far < 3 ? { sx: 0, sy: 0 } : { sx: dx / far, sy: dy / far };
 };
 
+const IDLE = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  space: false,
+};
+
 interface Flight {
   readonly world: World;
   readonly memory: Memory;
@@ -53,40 +64,39 @@ const fly = (
   stage: StageScript,
   plan: Plan,
   until: (world: World) => boolean,
-  from: { memory?: Memory; hull?: Archetype; steps?: number } = {},
+  from: {
+    memory?: Memory;
+    hull?: Archetype;
+    steps?: number;
+    start?: World;
+  } = {},
 ): Flight => {
   const { memory: had = NO_MEMORY, hull = "fighter", steps = 1 } = from;
   let memory = had;
-  let world = initArcadeWorld(
-    5,
-    buildRunConfig(hull, "normal", "stage", stage),
-  );
+  let world =
+    from.start ??
+    initArcadeWorld(5, buildRunConfig(hull, "normal", "stage", stage));
+  syncField(world);
   const said: LineId[] = [];
   for (let i = 0; i < 9000 && !until(world); i++) {
     const [offer] = world.run?.offer ?? [];
     if (offer) world = update({ kind: "pickAugment", id: offer }, world);
-    const keys = {
-      up: false,
-      down: false,
-      left: false,
-      right: false,
-      space: false,
-    };
     world = update(
-      { kind: "controlKeys", ...keys, ...stick(world, plan(world)) },
+      { kind: "controlKeys", ...IDLE, ...stick(world, plan(world)) },
       spare(world),
     );
     const before = world;
     world = update({ kind: "tick", steps, now: world.age * 16 }, before);
     memory = remember(memory, before, world);
-    const line = lineFor(world, memory.marks);
+    const line = lineFor(world, memory);
     if (line && line !== said.at(-1)) said.push(line);
   }
   expect(until(world)).toBe(true);
   return { world, memory, said };
 };
 
-const marksOf = ({ memory }: Flight) => Object.keys(memory.marks);
+const marksOf = ({ memory }: Pick<Flight, "memory">) =>
+  Object.keys(memory.marks);
 const cells = (n: number) => (world: World) => flown(world) >= n;
 const landed = (n: number) => (world: World) => (world.landed ?? 0) >= n;
 
@@ -120,8 +130,15 @@ const disobeyAt =
     return goal && no ? [480 - goal[0], goal[1]] : goal;
   };
 
+/** Beside the wall, with the stick let go for so many cells from one on. */
+const letGo =
+  (from: number, long: number, x = 100): Plan =>
+  (w) =>
+    flown(w) > from && flown(w) < from + long ? null : [x, 200];
+
 const EARNED: [Mark, string, StageScript, Plan, (w: World) => boolean][] = [
   ["bones", "stage 1", STAGE_ONE, underRib(300, 460), cells(1026)],
+  ["carried", "stage 2", STAGE_TWO, letGo(300, 25), cells(700)],
   ["listened", "stage 2", STAGE_TWO, byTheSinger(60), cells(982)],
   ["listened", "stage 3", STAGE_THREE, byTheSinger(-60), cells(1600)],
   ["listened", "stage 4", STAGE_FOUR, byTheSinger(60), cells(1100)],
@@ -150,6 +167,11 @@ const MISSED: [string, StageScript, Plan, (w: World) => boolean][] = [
     (w) => (flown(w) < 400 ? [85, 200] : [240, 200]),
     cells(1026),
   ],
+  // A second of the water is 21 cells of the stage.
+  ["who soon steers again", STAGE_TWO, letGo(330, 18), cells(700)],
+  ["who holds against the water", STAGE_TWO, () => [100, 200], cells(700)],
+  ["who drifts later", STAGE_TWO, letGo(500, 200), cells(700)],
+  ["whom the water can not move", STAGE_TWO, () => null, cells(700)],
   ["who keeps away from the singer", STAGE_TWO, byTheSinger(200), cells(1000)],
   [
     "who leaves in the middle of the song",
@@ -177,6 +199,188 @@ test("a song that ends early leaves no mark", () => {
   const dead = { ...w.world, ships: { ...w.world.ships, items } };
   const next = update({ kind: "tick", steps: 1, now: 0 }, dead);
   expect(remember(w.memory, dead, next)).toMatchObject({ song: 0, marks: {} });
+});
+
+test("the Dreamer answers who drifts, but not over its own words", () => {
+  const { said } = fly(STAGE_TWO, letGo(245, 25), cells(880));
+  expect(said.slice(-4)).toEqual([
+    "trench-dreamer-0",
+    "trench-dreamer-carried",
+    "trench-steer",
+    "trench-memo-5",
+  ]);
+});
+
+const WINDOW = { w: 480, h: 270 };
+const START = flyTo("fighter-2/1:boss@0.9", WINDOW).world;
+/** Fight the Seraph up to its last form, and fire or not by the gens since it
+ * began to speak in this one. The boss can not die, and the pilot can not. */
+const duel = (
+  fires: (spoken: number, form: number) => boolean,
+  { steps = 1, second = 800, start = START } = {},
+): Flight => {
+  let [world, memory] = [start, NO_MEMORY];
+  syncField(world);
+  const said: (LineId | null)[] = [];
+  for (let gens = 0; gens < second + 900; gens += steps) {
+    const form = gens < second ? 1 : 2;
+    const { controlKeys } = weave(world);
+    const space = fires(spokenFor(world, form), form);
+    const before = update(
+      { kind: "controlKeys", ...controlKeys, space },
+      spare(world, form === 1 ? 0.6 : 0.3),
+    );
+    world = update({ kind: "tick", steps, now: before.age * 16 }, before);
+    memory = remember(memory, before, world);
+    said.push(lineFor(world, memory));
+  }
+  const heard = said.filter((l, i) => l !== null && l !== said[i - 1]);
+  return { world, memory, said: heard as LineId[] };
+};
+
+/** The trigger let go from here to there, in gens since the Seraph spoke. */
+const hold =
+  (from: number, to: number, inForm?: number) =>
+  (spoken: number, form: number): boolean =>
+    spoken < from || spoken >= to || form !== (inForm ?? form);
+
+test("who holds fire as the Seraph speaks is heard, and the next time told so", () => {
+  for (const steps of [1, 3]) {
+    const { said, memory } = duel(hold(5, 60), { steps });
+    expect(memory.marks).toEqual({ answered: "approach-seraph-2" });
+    expect(said).toEqual([
+      "approach-seraph-2",
+      "approach-seraph-heard",
+      "approach-lies",
+      "approach-seraph-3",
+      "approach-seraph-again",
+    ]);
+  }
+});
+
+test("the answer waits for a quiet moment, and a new form ends it", () => {
+  const late: LineId[] = [
+    "approach-seraph-2",
+    "approach-seraph-3",
+    "approach-seraph-heard",
+    "approach-lies",
+  ];
+  expect(duel(hold(50, 94, 2)).said).toEqual(late);
+  // Here the Seraph changes again before its first words are over.
+  expect(duel(hold(5, 60, 1), { second: 300 }).said).toEqual(late);
+  // It is said once in a change, and the third form cuts it off.
+  const twice = (s: number, form: number) =>
+    form === 2 || (hold(5, 47)(s, 1) && hold(50, 93)(s, 1));
+  expect(duel(twice, { second: 450 }).said).toEqual([
+    "approach-seraph-2",
+    "approach-seraph-heard",
+    "approach-seraph-3",
+  ]);
+});
+
+test("only a change of the Seraph asks for it", () => {
+  const spoke = (w: World) => !!w.boss && spokenFor(w, 0) > 94;
+  const { memory, said } = fly(STAGE_ONE, () => [240, 200], spoke);
+  expect(said.at(-1)).toBe("approach-seraph-1");
+  expect(memory.marks).toEqual({});
+  const start = flyTo("fighter-2/2:boss@0.9", WINDOW).world;
+  expect(duel(() => false, { start }).memory.marks).toEqual({});
+});
+
+test("a key steers as the stick does", () => {
+  const { world, memory } = fly(STAGE_TWO, letGo(330, 25), cells(337));
+  expect(memory.drift.gens).toBeGreaterThan(10);
+  const after = (keys: object) => {
+    const before = update({ kind: "controlKeys", ...IDLE, ...keys }, world);
+    const next = update({ kind: "tick", steps: 1, now: 0 }, before);
+    return remember(memory, before, next).drift.gens;
+  };
+  expect(after({ space: true })).toBeGreaterThan(10);
+  for (const key of ["up", "down", "left", "right"])
+    expect(after({ [key]: true }), key).toBe(0);
+});
+
+test.each([
+  ["who fires on", hold(0, 0)],
+  ["who fires again too soon", hold(5, 40)],
+  [
+    "who fires in between",
+    (s: number) => hold(5, 40)(s, 1) && hold(45, 80)(s, 1),
+  ],
+  ["who holds before it speaks", hold(-45, 30)],
+  ["who holds only as it fires", hold(60, 300)],
+])("a pilot %s is not heard", (_who, fires) => {
+  const { said, memory } = duel(fires);
+  expect(memory.marks).toEqual({});
+  expect(said).toEqual(["approach-seraph-2", "approach-seraph-3"]);
+});
+
+/** The pilot with this share of their hit points, here on the screen. */
+const put = (world: World, share: number, [x, y]: Goal): World => {
+  const items = world.ships.items.map((s) =>
+    s.id === world.controlledShipId
+      ? {
+          ...{ ...s, x, y: world.scrollY + y },
+          ...{ hp: s.maxHp * share, shield: s.maxShield * share },
+        }
+      : s,
+  );
+  return { ...world, ships: { ...world.ships, items } };
+};
+
+/** The pilot lets go of everything, as when a thumb lifts, for as long as it
+ * takes or up to the mark, then flies on for a second. This one can die. */
+const letGoOfAll = (from: World, gens: number, mark?: Mark) => {
+  let [world, memory] = [from, NO_MEMORY];
+  let shots = 0;
+  syncField(world);
+  const tick = (before: World) => {
+    world = update({ kind: "tick", steps: 1, now: before.age * 16 }, before);
+    memory = remember(memory, before, world);
+  };
+  for (let i = 0; i < gens && !(mark && mark in memory.marks); i++) {
+    tick(update({ kind: "controlKeys", ...IDLE, sx: 0, sy: 0 }, world));
+    shots += world.bullets.items.filter(
+      (b) => b.owner === from.boss?.shipId && b.id >= from.bullets.nextId,
+    ).length;
+  }
+  for (let i = 0; i < 52; i++) world = weave(world);
+  const alive = pilotOf(world)?.id === pilotOf(from)?.id;
+  return { marks: marksOf({ memory }), alive, shots };
+};
+
+const CHANGES = ARCHETYPES.flatMap((h) => [1, 2].map((f) => [h, f] as const));
+test.each(CHANGES)(
+  "a %s that holds fire in form %i of the Seraph is not shot down",
+  (hull, form) => {
+    const [from, share] = form === 1 ? [0.9, 0.6] : [0.5, 0.3];
+    let { world } = flyTo(`${hull}-2/1:boss@${from}`, WINDOW);
+    while (spokenFor(world, form) < 0) world = weave(spare(world, share));
+    // Up to the tick before its first shot.
+    for (const x of [40, 120, 180, 240, 300, 360, 440])
+      for (const y of [150, 190, 230])
+        expect(letGoOfAll(put(world, 1, [x, y]), 93), `${x},${y}`).toEqual({
+          marks: ["answered"],
+          alive: true,
+          shots: 0,
+        });
+  },
+);
+
+test.each(ARCHETYPES)("a hurt %s that lets the water take it lives", (hull) => {
+  for (const x of [60, 150, 330, 420]) {
+    let start: World | undefined;
+    for (let at = 245; at < 440; at += 32) {
+      const plan: Plan = () => [x, 200];
+      start = fly(STAGE_TWO, plan, cells(at), { hull, start }).world;
+      const { marks, alive } = letGoOfAll(
+        put(start, 0.5, [x, 200]),
+        156,
+        "carried",
+      );
+      expect([alive, ...marks], `${x} at ${at}`).toEqual([true, "carried"]);
+    }
+  }
 });
 
 /** The lost patrol, beaten by one Break, a tick later. */

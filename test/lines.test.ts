@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { CRIES } from "~/runtime/audio";
-import { MARKS, type Mark, type Marks } from "~/runtime/marks";
+import { type Deed, MARKS, type Mark } from "~/runtime/marks";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -12,13 +12,16 @@ import {
   ENDING,
   LINES,
   type LineId,
+  lasts,
   lineFor,
   shown,
-  UP_GENS,
+  type Told,
 } from "~/ui/lines";
 import {
   ARCHETYPES,
+  type Archetype,
   initArcadeWorld,
+  type RunConfig,
   SCROLL_RATE,
   STAGE_FOUR,
   STAGE_ONE,
@@ -34,12 +37,20 @@ const VOICE = "src/assets/audio/voice";
 const IDS = Object.keys(LINES) as LineId[];
 const MARK_IDS = Object.keys(MARKS) as Mark[];
 /** A run that had these marks before its first line. */
-const having = (marks: readonly Mark[]): Marks =>
-  Object.fromEntries(marks.map((m) => [m, null]));
+const having = (marks: readonly Mark[]): Told => ({
+  marks: Object.fromEntries(marks.map((m) => [m, null])),
+  reply: null,
+});
+/** What is said to each pilot, whatever they do. */
+const TOLD = IDS.filter((id) => {
+  const { when } = LINES[id];
+  return when === "ending" || !("reply" in when);
+});
 
 const start = (stage: StageScript): World =>
   initArcadeWorld(5, buildRunConfig("fighter", "normal", "stage", stage));
 const one = start(STAGE_ONE);
+const two = start(STAGE_TWO);
 const four = start(STAGE_FOUR);
 const flown = (world: World, cells: number): World => ({
   ...world,
@@ -87,24 +98,24 @@ const visit = (stage: StageScript): World[] => {
 const VISITS = STAGES.flatMap(visit);
 
 /** The lines of all stages, as a run with these marks hears them. */
-const heard = (marks: Marks): LineId[] => {
+const heard = (told: Told): LineId[] => {
   const seen = new Set<LineId>();
   for (const world of VISITS) {
-    const line = lineFor(world, marks);
+    const line = lineFor(world, told);
     if (!line) continue;
     seen.add(line);
-    const boss = readBossHud(world, marks)?.says;
-    expect(boss ?? readObjective(world, marks)?.note).toBe(shown(line));
+    const boss = readBossHud(world, told)?.says;
+    expect(boss ?? readObjective(world, told)?.note).toBe(shown(line));
   }
   return [...seen, ...ENDING];
 };
 
 test("each line comes on in its turn, and the HUD shows what is said", () => {
   const needy = (id?: LineId) => !!id && LINES[id].needs.length > 0;
-  expect(heard({})).toEqual(IDS.filter((id) => !needy(id)));
+  expect(heard(having([]))).toEqual(TOLD.filter((id) => !needy(id)));
   // With every mark, a line gives its place to the one after it that needs one.
   expect(heard(having(MARK_IDS))).toEqual(
-    IDS.filter((_, i) => !needy(IDS[i + 1])),
+    TOLD.filter((_, i) => !needy(TOLD[i + 1])),
   );
   for (const id of IDS.filter(needy))
     expect(heard(having(LINES[id].needs))).toContain(id);
@@ -126,11 +137,35 @@ test("mercy has three lines of its own, and one that needs the bones too", () =>
   ]);
 });
 
+test("an answer comes in its turn, and ends", () => {
+  const quiet = { one: fight(one, 0, path(900)), two: flown(two, 500) };
+  const told = (world: World, to: Deed, at: number | null, age: number) =>
+    lineFor({ ...world, age }, { marks: {}, reply: { to, at } });
+  const said = (world: World, to: Deed, at: number | null = 0) => [
+    ...new Set(upTo(900).map((age) => told(world, to, at, age))),
+  ];
+  expect(said(quiet.one, "heard")).toEqual([
+    "approach-seraph-heard",
+    "approach-lies",
+    null,
+  ]);
+  expect(said(quiet.one, "again")).toEqual(["approach-seraph-again", null]);
+  expect(said(quiet.two, "carried")).toEqual([
+    "trench-dreamer-carried",
+    "trench-steer",
+    null,
+  ]);
+  // The note of the first base waits behind this one.
+  expect(told(quiet.two, "carried", 0, 440)).toBeNull();
+  expect(said(quiet.one, "heard", null)).toEqual([null]);
+  expect(said(quiet.two, "heard")).toEqual([null]);
+});
+
 test("a mark never changes the words of the line that is up", () => {
   for (const world of VISITS)
     for (const mark of MARK_IDS) {
       const up = lineFor(world);
-      expect(lineFor(world, { [mark]: up })).toBe(up);
+      expect(lineFor(world, { marks: { [mark]: up }, reply: null })).toBe(up);
     }
 });
 
@@ -149,9 +184,9 @@ test("the voice says where to stand as the columns fill, and lies once", () => {
 
 test("only the boss speaks while it lives, and once in each form", () => {
   const last = (STAGE_TWO.boss?.phases.length ?? 0) - 1;
-  const two = flown(start(STAGE_TWO), 2300);
+  const end = flown(two, 2300);
   const by = (phase: number, over: object) => {
-    const line = lineFor(fight(two, phase, over));
+    const line = lineFor(fight(end, phase, over));
     return line && LINES[line].by;
   };
   expect(by(0, path(0))).toBeNull(); // it cries first
@@ -204,7 +239,7 @@ const walked = (stage: StageScript) =>
   });
 
 test("each text stays up for as long as its clip", () => {
-  const short = IDS.filter((id) => longest(id) * 52 > UP_GENS);
+  const short = IDS.filter((id) => longest(id) * 52 > lasts(LINES[id].when));
   expect(short).toEqual([]);
 });
 
@@ -255,62 +290,98 @@ test("a boss cries as it comes, as it changes and as it dies", () => {
   expect(cries(dying(one, 0), dying(one, 1))).toEqual([]);
 });
 
-test("a line is spoken once, never over another, and the music gives way", async () => {
-  const realFetch = globalThis.fetch;
+/** A voice on an audio clock that the test moves. Each clip takes 2 seconds. */
+const listener = async (stage: StageScript) => {
   const asked: string[] = [];
+  const starts: number[] = [];
+  const ducks: number[] = [];
+  const hushed: number[] = [];
+  const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
     asked.push(url.replace(/.*\/|\.ogg/g, ""));
     return new Response("x");
   }) as unknown as typeof fetch;
-  const starts: number[] = [];
-  const ducks: number[] = [];
   const ctx = {
     currentTime: 0,
     decodeAudioData: async () => ({ duration: 2 }),
     createBufferSource: () => ({
-      connect: () => {},
+      connect: (to: unknown) => to,
       start: (at: number) => starts.push(at),
     }),
+    createGain: () => ({
+      connect: () => {},
+      gain: { setTargetAtTime: (_: number, at: number) => hushed.push(at) },
+    }),
   };
-  const duck = { gain: { setTargetAtTime: (v: number) => ducks.push(v) } };
-  const runOf = (stage: StageScript, hull: "fighter" | "heavy" = "fighter") => {
-    const { run } = buildRunConfig(hull, "normal", "stage", stage);
-    if (!run) throw new Error("no run");
-    return run;
+  const duck = {
+    gain: {
+      setTargetAtTime: (v: number) => ducks.push(v),
+      cancelScheduledValues: () => {},
+    },
   };
-  try {
-    const voice = createVoice(ctx as unknown as AudioContext, {} as GainNode, [
-      { node: duck as unknown as GainNode, share: 0.45 },
-    ]);
-    let run = runOf(STAGE_ONE);
-    const say = (at: number, line: LineId | null = null) => {
-      ctx.currentTime = at;
-      voice.hear({ line, run });
-    };
-    say(0, "approach-open"); // still loading
-    expect(asked).toEqual(clipsOf(run));
+  const voice = createVoice(ctx as unknown as AudioContext, {} as GainNode, [
+    { node: duck as unknown as GainNode, share: 0.45 },
+  ]);
+  let run = runOf(stage);
+  const say = (at: number, line: LineId | null = null) => {
+    ctx.currentTime = at;
+    voice.hear({ line, run });
+  };
+  /** Another run, once its clips are there. Until then it says nothing. */
+  const fly = async (next: RunConfig) => {
+    run = next;
+    say(ctx.currentTime, "approach-open");
     await Bun.sleep(1);
-    say(1, "approach-open");
-    say(1.1, "approach-open");
-    say(2, "approach-bones"); // the first still speaks
-    say(3.1, "approach-bones");
-    say(9, "approach-open"); // a retry
-    say(9);
-    expect(starts).toEqual([1, 3.1]);
-    expect(ducks).toEqual([0.45, 1, 0.45, 1]);
+  };
+  await fly(run);
+  return {
+    ...{ asked, starts, ducks, hushed, say, fly },
+    [Symbol.dispose]: () => {
+      globalThis.fetch = realFetch;
+    },
+  };
+};
+const runOf = (stage: StageScript, hull: Archetype = "fighter"): RunConfig => {
+  const { run } = buildRunConfig(hull, "normal", "stage", stage);
+  if (!run) throw new Error("no run");
+  return run;
+};
 
-    // Another pilot has their own memos, and the end is told to each run.
-    run = runOf(STAGE_FOUR, "heavy");
-    say(20);
-    await Bun.sleep(1);
-    expect(asked).toContain("court-memo-11-heavy");
-    expect(asked).not.toContain("court-memo-11-fighter");
-    say(21, "end-5");
-    say(24, "end-5");
-    run = runOf(STAGE_FOUR, "heavy");
-    say(30, "end-5");
-    expect(starts).toEqual([1, 3.1, 21, 30]);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+test("a line is spoken once, never over another, and the music gives way", async () => {
+  using it = await listener(STAGE_ONE);
+  const { asked, starts, ducks, say, fly } = it;
+  expect(asked).toEqual(clipsOf(runOf(STAGE_ONE)));
+  say(1, "approach-open");
+  say(1.1, "approach-open");
+  say(2, "approach-bones"); // the first still speaks
+  say(3.1, "approach-bones");
+  say(9, "approach-open"); // a retry
+  say(9);
+  expect(starts).toEqual([1, 3.1]);
+  expect(ducks).toEqual([0.45, 1, 0.45, 1]);
+
+  // Another pilot has their own memos, and the end is told to each run.
+  await fly(runOf(STAGE_FOUR, "heavy"));
+  expect(asked).toContain("court-memo-11-heavy");
+  expect(asked).not.toContain("court-memo-11-fighter");
+  say(21, "end-5");
+  say(24, "end-5");
+  await fly(runOf(STAGE_FOUR, "heavy"));
+  say(30, "end-5");
+  expect(starts).toEqual([1, 3.1, 21, 30]);
+});
+
+test("a reply waits for who speaks, and no line of the stage waits for a reply", async () => {
+  using it = await listener(STAGE_ONE);
+  const { starts, hushed, say } = it;
+  say(10, "approach-seraph-2");
+  say(11, "approach-seraph-heard");
+  say(12, "approach-seraph-heard");
+  say(13, "approach-lies");
+  say(14, "approach-lies");
+  say(15, "approach-seraph-4");
+  say(16, "approach-clear");
+  say(17, "approach-clear");
+  expect(starts).toEqual([10, 12, 14, 15, 17]);
+  expect(hushed).toEqual([15]);
 });
