@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, and the memo of a pilot who follows another, both below, there are 133 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, and the memo of a pilot who follows another, both below, there are 134 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -183,6 +183,7 @@ Five more lines answer what the pilot did a moment ago. They take the place of n
 - A mark lasts for the run: over the way down, and over a save. A new run and "Go down again" start with none.
 - A line that is up when the mark comes keeps its words. The next one remembers.
 - Where a pilot has the marks for two lines of one moment, the last of them in `src/ui/lines.ts` is said.
+- A pilot with Obeyed, Bones and Mercy hears the plain "That was the last order.", because the boss then says "You disobeyed me twice."
 - The rules are in `src/runtime/marks.ts`, outside the sim, so a change there does not break saved runs.
 
 ### The wreck
@@ -273,4 +274,4 @@ It stays in stages 1 to 3, and each one is fought by the rule of its stage: amon
 3. The rule and the set piece of stage 1, then 2, then 3. Each one ships alone, after a sweep.
 4. The balance of stage 4.
 
-The voice model is for non-commercial use only. Record every line again before the game is sold.
+The voice model is for non-commercial use only.

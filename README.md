@@ -195,7 +195,7 @@ chain sounds one note higher than the last.
   close (`src/runtime/wreck.ts`). `bun run gen-voice`
   records them with yappr over ssh, each from one take in `scripts/voices`, and adds
   the radio, the recorder or the echo. The voice model, Breeze TTS 2, is for
-  non-commercial use only: record the lines again before the game is sold.
+  non-commercial use only.
 - **Music** is in `src/assets/audio/music/*.ogg`, made with
   [Suno](https://suno.com) v6.1 on a Pro plan. Its terms allow commercial use of
   songs that were downloaded on that plan, and forbid hiding where they came from.

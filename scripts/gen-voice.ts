@@ -5,8 +5,7 @@
 //   bun run gen-voice              # the clips that are missing
 //   bun run gen-voice end-1 ...    # these again: a line, or the clip of one hull
 //
-// Breeze's weights and what they say are for non-commercial use only. Before the
-// game is sold, record every line again with a voice that may be.
+// Breeze's weights and what they say are for non-commercial use only.
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";

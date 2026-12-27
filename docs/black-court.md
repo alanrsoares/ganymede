@@ -40,7 +40,7 @@ The safe place is always the half with no light, so a pilot who ignores the voic
 
 ### Radio lines
 
-The owner approved these lines on 2026-12-26. The clips are in `src/assets/audio/voice/court-*.ogg`. The voice model is for non-commercial use only, so record them again before the game is sold.
+The owner approved these lines on 2026-12-26. The clips are in `src/assets/audio/voice/court-*.ogg`. The voice model is for non-commercial use only.
 
 | When             | Line                              |
 | ---------------- | --------------------------------- |
