@@ -131,7 +131,7 @@ const PauseView = ({
       subtitle={`The battle is frozen. Press ${resumeKey} to resume.`}
       onClose={resume}
       // The input layer owns ESC: it also has to know when the codex is above.
-      ignoreEscape
+      ignore={["escape-key"]}
       padStart="Resume"
       wide
     >
@@ -142,11 +142,11 @@ const PauseView = ({
         <Button $variant="outline" $size="lg" onClick={onCodex}>
           Codex
         </Button>
-        <Button $variant="outline" $size="lg" onClick={leaveTo(onRestart)}>
-          {open && keepsRun() ? "Restart run" : "Restart match"}
-        </Button>
         <Button $variant="outline" $size="lg" onClick={leaveTo(onQuit)}>
           {open && keepsRun() ? "Save and quit" : "Quit to title"}
+        </Button>
+        <Button $variant="outline" $size="lg" onClick={leaveTo(onRestart)}>
+          {open && keepsRun() ? "Restart run" : "Restart match"}
         </Button>
       </div>
       <MenuSection title="Sound">

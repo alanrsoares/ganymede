@@ -20,7 +20,7 @@ import {
 } from "@ganymede/ui/components/radio-group";
 import { Section, SectionTitle } from "@ganymede/ui/components/section";
 import { tint } from "@ganymede/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { PadHints } from "./padPrompts";
@@ -154,8 +154,8 @@ export interface DialogShellProps {
   /** The subtitle is the point of this dialog, so a small screen keeps it. */
   keepSubtitle?: boolean;
   onClose: () => void;
-  /** Something else closes this dialog on Escape. */
-  ignoreEscape?: boolean;
+  /** Ways out that this dialog does not take. */
+  ignore?: readonly ("escape-key" | "outside-press")[];
   children: ReactNode;
   /** The main action. It sits below the scroll area, so it is always in view,
    * and Start presses it on a pad. */
@@ -171,6 +171,11 @@ export interface DialogShellProps {
   focusAction?: boolean;
 }
 
+/** A key still held from the fight repeats, and must press nothing here. */
+const dropRepeat = (e: KeyboardEvent) => {
+  if (e.repeat && (e.key === " " || e.key === "Enter")) e.preventDefault();
+};
+
 const firstFocus = () =>
   document.querySelector<HTMLElement>("[role=dialog] [data-pad-first]");
 
@@ -182,7 +187,7 @@ export const DialogShell = ({
   subtitle,
   keepSubtitle = false,
   onClose,
-  ignoreEscape = false,
+  ignore = [],
   children,
   action,
   padStart,
@@ -193,13 +198,14 @@ export const DialogShell = ({
   <Dialog
     open={useDialogOpen(store)}
     onOpenChange={(next, { reason }) => {
-      if (next || (ignoreEscape && reason === "escape-key")) return;
+      if (next || ignore.some((way) => way === reason)) return;
       onClose();
     }}
   >
     <DialogContent
       $size={wide ? "wide" : "default"}
       data-pad-arm={padArm}
+      onKeyDownCapture={dropRepeat}
       initialFocus={focusAction ? firstFocus : undefined}
     >
       <DialogHeader>

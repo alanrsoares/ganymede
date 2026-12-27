@@ -44,7 +44,8 @@ export const DialogContent = ({
   ...props
 }: DialogContentProps) => (
   <DialogPrimitive.Portal>
-    <Backdrop />
+    {/* A press beside the panel must not take the focus out of it. */}
+    <Backdrop onMouseDown={(e) => e.preventDefault()} />
     <Popup data-slot="dialog-content" {...props}>
       {children}
       {showCloseButton && (

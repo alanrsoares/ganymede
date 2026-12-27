@@ -116,6 +116,7 @@ const ResultsView = ({
       subtitle={run.story}
       keepSubtitle
       onClose={leaveTo(onLobby)}
+      ignore={["outside-press"]}
       padArm={ARM_MS}
       focusAction
       action={{ label: "Fly again", run: leaveTo(onAgain) }}
