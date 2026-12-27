@@ -4,14 +4,21 @@
 //   bun run sweep --window=210x400    # any flag of playtest-stage.ts
 //   bun run sweep --stage=4           # one stage, while you tune it
 //   bun run sweep --seeds=7,8,9       # three times the flights, for a close call
+//   bun run sweep --on=<ssh host>     # on another machine, so this one stays free
 //
 // Run it before and after a change to the sim: one stage flown once says little.
 // "center-hold" holds fire and never steers, so it should not come far.
 
 import { availableParallelism } from "node:os";
 import { ARCHETYPES, PATHS, pathsOf, STAGES } from "~/world";
+import { runOn } from "./lib/remote";
 
 const args = process.argv.slice(2);
+const host = args.find((a) => a.startsWith("--on="))?.slice(5);
+if (host) {
+  const rest = args.filter((a) => !a.startsWith("--on="));
+  process.exit(await runOn(host, "scripts/playtest-sweep.ts", rest));
+}
 const only = args.find((a) => a.startsWith("--stage="))?.slice(8);
 const seeds = args.find((a) => a.startsWith("--seeds="))?.slice(8) ?? "7";
 const flags = args.filter((a) => !/^--(stage|seeds)=/.test(a));
