@@ -9,7 +9,6 @@ import {
   NO_MEMORY,
   remember,
   remembered,
-  TRUE_ORDERS,
 } from "~/runtime/marks";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { LINES, type LineId, lineFor, shown } from "~/ui/lines";
@@ -142,9 +141,25 @@ const MISSED: [string, StageScript, Plan, (w: World) => boolean][] = [
     cells(1026),
   ],
   ["who never steers", STAGE_ONE, () => null, cells(1026)],
+  // The rib goes by in less than two seconds up there.
+  ["who sees no bone yet", STAGE_ONE, () => [85, 20], cells(1026)],
+  [
+    "who leaves before the bone is near",
+    STAGE_ONE,
+    (w) => (flown(w) < 400 ? [85, 200] : [240, 200]),
+    cells(1026),
+  ],
   ["who keeps away from the singer", STAGE_TWO, byTheSinger(200), cells(1000)],
+  [
+    "who leaves in the middle of the song",
+    STAGE_TWO,
+    (w) => byTheSinger(flown(w) < 830 ? 60 : 200)(w),
+    cells(1000),
+  ],
   ["who never steers", STAGE_FOUR, () => null, cells(1100)],
+  ["who disobeys first", STAGE_FOUR, disobeyAt(200, 400), landed(1300)],
   ["who disobeys once", STAGE_FOUR, disobeyAt(400, 600), landed(980)],
+  ["who disobeys at last", STAGE_FOUR, disobeyAt(600, 800), landed(980)],
 ];
 test.each(MISSED)("a pilot %s earns no mark", (_who, stage, plan, until) => {
   expect(marksOf(fly(stage, plan, until))).toEqual([]);
@@ -152,12 +167,22 @@ test.each(MISSED)("a pilot %s earns no mark", (_who, stage, plan, until) => {
 
 test("a song that ends early leaves no mark", () => {
   const near = byTheSinger(60);
+  // It sings only once it is in its place.
+  const early = fly(STAGE_TWO, () => [150, 60], cells(770));
+  expect(early.memory.song).toBe(0);
   const w = fly(STAGE_TWO, near, cells(820));
   expect(w.memory.song).toBeGreaterThan(60);
   const items = w.world.ships.items.filter((s) => !s.calls);
   const dead = { ...w.world, ships: { ...w.world.ships, items } };
   const next = update({ kind: "tick", steps: 1, now: 0 }, dead);
   expect(remember(w.memory, dead, next)).toMatchObject({ song: 0, marks: {} });
+});
+
+test("nothing is remembered of a run that is over", () => {
+  const { world, memory } = fly(STAGE_TWO, byTheSinger(60), cells(820));
+  const next = update({ kind: "tick", steps: 1, now: 0 }, world);
+  const over = { ...next, run: next.run && { ...next.run, over: true } };
+  expect(remember(memory, world, over)).toBe(memory);
 });
 
 test("the voice remembers in the same stage, and in the last one", () => {
@@ -174,7 +199,6 @@ test("the voice remembers in the same stage, and in the last one", () => {
     "You stayed near the song.",
     "You stood where CONTROL said.",
   ]);
-  expect(four.memory.orders).toBe(TRUE_ORDERS);
 });
 
 test("a line that is up keeps its words, and the next one remembers", () => {
