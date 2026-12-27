@@ -41,7 +41,7 @@ struct VSOut {
 // Per-vertex rig (hull/bake.ts rigRow) and the per-ship state that plays it.
 struct RigIn {
   @location(4) state: vec4f, // [drag x, drag y, clench, gaze angle]
-  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat, first limb row,
+  @location(5) change: vec4f, // [moult: 1 just begun .. 0 settled, heat or -1: went dark, first limb row,
                               //  rend: 0 whole .. 1 all of it torn off and burnt]
   // [pivot x, pivot y, reach, kind: 0 limb 1 eye 2 jaw 3 throat], and the kind
   // carries +8 on a part this form sprouts, +16 on one it casts off.
@@ -177,7 +177,7 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   }
   // What stays heaves from inside, as if something there were turning over.
   let heave = sin(u.time * 3.0 + in.pos.y * 5.0 + in.pos.x * 3.0);
-  moved.pos *= 1.0 + 0.07 * rig.change.y * heave * (1.0 - rig.root.z);
+  moved.pos *= 1.0 + 0.07 * max(rig.change.y, 0.0) * heave * (1.0 - rig.root.z);
   // A limb rides the spine at its root, so the body wave cannot shear it.
   let spineY = select(in.pos.y, rig.root.y, limb || kind > 0.5);
   var out = place(moved, spineY);
@@ -190,7 +190,7 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
   let jump = (fract(sin(vec2f(beat, beat + 7.0) * 12.9898) * 43758.5453) - 0.5) * 0.3;
   let blink = fract(clock * 0.055 + rig.play.x * 0.37);
   // It shuts its eyes to change, and a new one opens last.
-  let shut = max(rig.change.y, sprouts * (1.0 - smoothstep(0.7, 1.0, k)));
+  let shut = max(abs(rig.change.y), sprouts * (1.0 - smoothstep(0.7, 1.0, k)));
   let lid = max(1.0 - smoothstep(0.0, 0.018, abs(blink - 0.5)), shut);
   out.look = vec4f(vec2f(sin(rig.state.w), cos(rig.state.w)) * 0.26 + jump, lid,
     select(0.0, rig.root.z, limb && rig.play.w > 0.0)); // banding: tubes, not plates
@@ -629,11 +629,17 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   return col * smoothstep(0.03, 0.09, max(in.baseCol.r, in.baseCol.b));
 }
 
+/** A hull that went dark: grey, with no colour and no light of its own. */
+fn unlit(c: vec3f) -> vec3f {
+  return dot(c, vec3f(0.3, 0.59, 0.11)) * vec3f(0.50, 0.56, 0.62);
+}
+
 // A body changing form: light leaks through the splits in its skin, what grows
 // comes in raw and pale, and what is cast off chars away from the edges in.
 fn moulting(in: VSOut, skin: vec3f, N: vec3f) -> vec3f {
   // Most bodies are not changing: spare them the noise.
   if (all(in.moult == vec3f(0.0))) { return skin; }
+  if (in.moult.x < 0.0) { return unlit(skin); }
   let p = in.localPos;
   let grain = noise3D(p * 3.4 + vec3f(5.0)) + 0.5 * noise3D(p * 8.0);
   let heat = in.moult.x;
@@ -673,12 +679,15 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let k = 0.55;
   let tint = (1.0 - k) + k * in.color.rgb;
 
+  // No lamp and no throat of a hull that went dark is lit.
+  let emissive = max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b) > 1.0;
+  if (in.moult.x < 0.0 && (emissive || in.tissue.y > 3.5)) { return vec4f(vec3f(0.012), in.color.a); }
+
   if (in.tissue.y > 3.5) { return vec4f(gullet(in), in.color.a); }
   if (in.tissue.y > 0.5) { return vec4f(eyeball(in), in.color.a); }
 
   // Emissive parts (baked colour components > 1) skip the lambert term and
   // breathe slowly with procedural bio-luminescent pulse waves.
-  let emissive = max(max(in.baseCol.r, in.baseCol.g), in.baseCol.b) > 1.0;
   if (emissive) {
     let n = noise3D(in.localPos * 10.0 + vec3f(0.0, u.time * 2.5, 0.0));
     let pulse = 0.84 + 0.16 * sin(u.time * 2.6 + in.localPos.y * 3.0) + 0.08 * n;

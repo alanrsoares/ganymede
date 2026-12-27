@@ -286,6 +286,8 @@ export interface StageFlip {
   readonly maxGens: number;
   /** Offer a 3-choice augment when the pilot wipes this beat's ambush. */
   readonly offer?: boolean;
+  /** A beaten ship of it goes dark and drifts, and does not burst (adrift.ts). */
+  readonly goesDark?: boolean;
   readonly looks?: readonly StageLook[];
 }
 
@@ -458,6 +460,7 @@ export interface FlipState {
   // from the corridor can't hold act two open.
   readonly ids: readonly number[];
   readonly offer?: boolean;
+  readonly goesDark?: boolean;
 }
 
 // The arcade wave director (null outside arcade). Everything here is about
@@ -585,6 +588,8 @@ export interface LightCycle extends Entity {
   readonly form?: HullTier;
   // Gens since it began to change into `form`; unset once the body has settled.
   readonly moult?: number;
+  /** Gens since it was beaten and went dark: only on a hull of `World.adrift`. */
+  readonly dark?: number;
   // HP no hit can take it below: where its next form begins.
   readonly hpFloor?: number;
   // How far each upgrade has grown into the pilot's hull (world/gear.ts).
@@ -973,6 +978,13 @@ export interface RallyBeacon {
   readonly ttl: number; // gens remaining
 }
 
+/** The beaten ships of a fight that spares them (adrift.ts). */
+export interface Adrift {
+  /** How many ships the fight began with. */
+  readonly of: number;
+  readonly hulls: readonly LightCycle[];
+}
+
 export interface World {
   readonly ships: EntityList<LightCycle>;
   readonly bursts: EntityList<Burst>;
@@ -1002,6 +1014,8 @@ export interface World {
   // How many flip beats the stage has already played: the index of the next one
   // still to open. Same cursor discipline as `stageCursor`.
   readonly flipCursor: number;
+  /** Unset once the last dark hull has left the window. */
+  readonly adrift?: Adrift;
   /** Gens since the window began to brake for the landing of the stage. Unset
    * before it, and held at the end once the window is back up to rate. */
   readonly landed?: number;

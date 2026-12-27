@@ -117,6 +117,13 @@ export const LINES = {
     { at: 2150 },
     "That was one of ours. Break it.",
   ),
+  "approach-boss-mercy": line(
+    STAGE_ONE,
+    "control",
+    { at: 2150 },
+    "You spared the others. Do not spare this one.",
+    "mercy",
+  ),
   "approach-seraph-1": line(
     STAGE_ONE,
     "seraph",
@@ -128,6 +135,13 @@ export const LINES = {
     "seraph",
     { form: 1 },
     "The name was a mask. We were always watching.",
+  ),
+  "approach-seraph-2-mercy": line(
+    STAGE_ONE,
+    "seraph",
+    { form: 1 },
+    "The name was a mask. We saw you spare them.",
+    "mercy",
   ),
   "approach-seraph-3": line(
     STAGE_ONE,
@@ -262,6 +276,13 @@ export const LINES = {
     { at: 1112 },
     "They came to stop you. Do not ask why.",
   ),
+  "core-squadron-mercy": line(
+    STAGE_THREE,
+    "control",
+    { at: 1112 },
+    "They came to stop you. Do not spare these.",
+    "mercy",
+  ),
   "core-memo-10": line(
     STAGE_THREE,
     "pilot",
@@ -369,6 +390,14 @@ export const LINES = {
     { form: 0 },
     "You stood where I said. You did everything I asked.",
     "obeyed",
+  ),
+  "court-mask-1-disobeyed": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 0 },
+    "You disobeyed me twice. It opened all the same.",
+    "bones",
+    "mercy",
   ),
   "court-mask-2": line(
     STAGE_FOUR,

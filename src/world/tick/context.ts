@@ -1,5 +1,6 @@
 import type { Seed } from "~/engine/rng";
 import { nextInt } from "~/engine/rng";
+import { goesDark } from "~/world/adrift";
 import { bakeCaps, type PilotMods, pilotMods } from "~/world/augments";
 import { hurtShip, rollShip } from "~/world/factory";
 import { isWarded } from "~/world/forts";
@@ -86,6 +87,7 @@ export interface TickCtx {
   kills: number;
   grazes: number; // enemy bolts that just missed the pilot (see graze.ts)
   cores: number; // weapon cores the pilot took this tick
+  adrift: World["adrift"];
 }
 
 export const createTickCtx = (
@@ -113,6 +115,7 @@ export const createTickCtx = (
   kills: 0,
   grazes: 0,
   cores: 0,
+  adrift: world.adrift,
 });
 
 export function replace(ctx: TickCtx) {
@@ -136,7 +139,7 @@ export function killShip(ctx: TickCtx, s: Mutable<LightCycle>) {
   const team = ctx.world.config.run?.playerTeam;
   const bounty = team !== undefined && s.colorName !== team;
   if (bounty) ctx.kills += 1;
-  if (!diesOnStage(s))
+  if (!diesOnStage(s) && !goesDark(ctx.world, s))
     ctx.burstAt.push({
       x: Math.floor(s.x),
       y: Math.floor(s.y),

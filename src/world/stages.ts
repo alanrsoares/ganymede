@@ -417,6 +417,7 @@ export const STAGE_ONE: StageScript = {
       banner: "THE LOST PATROL",
       maxGens: 2640,
       offer: true,
+      goesDark: true,
       spawns: [
         { x: 110, y: 45, shape: "line", count: 2, hull: "fighter", level: 2 },
         { x: 370, y: 45, shape: "line", count: 2, hull: "fighter", level: 2 },

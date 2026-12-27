@@ -51,6 +51,8 @@ interface Pace {
   gaps: Map<number, number[]>;
   phases: number[][];
   fights: number[];
+  /** Each flight past the lost patrol: did it leave all of them alive? */
+  mercy: { bot: string; all: boolean }[];
   /** Deaths of each bot that steers, by place, and by what killed it there. */
   died: Record<string, Map<string, Map<string, number>>>;
 }
@@ -64,6 +66,7 @@ const paces = STAGES.map(
     gaps: new Map(),
     phases: [],
     fights: [],
+    mercy: [],
     died: { casual: new Map(), skilled: new Map() },
   }),
 );
@@ -85,6 +88,12 @@ const placeLine = ([at, by]: [string, Map<string, number>]): string => {
   const causes = [...by].sort(([, a], [, b]) => b - a);
   const all = causes.reduce((sum, [, n]) => sum + n, 0);
   return `${at}: ${all} (${causes.map((c) => c.join(" ")).join(", ")})`;
+};
+
+/** `spared 7/8`: how many of the lost patrol a flight left alive. */
+const mercies = (stage: number, line: string, bot: string) => {
+  const [, left, all] = line.match(/spared (\d+)\/(\d+)/) ?? [];
+  if (all) paces[stage - 1].mercy.push({ bot, all: left === all });
 };
 
 /** The second line of a scorecard: `… | boss[P1:7.2s …] | gaps[1174:4.9s]`. */
@@ -117,6 +126,7 @@ const count = (stage: number, gun: string, line: string, pacing: string) => {
   const [, bot, outcome, secs] =
     line.match(/^(\S+)\s*\|\s*(\w+)\s*\|\s*([\d.]+)s/) ?? [];
   pace(stage, pacing, bot);
+  mercies(stage, pacing, bot);
   const cleared = outcome === "CLEAR" ? 1 : 0;
   if (bot !== "center-hold") {
     const row = `stage ${stage} ${bot} ${gun}`;
@@ -173,7 +183,7 @@ STAGES.forEach((_, i) => {
     console.log(`${row}by gun  ${cells.join("  ")}`);
   }
 });
-paces.forEach(({ gaps, phases, fights, blind, shots, died }, i) => {
+paces.forEach(({ gaps, phases, fights, mercy, blind, shots, died }, i) => {
   if (shots === 0) return;
   const holes = [...gaps]
     .sort(([a], [b]) => a - b)
@@ -183,6 +193,11 @@ paces.forEach(({ gaps, phases, fights, blind, shots, died }, i) => {
     console.log(
       `stage ${i + 1} fight ${mean(fights)}s, shortest ${Math.min(...fights)}s`,
     );
+  for (const bot of new Set(mercy.map((m) => m.bot))) {
+    const flown = mercy.filter((m) => m.bot === bot);
+    const all = flown.filter((m) => m.all).length;
+    console.log(`stage ${i + 1} ${bot} spared all  ${all}/${flown.length}`);
+  }
   for (const [bot, all] of Object.entries(died)) {
     const places = [...all]
       .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))

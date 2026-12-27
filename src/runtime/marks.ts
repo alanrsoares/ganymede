@@ -10,6 +10,7 @@ import { riteShare } from "~/world/calls";
 /** Each mark in the order of the story, and what the results say of it. */
 export const MARKS = {
   bones: "You waited behind the bones.",
+  mercy: "You left the lost patrol alive.",
   listened: "You stayed near the song.",
   obeyed: "You stood where CONTROL said.",
 } as const;
@@ -96,6 +97,11 @@ const obeyedIn = (before: World, world: World, pilot: Pilot): number => {
   }).length;
 };
 
+/** Is every ship of the patrol dark? That ends the fight, and no shot can
+ * finish one after it. */
+const isMercy = ({ adrift }: World): boolean =>
+  !!adrift && adrift.hulls.length === adrift.of;
+
 /** What the run remembers after a tick. */
 export const remember = (
   memory: Memory,
@@ -110,6 +116,7 @@ export const remember = (
   const orders = memory.orders + obeyedIn(before, world, pilot);
   const earned: Record<Mark, boolean> = {
     bones: (stop?.gens ?? 0) >= STOP_GENS,
+    mercy: isMercy(world),
     listened: song >= SONG_GENS,
     obeyed: orders === TRUE_ORDERS,
   };

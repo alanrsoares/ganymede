@@ -1,5 +1,6 @@
 import { assertNever } from "@onrails/pattern";
 import { nextInt } from "~/engine/rng";
+import { goesDark, joinedBy, lastLight } from "~/world/adrift";
 import { bakeCaps, pilotMods } from "~/world/augments";
 import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
 import {
@@ -580,10 +581,18 @@ function handleBreakSpecial(world: World, s: LightCycle): World {
     variant: 0,
   });
   const { survivors, dead } = breakShockwave(s, world.ships.items);
-  for (const e of dead) bursts.push(novaBurst(idBursts++, e));
+  for (const e of dead) {
+    const burst = novaBurst(idBursts++, e);
+    bursts.push(
+      goesDark(world, e)
+        ? { ...burst, ...lastLight(e), gore: undefined }
+        : burst,
+    );
+  }
   return {
     ...world,
     ships: { ...world.ships, items: survivors },
+    adrift: joinedBy(world, dead),
     bullets: { ...world.bullets, items: cancelled.bullets },
     pickups: { items: cancelled.pickups, nextId: cancelled.nextPickupId },
     bursts: { items: bursts, nextId: idBursts },

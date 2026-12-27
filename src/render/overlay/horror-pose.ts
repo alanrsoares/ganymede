@@ -13,7 +13,8 @@ export interface HorrorPose {
   gaze: number;
   /** Change of form: 1 as it begins, 0 once the body has settled. */
   moult: number;
-  /** Light leaking through the skin while it changes. */
+  /** Light leaking through the skin while it changes. Below 0 it has no light
+   * left of its own: a hull that went dark. */
   heat: number;
 }
 
@@ -103,6 +104,6 @@ export const horrorPose = (
     clench: rest + (change.clench - rest) * change.hold,
     gaze: Math.atan2(gx, gy),
     moult: 1 - t,
-    heat: Math.max(change.heat, tell?.heat ?? 0),
+    heat: s.dark === undefined ? Math.max(change.heat, tell?.heat ?? 0) : -1,
   };
 };

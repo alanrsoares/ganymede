@@ -1,4 +1,5 @@
 import { elastic, normalize } from "~/engine/physics";
+import { goesDark } from "~/world/adrift";
 import { isMoored } from "~/world/forts";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
 import {
@@ -119,7 +120,9 @@ function resolveDeaths(ctx: TickCtx, a: Ship, b: Ship): void {
   const dieA = a.hp <= 0;
   const dieB = b.hp <= 0;
   if (!dieA && !dieB) return;
-  const bursting = [a, b].filter((s) => s.hp <= 0 && !diesOnStage(s));
+  const bursting = [a, b].filter(
+    (s) => s.hp <= 0 && !diesOnStage(s) && !goesDark(ctx.world, s),
+  );
   if (bursting.length > 0)
     ctx.burstAt.push({
       x: Math.floor((a.x + b.x) / 2),

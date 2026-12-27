@@ -77,6 +77,7 @@ const beginHalt = (world: World, beat: StageFlip): World => ({
     spawns: beat.spawns,
     ids: [],
     ...(beat.offer ? { offer: true } : {}),
+    ...(beat.goesDark ? { goesDark: true } : {}),
   },
 });
 
@@ -103,10 +104,12 @@ const openFight = (world: World, live: FlipState): World => {
     ...cleared,
     ships: { items, nextId },
     flip: { ...live, phase: "fight", gens: 0, ids },
+    ...(live.goesDark ? { adrift: { of: ids.length, hulls: [] } } : {}),
   };
 };
 
-/** True once nothing the beat is waiting on is still flying. */
+/** True once nothing the beat is waiting on is still flying. A ship that went
+ * dark has left the list, so it is beaten as much as a dead one. */
 const ambushWiped = (world: World, ids: readonly number[]): boolean =>
   !world.ships.items.some((s) => ids.includes(s.id));
 

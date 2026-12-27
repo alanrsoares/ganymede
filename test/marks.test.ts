@@ -23,6 +23,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { BREAK_MAX_CHARGE } from "~/world/tuning";
 
 /** Where on the screen a pilot wants to be: across, and down from the top. */
 type Goal = readonly [x: number, y: number];
@@ -176,6 +177,47 @@ test("a song that ends early leaves no mark", () => {
   const dead = { ...w.world, ships: { ...w.world.ships, items } };
   const next = update({ kind: "tick", steps: 1, now: 0 }, dead);
   expect(remember(w.memory, dead, next)).toMatchObject({ song: 0, marks: {} });
+});
+
+/** The lost patrol, beaten by one Break, a tick later. */
+const beaten = (from: Flight, finished = 0): Memory => {
+  const { run, flip, ships } = from.world;
+  const me = pilotOf(from.world);
+  const items = ships.items.map((s) =>
+    flip?.ids.includes(s.id)
+      ? { ...s, x: me?.x ?? 0, y: me?.y ?? 0, hp: 1, shield: 0 }
+      : s,
+  );
+  const ready = {
+    ...from.world,
+    run: run && { ...run, breakCharge: BREAK_MAX_CHARGE },
+    ships: { ...ships, items },
+  };
+  const dark = update({ kind: "action", actionId: 9 }, ready);
+  const { adrift } = dark;
+  expect(adrift?.hulls).toHaveLength(8);
+  const left = {
+    ...dark,
+    adrift: adrift && { ...adrift, hulls: adrift.hulls.slice(finished) },
+  };
+  const next = update({ kind: "tick", steps: 1, now: 0 }, left);
+  expect(next.flip?.phase).toBe("resume");
+  return remember(from.memory, left, next);
+};
+
+test("mercy is earned by who leaves all of the lost patrol alive", () => {
+  const open = (w: World) => w.flip?.phase === "fight";
+  const from = fly(STAGE_ONE, () => [240, 200], open);
+  expect(marksOf(from)).toEqual([]);
+  expect(Object.keys(beaten(from).marks)).toEqual(["mercy"]);
+  expect(Object.keys(beaten(from, 1).marks)).toEqual([]);
+  // One that got away from the fight was not beaten.
+  const { adrift, flip } = from.world;
+  const timeUp = { ...from.world, flip: flip && { ...flip, gens: 1e6 } };
+  const next = update({ kind: "tick", steps: 1, now: 0 }, timeUp);
+  expect(next.flip?.phase).toBe("resume");
+  expect(adrift?.of).toBe(8);
+  expect(remember(from.memory, timeUp, next).marks).toEqual({});
 });
 
 test("nothing is remembered of a run that is over", () => {
