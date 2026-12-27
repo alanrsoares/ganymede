@@ -1,10 +1,11 @@
 // Codex: a toggle-able full-screen reference for the four class archetypes, the
-// creatures, the feats and the pilots (pilotMemos.tsx). Unlike the hover inspector (shipCard.ts, which needs a live ship
-// under the cursor), this browses all classes at once — comparative stat bars,
-// a selectable rank, the rock-paper-scissors counter web, and the shared
-// L1→L5 progression tree. The only bespoke art is raw SVG: the schematic hull
-// glyphs and the counter web diagram. Reads its flavor, stats and traits from the shipStats.ts read
-// model, so this view and the hover card can never drift.
+// creatures, the feats and the pilots (pilotMemos.tsx). Unlike the hover
+// inspector (shipCard.ts, which needs a live ship under the cursor), this
+// browses all classes at once — comparative stat bars, a selectable rank, the
+// rock-paper-scissors counter web, and the shared L1→L5 progression tree. The
+// only bespoke art is raw SVG: the schematic hull glyphs and the counter web
+// diagram. Reads its flavor, stats and traits from the shipStats.ts read model,
+// so this view and the hover card can never drift.
 
 import { Badge } from "@ganymede/ui/components/badge";
 import { Card } from "@ganymede/ui/components/card";
