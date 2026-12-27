@@ -33,7 +33,7 @@ export const ChoiceCardTitle = tw.span`
 `;
 
 export const ChoiceCardDescription = tw.span`
-  line-clamp-2 text-3xs leading-snug text-muted-foreground sm:text-2xs
+  line-clamp-3 text-3xs leading-snug sm:line-clamp-2 text-muted-foreground sm:text-2xs
 `;
 
 export const RadioCard = (props: Radio.Root.Props) => (

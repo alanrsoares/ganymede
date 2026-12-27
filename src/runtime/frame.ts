@@ -2,6 +2,7 @@
 // stepping + staggered deploy, match/run end handling, and the render + HUD
 // sync. Pure glue between the immutable World and the imperative renderer/DOM.
 
+import { kv } from "~/drydock/env";
 import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
 import { inSeenColours } from "~/render/palette";
@@ -56,6 +57,8 @@ export interface Sim {
 export interface LoopState {
   gen: number;
   resetScheduled: boolean;
+  /** What comes next once a run or a match is over (see stepWait). */
+  wait: { ms: number; readonly run: () => void } | null;
   shake: number;
   flash: number;
   hitstopUntil: number;
@@ -79,6 +82,7 @@ export interface LoopState {
 export const initLoopState = (): LoopState => ({
   gen: 0,
   resetScheduled: false,
+  wait: null,
   shake: 0,
   flash: 0,
   hitstopUntil: 0,
@@ -147,6 +151,23 @@ export const stepDeploy = (
   state.deployTimer = DEPLOY_INTERVAL_S;
 };
 
+/** Counts down to what comes next. Only a running match calls it, so a pause
+ * holds the count, and a new launch drops it (see endWait). */
+export const stepWait = (state: LoopState, dt: number): void => {
+  const { wait } = state;
+  if (!wait) return;
+  wait.ms -= dt * 1000;
+  if (wait.ms > 0) return;
+  state.wait = null;
+  wait.run();
+};
+
+/** Lets go of an end that was still to be shown. */
+export const endWait = (state: LoopState): void => {
+  state.resetScheduled = false;
+  state.wait = null;
+};
+
 // Match end: show the winner banner once, then reopen the setup screen so the
 // player can tweak and launch a fresh match. `resetScheduled` latches until the
 // next starter clears it, so this fires exactly once per match.
@@ -163,10 +184,13 @@ export const handleMatchEnd = (
       winner === "draw"
         ? "Nobody holds the light"
         : `${winner} holds the light`;
-    setTimeout(() => {
-      ui.banner.val = "";
-      setup.show();
-    }, 3600);
+    state.wait = {
+      ms: 3600,
+      run: () => {
+        ui.banner.val = "";
+        setup.show();
+      },
+    };
   }
 };
 
@@ -202,11 +226,23 @@ const sayThen = (
   state: LoopState,
   goOn: () => void,
 ): void => {
-  if (!state.resetScheduled) return;
   const [line, ...rest] = lines;
   ui.epilogue.val = line ?? "";
   if (line === undefined) goOn();
-  else setTimeout(() => sayThen(rest, ui, state, goOn), EPILOGUE_LINE_MS);
+  else
+    state.wait = {
+      ms: EPILOGUE_LINE_MS,
+      run: () => sayThen(rest, ui, state, goOn),
+    };
+};
+
+const ENDING_KEY = "ganymede-ending-seen";
+
+/** A press brings the next of the last words, for a pilot who has heard them
+ * all before. */
+export const skipLine = (ui: Ui, state: LoopState): void => {
+  if (ui.epilogue.val && state.wait && kv.getItem(ENDING_KEY))
+    state.wait.ms = 0;
 };
 
 // Run end: the pilot burned their last life or cleared the stage. `close` banks
@@ -224,18 +260,21 @@ export const handleArcadeEnd = (
   const next = nextStage(world);
   const showResults = next ? null : close(world);
   if (next) ui.banner.val = stageClearBanner(world, next.name);
-  setTimeout(
-    () => {
-      // A restart in between already launched a new run: leave it alone.
-      if (!state.resetScheduled) return;
+  state.wait = {
+    ms: next ? STAGE_BANNER_MS : RESULTS_DELAY_MS,
+    run: () => {
       ui.banner.val = "";
-      if (showResults)
-        return sayThen(world.winner ? ENDING : [], ui, state, showResults);
-      dispatch({ kind: "nextStage" });
-      state.resetScheduled = false;
+      if (!showResults) {
+        dispatch({ kind: "nextStage" });
+        state.resetScheduled = false;
+      } else if (world.winner)
+        sayThen(ENDING, ui, state, () => {
+          kv.setItem(ENDING_KEY, "1");
+          showResults();
+        });
+      else showResults();
     },
-    next ? STAGE_BANNER_MS : RESULTS_DELAY_MS,
-  );
+  };
 };
 
 /** Where across the field the view looks, eased: a respawn moves the pilot. */
@@ -436,7 +475,7 @@ export const createStarters = (
     // The HUD toggle overwrites the world's model every frame, so it has to
     // open on the one this format starts with (see syncControlModel).
     ui.directOn.val = sim.world.controlModel === "direct";
-    loopState.resetScheduled = false;
+    endWait(loopState);
     loopState.best = bestScore(sim.world);
   };
   const startMatch = (cfg: MatchConfig) => {

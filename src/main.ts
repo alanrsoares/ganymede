@@ -23,13 +23,16 @@ import {
   buildAndRender,
   createResizeSync,
   createStarters,
+  endWait,
   handleArcadeEnd,
   handleMatchEnd,
   initLoopState,
   panTo,
   type Sim,
+  skipLine,
   stepDeploy,
   stepSimulation,
+  stepWait,
   syncControlModel,
   updateHud,
   updateScreenShake,
@@ -283,8 +286,7 @@ const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
   recorder.stop();
   sim.world = titleWorld(Date.now());
   sim.simRate = TITLE_CONFIG.tempo;
-  // Lets go of an end that was still to be shown.
-  loopState.resetScheduled = false;
+  endWait(loopState);
   ui.banner.val = "";
   ui.epilogue.val = "";
 };
@@ -427,6 +429,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
       c.sim.world = flyTitle(c.sim.world, now);
     return;
   }
+  stepWait(c.loopState, dt);
   syncControlModel(c.dispatch, c.sim.world, c.ui.directOn.val);
   stepDeploy(c.dispatch, dt, c.loopState);
   const reinforceRate =
@@ -475,7 +478,7 @@ const presentFrame = (
     canvas,
     c.sim.world,
     now,
-    c.ui.hpOn.val && !c.ui.chromeHidden.val,
+    c.ui.hpOn.val && !c.ui.chromeHidden.val && !c.ui.epilogue.val,
     c.flow.welcomeRef.current.camera,
     gfx.detail,
     panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState),
@@ -536,6 +539,13 @@ const createRuntime = (core: Core): Runtime => {
     loopState,
     recorder,
     dispatch: (msg) => {
+      // The fire key and the pad both end up here.
+      if (
+        msg.kind === "controlKeys" &&
+        msg.space &&
+        !sim.world.controlKeys.space
+      )
+        skipLine(core.ui, loopState);
       recorder.note(msg);
       sim.world = update(msg, sim.world);
     },
@@ -564,6 +574,8 @@ const startRuntime = (core: Core, welcome: Welcome) => {
   });
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);
+  // A finger or a mouse has no fire key, and the stick is gone by then.
+  canvas.addEventListener("pointerdown", () => skipLine(ui, rt.loopState));
   const { augmentOffer, isPaused } = wireFreeze(rt, flow);
   const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch);
   wireUiSound(audio, (cue) => {

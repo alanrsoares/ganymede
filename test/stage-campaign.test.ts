@@ -1,13 +1,16 @@
 // A stage run is one run through the whole roster: a clear hands the pilot to
 // the next stage with what they earned, and only the end of the run is banked.
 
-import { afterEach, expect, jest, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { kv } from "~/drydock/env";
 import {
   createStarters,
   EPILOGUE_LINE_MS,
   handleArcadeEnd,
   initLoopState,
   type Sim,
+  skipLine,
+  stepWait,
 } from "~/runtime/frame";
 import { createRecorder } from "~/runtime/replay";
 import { closeRun } from "~/runtime/report";
@@ -34,7 +37,6 @@ import { tick } from "~/world/tick";
 import { patchRun, runOf } from "./arcade-helpers";
 
 afterEach(() => {
-  jest.useRealTimers();
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H);
 });
 
@@ -139,7 +141,6 @@ const starters = (r: ReturnType<typeof runtime>) =>
   createStarters(r.sim, r.ui, r.state, createRecorder());
 
 const runtime = (stage: StageScript) => {
-  jest.useFakeTimers();
   const sim: Sim = { world: cleared(stage), simRate: 0, reinforceRate: 0 };
   const ui = {
     banner: signal(""),
@@ -160,7 +161,11 @@ const runtime = (stage: StageScript) => {
         shown += 1;
       },
     );
-  return { sim, ui, state, end, resultsShown: () => shown };
+  /** Frames of a running match. A paused one has none. */
+  const pass = (ms: number) => {
+    for (let t = 0; t < ms; t += 50) stepWait(state, 0.05);
+  };
+  return { sim, ui, state, end, pass, resultsShown: () => shown };
 };
 
 test("the runtime flies the next stage, and opens the results after the last", () => {
@@ -168,7 +173,7 @@ test("the runtime flies the next stage, and opens the results after the last", (
   mid.end();
   expect(mid.ui.banner.val).toContain(`Next: ${STAGE_TWO.name}`);
   expect(mid.ui.banner.val).toContain("One is quiet.");
-  jest.advanceTimersByTime(5000);
+  mid.pass(5000);
   expect(mid.sim.world.config.run?.stage).toBe(STAGE_TWO);
   expect(mid.state.resetScheduled).toBe(false);
   expect(mid.resultsShown()).toBe(0);
@@ -176,34 +181,60 @@ test("the runtime flies the next stage, and opens the results after the last", (
   const last = runtime(STAGE_FOUR);
   last.end();
   last.end();
-  jest.advanceTimersByTime(1400);
+  last.pass(1400);
   expect(last.ui.epilogue.val).toBe(""); // the last blast plays out first
   const said: string[] = [];
   last.ui.epilogue.subscribe(() => said.push(last.ui.epilogue.val));
-  jest.advanceTimersByTime(EPILOGUE_LINE_MS * ENDING.length - 1000);
+  last.pass(EPILOGUE_LINE_MS * ENDING.length - 1000);
   expect(said).toEqual([...ENDING]);
   expect(last.resultsShown()).toBe(0);
-  jest.advanceTimersByTime(1100);
+  last.pass(1100);
   expect(last.ui.epilogue.val).toBe("");
   expect(last.resultsShown()).toBe(1);
 
   const lost = runtime(STAGE_FOUR);
   lost.sim.world = { ...lost.sim.world, winner: null };
   lost.end();
-  jest.advanceTimersByTime(1500);
+  lost.pass(1500);
   expect(lost.resultsShown()).toBe(1);
+});
+
+test("a press brings the next of the last words, once they were all heard", () => {
+  const press = (r: ReturnType<typeof runtime>) => {
+    skipLine(r.ui, r.state);
+    r.pass(100);
+  };
+  kv.setItem("ganymede-ending-seen", "");
+  const first = runtime(STAGE_FOUR);
+  first.end();
+  press(first); // the last blast plays out, whatever the hands do
+  expect(first.ui.epilogue.val).toBe("");
+  first.pass(1500);
+  press(first);
+  expect(first.ui.epilogue.val).toBe(ENDING[0]);
+  first.pass(EPILOGUE_LINE_MS * ENDING.length);
+  expect(first.resultsShown()).toBe(1);
+
+  const again = runtime(STAGE_FOUR);
+  again.end();
+  again.pass(1600);
+  for (const line of ENDING) {
+    expect(again.ui.epilogue.val).toBe(line);
+    press(again);
+  }
+  expect(again.resultsShown()).toBe(1);
 });
 
 test("a restart under the last words ends them", () => {
   const r = runtime(STAGE_FOUR);
   r.end();
-  jest.advanceTimersByTime(2000);
+  r.pass(2000);
   expect(r.ui.epilogue.val).toBe(ENDING[0]);
   starters(r).startArcadeMatch(
     buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
   );
   expect(r.ui.epilogue.val).toBe("");
-  jest.advanceTimersByTime(30000);
+  r.pass(30000);
   expect(r.ui.epilogue.val).toBe("");
   expect(r.resultsShown()).toBe(0);
 });
@@ -236,7 +267,7 @@ test("a restart under the clear banner is not overwritten by the next stage", ()
     buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
   );
   const restarted = r.sim.world;
-  jest.advanceTimersByTime(4000);
+  r.pass(4000);
   expect(r.sim.world).toBe(restarted);
 });
 

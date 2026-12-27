@@ -309,7 +309,7 @@ const TopGroup = ({ lettersRef }: { lettersRef: LettersRef }) => (
       extra
       text="Jovian orbit · the moon is dreaming"
       style={{
-        fontSize: "0.6875rem",
+        fontSize: "0.75rem",
         letterSpacing: ".16em",
         textTransform: "uppercase",
         color: "#a7d9cb",
@@ -491,6 +491,11 @@ const onPointerMoveFor = (pointer: Point) => (e: PointerEvent) => {
   pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
 };
 
+/** Hand the game a clean frame. */
+const stopAt = (camera: CameraView) => {
+  Object.assign(camera, CAMERA_IDENTITY);
+};
+
 const createCameraDirector = (reduce: boolean): Director => {
   const pointer = { x: 0, y: 0 };
   const onPointerMove = onPointerMoveFor(pointer);
@@ -500,9 +505,11 @@ const createCameraDirector = (reduce: boolean): Director => {
     zoom: reduce ? IDLE_ZOOM : ENTER_ZOOM,
     rot: 0,
   };
+  // Less motion: the view holds still, and the launch is a cut.
+  if (reduce) return { camera, begin() {}, stop: () => stopAt(camera) };
   window.addEventListener("pointermove", onPointerMove);
 
-  let phase: Phase = reduce ? "idle" : "enter";
+  let phase: Phase = "enter";
   const t0 = performance.now();
   let launchT0 = 0;
   const launchFrom: CameraView = { ...camera };
@@ -543,7 +550,7 @@ const createCameraDirector = (reduce: boolean): Director => {
     },
     stop() {
       phase = "done";
-      Object.assign(camera, CAMERA_IDENTITY); // hand the game a clean frame
+      stopAt(camera);
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onPointerMove);
     },

@@ -476,6 +476,13 @@ body:has(.hud-banner) .hud-callout {
     0 0 4px #04070a;
   animation: epilogue 5.4s ease-out forwards;
 }
+body:has([data-slot="dialog-content"]) .hud-epilogue {
+  animation-play-state: paused;
+}
+/* The last words have the scene to themselves. */
+body:has(.hud-epilogue) :is(.hud-objective, .hud-boss) {
+  visibility: hidden;
+}
 .hud-pops {
   position: fixed;
   inset: 0;
@@ -575,6 +582,17 @@ body:has(.hud-banner) .hud-callout {
   .special-ready,
   .hud-danger {
     animation: none;
+  }
+}
+
+/* A phone is read at arm's length, so nothing there is under 12 px. */
+@media (max-width: 639px), (max-height: 500px) {
+  .splash-top,
+  .splash-bottom,
+  [role="dialog"],
+  [role="alertdialog"] {
+    --text-2xs: 0.75rem;
+    --text-3xs: 0.75rem;
   }
 }
 
