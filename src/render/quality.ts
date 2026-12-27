@@ -21,6 +21,8 @@ export interface QualitySettings {
   readonly dprCap: number;
   /** Multiplier on the backing-store size — the single biggest fill-rate lever. */
   readonly renderScale: number;
+  /** Share of the scene's width and height that the backdrop is drawn at. */
+  readonly backdrop: number;
   /** Bloom chain resolution, or off entirely (composite then adds nothing). */
   readonly bloom: "off" | "quarter" | "half";
   /** How many H+V blur pairs the chain runs. 2 buys a wider, softer glow. */
@@ -35,6 +37,7 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
   low: {
     dprCap: 1,
     renderScale: 0.7,
+    backdrop: 0.5,
     bloom: "off",
     blurPasses: 1,
     detail: 0.3,
@@ -43,6 +46,7 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
   medium: {
     dprCap: 1.5,
     renderScale: 0.85,
+    backdrop: 0.75,
     bloom: "quarter",
     blurPasses: 1,
     detail: 0.7,
@@ -51,6 +55,7 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
   high: {
     dprCap: 2,
     renderScale: 1,
+    backdrop: 1,
     bloom: "half",
     blurPasses: 1,
     detail: 1,
@@ -59,6 +64,7 @@ const SETTINGS: Record<QualityTier, QualitySettings> = {
   ultra: {
     dprCap: 3,
     renderScale: 1,
+    backdrop: 1,
     bloom: "half",
     blurPasses: 2,
     detail: 1,

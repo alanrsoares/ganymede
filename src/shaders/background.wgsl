@@ -38,6 +38,11 @@ struct Uniforms {
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
+// Pixels of the scene to each pixel that is drawn: above 1 at a level that
+// draws the backdrop small (render/backdrop.ts). An edge is then one drawn pixel
+// soft, or it turns into a stair.
+override STEP: f32 = 1.0;
+
 // The depth ladder: each layer's share of the camera, far to near. Nothing
 // reaches 1.0 — a layer that tracked the camera exactly would sit in the play
 // plane and read as debris the pilot should be dodging. The base gradient and
@@ -618,7 +623,7 @@ fn obelisk(ax: f32, y: f32, z: f32, id: f32, a: Aisle, w: Rite, fill: f32) -> ve
   let s = 1.0 / z;
   let back = 1.0 / (z + 2.6 * a.half);
   if (ax < (a.mid - a.half) * back - 0.02 || ax > (a.mid + a.half) * s + 0.02) { return vec4f(0.0); }
-  let px = 1.5 / u.resolution.y;
+  let px = 1.5 * STEP / u.resolution.y;
   var v = (s - y) / (s * (1.0 + TALL)); // 0 at the foot, 1 at the point
   var x = ax;
   let lot = hash21(vec2f(id, 3.7));
@@ -699,7 +704,7 @@ fn stairs(p: vec2f, travel: f32, a: Aisle, w: Rite) -> vec4f {
   let d = p.y;
   let ax = abs(p.x);
   if (d < 0.004 || ax > (a.stair + 0.06) * d) { return vec4f(0.0); }
-  let px = 1.0 / u.resolution.y;
+  let px = STEP / u.resolution.y;
   let z = 1.0 / d;
   let run = (z + travel) * TREADS;
   let id = floor(run);
@@ -769,7 +774,7 @@ fn pyramid(q: vec2f, size: f32, w: Rite) -> vec4f {
   let f = fract(q.y / tier);
   let edge = (n + 0.35) * tier * 1.12 - abs(q.x);
   if (edge < 0.0) { return vec4f(0.0); }
-  let px = 1.0 / u.resolution.y;
+  let px = STEP / u.resolution.y;
   let ledge = smoothstep(0.30, 0.0, f);
   let worn = noised(vec2f(q.x * 60.0, n * 9.0 + f)).x;
   var stone = mix(vec3f(0.024, 0.014, 0.026), vec3f(0.120, 0.062, 0.056), ledge) * (0.6 + 0.7 * worn);
@@ -908,9 +913,15 @@ fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
   return col + vec3f(0.095, 0.340, 0.235) * leak * (exp(-seam * 70.0) + 0.30 * exp(-seam * mix(9.0, 6.0, up)));
 }
 
+// Half a step of grain: gradients this dark show 8-bit bands without it.
+fn grain(at: vec2f) -> f32 {
+  return (hash21(at) - 0.5) / 255.0;
+}
+
 @fragment
 fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
-  let uv = fragCoord.xy / u.resolution;
+  let at = fragCoord.xy * STEP;
+  let uv = at / u.resolution;
   let aspect = u.resolution.x / u.resolution.y;
   // Both components of `auv` are fragCoord / resolution.y, so the camera
   // converts to this space by that one divide — no aspect correction needed.
@@ -929,7 +940,17 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   // Vignette to focus the play area.
   let vig = 1.0 - 0.5 * pow(length(uv - 0.5) * 1.3, 2.2);
   col *= clamp(vig, 0.4, 1.0);
-  // Half a step of grain: gradients this dark show 8-bit bands without it.
-  col += (hash21(fragCoord.xy) - 0.5) / 255.0;
+  // A small picture takes its grain when it is stretched, or the grain grows.
+  if (STEP == 1.0) { col += grain(fragCoord.xy); }
   return vec4f(col, 1.0);
+}
+
+@group(0) @binding(1) var small: texture_2d<f32>;
+@group(0) @binding(2) var smooth_: sampler;
+
+@fragment
+fn fs_stretch(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
+  let uv = fragCoord.xy / (STEP * vec2f(textureDimensions(small)));
+  let col = textureSampleLevel(small, smooth_, uv, 0.0).rgb;
+  return vec4f(col + grain(fragCoord.xy), 1.0);
 }

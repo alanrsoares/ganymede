@@ -15,13 +15,13 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
 import type { SceneView } from "~/render/scenery";
-import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
 import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
 import overlayWGSL from "~/shaders/overlay.wgsl" with { type: "text" };
 import plumeWGSL from "~/shaders/plume.wgsl" with { type: "text" };
 import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
 import shieldWGSL from "~/shaders/shield.wgsl" with { type: "text" };
 import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import { type Backdrop, createBackdrop } from "./backdrop";
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
 import { createSignTexture } from "./elder-sign";
 import type { GpuContext } from "./gpu-context";
@@ -119,37 +119,6 @@ export interface Renderer {
   /** Stop listening for quality changes. The device frees the rest. */
   dispose(): void;
 }
-
-interface BackgroundPipeline {
-  bgPipeline: GPURenderPipeline;
-  bgBindGroup: GPUBindGroup;
-}
-
-// --- Background pipeline (procedural starfield; frame uniforms only) ---
-const createBackgroundPipeline = (
-  device: GPUDevice,
-  format: GPUTextureFormat,
-  uniformBuffer: GPUBuffer,
-): BackgroundPipeline => {
-  const bgModule = device.createShaderModule({ code: backgroundWGSL });
-  const bgPipeline = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: bgModule, entryPoint: "vs" },
-    fragment: { module: bgModule, entryPoint: "fs", targets: [{ format }] },
-    // The pass owns a depth buffer for the rocks; the background never tests or
-    // writes it (drawn first, behind everything).
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: "always",
-    },
-  });
-  const bgBindGroup = device.createBindGroup({
-    layout: bgPipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-  });
-  return { bgPipeline, bgBindGroup };
-};
 
 interface SignTexture {
   readonly view: GPUTextureView;
@@ -487,8 +456,7 @@ const writeFrameUniforms = (
 };
 
 interface ScenePassInput {
-  bgPipeline: GPURenderPipeline;
-  bgBindGroup: GPUBindGroup;
+  backdrop: Backdrop;
   rockPass: MeshPass;
   spritePipeline: GPURenderPipeline;
   spriteBindGroup: GPUBindGroup;
@@ -537,6 +505,8 @@ const encodeScenePass = (
   bloomPass: BloomPassManager,
   input: ScenePassInput,
 ) => {
+  const { size } = bloomPass.sceneTarget;
+  input.backdrop.prepare(encoder, size);
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {
@@ -553,11 +523,8 @@ const encodeScenePass = (
       depthStoreOp: "store",
     },
   });
-  const { size } = bloomPass.sceneTarget;
   pass.setViewport(0, 0, ...size, PILOT_DEPTH, 1);
-  pass.setPipeline(input.bgPipeline);
-  pass.setBindGroup(0, input.bgBindGroup);
-  pass.draw(3);
+  input.backdrop.draw(pass);
 
   const { frame } = input;
   const drawSprites = (count: number, first: number) => {
@@ -602,8 +569,7 @@ interface RenderFnDeps {
   canvas: HTMLCanvasElement;
   uniformBuffer: GPUBuffer;
   instanceBuffer: GPUBuffer;
-  bgPipeline: GPURenderPipeline;
-  bgBindGroup: GPUBindGroup;
+  backdrop: Backdrop;
   rockPass: MeshPass;
   spritePipeline: GPURenderPipeline;
   spriteBindGroup: GPUBindGroup;
@@ -728,10 +694,12 @@ export const createRenderer = (
     root.createBuffer(FrameUniforms).$usage("uniform"),
   );
 
-  const { bgPipeline, bgBindGroup } = createBackgroundPipeline(
+  const settings = () => quality.settings();
+  const backdrop = createBackdrop(
     device,
-    format,
+    { format, depth: DEPTH_FORMAT },
     uniformBuffer,
+    () => settings().backdrop,
   );
   const sign = { view: createSignTexture(device), sampler };
   const { instanceBuffer, spritePipeline, spriteBindGroup } =
@@ -744,7 +712,6 @@ export const createRenderer = (
       sign,
     );
   const meshPasses = createMeshPasses(device, format, uniformBuffer, sign);
-  const settings = () => quality.settings();
   const bloomPass = createBloomPassManager(
     vgpu,
     canvas,
@@ -773,8 +740,7 @@ export const createRenderer = (
       canvas,
       uniformBuffer,
       instanceBuffer,
-      bgPipeline,
-      bgBindGroup,
+      backdrop,
       spritePipeline,
       spriteBindGroup,
       ...meshPasses,
