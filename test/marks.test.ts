@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 import { spare, weave } from "~/gallery/autopilot";
 import {
+  MARKS,
   type Mark,
   type Memory,
   NO_MEMORY,
@@ -26,7 +27,7 @@ import {
   type World,
 } from "~/world";
 import { BREAK_MAX_CHARGE } from "~/world/tuning";
-import { flyTo } from "../scripts/lib/moment";
+import { flyTo, having } from "../scripts/lib/moment";
 
 /** Where on the screen a pilot wants to be: across, and down from the top. */
 type Goal = readonly [x: number, y: number];
@@ -436,6 +437,17 @@ test("mercy is earned by who leaves all of the lost patrol alive", () => {
   expect(next.flip?.phase).toBe("resume");
   expect(adrift?.ids).toHaveLength(8);
   expect(remember(from.memory, timeUp, next).marks).toEqual({});
+});
+
+test("the results name each mark in the order of the story", () => {
+  expect(remembered(having(Object.keys(MARKS).toReversed()).marks)).toEqual([
+    "You waited behind the bones.",
+    "You left the lost patrol alive.",
+    "You held your fire when it spoke.",
+    "You let the water take you.",
+    "You stayed near the song.",
+    "You stood where CONTROL said.",
+  ]);
 });
 
 test("nothing is remembered of a run that is over", () => {
