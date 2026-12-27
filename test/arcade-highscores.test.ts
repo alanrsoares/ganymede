@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test";
 import { buildRunConfig } from "~/ui/arcade-lobby";
+import { boardsIn } from "~/ui/bestRuns";
+import { DIFFICULTIES } from "~/ui/flightPlan";
 import {
+  boardOf,
   type HighScore,
   type Kv,
   loadScores,
   recordScore,
   runScore,
+  type ScoreTable,
   TABLE_SIZE,
   topScores,
 } from "~/ui/highscores";
@@ -112,4 +116,27 @@ test("runScore reads the finished run off the world", () => {
     board: "hard",
     entry: { score: 700, wave: 9, kills: 21, archetype: "heavy", at: 42 },
   });
+});
+
+test("the codex lists each board that has a run, and no past daily one", () => {
+  const table: ScoreTable = {
+    "daily-7": [run(1)],
+    "daily-8": [run(2)],
+    endless: [run(3)],
+    "stage-hard": [run(5), run(4)],
+  };
+  const names = (day: number) => boardsIn(table, day).map((b) => b.name);
+  expect(names(8)).toEqual([
+    "Stages · Hard",
+    "Arena · Endless",
+    "Daily · Today",
+  ]);
+  expect(names(9)).toEqual(["Stages · Hard", "Arena · Endless"]);
+  expect(boardsIn(table, 8)[0].runs.map((r) => r.score)).toEqual([5, 4]);
+  // Every board that a run can go to is one that the page knows.
+  for (const shape of ["stage", "arena"] as const)
+    for (const difficulty of DIFFICULTIES[shape]) {
+      const board = boardOf(buildRunConfig("scout", difficulty, shape).run);
+      expect(boardsIn({ [board]: [run(1)] }, 8)).toHaveLength(1);
+    }
 });

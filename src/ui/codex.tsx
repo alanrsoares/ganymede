@@ -1,5 +1,5 @@
 // Codex: a toggle-able full-screen reference for the four class archetypes, the
-// creatures, the feats and the pilots (pilotMemos.tsx). Unlike the hover
+// creatures, the feats, the best runs and the pilots. Unlike the hover
 // inspector (shipCard.ts, which needs a live ship under the cursor), this
 // browses all classes at once — comparative stat bars, a selectable rank, the
 // rock-paper-scissors counter web, and the shared L1→L5 progression tree. The
@@ -35,6 +35,7 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import type { Audio } from "~/runtime/audio";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL, MAX_WEAPON } from "~/world";
+import { BestRuns } from "./bestRuns";
 import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
 import {
   createDialogStore,
@@ -500,12 +501,13 @@ const FeatPage = () => {
   );
 };
 
-type Page = "ships" | "creatures" | "feats" | "pilots";
+type Page = "ships" | "creatures" | "feats" | "runs" | "pilots";
 
 const PAGE_NOTE = {
   ships: "Four classes. Each beats one and fears one.",
   creatures: "What grew here.",
   feats: "Goals that outlive a run.",
+  runs: "Your best five of each kind.",
   pilots: "What they left on the recorder.",
 } satisfies Record<Page, string>;
 
@@ -526,6 +528,7 @@ const PageControl = ({
     <RadioSegment value="ships">Ships</RadioSegment>
     <RadioSegment value="creatures">Creatures</RadioSegment>
     <RadioSegment value="feats">Feats</RadioSegment>
+    <RadioSegment value="runs">Runs</RadioSegment>
     <RadioSegment value="pilots">Pilots</RadioSegment>
   </RadioGroup>
 );
@@ -660,6 +663,7 @@ const CodexPanel = ({
           {page === "ships" && <ShipPage lvl={lvl} {...chosen} />}
           {page === "creatures" && <CreaturePage />}
           {page === "feats" && <FeatPage />}
+          {page === "runs" && <BestRuns />}
           {page === "pilots" && <PilotPage say={say} {...chosen} />}
         </DialogScroll>
         <DialogFooter>

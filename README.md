@@ -29,7 +29,7 @@ A deterministic WebGPU space autobattler, with an arcade mode.
   Pick a pilot and a difficulty (Easy / Normal / Hard / Endless); each tier sets
   enemy pressure and lives. The lobby opens on your last choice, so a run is two
   presses from the title. Your five best runs per difficulty persist in the
-  browser, and the lobby shows the best one.
+  browser: the lobby shows the best one, and the codex lists them all.
   **Daily** is an arena run whose waves and growth offers change each day. Its
   board is empty again at midnight.
   Kill fast, one after another, to build a chain: it multiplies your
