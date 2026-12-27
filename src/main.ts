@@ -25,6 +25,7 @@ import {
   createResizeSync,
   createStarters,
   endWait,
+  givePath,
   goDown,
   handleArcadeEnd,
   handleMatchEnd,
@@ -277,7 +278,11 @@ const mountScreens = (
     audio: rt.audio,
   });
   const wayDown = mountWayDown({
-    onGo: () => goDown(rt.loopState, rt.dispatch),
+    onGo: (path) => {
+      goDown(rt.sim, rt.loopState, rt.dispatch, path);
+      // Now, not at the next pause: the curtain can hide that one.
+      launches.keepRun();
+    },
     onLeave: quit, // the page froze the match, and that kept the run
   });
   const pause = mountPauseMenu({
@@ -485,6 +490,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
     c.loopState,
     c.quality.paceMs() ? 1 : undefined,
   );
+  givePath(c.sim, c.dispatch);
   // On a phone a feat takes the place of the hint, which waits for it.
   c.ui.hint.val =
     hands() === "touch" && c.ui.feat.val ? "" : c.coach(c.sim.world, hands());

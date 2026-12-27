@@ -1,5 +1,6 @@
 // The page between two stages. Each boss was a lock, and with each one the eye
-// opens further. No word explains it. The page waits, and the run is kept.
+// opens further. No word explains it. The page waits, and the run is kept. Where
+// the next stage asks for a path, the choice is the way on.
 
 import {
   AlertDialog,
@@ -14,8 +15,14 @@ import {
 } from "@ganymede/ui/components/dialog";
 import { useId, useRef, useState } from "react";
 import type { ClearedStage } from "~/runtime/report";
-import { STAGE_FOUR } from "~/world";
-import { ARM_MS, createFreshKeys, stepFocus } from "./augmentOffer";
+import { isPath, type PathId, STAGE_FOUR } from "~/world";
+import {
+  ARM_MS,
+  createFreshKeys,
+  FORK,
+  OfferCards,
+  stepFocus,
+} from "./augmentOffer";
 import {
   createDialogStore,
   type DialogStore,
@@ -33,7 +40,8 @@ export interface WayDown {
 }
 
 export interface WayDownOpts {
-  onGo: () => void;
+  /** With the path, where the page asked for one. */
+  onGo: (path?: PathId) => void;
   onLeave: () => void;
 }
 
@@ -47,13 +55,14 @@ interface Page {
 /** How far the lids part, by the number of open locks. */
 const PARTED = [0, 0.1, 0.5, 1];
 
-const Eye = ({ locks }: { locks: number }) => {
+const Eye = ({ locks, tight }: { locks: number; tight: boolean }) => {
   const inside = useId();
   const h = 100 * PARTED[locks];
   const lids = `M4 60Q200 ${60 - h} 396 60Q200 ${60 + h} 4 60Z`;
   return (
     <svg
-      viewBox="0 0 400 120"
+      // The cards need the room over and under the lids.
+      viewBox={tight ? "0 30 400 60" : "0 0 400 120"}
       className="mx-auto w-full max-w-100 text-gold short:max-w-56"
       fill="none"
       stroke="currentColor"
@@ -77,8 +86,100 @@ const Eye = ({ locks }: { locks: number }) => {
   );
 };
 
+const Words = ({ cleared, feats }: Omit<Page, "since">) => {
+  const { next, locks, said, paths, grade, score } = cleared;
+  return (
+    <DialogScroll
+      data-pad-scroll
+      className="grid auto-rows-max gap-4 text-center text-balance short:gap-2"
+    >
+      <Eye locks={locks} tight={paths.length > 0} />
+      {said && <p className="text-base text-mint">{shown(said)}</p>}
+      <div className="grid gap-1">
+        <DialogTitle className="text-2xl leading-tight short:text-xl">
+          {next.name}
+        </DialogTitle>
+        <DialogDescription className="text-sm">
+          {next.subtitle}
+        </DialogDescription>
+      </div>
+      <div className="grid gap-1">
+        <p className="text-muted-foreground tabular-nums">
+          <span className="max-sm:hidden">Stage clear · </span>
+          Grade <b className="text-gold">{grade}</b> · {score.toLocaleString()}
+        </p>
+        {feats.length > 0 && (
+          <p className="text-gold">
+            {feats.length > 1 ? "Feats" : "Feat"}:{" "}
+            {feats.map((f) => f.name).join(", ")}
+          </p>
+        )}
+      </div>
+    </DialogScroll>
+  );
+};
+
+/** The ways out of the page. A path that is still to choose is the way on. */
+export const WaysOut = ({
+  cleared: { next, paths },
+  onGo,
+  onLeave,
+}: WayDownOpts & Pick<Page, "cleared">) => {
+  const asked = useId();
+  const asks = paths.length > 0;
+  const leave = (
+    <Button
+      $variant="outline"
+      $size="lg"
+      onClick={onLeave}
+      className={
+        asks ? "max-sm:px-3 max-sm:text-xs max-sm:tracking-normal" : ""
+      }
+    >
+      Save and quit
+    </Button>
+  );
+  if (asks)
+    return (
+      <fieldset aria-labelledby={asked} className="grid min-w-0 gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div id={asked} className="min-w-0 grow basis-36">
+            <h3 className="font-semibold tracking-[0.12em] uppercase max-sm:tracking-normal">
+              {FORK.title}
+            </h3>
+            <p className="text-xs text-muted-foreground">{FORK.note}</p>
+          </div>
+          {leave}
+        </div>
+        <OfferCards
+          offer={paths}
+          onPick={(id) => isPath(id) && onGo(id)}
+          picture="size-24 sm:size-44 [@media(max-height:700px)]:size-16"
+        />
+        <PadHints />
+      </fieldset>
+    );
+  const down = next === STAGE_FOUR ? "Go in" : "Go down";
+  return (
+    <>
+      <div className="grid gap-2 sm:grid-cols-[1fr_2fr] short:grid-cols-[1fr_2fr]">
+        {leave}
+        <Button
+          $size="lg"
+          data-pad-primary
+          data-pad-first
+          onClick={() => onGo()}
+        >
+          {down}
+        </Button>
+      </div>
+      <PadHints start={down} />
+    </>
+  );
+};
+
 const Panel = ({
-  page: { cleared, feats, since },
+  page: { since, ...page },
   leaveTo,
   onGo,
   onLeave,
@@ -86,64 +187,25 @@ const Panel = ({
   page: Page;
   leaveTo: (next: () => void) => void;
 }) => {
-  const { next, locks, said, grade, score } = cleared;
   const armed = () => performance.now() - since >= ARM_MS;
   const [freshKeys] = useState(() => createFreshKeys(armed));
-  const go = useRef<HTMLButtonElement>(null);
-  const press = (then: () => void) => () => armed() && leaveTo(then);
-  const down = next === STAGE_FOUR ? "Go in" : "Go down";
+  const ways = useRef<HTMLElement>(null);
+  const press = (then: () => void) => armed() && leaveTo(then);
   return (
     <AlertDialogContent
       className="max-w-140"
       data-pad-arm={ARM_MS}
-      initialFocus={go}
+      initialFocus={() => ways.current?.querySelector("[data-pad-first]")}
       {...freshKeys}
       onKeyDown={stepFocus}
     >
-      <DialogScroll
-        data-pad-scroll
-        className="grid gap-4 text-center text-balance short:gap-2"
-      >
-        <Eye locks={locks} />
-        {said && <p className="text-base text-mint">{shown(said)}</p>}
-        <div className="grid gap-1">
-          <DialogTitle className="text-2xl leading-tight short:text-xl">
-            {next.name}
-          </DialogTitle>
-          <DialogDescription className="text-sm">
-            {next.subtitle}
-          </DialogDescription>
-        </div>
-        <div className="grid gap-1">
-          <p className="text-muted-foreground tabular-nums">
-            <span className="max-sm:hidden">Stage clear · </span>
-            Grade <b className="text-gold">{grade}</b> ·{" "}
-            {score.toLocaleString()}
-          </p>
-          {feats.length > 0 && (
-            <p className="text-gold">
-              {feats.length > 1 ? "Feats" : "Feat"}:{" "}
-              {feats.map((f) => f.name).join(", ")}
-            </p>
-          )}
-        </div>
-      </DialogScroll>
-      <DialogFooter>
-        <div className="grid gap-2 sm:grid-cols-[1fr_2fr] short:grid-cols-[1fr_2fr]">
-          <Button $variant="outline" $size="lg" onClick={press(onLeave)}>
-            Save and quit
-          </Button>
-          <Button
-            ref={go}
-            $size="lg"
-            data-pad-primary
-            data-pad-first
-            onClick={press(onGo)}
-          >
-            {down}
-          </Button>
-        </div>
-        <PadHints start={down} />
+      <Words {...page} />
+      <DialogFooter ref={ways}>
+        <WaysOut
+          cleared={page.cleared}
+          onGo={(path) => press(() => onGo(path))}
+          onLeave={() => press(onLeave)}
+        />
       </DialogFooter>
     </AlertDialogContent>
   );

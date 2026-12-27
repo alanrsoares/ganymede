@@ -112,6 +112,50 @@ export const stepFocus = (e: KeyboardEvent<HTMLElement>) => {
   ]?.focus();
 };
 
+/** What the offer of a path says, here and on the way down. */
+export const FORK = {
+  title: "Your hull must choose",
+  note: "Choose what it becomes. There is no way back.",
+};
+
+/** One card for each choice. They light up when they take a pick, so a new offer
+ * needs a new grid: give it a key. */
+export const OfferCards = ({
+  offer,
+  onPick,
+  picture = "size-24 sm:size-44 short:size-24",
+}: {
+  offer: readonly OfferId[];
+  onPick: (id: OfferId) => void;
+  /** The size of a path's picture. */
+  picture?: string;
+}) => {
+  const fork = offer.some(isPath);
+  return (
+    <div
+      style={{ transitionDelay: `${ARM_MS}ms` }}
+      className={`grid gap-2 transition-opacity [column-span:all] starting:opacity-50 ${fork ? "sm:grid-cols-2 short:grid-cols-2" : "sm:grid-cols-3 short:grid-cols-3"}`}
+    >
+      {offer.map((id, i) => {
+        const { label, blurb } = isPath(id) ? PATHS[id] : AUGMENTS[id];
+        const stat = isPath(id) ? undefined : AUGMENTS[id].stat;
+        return (
+          <ChoiceCard
+            key={id}
+            data-pad-first={i === 0 || undefined}
+            style={tint(stat && STAT_TINT[stat])}
+            onClick={() => onPick(id)}
+            className={fork ? "gap-3 sm:flex-col short:flex-row" : ""}
+          >
+            {isPath(id) && <HullForm path={id} className={picture} />}
+            <ChoiceText title={label} blurb={blurb} />
+          </ChoiceCard>
+        );
+      })}
+    </div>
+  );
+};
+
 const OfferView = ({
   store,
   onPick,
@@ -134,42 +178,18 @@ const OfferView = ({
       >
         <DialogHeader>
           <DialogTitle>
-            {fork ? "Your hull must choose" : "Your hull is growing"}
+            {fork ? FORK.title : "Your hull is growing"}
           </DialogTitle>
           <DialogDescription>
-            {fork
-              ? "Choose what it becomes. There is no way back."
-              : "Choose one. It lasts until the run ends."}
+            {fork ? FORK.note : "Choose one. It lasts until the run ends."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody data-pad-scroll>
-          {/* A new offer is a new grid, so its cards light up again. */}
-          <div
+          <OfferCards
             key={offer?.join()}
-            style={{ transitionDelay: `${ARM_MS}ms` }}
-            className={`grid gap-2 transition-opacity [column-span:all] starting:opacity-50 ${fork ? "sm:grid-cols-2 short:grid-cols-2" : "sm:grid-cols-3 short:grid-cols-3"}`}
-          >
-            {(offer ?? []).map((id) => {
-              const { label, blurb } = isPath(id) ? PATHS[id] : AUGMENTS[id];
-              const stat = isPath(id) ? undefined : AUGMENTS[id].stat;
-              return (
-                <ChoiceCard
-                  key={id}
-                  style={tint(stat && STAT_TINT[stat])}
-                  onClick={() => store.armed() && onPick(id)}
-                  className={fork ? "gap-3 sm:flex-col short:flex-row" : ""}
-                >
-                  {isPath(id) && (
-                    <HullForm
-                      path={id}
-                      className="size-24 sm:size-44 short:size-24"
-                    />
-                  )}
-                  <ChoiceText title={label} blurb={blurb} />
-                </ChoiceCard>
-              );
-            })}
-          </div>
+            offer={offer ?? []}
+            onPick={(id) => store.armed() && onPick(id)}
+          />
         </DialogBody>
         <DialogFooter>
           <PadHints />

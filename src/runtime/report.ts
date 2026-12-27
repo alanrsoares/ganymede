@@ -5,6 +5,8 @@ import { percent } from "~/ui/hudState";
 import { type LineId, lineFor, type Told } from "~/ui/lines";
 import {
   nextStage,
+  type PathId,
+  pathsOf,
   STAGES,
   type StageScript,
   stageRank,
@@ -53,12 +55,22 @@ export interface ClearedStage {
   readonly locks: number;
   /** The last words over the cleared stage. */
   readonly said: LineId | null;
+  /** The paths of the hull, if the next stage asks for one. Else none. */
+  readonly paths: readonly PathId[];
   readonly grade: string;
   readonly score: number;
 }
 
 const scoreOf = ({ score, config }: World): number =>
   score[config.run?.playerTeam ?? ""] ?? 0;
+
+const pathsAhead = (
+  { config, run }: World,
+  next: StageScript,
+): readonly PathId[] =>
+  config.run && next.choice !== undefined && !run?.path
+    ? pathsOf(config.run.playerArchetype)
+    : [];
 
 /** Null when the run is lost, or has no stage left. */
 export const clearedStage = (
@@ -71,6 +83,7 @@ export const clearedStage = (
       next,
       locks: STAGES.indexOf(next),
       said: lineFor(world, told),
+      paths: pathsAhead(world, next),
       grade: stageRank(world),
       score: scoreOf(world),
     }

@@ -28,6 +28,7 @@ import {
   type MatchConfig,
   type Msg,
   nextStage,
+  type PathId,
   setOrbitPhase,
   syncField,
   type World,
@@ -257,13 +258,26 @@ export const handleArcadeEnd = (
   };
 };
 
-/** The pilot goes on to the next stage. */
+/** The pilot goes on to the next stage, with the path if one was chosen. */
 export const goDown = (
+  sim: Sim,
   state: LoopState,
   dispatch: (msg: Msg) => void,
+  path: PathId | null = null,
 ): void => {
+  sim.memory = { ...sim.memory, path };
   dispatch({ kind: "nextStage" });
   state.resetScheduled = false;
+};
+
+/** The stage asks for the path that was chosen on the way down: give it before
+ * a card can open. The answer is a message like any other, so a recorded run has
+ * it too. */
+export const givePath = (
+  { world, memory: { path } }: Sim,
+  dispatch: (msg: Msg) => void,
+): void => {
+  if (path && world.run?.offer) dispatch({ kind: "pickAugment", id: path });
 };
 
 /** Where across the field the view looks, eased: a respawn moves the pilot. */

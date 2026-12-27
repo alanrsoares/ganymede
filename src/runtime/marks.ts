@@ -14,6 +14,7 @@ import {
 import {
   ARENA,
   type LightCycle,
+  type PathId,
   SCROLL_RATE,
   STAGE_ONE,
   type World,
@@ -73,6 +74,8 @@ export interface Memory {
   readonly follows: boolean;
   /** What is left of that pilot, until it has gone by. */
   readonly wreck: Wreck | null;
+  /** The path that was chosen on the way down. The next stage asks for it. */
+  readonly path: PathId | null;
 }
 
 const NO_DRIFT = { gens: 0, cells: 0 };
@@ -87,6 +90,7 @@ export const NO_MEMORY: Memory = {
   memos: [],
   follows: false,
   wreck: null,
+  path: null,
 };
 
 /** What a new run knows of the one before it. After a win there is no wreck. */
@@ -309,6 +313,7 @@ export const remember = (
   return {
     ...{ marks, stop, song, orders, held, drift, reply },
     follows: memory.follows,
+    path: memory.path,
     memos: memosOf(memory.memos, lineFor(world, memory)),
     wreck: wreckAfter(memory.wreck, world, pilot, quiet),
   };

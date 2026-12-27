@@ -2,10 +2,11 @@
 // the next stage with what they earned, and only the end of the run is banked.
 
 import { afterEach, expect, test } from "bun:test";
-import { kv } from "~/drydock/env";
+import { type Kv, kv } from "~/drydock/env";
 import {
   createStarters,
   EPILOGUE_LINE_MS,
+  givePath,
   goDown,
   handleArcadeEnd,
   initLoopState,
@@ -14,8 +15,9 @@ import {
   stepWait,
 } from "~/runtime/frame";
 import { type Memory, NO_MEMORY, remember } from "~/runtime/marks";
-import { createRecorder } from "~/runtime/replay";
+import { createRecorder, playBack } from "~/runtime/replay";
 import { clearedStage, closeRun } from "~/runtime/report";
+import { loadRun, type SavedRun, saveRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
 import { ENDING } from "~/ui/lines";
@@ -25,7 +27,10 @@ import {
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
+  type Msg,
   nextStage,
+  type PathId,
+  pathsOf,
   STAGE_FOUR,
   STAGE_ONE,
   STAGE_THREE,
@@ -142,7 +147,7 @@ test("only the end of a stage run is banked, on its own board", () => {
 });
 
 const starters = (r: ReturnType<typeof runtime>) =>
-  createStarters(r.sim, r.ui, r.state, createRecorder());
+  createStarters(r.sim, r.ui, r.state, r.recorder);
 
 const runtime = (stage: StageScript) => {
   const sim: Sim = {
@@ -157,20 +162,37 @@ const runtime = (stage: StageScript) => {
     directOn: signal(false),
   } as unknown as Ui;
   const state = initLoopState();
+  const recorder = createRecorder();
   let shown = 0;
   const end = () =>
     handleArcadeEnd(sim.world, ui, state, () => () => {
       shown += 1;
     });
-  const go = () =>
-    goDown(state, (msg) => {
-      sim.world = update(msg, sim.world);
-    });
+  const dispatch = (msg: Msg) => {
+    recorder.note(msg);
+    const before = sim.world;
+    sim.world = update(msg, before);
+    sim.memory = remember(sim.memory, before, sim.world);
+  };
+  const go = (path?: PathId) => goDown(sim, state, dispatch, path);
+  /** Flies on, and counts the frames on which a card would be up. */
+  const fly = (frames: number) => {
+    let asked = 0;
+    for (let i = 0; i < frames; i++) {
+      dispatch({ kind: "tick", steps: 2, now: i * 16 });
+      givePath(sim, dispatch);
+      if (runOf(sim.world).offer) asked += 1;
+    }
+    return asked;
+  };
   /** Frames of a running match. A paused one has none. */
   const pass = (ms: number) => {
     for (let t = 0; t < ms; t += 50) stepWait(state, 0.05);
   };
-  return { sim, ui, state, end, go, pass, resultsShown: () => shown };
+  return {
+    ...{ sim, ui, state, recorder, dispatch, end, go, fly, pass },
+    resultsShown: () => shown,
+  };
 };
 
 test("a cleared stage waits for a press, and the last one speaks first", () => {
@@ -263,6 +285,7 @@ test("the way down says how many locks are open, and who spoke last", () => {
     next: STAGE_TWO,
     locks: 1,
     said: "approach-clear",
+    paths: [],
     grade: "A",
     score: 4200,
   });
@@ -274,6 +297,64 @@ test("the way down says how many locks are open, and who spoke last", () => {
   expect(clearedStage(cleared(STAGE_FOUR))).toBeNull();
   const lost = { ...cleared(STAGE_ONE), winner: null };
   expect(clearedStage(lost)).toBeNull();
+});
+
+test("the way down asks for the path, and only once", () => {
+  const asks = (stage: StageScript, path?: PathId) =>
+    clearedStage(patchRun(cleared(stage), { path }))?.paths;
+  expect(asks(STAGE_ONE)).toEqual([]);
+  expect(asks(STAGE_TWO)).toEqual(pathsOf("heavy"));
+  expect(asks(STAGE_THREE, "reef")).toEqual([]);
+});
+
+test("a path chosen on the way down opens no card, and the run replays", () => {
+  const r = runtime(STAGE_TWO);
+  const launched = r.sim.world.config;
+  r.recorder.begin({ world: r.sim.world, launched });
+  r.go("reef");
+  expect(runOf(r.sim.world).path).toBeUndefined();
+  expect(r.fly(100)).toBe(0);
+  expect(runOf(r.sim.world).path).toBe("reef");
+  expect(r.sim.world.age).toBe(200); // and no step was lost
+  const text = r.recorder.recording(r.sim.world) ?? "";
+  expect(text.match(/pickAugment/g)).toHaveLength(1);
+  expect(playBack(text).same).toBe(true);
+});
+
+/** The run, put away and opened again. */
+const reopened = (r: ReturnType<typeof runtime>) => {
+  let held = "";
+  const store: Kv = {
+    getItem: () => held,
+    setItem: (_key, text) => {
+      held = text;
+    },
+  };
+  const { world, memory } = r.sim;
+  saveRun({ world, memory, launched: world.config }, store);
+  const next = runtime(STAGE_ONE);
+  starters(next).resumeRun(loadRun(store) as SavedRun);
+  return next;
+};
+
+test("a run put away on the way down asks once, whenever that was", () => {
+  // Before the choice, the card of the stage asks.
+  const before = reopened(runtime(STAGE_TWO));
+  expect(before.fly(100)).toBeGreaterThan(0);
+  before.dispatch({ kind: "pickAugment", id: "furnace" });
+  expect(reopened(before).fly(100)).toBe(0);
+  // After it, and before the stage asked, the answer waits in the save.
+  const after = runtime(STAGE_TWO);
+  after.go("reef");
+  after.fly(2);
+  const again = reopened(after);
+  expect(runOf(again.sim.world).path).toBeUndefined();
+  expect(again.fly(100)).toBe(0);
+  expect(runOf(again.sim.world).path).toBe("reef");
+  // A new run has chosen nothing.
+  const stage = buildRunConfig("heavy", "normal", "stage", STAGE_THREE);
+  starters(again).startArcadeMatch(stage);
+  expect(again.fly(100)).toBeGreaterThan(0);
 });
 
 test("the results of a lost stage say where the pilot fell", () => {

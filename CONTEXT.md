@@ -31,8 +31,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   has none.
 - **Gun** (`world/arsenal.ts`): what the pilot's ship fires on a stage, as data: one row
   for each hull and each path, one gun in it for each weapon level.
-- **Path** (`world/paths.ts`): one of the two forms a hull can take, chosen once, at the
-  start of the third stage. It brings its own body and its own row of guns.
+- **Path** (`world/paths.ts`): one of the two forms a hull can take, chosen once, on the
+  way down to the third stage. It brings its own body and its own row of guns. The sim
+  asks for it at the start of the stage, and gets the answer that the page kept
+  (`givePath`). With no answer, a card asks.
 - **Gear** (`hull/gear.ts`): what the pilot's hull shows of all that it carries, one
   channel for each. It is eased in the sim, but nothing in the sim reads it.
 - **Cockpit line** (`cockpitLine`): the lower end of the field in a corridor. The
@@ -76,8 +78,8 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   pilot's alone. The Elder has no voice, so it takes the pilot's. The lobby has one
   sentence for each pilot, and says where the last one of that hull fell. The codex
   keeps the memos that the player heard, but none of the ending before its end.
-- The two last bodies of a hull stay secret until the player has been in the third
-  stage: no menu shows them or names them before that (`metPaths`).
+- The two last bodies of a hull stay secret until the way down to the third stage: no
+  menu shows them or names them before that (`metPaths`).
 - The pilot stays and holds the door shut: the pilot is the fourth lock. The next
   run is number five.
 - `src/ui/lines.ts` holds every line that is spoken. A mark (`src/runtime/marks.ts`)
