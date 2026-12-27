@@ -150,13 +150,16 @@ const Pilot = ({
 const LastWords = ({
   left: { flight, memos },
   say,
+  armed,
 }: {
   left: WhatIsLeft;
   say: (clip: string) => void;
+  armed: () => boolean;
 }) => {
   const [memo, setMemo] = useState<LineId | undefined>(memos.at(-1));
   if (!memo) return null;
   const another = () => {
+    if (!armed()) return;
     // Back from the last one that was heard, then round again.
     const next = memos.at(memos.indexOf(memo) - 1) ?? memo;
     setMemo(next);
@@ -233,8 +236,9 @@ const ResultsView = ({
   useEffect(() => {
     if (open) openedAt.current = performance.now();
   }, [open]);
+  const armed = () => performance.now() - openedAt.current >= ARM_MS;
   const leaveTo = (next: () => void) => () => {
-    if (performance.now() - openedAt.current < ARM_MS) return;
+    if (!armed()) return;
     store.close();
     audio.hush();
     next();
@@ -262,7 +266,7 @@ const ResultsView = ({
       {left && <Pilot left={left} grade={run.grade} />}
       {left && open && (
         <>
-          <LastWords left={left} say={audio.recall} />
+          <LastWords left={left} say={audio.recall} armed={armed} />
           <Worth report={run} tally={left.tally} feats={feats} />
         </>
       )}
