@@ -56,13 +56,14 @@ import {
   titleWorld,
   watchBoss,
 } from "~/runtime/title";
+import { wreckClip } from "~/runtime/wreck";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue, type FeatQueue } from "~/ui/events";
 import type { Feat } from "~/ui/feats";
-import { lineFor } from "~/ui/lines";
+import { lineFor, wreckSays } from "~/ui/lines";
 import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
 import { createPadNav } from "~/ui/padNav";
@@ -270,6 +271,7 @@ const mountScreens = (
     onFrom: goFrom,
     onLobby: () => lobby.show(),
     onQuit: quit,
+    audio: rt.audio,
   });
   const wayDown = mountWayDown({
     onGo: () => goDown(rt.loopState, rt.dispatch),
@@ -447,7 +449,7 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
   const { memory } = c.sim;
   const cleared = clearedStage(world, memory);
   if (cleared) return () => c.flow.wayDown.show(cleared, c.toasts.take());
-  const report = closeRun(world, c.flow.startedIn(), memory.marks);
+  const report = closeRun(world, c.flow.startedIn(), memory);
   clearRun();
   return () => {
     if (!c.flow.inMatch()) return;
@@ -523,6 +525,7 @@ const presentFrame = (
     c.flow.welcomeRef.current.camera,
     gfx.detail,
     panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState, beats),
+    title ? null : c.sim.memory.wreck,
   );
   updateScreenShake(
     canvas,
@@ -547,7 +550,7 @@ const sayLine = ({ audio, sim, ui, noteMemo }: LiveCtx) => {
   const { run } = sim.world.config;
   const flown = lineFor(sim.world, sim.memory);
   const line = ui.epilogue.val || flown;
-  ui.spoken.val = flown ?? "";
+  ui.spoken.val = flown ?? wreckSays(sim.world, sim.memory) ?? "";
   if (!run) return;
   audio.say({ line, run });
   if (line) noteMemo(line, run.playerArchetype);
@@ -599,9 +602,11 @@ const createRuntime = (core: Core): Runtime => {
       )
         skipLine(core.ui, loopState);
       recorder.note(msg);
-      const before = sim.world;
+      const { world: before, memory } = sim;
       sim.world = update(msg, before);
-      sim.memory = remember(sim.memory, before, sim.world);
+      sim.memory = remember(memory, before, sim.world);
+      const clip = wreckClip(memory.wreck, sim.memory.wreck);
+      if (clip) core.audio.recall(clip);
     },
     offerUp: () => {
       const run = sim.world.run;

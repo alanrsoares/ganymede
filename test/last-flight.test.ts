@@ -3,9 +3,11 @@ import type { Kv } from "~/drydock/env";
 import {
   gearOf,
   keepFlight,
+  lastFlight,
   lastFlightOf,
   lostFlight,
 } from "~/runtime/lastFlight";
+import { NO_MEMORY } from "~/runtime/marks";
 import { closeRun, placeOf } from "~/runtime/report";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { drawHull } from "~/ui/hullForm";
@@ -85,10 +87,11 @@ test("the pilot who fell is remembered until a win", () => {
   };
   expect(lostFlight(storage)).toBeNull();
   const grown = { weapon: 4, path: "maw", augments: { hull: 2 } } as const;
-  const flight = lastFlightOf(lost("scout", grown));
+  const flight = lastFlightOf(lost("scout", grown), "core-memo-8");
   if (!flight) throw new Error("no flight");
   keepFlight(flight, storage);
   expect(lostFlight(storage)).toEqual(flight);
+  expect(flight.memo).toBe("core-memo-8");
 
   const [[key, kept]] = [...map];
   for (const bad of [
@@ -104,8 +107,32 @@ test("the pilot who fell is remembered until a win", () => {
     map.set(key, bad);
     expect(lostFlight(storage)).toBeNull();
   }
+  // A record from before the wreck has no memo, and CONTROL records none.
+  for (const old of [
+    kept.replace(',"memo":"core-memo-8"', ""),
+    kept.replace("core-memo-8", "approach-open"),
+    kept.replace("core-memo-8", "toString"),
+  ]) {
+    expect(old).not.toBe(kept);
+    map.set(key, old);
+    expect(lostFlight(storage)).toEqual({ ...flight, memo: null });
+  }
   keepFlight({ ...flight, won: true }, storage);
   expect(lostFlight(storage)).toBeNull();
+  expect(lastFlight(storage)?.won).toBe(true);
+});
+
+test("the wreck says the last memo of the run, and a win leaves none", () => {
+  const memos = ["core-memo-7", "core-memo-8"] as const;
+  const memory = { ...NO_MEMORY, memos };
+  const fell = closeRun(lost("scout"), undefined, memory).left;
+  expect(fell).toMatchObject({ memos, flight: { memo: "core-memo-8" } });
+  expect(closeRun(lost("scout")).left).toMatchObject({
+    memos: [],
+    flight: { memo: null },
+  });
+  const won = { ...lost("scout"), winner: "cyan" } as const;
+  expect(closeRun(won, undefined, memory).left?.memos).toEqual([]);
 });
 
 test("a memo is noted once for the pilot who spoke it", () => {

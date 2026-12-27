@@ -61,11 +61,11 @@ Each hull has a pilot of its own. All four say the same words, and the Elder tak
 | Heavy       | A worn cargo pilot, past fifty           |
 | Interceptor | A young woman, cold and exact, who hunts |
 
-Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage.
+Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet stretch. Text is always on the screen while a voice speaks. A line is said once in a visit to a stage. Only a memo is said again: by the wreck, and by a press on the results.
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, below, there are 129 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, and the memo of a pilot who follows another, both below, there are 133 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -184,6 +184,17 @@ Five more lines answer what the pilot did a moment ago. They take the place of n
 - A line that is up when the mark comes keeps its words. The next one remembers.
 - Where a pilot has the marks for two lines of one moment, the last of them in `src/ui/lines.ts` is said.
 - The rules are in `src/runtime/marks.ts`, outside the sim, so a change there does not break saved runs.
+
+### The wreck
+
+Built on 2026-12-27. The last stage run leaves something for the next one:
+
+- After a run that ended, lost or won, memo one is "Memo one. The others went down before me. They do not report." It has no number, because the pilot is no longer number four.
+- After a lost run, the wreck of that pilot drifts through the first stage of the next run. A pilot who flies within 60 cells of it hears one of its memos, in the voice of the pilot who fell. It says it once, gives no bonus, and nothing can hit it.
+- Without a pick it is the last memo of the lost run. "Another" on the results steps back through the memos of that run, says each one, and keeps the pick. A pilot who recorded nothing leaves a silent wreck.
+- It comes on at cell 300, 380, 130 or 100 of stage 1 to 4. For most of the time that it is on the screen, there is room for a whole memo before the next line. `test/wreck.test.ts` flies each stage to check this, also with the window of a phone.
+- It is the plain hull of its class, grey and with no lamp and no engine. There is no wreck in the arena, in the daily run or after a win.
+- The rules are in `src/runtime/wreck.ts`, outside the sim. Only the overlay draws it, so no saved or recorded run depends on it.
 
 The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.
 

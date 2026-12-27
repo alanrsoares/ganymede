@@ -3,7 +3,7 @@
 
 import { type Kv, keepIds, keptIds, kv } from "~/drydock/env";
 import type { Archetype } from "~/world";
-import { clipOf, LINES, type LineId } from "./lines";
+import { clipOf, isMemo, type LineId } from "./lines";
 
 const KEY = "ganymede.memos.v1";
 
@@ -16,7 +16,7 @@ export const createMemoLog = (storage: Kv = kv) => {
   const heard = new Set(heardMemos(storage));
   return (line: LineId, pilot: Archetype): void => {
     const clip = clipOf(line, pilot);
-    if (LINES[line].by !== "pilot" || heard.has(clip)) return;
+    if (!isMemo(line) || heard.has(clip)) return;
     heard.add(clip);
     keepIds(KEY, heard, storage);
   };

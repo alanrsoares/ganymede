@@ -24,6 +24,7 @@ const LOST = ARCHETYPES.flatMap((hull) =>
     },
     stage: STAGE_FOUR,
     won: false,
+    memo: null,
   })),
 );
 

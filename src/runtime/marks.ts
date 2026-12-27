@@ -2,11 +2,26 @@
 // menu, and it changes words only (src/ui/lines.ts). It lives outside the sim,
 // so no saved or recorded run depends on it.
 
-import { type LineId, lineFor, spokenFor } from "~/ui/lines";
-import { ARENA, type LightCycle, STAGE_ONE, type World } from "~/world";
+import {
+  isMemo,
+  type LineId,
+  lineFor,
+  spokenFor,
+  UP_GENS,
+  wreckSays,
+} from "~/ui/lines";
+import {
+  ARENA,
+  type LightCycle,
+  SCROLL_RATE,
+  STAGE_ONE,
+  type World,
+} from "~/world";
 import { bonesOn, stops } from "~/world/bones";
 import { breathIsNew, waterOf } from "~/world/breath";
 import { riteShare } from "~/world/calls";
+import type { LastFlight } from "./lastFlight";
+import { type Wreck, wreckAfter } from "./wreck";
 
 /** Each mark in the order of the story, and what the results say of it. */
 export const MARKS = {
@@ -19,6 +34,9 @@ export const MARKS = {
 } as const;
 export type Mark = keyof typeof MARKS;
 const ALL = Object.keys(MARKS) as Mark[];
+
+/** What a line can ask for: a mark, or that another pilot flew before this one. */
+export type Need = Mark | "follows";
 
 /** The marks that a run has, each with the line that was up when it came. That
  * line keeps its words: the mark counts from the next one on. */
@@ -43,6 +61,12 @@ export interface Memory {
   /** The answer to a deed, and the age of the stage at which it began. It waits,
    * with no age, while somebody else speaks. */
   readonly reply: { readonly to: Deed; readonly at: number | null } | null;
+  /** The memos of this run, in the order in which they came. */
+  readonly memos: readonly LineId[];
+  /** Did another pilot fly before this one? */
+  readonly follows: boolean;
+  /** What is left of that pilot, until it has gone by. */
+  readonly wreck: Wreck | null;
 }
 
 const NO_DRIFT = { gens: 0, cells: 0 };
@@ -54,7 +78,25 @@ export const NO_MEMORY: Memory = {
   held: 0,
   drift: NO_DRIFT,
   reply: null,
+  memos: [],
+  follows: false,
+  wreck: null,
 };
+
+/** What a new run knows of the one before it. After a win there is no wreck. */
+export const memoryAfter = (last: LastFlight | null): Memory => ({
+  ...NO_MEMORY,
+  follows: last !== null,
+  wreck:
+    last && !last.won
+      ? {
+          hull: last.hull,
+          level: last.grown.playerLevel,
+          memo: last.memo,
+          at: null,
+        }
+      : null,
+});
 
 /** Two seconds behind a bone. */
 const STOP_GENS = 104;
@@ -83,6 +125,8 @@ const DRIFT_CELLS = 8;
 
 /** Cells that an answer needs before the next line of the stage. */
 const REPLY_CELLS = 150;
+/** The same for the whole of a memo. */
+const MEMO_CELLS = UP_GENS * SCROLL_RATE;
 
 type Pilot = LightCycle | undefined;
 
@@ -178,19 +222,30 @@ const driftOf = (
   return { gens: gens + steps, cells: cells + moved };
 };
 
-/** Does nobody speak now, or before an answer would be over? A boss that cries
- * has its words still to say. */
-const isQuiet = (world: World): boolean =>
+/** Does nobody speak now, or for so many cells from here? A boss that cries has
+ * its words still to say. */
+const isQuiet = (world: World, cells: number): boolean =>
   !lineFor(world) &&
-  !lineFor({ ...world, scrollY: world.scrollY - REPLY_CELLS }) &&
+  !lineFor({ ...world, scrollY: world.scrollY - cells }) &&
   !(world.boss && spokenFor(world, formOf(world)) < 0);
 
 /** An answer begins when all is quiet, and the next line of the stage ends it. */
-const replyOf = (reply: Memory["reply"], world: World): Memory["reply"] => {
+const replyOf = (
+  reply: Memory["reply"],
+  world: World,
+  memory: Memory,
+): Memory["reply"] => {
   if (!reply) return null;
   if (reply.at !== null) return lineFor(world) ? null : reply;
-  return isQuiet(world) ? { ...reply, at: world.age } : reply;
+  const quiet = isQuiet(world, REPLY_CELLS) && !wreckSays(world, memory);
+  return quiet ? { ...reply, at: world.age } : reply;
 };
+
+const memosOf = (
+  memos: Memory["memos"],
+  said: LineId | null,
+): Memory["memos"] =>
+  isMemo(said) && !memos.includes(said) ? [...memos, said] : memos;
 
 /** What a voice has to answer since this tick. */
 const deedOf = (
@@ -230,8 +285,15 @@ export const remember = (
     ...memory.marks,
     ...Object.fromEntries(fresh.map((m) => [m, lineFor(world)])),
   };
-  const reply = replyOf(deedOf(memory, held, fresh) ?? memory.reply, world);
-  return { marks, stop, song, orders, held, drift, reply };
+  const deed = deedOf(memory, held, fresh) ?? memory.reply;
+  const reply = replyOf(deed, world, memory);
+  const quiet = () => !reply && isQuiet(world, MEMO_CELLS);
+  return {
+    ...{ marks, stop, song, orders, held, drift, reply },
+    follows: memory.follows,
+    memos: memosOf(memory.memos, lineFor(world, memory)),
+    wreck: wreckAfter(memory.wreck, world, pilot, quiet),
+  };
 };
 
 /** What the results say, in the order of the story. */

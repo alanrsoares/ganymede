@@ -76,6 +76,10 @@ export interface Audio {
   grow(part: GrowPart): void;
   /** The line that is up, each frame of a run. It is spoken once. */
   say(said: Said): void;
+  /** Say a clip over whoever speaks, as often as it is asked for. */
+  recall(clip: string): void;
+  /** End what is being said. */
+  hush(): void;
 }
 
 // Rewards and menus speak in one minor scale, in semitones above A3, so any two
@@ -541,9 +545,9 @@ const cuesOf = (
   },
 });
 
-const speak = (eng: Engine | null, said: Said) => {
-  if (isRunning(eng?.kit)) eng?.voice.hear(said);
-};
+/** The voice, if it can be heard. */
+const speakerOf = (eng: Engine | null) =>
+  isRunning(eng?.kit) ? eng?.voice : undefined;
 
 const sleepAll = (eng: Engine | null, on: boolean) => {
   const ctx = eng?.kit.ctx;
@@ -613,6 +617,8 @@ export const createAudio = (): Audio => {
     getLevels,
     skip: () => eng?.music.skip(),
     ...cuesOf(() => eng),
-    say: (s) => speak(muted ? null : eng, s),
+    say: (s) => speakerOf(muted ? null : eng)?.hear(s),
+    recall: (clip) => void speakerOf(muted ? null : eng)?.recall(clip),
+    hush: () => eng?.voice.stop(),
   };
 };

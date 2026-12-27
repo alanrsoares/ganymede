@@ -190,7 +190,9 @@ chain sounds one note higher than the last.
 - **Voice** is CONTROL on the radio, the pilot's memos, and the bosses in the
   pilot's head. Each hull has a pilot with a voice of its own. `src/ui/lines.ts`
   holds the lines, and the HUD shows each one. Some lines change with what the pilot
-  did in this run, and some answer it (`src/runtime/marks.ts`). `bun run gen-voice`
+  did in this run, and some answer it (`src/runtime/marks.ts`). After a lost stage
+  run the wreck of its pilot drifts through the next one, and says a memo to who flies
+  close (`src/runtime/wreck.ts`). `bun run gen-voice`
   records them with yappr over ssh, each from one take in `scripts/voices`, and adds
   the radio, the recorder or the echo. The voice model, Breeze TTS 2, is for
   non-commercial use only: record the lines again before the game is sold.

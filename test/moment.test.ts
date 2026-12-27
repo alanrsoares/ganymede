@@ -54,6 +54,21 @@ test("it flies with the hull, the gun and the path that the name asks for", () =
   expect(flyTo("scout-2/1:60", WIDE).world.run?.path).toBeUndefined();
 });
 
+test("it knows the memos up to there, and who fell before", () => {
+  const { world } = flyTo("2:300c", WIDE);
+  const memory = having(["bones", "wreck"], world);
+  expect(memory).toMatchObject({ marks: { bones: null }, follows: true });
+  expect(memory.wreck?.memo).toBe("trench-memo-4");
+  expect(memory.memos).toEqual([
+    "approach-memo-1",
+    "approach-memo-2",
+    "approach-memo-3",
+    "trench-memo-4",
+  ]);
+  expect(having([], world).wreck).toBeNull();
+  expect(() => having(["wrek"])).toThrow("no such mark: wrek");
+});
+
 test("it stops where a hull must choose its path", () => {
   const { offer } = flyTo("heavy-4/3:choice", WIDE).world.run ?? {};
   expect(offer).toEqual(["furnace", "reef"]);

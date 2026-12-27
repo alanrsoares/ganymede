@@ -5,7 +5,7 @@
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import { sceneView } from "~/render/scenery";
 import { CLIP, clipLayer } from "~/render/sprites";
-import { hasArenaFurniture, type World } from "~/world";
+import { hasArenaFurniture, type LightCycle, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
 import { drawCourt } from "./court";
 import {
@@ -60,6 +60,8 @@ export interface OverlayFrame {
   cellPx: number;
   now: number;
   world: World;
+  /** The ship of the last pilot who fell. It is no part of the world. */
+  wreck?: LightCycle | null;
   showHp: boolean;
   /** Graphics-tier particle budget, 0..1. Defaults to the full frame. */
   detail?: number;
@@ -104,9 +106,11 @@ const drawDynamicEntities = (
   cellPy: number,
   now: number,
   world: World,
+  wreck: LightCycle | null,
   showHp: boolean,
   detail: number,
 ) => {
+  const dark = [...(wreck ? [wreck] : []), ...(world.adrift?.hulls ?? [])];
   let rockCount = drawRocks(rockInstances, cellPx, cellPy, now, world);
   drawBossPage(push, cellPx, cellPy, world);
   drawMines(push, cellPx, cellPy, world);
@@ -133,6 +137,7 @@ const drawDynamicEntities = (
     cellPy,
     now,
     world,
+    dark,
     showHp,
   );
   drawDrones(push, cellPx, cellPy, now, world);
@@ -206,12 +211,10 @@ export const createOverlay = (): Overlay => {
   const { push, reset, getCount } = createPusher(bufs.instances);
 
   return {
-    build: ({ cellPx, now, world, showHp, detail = 1 }) => {
+    build: ({ cellPx, now, world, wreck = null, showHp, detail = 1 }) => {
       reset();
-      // Cells are square on screen, so the two axes take the same scale. They
-      // stay separate parameters below only because every draw helper already
-      // names both; passing one value twice is the seam, not a coincidence.
-      const cellPy = cellPx;
+      // Cells are square on screen, so the two axes take the same scale. Every
+      // draw helper names both: one value twice is the seam, not a coincidence.
 
       // Arena furniture — bases, portals, heal pads, the orbit ring — belongs
       // to the all-range field. A scroll stage flies past fixed structures that
@@ -229,7 +232,7 @@ export const createOverlay = (): Overlay => {
             bufs.baseInstances,
             bufs.centerPadInstances,
             cellPx,
-            cellPy,
+            cellPx,
             now,
             world,
           )
@@ -241,9 +244,10 @@ export const createOverlay = (): Overlay => {
         bufs.shieldInstances,
         bufs.ships,
         cellPx,
-        cellPy,
+        cellPx,
         now,
         world,
+        wreck,
         showHp,
         detail,
       );
@@ -259,7 +263,7 @@ export const createOverlay = (): Overlay => {
           bufs.baseInstances,
           baseCount,
           cellPx,
-          cellPy,
+          cellPx,
           now,
           world,
         ),

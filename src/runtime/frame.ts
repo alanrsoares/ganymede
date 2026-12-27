@@ -34,9 +34,11 @@ import {
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
-import { type Memory, NO_MEMORY } from "./marks";
+import { lastFlight } from "./lastFlight";
+import { type Memory, memoryAfter, NO_MEMORY } from "./marks";
 import type { Recorder } from "./replay";
 import type { SavedRun } from "./savedRun";
+import { type Wreck, wreckBody } from "./wreck";
 
 // Staggered launch muster: a new match starts with an empty arena and deploys
 // its fleet one ship at a time, this many seconds apart, from the bases.
@@ -292,6 +294,7 @@ export const buildAndRender = (
   detail: number,
   /** 0..1 across the field: which part of it a narrow screen shows. */
   pan = 0.5,
+  wreck: Wreck | null = null,
 ) => {
   // Align the furniture ring to the world being drawn (the sim advances age
   // between renders; this keeps rendered bases/portals/pads on the live orbit).
@@ -312,6 +315,7 @@ export const buildAndRender = (
     cellPx: vp.scale,
     now,
     world: inSeenColours(world),
+    wreck: wreckBody(world, wreck),
     showHp,
     detail,
   });
@@ -492,7 +496,9 @@ export const createStarters = (
   };
   const startArcadeMatch = (cfg: MatchConfig) => {
     const seed = cfg.run?.daily ?? Date.now();
-    fly({ world: initArcadeWorld(seed, cfg), launched: cfg });
+    // Nobody fell in the arena or in the daily run: they have no stage.
+    const memory = cfg.run?.stage ? memoryAfter(lastFlight()) : NO_MEMORY;
+    fly({ world: initArcadeWorld(seed, cfg), launched: cfg, memory });
   };
   /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
   const resumeRun = (run: SavedRun) => {

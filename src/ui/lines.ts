@@ -4,7 +4,7 @@
 //
 // `bun run gen-voice` records the lines. They live outside src/world, since a
 // change there would make every saved run unreadable.
-import type { Deed, Mark, Memory } from "~/runtime/marks";
+import type { Deed, Memory, Need } from "~/runtime/marks";
 import {
   type Archetype,
   bossForm,
@@ -49,7 +49,7 @@ export interface Line {
   readonly when: When;
   readonly text: string;
   /** What the run must remember for it (src/runtime/marks.ts). */
-  readonly needs: readonly Mark[];
+  readonly needs: readonly Need[];
 }
 
 const line = (
@@ -57,12 +57,12 @@ const line = (
   by: Speaker,
   when: When,
   text: string,
-  ...needs: Mark[]
+  ...needs: Need[]
 ): Line => ({ stage, by, when, text, needs });
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
- * of the notes on its gates and its bases. A line that needs a mark stands after
- * the one that it takes the place of. */
+ * of the notes on its gates and its bases. A line that needs something stands
+ * after the one that it takes the place of. */
 export const LINES = {
   "approach-open": line(
     STAGE_ONE,
@@ -75,6 +75,13 @@ export const LINES = {
     "pilot",
     { at: 60 },
     "Memo one. This is number four. One, two and three do not report.",
+  ),
+  "approach-memo-1-follows": line(
+    STAGE_ONE,
+    "pilot",
+    { at: 60 },
+    "Memo one. The others went down before me. They do not report.",
+    "follows",
   ),
   "approach-bones": line(
     STAGE_ONE,
@@ -502,6 +509,12 @@ export const ENDING: readonly LineId[] = ALL.filter(
 export const isOwn = (id: LineId): boolean =>
   LINES[id].by === "pilot" || LINES[id].by === "elder";
 
+/** Is it a line that a pilot recorded? What comes from a storage may be none. */
+export const isMemo = (id: unknown): id is LineId =>
+  typeof id === "string" &&
+  id in LINES &&
+  (LINES as Record<string, Line>)[id].by === "pilot";
+
 /** The file that says a line to the pilot of this hull. */
 export const clipOf = (id: LineId, hull: Archetype): string =>
   isOwn(id) ? `${id}-${hull}` : id;
@@ -548,8 +561,8 @@ export const spokenFor = (world: World, form: number): number =>
   inForm(world, form) - CRY_GENS;
 
 /** What the lines must know of the run (src/runtime/marks.ts). */
-export type Told = Pick<Memory, "marks" | "reply">;
-const UNTOLD: Told = { marks: {}, reply: null };
+export type Told = Pick<Memory, "marks" | "reply" | "follows" | "wreck">;
+const UNTOLD: Told = { marks: {}, reply: null, follows: false, wreck: null };
 
 /** Gens since this line came on, below 0 before it does. */
 const since = (world: World, when: When, reply: Told["reply"]): number => {
@@ -588,7 +601,7 @@ const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
 /** The line that somebody says now, to a run that remembers this. */
 export const lineFor = (
   world: World,
-  { marks, reply }: Told = UNTOLD,
+  { marks, reply, follows }: Told = UNTOLD,
 ): LineId | null => {
   const stage = world.config.run?.stage;
   if (!stage || isLost(world)) return null;
@@ -596,6 +609,15 @@ export const lineFor = (
     ([, l]) => l.stage.name === stage.name && isUp(world, l, reply),
   );
   const plain = up.findLast(([, l]) => l.needs.length === 0)?.[0];
-  const counts = (m: Mark) => m in marks && marks[m] !== plain;
+  const counts = (need: Need) =>
+    need === "follows" ? follows : need in marks && marks[need] !== plain;
   return up.findLast(([, l]) => l.needs.every(counts))?.[0] ?? null;
+};
+
+/** The memo that comes from the wreck now (src/runtime/wreck.ts). It is not said
+ * by who flies, so it is no line of the stage, and the next one ends it. */
+export const wreckSays = (world: World, told: Told): LineId | null => {
+  const { memo = null, at = null } = told.wreck ?? {};
+  if (at === null || world.age - at >= UP_GENS || isLost(world)) return null;
+  return lineFor(world, told) ? null : memo;
 };

@@ -17,7 +17,7 @@ import {
   type LastFlight,
   lastFlightOf,
 } from "./lastFlight";
-import { type Marks, remembered } from "./marks";
+import { type Memory, NO_MEMORY, remembered } from "./marks";
 
 export interface WhatIsLeft {
   readonly flight: LastFlight;
@@ -26,6 +26,8 @@ export interface WhatIsLeft {
   readonly fell: readonly string[];
   /** What the pilot did, by the marks of the run. */
   readonly remembers: readonly string[];
+  /** The memos that the wreck may say. Empty after a win, which leaves none. */
+  readonly memos: readonly LineId[];
   /** Set when the pilot fell in a later stage than the run began in. */
   readonly goOn?: { readonly from: StageScript; readonly start: StageScript };
   readonly tally: string;
@@ -96,9 +98,9 @@ const count = (n: number, one: string): string =>
 const leftOf = (
   world: World,
   start: StageScript | undefined,
-  marks: Marks,
+  { marks, memos }: Memory,
 ): WhatIsLeft | undefined => {
-  const flight = lastFlightOf(world);
+  const flight = lastFlightOf(world, memos.at(-1));
   if (!flight) return undefined;
   const { stage: from, won } = flight;
   const { kills = 0, maxChain = 0, grazes = 0 } = world.run ?? {};
@@ -108,6 +110,7 @@ const leftOf = (
     gear: gearOf(flight),
     fell: fellIn(world, from),
     remembers: remembered(marks),
+    memos: won ? [] : memos,
     goOn: later && !won ? { from, start } : undefined,
     tally: [
       count(kills, "kill"),
@@ -140,10 +143,10 @@ const storyOf = (won: boolean, onStage: boolean): string => {
 export const closeRun = (
   world: World,
   start?: StageScript,
-  marks: Marks = {},
+  memory = NO_MEMORY,
 ): RunReport => {
   const won = world.winner !== null;
-  const left = leftOf(world, start, marks);
+  const left = leftOf(world, start, memory);
   // Read before the run is banked, or it would be its own rival.
   const best = bestScore(world);
   const result = runScore(world);

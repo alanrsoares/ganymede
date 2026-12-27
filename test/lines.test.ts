@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { CRIES } from "~/runtime/audio";
-import { type Deed, MARKS, type Mark } from "~/runtime/marks";
+import {
+  type Deed,
+  MARKS,
+  type Mark,
+  type Need,
+  NO_MEMORY,
+} from "~/runtime/marks";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -36,10 +42,11 @@ import { secondsOf } from "../scripts/lib/speakers";
 const VOICE = "src/assets/audio/voice";
 const IDS = Object.keys(LINES) as LineId[];
 const MARK_IDS = Object.keys(MARKS) as Mark[];
-/** A run that had these marks before its first line. */
-const having = (marks: readonly Mark[]): Told => ({
-  marks: Object.fromEntries(marks.map((m) => [m, null])),
-  reply: null,
+/** A run that had all of this before its first line. */
+const having = (needs: readonly Need[]): Told => ({
+  ...NO_MEMORY,
+  marks: Object.fromEntries(needs.map((m) => [m, null])),
+  follows: needs.includes("follows"),
 });
 /** What is said to each pilot, whatever they do. */
 const TOLD = IDS.filter((id) => {
@@ -113,8 +120,8 @@ const heard = (told: Told): LineId[] => {
 test("each line comes on in its turn, and the HUD shows what is said", () => {
   const needy = (id?: LineId) => !!id && LINES[id].needs.length > 0;
   expect(heard(having([]))).toEqual(TOLD.filter((id) => !needy(id)));
-  // With every mark, a line gives its place to the one after it that needs one.
-  expect(heard(having(MARK_IDS))).toEqual(
+  // With all of it, a line gives its place to the one after it that needs some.
+  expect(heard(having([...MARK_IDS, "follows"]))).toEqual(
     TOLD.filter((_, i) => !needy(TOLD[i + 1])),
   );
   for (const id of IDS.filter(needy))
@@ -140,7 +147,7 @@ test("mercy has three lines of its own, and one that needs the bones too", () =>
 test("an answer comes in its turn, and ends", () => {
   const quiet = { one: fight(one, 0, path(900)), two: flown(two, 500) };
   const told = (world: World, to: Deed, at: number | null, age: number) =>
-    lineFor({ ...world, age }, { marks: {}, reply: { to, at } });
+    lineFor({ ...world, age }, { ...NO_MEMORY, reply: { to, at } });
   const said = (world: World, to: Deed, at: number | null = 0) => [
     ...new Set(upTo(900).map((age) => told(world, to, at, age))),
   ];
@@ -165,7 +172,7 @@ test("a mark never changes the words of the line that is up", () => {
   for (const world of VISITS)
     for (const mark of MARK_IDS) {
       const up = lineFor(world);
-      expect(lineFor(world, { marks: { [mark]: up }, reply: null })).toBe(up);
+      expect(lineFor(world, { ...NO_MEMORY, marks: { [mark]: up } })).toBe(up);
     }
 });
 
@@ -337,7 +344,7 @@ const listener = async (stage: StageScript) => {
   };
   await fly(run);
   return {
-    ...{ asked, starts, ducks, hushed, say, fly },
+    ...{ asked, starts, ducks, hushed, say, fly, voice },
     [Symbol.dispose]: () => {
       globalThis.fetch = realFetch;
     },
@@ -387,4 +394,53 @@ test("a reply waits for who speaks, and no line of the stage waits for a reply",
   say(17, "approach-clear");
   expect(starts).toEqual([10, 12, 14, 15, 17]);
   expect(hushed).toEqual([[0, 15]]);
+});
+
+test("a clip that is asked for is said each time, and a line ends it", async () => {
+  using it = await listener(STAGE_ONE);
+  const { asked, starts, hushed, say, voice } = it;
+  const loaded = asked.length;
+  say(10, "approach-memo-1");
+  await voice.recall("approach-memo-1-fighter"); // over the one who speaks
+  await voice.recall("approach-memo-1-fighter");
+  expect(asked).toHaveLength(loaded); // it is one of this run
+  expect(starts).toEqual([10, 10, 10]);
+  expect(hushed).toEqual([
+    [0, 10],
+    [0, 10],
+  ]);
+  // Another pilot said this one, in another stage.
+  say(13);
+  await voice.recall("court-memo-11-heavy");
+  expect(asked.at(-1)).toBe("court-memo-11-heavy");
+  say(14, "approach-bones");
+  say(15, "approach-bones");
+  expect(starts).toEqual([10, 10, 10, 13, 14]);
+  expect(hushed.at(-1)).toEqual([0, 14]);
+});
+
+test("who stops the voice hears nothing more, and the music comes back", async () => {
+  using it = await listener(STAGE_ONE);
+  const { starts, ducks, hushed, say, voice } = it;
+  say(10);
+  await voice.recall("court-memo-11-heavy");
+  say(11);
+  voice.stop();
+  expect(hushed).toEqual([[0, 11]]);
+  expect(ducks.slice(-2)).toEqual([Number.NaN, 1]);
+  // A clip that still loads is not said, and nor is one that was replaced.
+  const [first, second] = [
+    voice.recall("court-memo-11-heavy"),
+    voice.recall("court-memo-11-scout"),
+  ];
+  await Promise.all([first, second]);
+  const third = voice.recall("court-memo-11-heavy");
+  voice.stop();
+  await third;
+  expect(starts).toEqual([10, 11]);
+  // With nobody to stop, the music stays as it is.
+  say(20);
+  const before = ducks.length;
+  voice.stop();
+  expect(ducks).toHaveLength(before);
 });

@@ -1,6 +1,8 @@
 // The end of a run: what it was worth, and one press to fly again.
 import { Button } from "@ganymede/ui/components/button";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Audio } from "~/runtime/audio";
+import { keepFlight } from "~/runtime/lastFlight";
 import { placeOf, type RunReport, type WhatIsLeft } from "~/runtime/report";
 import type { StageScript } from "~/world";
 import { useCountUp } from "./countUp";
@@ -14,7 +16,7 @@ import {
 import { ElderSign } from "./elderSign";
 import type { Feat } from "./feats";
 import { HullPicture } from "./hullForm";
-import { ENDING, shown as spoken } from "./lines";
+import { clipOf, ENDING, type LineId, shown as spoken } from "./lines";
 import { type Signal, signal, useSignal } from "./signal";
 
 export interface Results {
@@ -28,6 +30,7 @@ export interface ResultsOpts {
   onFrom: (stage: StageScript) => void;
   onLobby: () => void;
   onQuit: () => void;
+  audio: Pick<Audio, "recall" | "hush">;
 }
 
 // The run ends with a thumb still on the fire button.
@@ -142,6 +145,43 @@ const Pilot = ({
   </section>
 );
 
+/** What the wreck will say in the next run. No voice starts by itself here: it
+ * waits for the press that picks another memo, and that also keeps the pick. */
+const LastWords = ({
+  left: { flight, memos },
+  say,
+}: {
+  left: WhatIsLeft;
+  say: (clip: string) => void;
+}) => {
+  const [memo, setMemo] = useState<LineId | undefined>(memos.at(-1));
+  if (!memo) return null;
+  const another = () => {
+    // Back from the last one that was heard, then round again.
+    const next = memos.at(memos.indexOf(memo) - 1) ?? memo;
+    setMemo(next);
+    keepFlight({ ...flight, memo: next });
+    say(clipOf(next, flight.hull));
+  };
+  return (
+    <MenuSection title="your wreck will say">
+      <div className="flex items-center justify-between gap-4">
+        <p
+          aria-live="polite"
+          className="text-sm leading-relaxed short:leading-snug"
+        >
+          {spoken(memo)}
+        </p>
+        {memos.length > 1 && (
+          <Button $variant="outline" $size="sm" onClick={another}>
+            Another
+          </Button>
+        )}
+      </div>
+    </MenuSection>
+  );
+};
+
 /** Said small: the pilot is the point here, and not the points. */
 const Worth = ({
   report,
@@ -182,6 +222,7 @@ const ResultsView = ({
   onFrom,
   onLobby,
   onQuit,
+  audio,
 }: ResultsOpts & {
   store: ReturnType<typeof createDialogStore>;
   report: Signal<{ run: RunReport; feats: readonly Feat[] } | null>;
@@ -195,6 +236,7 @@ const ResultsView = ({
   const leaveTo = (next: () => void) => () => {
     if (performance.now() - openedAt.current < ARM_MS) return;
     store.close();
+    audio.hush();
     next();
   };
   if (!report) return null;
@@ -218,7 +260,12 @@ const ResultsView = ({
       }}
     >
       {left && <Pilot left={left} grade={run.grade} />}
-      {left && open && <Worth report={run} tally={left.tally} feats={feats} />}
+      {left && open && (
+        <>
+          <LastWords left={left} say={audio.recall} />
+          <Worth report={run} tally={left.tally} feats={feats} />
+        </>
+      )}
       {!left && open && <Score report={run} />}
       {!left && <Rows rows={run.rows} />}
       {!left && <Feats feats={feats} />}

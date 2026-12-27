@@ -91,12 +91,8 @@ const focus = (page: Page) =>
   });
 
 using server = await serve();
-const kept =
-  from &&
-  packed({
-    ...flyTo(from, stageWindow(width, height)),
-    memory: having(marks ?? []),
-  });
+const run = from && flyTo(from, stageWindow(width, height));
+const kept = run && packed({ ...run, memory: having(marks ?? [], run.world) });
 const keep = ([key, text]: readonly string[]) =>
   localStorage.setItem(key, text);
 await using page = await openPage(

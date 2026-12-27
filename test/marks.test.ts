@@ -466,6 +466,14 @@ test("the voice remembers in the same stage, and in the last one", () => {
   const four = fly(STAGE_FOUR, obey, cells(2070), two);
   expect(four.said).toContain("court-last-obeyed");
   expect(four.said).toContain("court-seen-bones");
+  // The last of them is what the wreck says.
+  expect(four.memory.memos).toEqual([
+    "approach-memo-1",
+    "approach-memo-2",
+    "trench-memo-4",
+    "trench-memo-5",
+    "court-memo-11",
+  ]);
   expect(remembered(four.memory.marks)).toEqual([
     "You waited behind the bones.",
     "You stayed near the song.",

@@ -1,8 +1,10 @@
 // What is left of the pilot when a stage run ends: who flew, in which body, and
-// where it ended. The last one is kept, and the title dreams of it until a win.
+// where it ended. The last one is kept. Until a win, the title dreams of it and
+// its wreck drifts through the next run (wreck.ts).
 
 import { type Kv, kv } from "~/drydock/env";
 import type { Gear } from "~/hull/gear";
+import { isMemo, type LineId } from "~/ui/lines";
 import {
   ARCHETYPES,
   type Archetype,
@@ -29,14 +31,15 @@ export interface LastFlight {
   readonly grown: Grown;
   readonly stage: StageScript;
   readonly won: boolean;
+  /** What the wreck says: the last memo of the run, or the one that was picked. */
+  readonly memo: LineId | null;
 }
 
 /** Null for a run with no stage: the arena has no place to fall in. */
-export const lastFlightOf = ({
-  config,
-  run,
-  winner,
-}: World): LastFlight | null => {
+export const lastFlightOf = (
+  { config, run, winner }: World,
+  memo: LineId | null = null,
+): LastFlight | null => {
   const flown = config.run;
   if (!flown?.stage || !run) return null;
   const { playerLevel, weapon, path, augments } = run;
@@ -45,6 +48,7 @@ export const lastFlightOf = ({
     grown: { playerLevel, weapon, path, augments },
     stage: flown.stage,
     won: winner !== null,
+    memo,
   };
 };
 
@@ -77,16 +81,22 @@ const isGrown = (
   typeof augments === "object" &&
   Object.values(augments).every((n) => isLevel(n));
 
-/** The pilot who fell in the last stage run; null after a win, or if the record
- * does not read. */
-export const lostFlight = (storage: Kv = kv): LastFlight | null => {
+/** The pilot of the last stage run; null if the record does not read. */
+export const lastFlight = (storage: Kv = kv): LastFlight | null => {
   try {
     const raw = JSON.parse(storage.getItem(KEY) ?? "null");
     const stage = STAGES.find((s) => s.name === raw?.stage);
     const reads =
       ARCHETYPES.includes(raw?.hull) && isGrown(raw.grown, raw.hull);
-    return stage && reads && !raw.won ? { ...raw, stage } : null;
+    const memo = isMemo(raw?.memo) ? raw.memo : null;
+    return stage && reads ? { ...raw, stage, memo } : null;
   } catch {
     return null;
   }
+};
+
+/** The same, but only one who fell; null after a win. */
+export const lostFlight = (storage: Kv = kv): LastFlight | null => {
+  const last = lastFlight(storage);
+  return last?.won ? null : last;
 };

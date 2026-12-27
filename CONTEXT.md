@@ -78,6 +78,8 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   run is number five.
 - `src/ui/lines.ts` holds every line that is spoken. A mark (`src/runtime/marks.ts`)
   is a thing that the pilot did in this run, and it changes words only.
+- A wreck (`src/runtime/wreck.ts`) is the ship of the last pilot who fell on a stage.
+  The next pilot finds it, and it says one memo of the lost run.
 - CONTROL gives the orders. It is Nyarlathotep, and it wants the locks broken. It
   waits in the Black Court behind the third lock.
 

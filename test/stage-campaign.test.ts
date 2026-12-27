@@ -322,11 +322,29 @@ test("the way down keeps the marks, and only a new run forgets them", () => {
   expect(r.sim.memory).toEqual({ ...memory, orders: 0 });
 });
 
+test("a wreck is found on a stage after a loss, and nowhere else", () => {
+  const r = runtime(STAGE_ONE);
+  const launch = (shape: "stage" | "arena" | "daily") => {
+    starters(r).startArcadeMatch(buildRunConfig("scout", "normal", shape));
+    const { follows, wreck } = r.sim.memory;
+    return { follows, hull: wreck?.hull };
+  };
+  const nobody = { follows: false, hull: undefined };
+  expect(launch("stage")).toEqual(nobody);
+  closeRun({ ...cleared(STAGE_TWO), winner: null });
+  expect(launch("stage")).toEqual({ follows: true, hull: "heavy" });
+  expect(launch("arena")).toEqual(nobody);
+  expect(launch("daily")).toEqual(nobody);
+  closeRun(cleared(STAGE_FOUR));
+  expect(launch("stage")).toEqual({ follows: true, hull: undefined });
+});
+
 test("the results name what the pilot did, and nothing that they did not", () => {
   const lost = { ...cleared(STAGE_ONE), winner: null };
   expect(closeRun(lost, STAGE_ONE).left?.remembers).toEqual([]);
   const marks = { obeyed: null, bones: "approach-move" } as const;
-  expect(closeRun(lost, STAGE_ONE, marks).left?.remembers).toEqual([
+  const memory = { ...NO_MEMORY, marks };
+  expect(closeRun(lost, STAGE_ONE, memory).left?.remembers).toEqual([
     "You waited behind the bones.",
     "You stood where CONTROL said.",
   ]);

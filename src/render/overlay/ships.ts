@@ -1053,19 +1053,21 @@ export const drawBossPage = (
     drawDeathLight(push, boss.body, boss.dying, cellPx, cellPy);
 };
 
-/** The beaten ships of the lost patrol: bare hulls, under all that still
- * fights. The lamplight behind them went out with them. */
+/** The beaten ships of the lost patrol, and the wreck of the last pilot: bare
+ * hulls, under all that still fights. The lamplight behind them went out with
+ * them. */
 const drawDarkHulls = (
   push: PushFn,
   ships: ShipBuckets,
-  { adrift }: World,
+  hulls: readonly LightCycle[],
   cellPx: number,
   cellPy: number,
   now: number,
   around: Around,
 ): void => {
-  for (const hull of adrift?.hulls ?? []) {
-    const v = computeShipVisual(hull, cellPx, cellPy, now, 1, around.floor);
+  for (const hull of hulls) {
+    const zoom = hull.skin ? 1 : around.pilotZoom;
+    const v = computeShipVisual(hull, cellPx, cellPy, now, zoom, around.floor);
     drawShipShadow(push, v, cellPx, cellPy);
     packShipHull(ships, hull, v, cellPx, now, around);
   }
@@ -1090,6 +1092,7 @@ export function drawShips(
   cellPy: number,
   now: number,
   world: World,
+  dark: readonly LightCycle[],
   showHp: boolean,
 ): number {
   let shieldCount = 0;
@@ -1113,7 +1116,7 @@ export function drawShips(
     ships.pilotSprites = getCount();
     ships.pilotPlumes = ships.plumeCount;
   };
-  drawDarkHulls(push, ships, world, cellPx, cellPy, now, around);
+  drawDarkHulls(push, ships, dark, cellPx, cellPy, now, around);
   const bodies = [corpse, ...others, pilot].filter((s) => s != null);
   for (const cycle of bodies) {
     if (cycle === pilot) markPilot();

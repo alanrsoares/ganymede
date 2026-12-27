@@ -3,10 +3,11 @@
 import type { Kv } from "~/drydock/env";
 import { spare, weave } from "~/gallery/autopilot";
 import { keepFlight, lastFlightOf } from "~/runtime/lastFlight";
-import { MARKS, type Memory, NO_MEMORY } from "~/runtime/marks";
+import { MARKS, type Memory, memoryAfter, NO_MEMORY } from "~/runtime/marks";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
+import { isMemo, LINES, type LineId } from "~/ui/lines";
 import {
   type Archetype,
   DEFAULT_GRID_H,
@@ -142,13 +143,36 @@ export const flyTo = (name: string, window: StageWindow): SavedRun => {
   return name.endsWith("!") ? fallen(run) : run;
 };
 
-/** What a run remembers that had these marks before the moment. */
-export const having = (marks: readonly string[]): Memory => {
-  const lost = marks.filter((m) => !(m in MARKS));
+/** The memos that a pilot has recorded who flew here from the first stage. */
+const memosTo = ({ config, scrollY }: World): LineId[] => {
+  const here = STAGES.findIndex((s) => s.name === config.run?.stage?.name);
+  return (Object.keys(LINES) as LineId[]).filter((id) => {
+    const { stage, when, needs } = LINES[id];
+    if (!isMemo(id) || needs.length || typeof when === "string") return false;
+    const past = here - STAGES.indexOf(stage);
+    return past > 0 || (past === 0 && "at" in when && when.at < -scrollY);
+  });
+};
+
+/** Who fell before this run, for a picture of the wreck. */
+const LAST = {
+  hull: "heavy",
+  grown: { playerLevel: 4, weapon: 3, path: undefined, augments: {} },
+  stage: STAGES[1],
+  won: false,
+  memo: "trench-memo-4",
+} as const;
+
+/** What a run remembers that had these marks before the moment. `wreck` is no
+ * mark: with it the run comes after a lost one. */
+export const having = (marks: readonly string[], world?: World): Memory => {
+  const own = marks.filter((m) => m !== "wreck");
+  const lost = own.filter((m) => !(m in MARKS));
   if (lost.length) throw new Error(`no such mark: ${lost}`);
   return {
-    ...NO_MEMORY,
-    marks: Object.fromEntries(marks.map((m) => [m, null])),
+    ...(marks.includes("wreck") ? memoryAfter(LAST) : NO_MEMORY),
+    marks: Object.fromEntries(own.map((m) => [m, null])),
+    memos: world ? memosTo(world) : [],
   };
 };
 

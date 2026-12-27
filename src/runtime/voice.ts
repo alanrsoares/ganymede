@@ -1,5 +1,5 @@
-// The voices of the story: plays the clip of a line once, and holds the rest
-// down while it speaks.
+// The voices of the story: plays the clip of a line once, and any clip that is
+// asked for by name as often as it is. It holds the rest down while it speaks.
 import { clipOf, clipsOf, ENDING, isReply, type LineId } from "~/ui/lines";
 import type { RunConfig } from "~/world";
 import { fetchDecode } from "./music";
@@ -18,6 +18,54 @@ export interface Said {
   readonly run: RunConfig;
 }
 
+/** Holds the rest down from now on, and lets go of it then. */
+const giveWay = (ducks: readonly Duck[], now: number, then: number) => {
+  for (const { node, share } of ducks) {
+    // Those of a voice that was cut off would let the music back too soon.
+    node.gain.cancelScheduledValues(now);
+    if (then > now) node.gain.setTargetAtTime(share, now, 0.08);
+    node.gain.setTargetAtTime(1, then, 0.4);
+  }
+};
+
+const fetchClip = (ctx: AudioContext, clip: string) =>
+  fetchDecode(ctx, `${DIR}/${clip}.ogg`);
+
+/** One mouth for all of them: who speaks now, over all that gives way. */
+const createMouth = (
+  ctx: AudioContext,
+  out: GainNode,
+  ducks: readonly Duck[],
+) => {
+  let freeAt = 0;
+  let speaks: { gain: GainNode; yields: boolean } | null = null;
+  return {
+    isFree: () => ctx.currentTime >= freeAt,
+    /** May a line of the stage cut off who speaks? */
+    yields: () => !!speaks?.yields,
+    speak: (buf: AudioBuffer, yields: boolean) => {
+      const now = ctx.currentTime;
+      freeAt = now + buf.duration;
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buf;
+      src.connect(gain).connect(out);
+      src.start(now);
+      speaks = { gain, yields };
+      giveWay(ducks, now, freeAt);
+    },
+    stop: () => {
+      const now = ctx.currentTime;
+      if (speaks && now < freeAt) {
+        speaks.gain.gain.setTargetAtTime(0, now, 0.05);
+        giveWay(ducks, now, now);
+        freeAt = now;
+      }
+      speaks = null;
+    },
+  };
+};
+
 export const createVoice = (
   ctx: AudioContext,
   out: GainNode,
@@ -28,8 +76,9 @@ export const createVoice = (
   let flown: RunConfig | undefined;
   // A retry flies the same stage again, so a line is said once a visit.
   const said = new Set<string>();
-  let freeAt = 0;
-  let speaks: { line: LineId; gain: GainNode } | null = null;
+  const mouth = createMouth(ctx, out, ducks);
+  /** The clip that was asked for and still loads. */
+  let due: symbol | null = null;
 
   const load = (run: RunConfig) => {
     if (run === flown) return;
@@ -39,48 +88,45 @@ export const createVoice = (
     clips = new Map(clipsOf(run).map((c) => [c, held.get(c) ?? null]));
     for (const [clip, buf] of clips)
       if (!buf)
-        fetchDecode(ctx, `${DIR}/${clip}.ogg`).then(
+        fetchClip(ctx, clip).then(
           (b) => clips.has(clip) && clips.set(clip, b),
           () => {}, // the HUD still shows the line
         );
   };
 
-  const speak = (line: LineId, buf: AudioBuffer, now: number) => {
-    freeAt = now + buf.duration;
-    const src = ctx.createBufferSource();
-    const gain = ctx.createGain();
-    src.buffer = buf;
-    src.connect(gain).connect(out);
-    src.start(now);
-    speaks = { line, gain };
-    for (const { node, share } of ducks) {
-      // Those of a reply that ended early would let the music back too soon.
-      node.gain.cancelScheduledValues(now);
-      node.gain.setTargetAtTime(share, now, 0.08);
-      node.gain.setTargetAtTime(1, freeAt, 0.4);
-    }
+  /** Ends what is said now, and what was to come. */
+  const stop = () => {
+    due = null;
+    mouth.stop();
   };
 
-  /** No line of the stage waits for the end of a reply. */
-  const hush = (now: number) => {
-    if (!speaks || !isReply(speaks.line)) return;
-    speaks.gain.gain.setTargetAtTime(0, now, 0.05);
-    speaks = null;
-    freeAt = Math.min(freeAt, now);
+  /** No line of the stage waits for the end of a reply or of a recalled clip. */
+  const cutOff = () => {
+    if (due || mouth.yields()) stop();
+  };
+
+  /** Says a clip over whoever speaks, also one of another stage or pilot. */
+  const recall = async (clip: string) => {
+    stop();
+    const mine = Symbol(clip);
+    due = mine;
+    // Without the clip the screen still shows the words.
+    const held = clips.get(clip);
+    const buf = held ?? (await fetchClip(ctx, clip).catch(() => null));
+    if (buf && due === mine) mouth.speak(buf, true);
   };
 
   /** Call each frame of a run. */
   const hear = ({ line, run }: Said) => {
     load(run);
-    const now = ctx.currentTime;
     if (!line) return;
-    if (!isReply(line)) hush(now);
-    if (now < freeAt) return;
+    if (!isReply(line)) cutOff();
+    if (!mouth.isFree()) return;
     const clip = clipOf(line, run.playerArchetype);
     const buf = clips.get(clip);
     if (!buf || said.has(clip)) return;
     said.add(clip);
-    speak(line, buf, now);
+    mouth.speak(buf, isReply(line));
   };
-  return { hear };
+  return { hear, recall, stop };
 };

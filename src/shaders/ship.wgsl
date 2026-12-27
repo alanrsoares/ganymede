@@ -300,7 +300,8 @@ fn placeDeep(in: VSIn, spineY: f32, depth: f32) -> VSOut {
   out.localPos = in.pos;
   out.tissue = vec4f(0.0);
   out.look = vec4f(0.0);
-  out.moult = vec3f(0.0);
+  // A tint below 0 is no colour: this hull went dark.
+  out.moult = vec3f(min(in.inst_col.r, 0.0), 0.0, 0.0);
   return out;
 }
 
@@ -731,8 +732,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
   let fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   let rim = fresnel * 0.28 * mix(vec3f(0.65, 0.85, 1.0), tint, 0.5);
 
-  let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim
-    + hide.glow * (1.0 - isSinew);
+  let shade = albedo * cavityAO * tint * (amb + diffKey * 0.92 + diffFill) + specTint * spec + rim;
+  // A pilot must find a wreck in the dark, so it still takes the light of others.
+  if (in.moult.x < 0.0) { return vec4f(unlit(shade) * 2.2, in.color.a); }
+  let glow = hide.glow * (1.0 - isSinew);
   let growth = in.color.rgb * in.moult.y * 1.1 + vec3f(1.0, 0.40, 0.10) * in.moult.z * 0.55;
-  return vec4f(shade + growth, in.color.a);
+  return vec4f(shade + glow + growth, in.color.a);
 }

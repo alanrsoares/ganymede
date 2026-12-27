@@ -24,7 +24,7 @@ import {
   NOVA_FUEL_COST,
 } from "~/world/tuning";
 import { ABILITIES, type AbilityState } from "./abilities";
-import { lineFor, shown, type Told } from "./lines";
+import { lineFor, shown, type Told, wreckSays } from "./lines";
 
 export interface CockpitHud {
   readonly archetype: Archetype;
@@ -231,7 +231,7 @@ const fightNote = ({ flip, ships }: World): string => {
 
 /** What somebody says now, as text. */
 const lineNote = (world: World, told?: Told): string => {
-  const line = lineFor(world, told);
+  const line = lineFor(world, told) ?? (told && wreckSays(world, told));
   return line ? shown(line) : "";
 };
 

@@ -16,6 +16,7 @@
 //   bun run look 4:boss title --vs=main         # each beside another commit
 //   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
 //   bun run look 4:landed+990 --marks=bones,obeyed  # with marks of the pilot
+//   bun run look 1:420c --marks=wreck           # a run that comes after a lost one
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
 // all of them on dist/look/sheet.png, or on sheet-1.png and so on. Needs a GPU and belt-webdriver, as
@@ -53,7 +54,8 @@ const settings = flag("set", "")
   .filter(Boolean)
   .map((s) => s.split(":"));
 const presses = flag("press", "").filter(Boolean);
-const memory = having(flag("marks", "").filter(Boolean));
+const marks = flag("marks", "").filter(Boolean);
+having(marks); // a wrong name stops the tool here
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
 const known = (name: string): boolean =>
@@ -96,7 +98,10 @@ interface Job {
 /** What the page finds in its storage, for the title to read. */
 const keptFor = async (name: string, window: StageWindow) => {
   if (isDream(name)) return [dreamt(name, window)];
-  if (isMoment(name)) return [packed({ ...flyTo(name, window), memory })];
+  if (isMoment(name)) {
+    const run = flyTo(name, window);
+    return [packed({ ...run, memory: having(marks, run.world) })];
+  }
   return name.endsWith(".json") ? [packed(await endOf(name))] : [];
 };
 
