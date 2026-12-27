@@ -172,6 +172,7 @@ const MISSED: [string, StageScript, Plan, (w: World) => boolean][] = [
   ["who holds against the water", STAGE_TWO, () => [100, 200], cells(700)],
   ["who drifts later", STAGE_TWO, letGo(500, 200), cells(700)],
   ["whom the water can not move", STAGE_TWO, () => null, cells(700)],
+  ["whom the wall holds", STAGE_TWO, () => [7, 200], cells(700)],
   ["who keeps away from the singer", STAGE_TWO, byTheSinger(200), cells(1000)],
   [
     "who leaves in the middle of the song",
@@ -186,6 +187,19 @@ const MISSED: [string, StageScript, Plan, (w: World) => boolean][] = [
 ];
 test.each(MISSED)("a pilot %s earns no mark", (_who, stage, plan, until) => {
   expect(marksOf(fly(stage, plan, until))).toEqual([]);
+});
+
+test("a ship that only coasts is not carried", () => {
+  const launched = buildRunConfig("scout", "normal", "stage", STAGE_TWO);
+  const start: World = {
+    ...initArcadeWorld(5, launched),
+    controlModel: "inertial",
+  };
+  // The water wakes at 240, and moves next to nothing yet.
+  const plan: Plan = (w) => (flown(w) < 219 ? [100, 200] : null);
+  const { memory } = fly(STAGE_TWO, plan, cells(243), { start });
+  expect(memory.drift.gens).toBeGreaterThan(52);
+  expect(memory.marks).toEqual({});
 });
 
 test("a song that ends early leaves no mark", () => {

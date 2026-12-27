@@ -171,8 +171,11 @@ const driftOf = (
   steps: number,
 ): Memory["drift"] => {
   if (!pilot || !breathIsNew(world) || isSteered(world)) return NO_DRIFT;
-  const to = waterOf(before, steps)?.(pilot) ?? pilot;
-  return { gens: gens + steps, cells: cells + Math.abs(to.x - pilot.x) };
+  const was = before.ships.items.find((s) => s.id === pilot.id) ?? pilot;
+  const to = waterOf(before, steps)?.(was) ?? was;
+  // The water takes no ship through a wall, and not all that moves one is water.
+  const moved = Math.min(Math.abs(to.x - was.x), Math.abs(pilot.x - was.x));
+  return { gens: gens + steps, cells: cells + moved };
 };
 
 /** Does nobody speak now, or before an answer would be over? A boss that cries

@@ -295,7 +295,7 @@ const listener = async (stage: StageScript) => {
   const asked: string[] = [];
   const starts: number[] = [];
   const ducks: number[] = [];
-  const hushed: number[] = [];
+  const hushed: number[][] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
     asked.push(url.replace(/.*\/|\.ogg/g, ""));
@@ -310,13 +310,15 @@ const listener = async (stage: StageScript) => {
     }),
     createGain: () => ({
       connect: () => {},
-      gain: { setTargetAtTime: (_: number, at: number) => hushed.push(at) },
+      gain: {
+        setTargetAtTime: (...[to, at]: number[]) => hushed.push([to, at]),
+      },
     }),
   };
   const duck = {
     gain: {
       setTargetAtTime: (v: number) => ducks.push(v),
-      cancelScheduledValues: () => {},
+      cancelScheduledValues: () => ducks.push(Number.NaN),
     },
   };
   const voice = createVoice(ctx as unknown as AudioContext, {} as GainNode, [
@@ -358,7 +360,8 @@ test("a line is spoken once, never over another, and the music gives way", async
   say(9, "approach-open"); // a retry
   say(9);
   expect(starts).toEqual([1, 3.1]);
-  expect(ducks).toEqual([0.45, 1, 0.45, 1]);
+  // What was to come is off first, or the end of a cut reply would end this duck.
+  expect(ducks).toEqual([Number.NaN, 0.45, 1, Number.NaN, 0.45, 1]);
 
   // Another pilot has their own memos, and the end is told to each run.
   await fly(runOf(STAGE_FOUR, "heavy"));
@@ -383,5 +386,5 @@ test("a reply waits for who speaks, and no line of the stage waits for a reply",
   say(16, "approach-clear");
   say(17, "approach-clear");
   expect(starts).toEqual([10, 12, 14, 15, 17]);
-  expect(hushed).toEqual([15]);
+  expect(hushed).toEqual([[0, 15]]);
 });
