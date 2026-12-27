@@ -216,8 +216,16 @@ test("a song that ends early leaves no mark", () => {
   expect(remember(w.memory, dead, next)).toMatchObject({ song: 0, marks: {} });
 });
 
-test("the Dreamer answers who drifts, but not over its own words", () => {
-  const { said } = fly(STAGE_TWO, letGo(245, 25), cells(880));
+test("the Dreamer answers who drifts, as soon as it has said one word", () => {
+  const drifts = letGo(245, 25);
+  // Its line comes on at 290, and the word takes two seconds of 21 cells.
+  expect(fly(STAGE_TWO, drifts, cells(328)).said.at(-1)).toBe(
+    "trench-dreamer-0",
+  );
+  expect(fly(STAGE_TWO, drifts, cells(334)).said.at(-1)).toBe(
+    "trench-dreamer-carried",
+  );
+  const { said } = fly(STAGE_TWO, drifts, cells(880));
   expect(said.slice(-4)).toEqual([
     "trench-dreamer-0",
     "trench-dreamer-carried",
@@ -233,10 +241,12 @@ const START = flyTo("fighter-2/1:boss@0.9", WINDOW).world;
 const duel = (
   fires: (spoken: number, form: number) => boolean,
   { steps = 1, second = 800, start = START } = {},
-): Flight => {
+): Flight & { begins: number[] } => {
   let [world, memory] = [start, NO_MEMORY];
   syncField(world);
   const said: (LineId | null)[] = [];
+  /** Gens since the Seraph spoke, as each line comes on. */
+  const begins: number[] = [];
   for (let gens = 0; gens < second + 900; gens += steps) {
     const form = gens < second ? 1 : 2;
     const { controlKeys } = weave(world);
@@ -247,10 +257,12 @@ const duel = (
     );
     world = update({ kind: "tick", steps, now: before.age * 16 }, before);
     memory = remember(memory, before, world);
-    said.push(lineFor(world, memory));
+    const line = lineFor(world, memory);
+    if (line && line !== said.at(-1)) begins.push(spokenFor(world, form));
+    said.push(line);
   }
   const heard = said.filter((l, i) => l !== null && l !== said[i - 1]);
-  return { world, memory, said: heard as LineId[] };
+  return { world, memory, said: heard as LineId[], begins };
 };
 
 /** The trigger let go from here to there, in gens since the Seraph spoke. */
@@ -273,20 +285,21 @@ test("who holds fire as the Seraph speaks is heard, and the next time told so", 
   }
 });
 
-test("the answer waits for a quiet moment, and a new form ends it", () => {
-  const late: LineId[] = [
+test("the answer comes after one sentence, and a new form ends it", () => {
+  // It breaks into the words of the Seraph, and they do not come back.
+  expect(duel(hold(5, 60)).begins).toEqual([0, 145, 315, 0, 240]);
+  const third = duel(hold(50, 94, 2));
+  expect(third.said).toEqual([
     "approach-seraph-2",
     "approach-seraph-3",
     "approach-seraph-heard",
     "approach-lies",
-  ];
-  expect(duel(hold(50, 94, 2)).said).toEqual(late);
-  // Here the Seraph changes again before its first words are over.
-  expect(duel(hold(5, 60, 1), { second: 300 }).said).toEqual(late);
+  ]);
+  expect(third.begins).toEqual([0, 0, 240, 410]);
   // It is said once in a change, and the third form cuts it off.
   const twice = (s: number, form: number) =>
     form === 2 || (hold(5, 47)(s, 1) && hold(50, 93)(s, 1));
-  expect(duel(twice, { second: 450 }).said).toEqual([
+  expect(duel(twice, { second: 300 }).said).toEqual([
     "approach-seraph-2",
     "approach-seraph-heard",
     "approach-seraph-3",

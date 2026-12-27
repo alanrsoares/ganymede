@@ -16,12 +16,14 @@ import {
   clipOf,
   clipsOf,
   ENDING,
+  givesWay,
   LINES,
   type LineId,
   lasts,
   lineFor,
   shown,
   type Told,
+  UP_GENS,
 } from "~/ui/lines";
 import {
   ARCHETYPES,
@@ -171,6 +173,32 @@ test("an answer comes in its turn, and ends", () => {
   expect(told(quiet.two, "carried", 0, 440)).toBeNull();
   expect(said(quiet.one, "heard", null)).toEqual([null]);
   expect(said(quiet.two, "heard")).toEqual([null]);
+});
+
+test("an answer breaks in after one sentence, and outlasts the line that it cuts", () => {
+  const inForm = (form: number) => (gens: number) =>
+    // A form after the first counts from the end of its change.
+    fight(one, form, { form, ...path(gens + 45 - MOULT_GENS) });
+  const breaks: [LineId, Deed, (gens: number) => World][] = [
+    ["approach-seraph-2", "heard", inForm(1)],
+    ["approach-seraph-3", "heard", inForm(2)],
+    ["approach-seraph-3", "again", inForm(2)],
+    ["trench-dreamer-0", "carried", (g) => flown(two, 290 + g * SCROLL_RATE)],
+  ];
+  for (const [line, to, after] of breaks) {
+    const answers = IDS.map((id) => LINES[id]).filter(
+      ({ when }) => when !== "ending" && "reply" in when && when.reply === to,
+    );
+    expect(answers[0].by, line).toBe(LINES[line].by);
+    const first = upTo(UP_GENS).find((g) => givesWay(after(g), line)) ?? 0;
+    expect(first, line).toBeGreaterThan(90);
+    const whole = answers.reduce((sum, { when }) => sum + lasts(when), 0);
+    expect(first + whole, line).toBeGreaterThan(UP_GENS);
+  }
+  // No other line gives way, however long it is up.
+  const cut = new Set<LineId>(breaks.map(([line]) => line));
+  const whole = VISITS.flatMap((w) => IDS.filter((id) => givesWay(w, id)));
+  expect(whole.filter((id) => !cut.has(id))).toEqual([]);
 });
 
 test("a mark never changes the words of the line that is up", () => {
@@ -386,19 +414,21 @@ test("a line is spoken once, never over another, and the music gives way", async
   expect(starts).toEqual([1, 3.1, 21, 30]);
 });
 
-test("a reply waits for who speaks, and no line of the stage waits for a reply", async () => {
+test("a reply breaks into a line but not into a reply, and a line into both", async () => {
   using it = await listener(STAGE_ONE);
   const { starts, hushed, say } = it;
   say(10, "approach-seraph-2");
   say(11, "approach-seraph-heard");
-  say(12, "approach-seraph-heard");
+  say(12, "approach-lies");
   say(13, "approach-lies");
-  say(14, "approach-lies");
-  say(15, "approach-seraph-4");
+  say(14, "approach-seraph-4");
+  say(15, "approach-clear");
   say(16, "approach-clear");
-  say(17, "approach-clear");
-  expect(starts).toEqual([10, 12, 14, 15, 17]);
-  expect(hushed).toEqual([[0, 15]]);
+  expect(starts).toEqual([10, 11, 13, 14, 16]);
+  expect(hushed).toEqual([
+    [0, 11],
+    [0, 14],
+  ]);
 });
 
 test("a clip that is asked for is said each time, and a line ends it", async () => {

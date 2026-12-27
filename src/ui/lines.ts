@@ -603,6 +603,18 @@ export const lasts = (when: When): number => {
   return "reply" in when ? when.to - when.from : UP_GENS;
 };
 
+/** Gens to the end of the first sentence, measured on the clips. From there the
+ * same voice may answer the pilot at once, and lets the rest of its words go. */
+const FIRST_SAID: Partial<Record<LineId, number>> = {
+  "approach-seraph-2": 145,
+  "approach-seraph-3": 240,
+  "trench-dreamer-0": 100,
+};
+
+/** Has this line said enough for an answer to break into it? */
+export const givesWay = (world: World, id: LineId): boolean =>
+  since(world, LINES[id].when, null) >= (FIRST_SAID[id] ?? Infinity);
+
 const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
   const gens = since(world, when, reply);
   const most = lasts(when);

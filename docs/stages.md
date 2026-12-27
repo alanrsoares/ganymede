@@ -178,7 +178,7 @@ Five more lines answer what the pilot did a moment ago. They take the place of n
 
 - The Seraph fires no shot from the start of a change to 1.8 seconds after its first word. A pilot who holds fire in that time gets the mark, and must begin before the last 0.8 seconds of it. Escorts and older shots can still hurt.
 - On a phone the thumb on the stick also fires, so a pilot there lifts the thumb for both marks.
-- An answer waits until nobody speaks, so it can come some seconds late. The Seraph's comes 8.4 seconds after a change at the earliest, and often only in the last form. If the fight ends first, it is not said, and the mark stays.
+- An answer comes at once: the voice stops after the first sentence of its own line and answers. The Seraph's comes 3.7 seconds after its first change, and 5.5 seconds after the second. An answer never breaks into the words of somebody else. If the fight ends first, it is not said, and the mark stays.
 - The next line of the stage ends an answer, on the screen and in the ear.
 - A mark lasts for the run: over the way down, and over a save. A new run and "Go down again" start with none.
 - A line that is up when the mark comes keeps its words. The next one remembers.

@@ -118,17 +118,24 @@ export const createVoice = (
     if (buf) mouth.speak(buf, true);
   };
 
+  /** Says a line once, as soon as the mouth is free for it. */
+  const say = (clip: string, reply: boolean) => {
+    const buf = clips.get(clip);
+    if (!buf || said.has(clip)) return;
+    // An answer breaks into a line of the stage, but not into another answer.
+    if (reply && !mouth.yields()) mouth.stop();
+    if (!mouth.isFree()) return;
+    said.add(clip);
+    mouth.speak(buf, reply);
+  };
+
   /** Call each frame of a run. */
   const hear = ({ line, run }: Said) => {
     load(run);
     if (!line) return;
-    if (!isReply(line)) cutOff();
-    if (!mouth.isFree()) return;
-    const clip = clipOf(line, run.playerArchetype);
-    const buf = clips.get(clip);
-    if (!buf || said.has(clip)) return;
-    said.add(clip);
-    mouth.speak(buf, isReply(line));
+    const reply = isReply(line);
+    if (!reply) cutOff();
+    say(clipOf(line, run.playerArchetype), reply);
   };
   return { hear, recall, stop };
 };

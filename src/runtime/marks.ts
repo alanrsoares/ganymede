@@ -3,6 +3,7 @@
 // so no saved or recorded run depends on it.
 
 import {
+  givesWay,
   isMemo,
   type LineId,
   lineFor,
@@ -59,8 +60,13 @@ export interface Memory {
   /** Gens with the stick let go, and how far the water took the ship. */
   readonly drift: { readonly gens: number; readonly cells: number };
   /** The answer to a deed, and the age of the stage at which it began. It waits,
-   * with no age, while somebody else speaks. */
-  readonly reply: { readonly to: Deed; readonly at: number | null } | null;
+   * with no age, while somebody else speaks. `over` is the line that it broke
+   * into. */
+  readonly reply: {
+    readonly to: Deed;
+    readonly at: number | null;
+    readonly over?: LineId | null;
+  } | null;
   /** The memos of this run, in the order in which they came. */
   readonly memos: readonly LineId[];
   /** Did another pilot fly before this one? */
@@ -229,16 +235,25 @@ const isQuiet = (world: World, cells: number): boolean =>
   !lineFor({ ...world, scrollY: world.scrollY - cells }) &&
   !(world.boss && spokenFor(world, formOf(world)) < 0);
 
-/** An answer begins when all is quiet, and the next line of the stage ends it. */
+/** May an answer begin? All is quiet, or its own voice has said enough and no
+ * other line comes soon. */
+const isTurn = (world: World, up: LineId | null): boolean => {
+  if (!up) return isQuiet(world, REPLY_CELLS);
+  const next = lineFor({ ...world, scrollY: world.scrollY - REPLY_CELLS });
+  return givesWay(world, up) && (next === null || next === up);
+};
+
+/** The next line of the stage ends an answer. */
 const replyOf = (
   reply: Memory["reply"],
   world: World,
   memory: Memory,
 ): Memory["reply"] => {
   if (!reply) return null;
-  if (reply.at !== null) return lineFor(world) ? null : reply;
-  const quiet = isQuiet(world, REPLY_CELLS) && !wreckSays(world, memory);
-  return quiet ? { ...reply, at: world.age } : reply;
+  const up = lineFor(world);
+  if (reply.at !== null) return up && up !== reply.over ? null : reply;
+  const begins = isTurn(world, up) && !wreckSays(world, memory);
+  return begins ? { ...reply, at: world.age, over: up } : reply;
 };
 
 const memosOf = (
