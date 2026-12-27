@@ -139,6 +139,7 @@ const VOICES: Record<Speaker, (hull: Archetype) => Voice> = {
     air: inTheHead({ pitch: 0.97, shadows: [0.5, 0.99], swell: 0.35 }),
   }),
   pilot: (hull) => ({ ...pilot(hull), air: recorder }),
+  three: (hull) => ({ ...pilot(hull), air: recorder }),
   // It has no voice of its own, so it takes that of the pilot.
   elder: (hull) => ({
     ...pilot(hull),

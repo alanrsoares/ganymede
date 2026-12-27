@@ -77,6 +77,7 @@ import { mountResults, type Results } from "~/ui/results";
 import { seeThrough } from "~/ui/seeThrough";
 import { mountSettings } from "~/ui/settings";
 import { mountSetup, type Setup } from "~/ui/setup";
+import { trialOf } from "~/ui/trialCard";
 import { mountUi, type Ui } from "~/ui/ui";
 import { wireUiSound } from "~/ui/uiSound";
 import { mountWayDown, type WayDown } from "~/ui/wayDown";
@@ -457,7 +458,9 @@ const hands = () =>
 const closeAndShow = (c: LiveCtx) => (world: World) => {
   const { memory } = c.sim;
   const cleared = clearedStage(world, memory);
-  if (cleared) return () => c.flow.wayDown.show(cleared, c.toasts.take());
+  if (cleared)
+    return () =>
+      c.flow.wayDown.show(cleared, c.toasts.take(), trialOf(world, c.audio));
   const report = closeRun(world, c.flow.startedIn(), memory);
   clearRun();
   return () => {
@@ -561,8 +564,8 @@ const sayLine = ({ audio, sim, ui, noteMemo, flow }: LiveCtx) => {
   const flown = lineFor(sim.world, sim.memory);
   const line = ui.epilogue.val || flown;
   ui.spoken.val = flown ?? wreckSays(sim.world, sim.memory) ?? "";
-  // The codex says old memos. The line that is up must not cut them off.
-  if (!run || flow.codex.isOpen()) return;
+  // Both say lines of their own. The one that is up must not cut them off.
+  if (!run || flow.codex.isOpen() || flow.wayDown.speaks()) return;
   audio.say({ line, run });
   if (line) noteMemo(line, run.playerArchetype);
 };

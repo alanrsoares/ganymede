@@ -86,6 +86,9 @@ The theme is cosmic horror: doom, not victory. Keep new text to this canon.
   is a thing that the pilot did in this run, and it changes words only.
 - A wreck (`src/runtime/wreck.ts`) is the ship of the last pilot who fell on a stage.
   The next pilot finds it, and it says one memo of the lost run.
+- The trial card (`src/ui/trialCard.tsx`) is on the way down after the first boss: the
+  recorder of number three, to play or to break. It speaks in the voice of the pilot who
+  plays it. It changes words only. It is a trial, so it may go.
 - CONTROL gives the orders. It is Nyarlathotep, and it wants the locks broken. It
   waits in the Black Court behind the third lock.
 

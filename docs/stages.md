@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot and the Elder have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another and the four memos of one pilot alone, all below, there are 138 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, there are 144 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Stage 1
 
@@ -207,6 +207,21 @@ Built on 2026-12-27. The last stage run leaves something for the next one:
 - The codex keeps each memo on the page of its pilot. Memo one stands there once: with its number if the player heard that, else without. Memo eight is the Elder's, so it is not there. The memos of the ending come only when the last of them was heard.
 - The wreck is the plain hull of its class, grey and with no lamp and no engine. There is no wreck in the arena, in the daily run or after a win.
 - The rules are in `src/runtime/wreck.ts`, outside the sim. Only the overlay draws it, so no saved or recorded run depends on it.
+
+### The trial card
+
+Built on 2026-12-28, as a trial. The player tries it, and then it stays or goes. After the first boss, a card stands above "Go down" on the way down: "The recorder of number three is in its chest."
+
+| Answer   | Voice                              | Line                                         |
+| -------- | ---------------------------------- | -------------------------------------------- |
+| Play it  | Number three, in the pilot's voice | Memo. This is number three. I am still here. |
+| After it | CONTROL                            | Number three never reported. Go down.        |
+| Break it | CONTROL                            | Good. Go down.                               |
+
+- It changes words only: no score, no gear, no mark and no later stage. "Go down" leaves it without an answer.
+- It comes each time that the first boss falls, also in a run that was put away and flown on.
+- The codex does not keep the recorder of number three, because no pilot of the player recorded it.
+- The card is in `src/ui/trialCard.tsx`, and its lines are in `src/ui/lines.ts`. To drop it, revert the commit that added the card.
 
 The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.
 

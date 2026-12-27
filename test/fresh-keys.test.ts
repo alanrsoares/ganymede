@@ -41,3 +41,16 @@ test("a new offer takes no pick until it has been up for a moment", () => {
   store.set(["cage", "storm"]);
   expect(store.armed()).toBe(false);
 });
+
+test("an Enter that is held presses once", () => {
+  const keys = createFreshKeys(() => true);
+  const stops = (repeat: boolean) => {
+    let stopped = false;
+    const preventDefault = () => {
+      stopped = true;
+    };
+    keys.onKeyDownCapture({ code: "NumpadEnter", repeat, preventDefault });
+    return stopped;
+  };
+  expect([stops(false), stops(true), stops(true)]).toEqual([false, true, true]);
+});

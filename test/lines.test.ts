@@ -55,7 +55,8 @@ const having = (needs: readonly Need[]): Told => ({
 const TOLD = IDS.filter((id) => {
   const { when } = LINES[id];
   if (!isFor(id, "fighter")) return false;
-  return when === "ending" || !("reply" in when);
+  if (typeof when === "string") return when === "ending";
+  return !("reply" in when);
 });
 
 const start = (stage: StageScript): World =>
@@ -203,7 +204,8 @@ test("an answer breaks in after one sentence, and outlasts the line that it cuts
   ];
   for (const [line, to, after] of breaks) {
     const answers = IDS.map((id) => LINES[id]).filter(
-      ({ when }) => when !== "ending" && "reply" in when && when.reply === to,
+      ({ when }) =>
+        typeof when !== "string" && "reply" in when && when.reply === to,
     );
     expect(answers[0].by, line).toBe(LINES[line].by);
     const first = upTo(UP_GENS).find((g) => givesWay(after(g), line)) ?? 0;

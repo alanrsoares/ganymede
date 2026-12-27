@@ -87,7 +87,9 @@ export const createFreshKeys = (armed: () => boolean) => {
     onKeyDownCapture: (e: Key) => {
       const presses = /Space|Enter/.test(e.code);
       if (!e.repeat && (armed() || !presses)) down.add(e.code);
-      else if (!down.has(e.code)) e.preventDefault();
+      // A held Enter presses again, and by then on what took the focus.
+      else if (e.code.endsWith("Enter") || !down.has(e.code))
+        e.preventDefault();
     },
     onKeyUpCapture: (e: Key) => {
       if (!down.delete(e.code)) e.preventDefault();

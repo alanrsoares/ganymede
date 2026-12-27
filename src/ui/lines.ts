@@ -20,14 +20,16 @@ import { SCROLL_RATE } from "~/world/scroll";
 import { MOULT_GENS } from "~/world/tuning";
 
 /** `inside` is CONTROL once the radio is known to be dead: a voice in the head,
- * as those of the locks are. */
+ * as those of the locks are. `three` is on the recorder of the trial card
+ * (trialCard.tsx), in the voice of the pilot who plays it. */
 export type Speaker =
   | "control"
   | "pilot"
   | "seraph"
   | "dreamer"
   | "elder"
-  | "inside";
+  | "inside"
+  | "three";
 
 type When =
   /** Cells of stage flown. */
@@ -41,7 +43,9 @@ type When =
   /** From when to when it is up, in gens since a voice began to answer this. */
   | { readonly reply: Deed; readonly from: number; readonly to: number }
   /** Over the held scene, after the last stage (`ENDING`). */
-  | "ending";
+  | "ending"
+  /** Only when a press asks for it (trialCard.tsx). */
+  | "asked";
 
 export interface Line {
   readonly stage: StageScript;
@@ -197,6 +201,24 @@ export const LINES = {
     "control",
     { dying: 280 },
     "Good. One is open. Go down.",
+  ),
+  "approach-recorder": line(
+    STAGE_ONE,
+    "three",
+    "asked",
+    "Memo. This is number three. I am still here.",
+  ),
+  "approach-recorder-played": line(
+    STAGE_ONE,
+    "control",
+    "asked",
+    "Number three never reported. Go down.",
+  ),
+  "approach-recorder-broken": line(
+    STAGE_ONE,
+    "control",
+    "asked",
+    "Good. Go down.",
   ),
 
   "trench-open": line(
@@ -541,9 +563,10 @@ export const ENDING: readonly LineId[] = ALL.filter(
   ([, l]) => l.when === "ending",
 ).map(([id]) => id);
 
-/** Each hull has its own pilot, and the Elder speaks with that pilot's voice. */
+/** Each hull has its own pilot. The Elder and number three speak with that
+ * pilot's voice. */
 export const isOwn = (id: LineId): boolean =>
-  LINES[id].by === "pilot" || LINES[id].by === "elder";
+  ["pilot", "elder", "three"].includes(LINES[id].by);
 
 /** Is it a line that a pilot recorded? What comes from a storage may be none. */
 export const isMemo = (id: unknown): id is LineId =>
@@ -610,7 +633,7 @@ const UNTOLD: Told = { marks: {}, reply: null, follows: false, wreck: null };
 
 /** Gens since this line came on, below 0 before it does. */
 const since = (world: World, when: When, reply: Told["reply"]): number => {
-  if (when === "ending") return -1;
+  if (typeof when === "string") return -1;
   if ("dying" in when) return dyingFor(world) - when.dying;
   if ("form" in when) return spokenFor(world, when.form);
   if ("reply" in when)
@@ -625,12 +648,12 @@ const since = (world: World, when: When, reply: Told["reply"]): number => {
 /** Is it said to a pilot for what they did a moment ago? */
 export const isReply = (id: LineId): boolean => {
   const { when }: Line = LINES[id];
-  return when !== "ending" && "reply" in when;
+  return typeof when !== "string" && "reply" in when;
 };
 
 /** Gens that the text stays up. */
 export const lasts = (when: When): number => {
-  if (when === "ending") return UP_GENS;
+  if (typeof when === "string") return UP_GENS;
   // The last one stays up over a cleared stage.
   if ("dying" in when) return Infinity;
   return "reply" in when ? when.to - when.from : UP_GENS;

@@ -13,7 +13,7 @@ import {
   DialogScroll,
   DialogTitle,
 } from "@ganymede/ui/components/dialog";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import type { ClearedStage } from "~/runtime/report";
 import { isPath, type PathId, STAGE_FOUR } from "~/world";
 import {
@@ -33,10 +33,17 @@ import type { Feat } from "./feats";
 import { shown } from "./lines";
 import { PadHints } from "./padPrompts";
 import { type Signal, signal, useSignal } from "./signal";
+import { type Trial, TrialCard } from "./trialCard";
 
 export interface WayDown {
-  show: (cleared: ClearedStage, feats: readonly Feat[]) => void;
+  show: (
+    cleared: ClearedStage,
+    feats: readonly Feat[],
+    trial: Trial | null,
+  ) => void;
   isOpen: () => boolean;
+  /** Does the trial card speak, now that it has its answer? */
+  speaks: () => boolean;
 }
 
 export interface WayDownOpts {
@@ -50,6 +57,7 @@ interface Page {
   /** Those that had no time to show in the stage. */
   readonly feats: readonly Feat[];
   readonly since: number;
+  readonly trial: Trial | null;
 }
 
 /** How far the lids part, by the number of open locks. */
@@ -86,14 +94,14 @@ const Eye = ({ locks, tight }: { locks: number; tight: boolean }) => {
   );
 };
 
-const Words = ({ cleared, feats }: Omit<Page, "since">) => {
+const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
   const { next, locks, said, paths, grade, score } = cleared;
   return (
     <DialogScroll
       data-pad-scroll
       className="grid auto-rows-max gap-4 text-center text-balance short:gap-2"
     >
-      <Eye locks={locks} tight={paths.length > 0} />
+      <Eye locks={locks} tight={paths.length > 0 || trial !== null} />
       {said && <p className="text-base text-mint">{shown(said)}</p>}
       <div className="grid gap-1">
         <DialogTitle className="text-2xl leading-tight short:text-xl">
@@ -122,9 +130,10 @@ const Words = ({ cleared, feats }: Omit<Page, "since">) => {
 /** The ways out of the page. A path that is still to choose is the way on. */
 export const WaysOut = ({
   cleared: { next, paths },
+  card,
   onGo,
   onLeave,
-}: WayDownOpts & Pick<Page, "cleared">) => {
+}: WayDownOpts & Pick<Page, "cleared"> & { card?: ReactNode }) => {
   const asked = useId();
   const asks = paths.length > 0;
   const leave = (
@@ -162,6 +171,7 @@ export const WaysOut = ({
   const down = next === STAGE_FOUR ? "Go in" : "Go down";
   return (
     <>
+      {card}
       <div className="grid gap-2 sm:grid-cols-[1fr_2fr] short:grid-cols-[1fr_2fr]">
         {leave}
         <Button
@@ -190,12 +200,14 @@ const Panel = ({
   const armed = () => performance.now() - since >= ARM_MS;
   const [freshKeys] = useState(() => createFreshKeys(armed));
   const ways = useRef<HTMLElement>(null);
+  const main = () =>
+    ways.current?.querySelector<HTMLElement>("[data-pad-first]");
   const press = (then: () => void) => armed() && leaveTo(then);
   return (
     <AlertDialogContent
       className="max-w-140"
       data-pad-arm={ARM_MS}
-      initialFocus={() => ways.current?.querySelector("[data-pad-first]")}
+      initialFocus={main}
       {...freshKeys}
       onKeyDown={stepFocus}
     >
@@ -203,6 +215,18 @@ const Panel = ({
       <DialogFooter ref={ways}>
         <WaysOut
           cleared={page.cleared}
+          card={
+            page.trial && (
+              <TrialCard
+                trial={page.trial}
+                onAnswer={(answer) => {
+                  if (!armed()) return;
+                  page.trial?.answer(answer);
+                  main()?.focus(); // the button that was pressed goes away
+                }}
+              />
+            )
+          }
           onGo={(path) => press(() => onGo(path))}
           onLeave={() => press(onLeave)}
         />
@@ -227,6 +251,7 @@ const View = ({
           page={page}
           leaveTo={(next) => {
             store.close();
+            page.trial?.end();
             next();
           }}
           {...opts}
@@ -241,10 +266,11 @@ export const mountWayDown = (opts: WayDownOpts): WayDown => {
   const page = signal<Page | null>(null);
   mountReactDialog(<View store={store} page={page} {...opts} />);
   return {
-    show: (cleared, feats) => {
-      page.val = { cleared, feats, since: performance.now() };
+    show: (cleared, feats, trial) => {
+      page.val = { cleared, feats, trial, since: performance.now() };
       store.open();
     },
     isOpen: store.isOpen,
+    speaks: () => store.isOpen() && !!page.val?.trial?.said.val.length,
   };
 };
