@@ -84,19 +84,17 @@ export const resolveAdrift = (
 ): void => {
   const { world, steps, moved, removed } = ctx;
   if (!world.adrift) return;
-  const fighting = world.flip?.phase === "fight";
   const hulls = world.adrift.hulls.map((s) => drifted(s, steps));
   const mine = (b: Bullet) =>
     b.owner === world.controlledShipId && !removedBullets.has(b.id);
-  if (fighting) finish(ctx, hulls, bullets.filter(mine));
-  const beaten = moved.filter((s) => removed.has(s.id) && goesDark(world, s));
+  if (world.flip?.phase === "fight") finish(ctx, hulls, bullets.filter(mine));
+  const lit = moved.filter((s) => goesDark(world, s));
+  const beaten = lit.filter((s) => removed.has(s.id));
   for (const s of beaten) ctx.burstAt.push({ ...lastLight(s), bounty: true });
   const left = hulls.filter((s) => s.hp > 0 && inField(s.x, s.y));
   // Once the corridor has carried off the last of them, nothing is left to keep.
-  if (fighting || left.length > 0)
-    ctx.adrift = joinedBy(
-      { ...world, adrift: { ...world.adrift, hulls: left } },
-      beaten,
-    );
-  else ctx.adrift = undefined;
+  ctx.adrift =
+    lit.length + left.length > 0
+      ? joinedBy({ ...world, adrift: { ...world.adrift, hulls: left } }, beaten)
+      : undefined;
 };

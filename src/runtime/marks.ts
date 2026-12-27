@@ -100,7 +100,7 @@ const obeyedIn = (before: World, world: World, pilot: Pilot): number => {
 /** Is every ship of the patrol dark? That ends the fight, and no shot can
  * finish one after it. */
 const isMercy = ({ adrift }: World): boolean =>
-  !!adrift && adrift.hulls.length === adrift.of;
+  !!adrift && adrift.hulls.length === adrift.ids.length;
 
 /** What the run remembers after a tick. */
 export const remember = (

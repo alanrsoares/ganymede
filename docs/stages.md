@@ -219,7 +219,7 @@ The rule and the walk stay. The guards get harder, because this stage is the eas
 
 It stays in stages 1 to 3, and each one is fought by the rule of its stage: among bones, in the breath, under the eye. The bases of the fleets go away, since no fleet holds this place.
 
-- **The lost patrol, as built:** a beaten ship of the first fight does not burst. Its light goes out, it stops firing, and it drifts. It pays what a kill pays, and the growth card comes when all eight are beaten, dark or finished off. Nothing aims at a dark ship, and only a shot of the pilot can finish it. It takes as much as its whole hull, and for the first 40 gens nothing, so the salvo that beat a ship does not kill it. Shots go through it, so it is never cover for a ship that still fights. After the fight nothing can hit it. The rules are in `src/world/adrift.ts`.
+- **The lost patrol, as built:** a beaten ship of the first fight does not burst, also not one that outlives the fight. Its light goes out, it stops firing, and it drifts. It pays what a kill pays, and the growth card comes when all eight are beaten, dark or finished off. Nothing aims at a dark ship, and only a shot of the pilot can finish it. It takes as much as its whole hull, and for the first 40 gens nothing, so the salvo that beat a ship does not kill it. Shots go through it, so it is never cover for a ship that still fights. After the fight nothing can hit it. The rules are in `src/world/adrift.ts`.
 - **Balance:** on seven seeds the casual bot clears 55 of 84 flights (56 before) and the skilled bot 58 (59 before). Bots know nothing of the mark: the casual bot spares all eight in 62 of 80 fights, and the skilled bot in 44 of 77.
 
 ## How it is judged

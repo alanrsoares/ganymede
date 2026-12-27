@@ -978,10 +978,11 @@ export interface RallyBeacon {
   readonly ttl: number; // gens remaining
 }
 
-/** The beaten ships of a fight that spares them (adrift.ts). */
+/** A patrol whose beaten ships go dark and drift (adrift.ts). */
 export interface Adrift {
-  /** How many ships the fight began with. */
-  readonly of: number;
+  /** All its ships, as the fight began. */
+  readonly ids: readonly number[];
+  /** Those that are dark now. */
   readonly hulls: readonly LightCycle[];
 }
 
@@ -1014,7 +1015,7 @@ export interface World {
   // How many flip beats the stage has already played: the index of the next one
   // still to open. Same cursor discipline as `stageCursor`.
   readonly flipCursor: number;
-  /** Unset once the last dark hull has left the window. */
+  /** Unset once the last ship of it has left the window. */
   readonly adrift?: Adrift;
   /** Gens since the window began to brake for the landing of the stage. Unset
    * before it, and held at the end once the window is back up to rate. */

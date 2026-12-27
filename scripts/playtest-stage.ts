@@ -489,7 +489,7 @@ const recordTick = (t: Tracker, was: World, w: World): void => {
   if (w.flip) t.sawFlip = true;
   if (w.flip?.phase === "fight") {
     t.fightGens += 1;
-    if (w.adrift) t.spared = `${w.adrift.hulls.length}/${w.adrift.of}`;
+    if (w.adrift) t.spared = `${w.adrift.hulls.length}/${w.adrift.ids.length}`;
   }
   recordDeaths(t, was, w);
   const hostiles = w.ships.items.filter((s) => s.colorName !== "cyan").length;

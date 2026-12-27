@@ -13,10 +13,9 @@ import {
 
 /** Does this ship go dark when it is beaten? */
 export const goesDark = (
-  { flip }: Pick<World, "flip">,
+  { adrift }: Pick<World, "adrift">,
   { id }: Pick<LightCycle, "id">,
-): boolean =>
-  flip?.phase === "fight" && flip.goesDark === true && flip.ids.includes(id);
+): boolean => adrift?.ids.includes(id) ?? false;
 
 /** Its lights go out in one ring, in place of the blast of a kill. */
 export const lastLight = (s: LightCycle) =>
@@ -32,15 +31,10 @@ const darkened = (s: LightCycle): LightCycle => ({
   dark: 0,
   // To finish it, the pilot has to break the whole hull once more.
   hp: s.maxHp,
-  shield: 0,
+  // It is drawn as it stands: no drive, no coil before a shot and no cloak.
   fuel: 0,
   fireCooldown: 0,
-  hitFlash: 0,
-  boostTime: 0,
-  overchargeTime: 0,
   invulnTime: 0,
-  forceFieldTime: 0,
-  beamActive: false,
 });
 
 /** The dark ships, with those that were beaten now. */

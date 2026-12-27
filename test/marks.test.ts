@@ -216,7 +216,7 @@ test("mercy is earned by who leaves all of the lost patrol alive", () => {
   const timeUp = { ...from.world, flip: flip && { ...flip, gens: 1e6 } };
   const next = update({ kind: "tick", steps: 1, now: 0 }, timeUp);
   expect(next.flip?.phase).toBe("resume");
-  expect(adrift?.of).toBe(8);
+  expect(adrift?.ids).toHaveLength(8);
   expect(remember(from.memory, timeUp, next).marks).toEqual({});
 });
 

@@ -104,7 +104,7 @@ const openFight = (world: World, live: FlipState): World => {
     ...cleared,
     ships: { items, nextId },
     flip: { ...live, phase: "fight", gens: 0, ids },
-    ...(live.goesDark ? { adrift: { of: ids.length, hulls: [] } } : {}),
+    ...(live.goesDark ? { adrift: { ids, hulls: [] } } : {}),
   };
 };
 

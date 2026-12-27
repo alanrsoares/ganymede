@@ -37,13 +37,13 @@ const patrol: StageFlip = {
   spawns: [{ x: 240, y: 40, shape: "line", count: 3, hull: "scout", level: 1 }],
 };
 
-const ticks = (world: World, count: number): World => {
+const ticks = (world: World, count: number, steps = 1): World => {
   let w = world;
   // The pilot is no part of these tests: nothing may take a life.
   for (let i = 0; i < count; i++)
     w = tick(
       patch(w, ({ id }) => id === w.controlledShipId, { hp: 99, maxHp: 99 }),
-      1,
+      steps,
       w.age * 16,
     );
   return w;
@@ -179,6 +179,47 @@ test("the pilot can finish one, but not with the salvo that beat it", () => {
   expect(done.score).toEqual(later.score);
   // One finished ship is beaten too: the card still comes.
   expect(ticks(beatAll(done), 1).run?.offer).toHaveLength(3);
+});
+
+test.each([1, 3])(
+  "one whole hull of shots finishes it, %d gens a tick",
+  (steps) => {
+    let w = ticks(beatOne(fight()), SPARE_GENS + 1);
+    const fire = () => {
+      const [hull] = dark(w);
+      const below = { ...hull, y: hull.y + 20 };
+      w = ticks(
+        shot(w, below, { damage: hull.maxHp * 0.65 }),
+        24 / steps,
+        steps,
+      );
+    };
+    fire();
+    expect(dark(w)[0].hp).toBeLessThan(dark(w)[0].maxHp * 0.7);
+    fire();
+    if (dark(w).length) fire();
+    expect(dark(w)).toEqual([]);
+  },
+);
+
+test("a shot that a live ship stops does not wear the dark one under it", () => {
+  const w = ticks(beatOne(fight()), SPARE_GENS + 1);
+  const [hull] = dark(w);
+  const [other] = live(w);
+  const over = patch(w, (s) => s === other, { x: hull.x, y: hull.y, hp: 50 });
+  const hit = ticks(shot(over, hull, { damage: 1 }), 1);
+  expect(hit.bullets.items).toEqual([]);
+  expect(dark(hit)[0].hp).toBe(hull.maxHp);
+});
+
+test("one that outlives the fight still goes dark", () => {
+  const open = fight({ ...patrol, maxGens: 60 });
+  const w = ticks(beatOne(open), 120);
+  expect(w.flip).toBeNull();
+  const [late] = w.ships.items.filter((s) => w.adrift?.ids.includes(s.id));
+  const hit = ticks(shot(w, late), 1);
+  expect(dark(hit).map((s) => s.id)).toContain(late.id);
+  expect(kinds(w, hit)).not.toContain(BURST_EXPLOSION);
 });
 
 test("nothing can finish one once the fight is over", () => {
