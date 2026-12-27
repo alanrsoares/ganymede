@@ -312,6 +312,7 @@ test("a path chosen on the way down opens no card, and the run replays", () => {
   const launched = r.sim.world.config;
   r.recorder.begin({ world: r.sim.world, launched });
   r.go("reef");
+  r.go("furnace"); // a second press, while the page fades
   expect(runOf(r.sim.world).path).toBeUndefined();
   expect(r.fly(100)).toBe(0);
   expect(runOf(r.sim.world).path).toBe("reef");
@@ -319,6 +320,12 @@ test("a path chosen on the way down opens no card, and the run replays", () => {
   const text = r.recorder.recording(r.sim.world) ?? "";
   expect(text.match(/pickAugment/g)).toHaveLength(1);
   expect(playBack(text).same).toBe(true);
+  // A growth offer is another question.
+  r.sim.world = patchRun(r.sim.world, { offer: ["plating"] });
+  r.fly(1);
+  expect(r.recorder.recording(r.sim.world)?.match(/pickAugment/g)).toHaveLength(
+    1,
+  );
 });
 
 /** The run, put away and opened again. */

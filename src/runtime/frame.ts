@@ -265,6 +265,8 @@ export const goDown = (
   dispatch: (msg: Msg) => void,
   path: PathId | null = null,
 ): void => {
+  // The page still fades: a second press must not change the choice.
+  if (!nextStage(sim.world)) return;
   sim.memory = { ...sim.memory, path };
   dispatch({ kind: "nextStage" });
   state.resetScheduled = false;
@@ -277,7 +279,8 @@ export const givePath = (
   { world, memory: { path } }: Sim,
   dispatch: (msg: Msg) => void,
 ): void => {
-  if (path && world.run?.offer) dispatch({ kind: "pickAugment", id: path });
+  if (path && world.run?.offer?.includes(path))
+    dispatch({ kind: "pickAugment", id: path });
 };
 
 /** Where across the field the view looks, eased: a respawn moves the pilot. */
