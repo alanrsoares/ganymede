@@ -7,6 +7,7 @@
 //   bun run look 4:landed+260 4:boss@0.8+40     # ticks after a moment
 //   bun run look 3:boss@0.12! --wait=4000       # the last fall, and its results
 //   bun run look title --wait=3000,3000         # the title screen
+//   bun run look title! maw-4/title!            # the title after a loss
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
@@ -24,8 +25,9 @@ import { basename } from "node:path";
 import { EXHIBITS } from "~/gallery/exhibits";
 import { FLIGHTS } from "~/gallery/flights";
 import { stageWindow } from "~/render/view";
+import type { StageWindow } from "~/world";
 import { BELT, call, openPage, type Page, serve } from "./lib/browser";
-import { endOf, flyTo, isMoment, packed } from "./lib/moment";
+import { dreamt, endOf, flyTo, isDream, isMoment, packed } from "./lib/moment";
 import { treeOf } from "./lib/tree";
 
 const OUT = "dist/look";
@@ -46,6 +48,7 @@ const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
 const known = (name: string): boolean =>
   name === "title" ||
+  isDream(name) ||
   name.endsWith(".json") ||
   isMoment(name) ||
   [...EXHIBITS, ...FLIGHTS].some(({ id }) => id === name.split("/")[0]);
@@ -59,7 +62,7 @@ const store = (kept: (readonly string[])[]) => {
 };
 
 const show = async (page: Page, url: string, name: string, inPlay: boolean) => {
-  const inGame = name === "title" || inPlay;
+  const inGame = name === "title" || isDream(name) || inPlay;
   await page.step("goto", inGame ? url : `${url}/gallery#${name}`);
   await page.step("wait-for", "canvas[data-drawn]");
   // The title screen takes the run from the storage.
@@ -80,16 +83,21 @@ interface Job {
   readonly tag: string;
 }
 
+/** What the page finds in its storage, for the title to read. */
+const keptFor = async (name: string, window: StageWindow) => {
+  if (isDream(name)) return [dreamt(name, window)];
+  if (isMoment(name)) return [packed(flyTo(name, window))];
+  return name.endsWith(".json") ? [packed(await endOf(name))] : [];
+};
+
 const look = async ({ url, name, at, tag }: Job) => {
   const [width, height] = at.split("x").map(Number);
   const phone = Math.min(width, height) < 600;
   const inPlay = isMoment(name) || name.endsWith(".json");
-  const run = isMoment(name)
-    ? flyTo(name, stageWindow(width, height))
-    : inPlay && (await endOf(name));
+  const kept = await keptFor(name, stageWindow(width, height));
   await using page = await openPage(
     { width, height, dpr: phone ? 2 : 1, touch: phone },
-    call(store, run ? [...settings, packed(run)] : settings),
+    call(store, [...settings, ...kept]),
   );
   await show(page, url, name, inPlay);
   for (const button of presses)

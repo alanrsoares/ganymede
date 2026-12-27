@@ -1,6 +1,8 @@
 // Fly a stage without a window to a moment worth looking at.
 
+import type { Kv } from "~/drydock/env";
 import { spare, weave } from "~/gallery/autopilot";
+import { keepFlight, lastFlightOf } from "~/runtime/lastFlight";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
@@ -147,14 +149,31 @@ export const endOf = async (path: string): Promise<SavedRun> => {
   return run;
 };
 
-/** The run as the game stores it: a key and its text. */
-export const packed = (run: SavedRun): readonly [string, string] => {
-  let kept: readonly [string, string] = ["", ""];
-  saveRun(run, {
+type Kept = readonly [key: string, text: string];
+
+/** What `write` puts in the storage: a key and its text. */
+const captured = (write: (storage: Kv) => void): Kept => {
+  let kept: Kept = ["", ""];
+  write({
     getItem: () => null,
-    setItem: (key: string, text: string) => {
+    setItem: (key, text) => {
       kept = [key, text];
     },
-  } as unknown as Parameters<typeof saveRun>[1]);
+  });
   return kept;
+};
+
+/** The run as the game stores it. */
+export const packed = (run: SavedRun): Kept =>
+  captured((storage) => saveRun(run, storage));
+
+/** `title!`, or `<hull or path>-<level>/title!`: the title after a loss. */
+export const isDream = (name: string): boolean => name.endsWith("title!");
+
+/** The pilot that this title dreams of, as the game stores it. */
+export const dreamt = (name: string, window: StageWindow): Kept => {
+  const { world } = flyTo(name.replace("title", "3:1"), window);
+  const flight = lastFlightOf(world);
+  if (!flight) throw new Error(`${name}: nobody flew`);
+  return captured((storage) => keepFlight(flight, storage));
 };
