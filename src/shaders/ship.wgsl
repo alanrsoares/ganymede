@@ -595,13 +595,16 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
   // Yellow silk, sickly, with red thread in its borders. The dark climbs it from the hem, so
   // that the look goes up to the hood.
   let robe = weave.y;
-  let sink = mix(1.0, 0.40, smoothstep(-0.55, 0.9, p.y)) * (0.85 + 0.2 * blotch)
-    * mix(1.0, mix(0.5, 1.15, smoothstep(0.02, 0.36, p.z)), smoothstep(-0.25, 0.0, p.y)); // a layer below another is darker
-  let scroll = abs(noise3D(vec3f(p.xy * 13.0, 2.0)));
-  let border = step(in.baseCol.g, 0.725);
-  let thread = (1.0 - smoothstep(0.05, 0.13, scroll)) * smoothstep(60.0, 130.0, in.tissue.x);
-  let cloth = mix(vec3f(0.74, 0.53, 0.05), vec3f(0.42, 0.06, 0.02), border * (0.25 + 0.6 * thread));
-  col = mix(col, (cloth * (0.06 + 0.84 * key * key) + vec3f(0.95, 0.80, 0.40) * 0.26 * pow(nh, 16.0)) * sink, robe);
+  // Few pixels are cloth, and its noise costs as much on those that are not.
+  if (robe > 0.0) {
+    let sink = mix(1.0, 0.40, smoothstep(-0.55, 0.9, p.y)) * (0.85 + 0.2 * blotch)
+      * mix(1.0, mix(0.5, 1.15, smoothstep(0.02, 0.36, p.z)), smoothstep(-0.25, 0.0, p.y)); // a layer below another is darker
+    let scroll = abs(noise3D(vec3f(p.xy * 13.0, 2.0)));
+    let border = step(in.baseCol.g, 0.725);
+    let thread = (1.0 - smoothstep(0.05, 0.13, scroll)) * smoothstep(60.0, 130.0, in.tissue.x);
+    let cloth = mix(vec3f(0.74, 0.53, 0.05), vec3f(0.42, 0.06, 0.02), border * (0.25 + 0.6 * thread));
+    col = mix(col, (cloth * (0.06 + 0.84 * key * key) + vec3f(0.95, 0.80, 0.40) * 0.26 * pow(nh, 16.0)) * sink, robe);
+  }
 
   // Ivory is the one pale thing on the body: teeth and starved hands.
   let ivory = step(0.90, in.baseCol.r) * step(0.90, in.baseCol.g);
@@ -629,6 +632,8 @@ fn horrorSkin(in: VSOut, N: vec3f, L: vec3f, folds: f32) -> vec3f {
 // A body changing form: light leaks through the splits in its skin, what grows
 // comes in raw and pale, and what is cast off chars away from the edges in.
 fn moulting(in: VSOut, skin: vec3f, N: vec3f) -> vec3f {
+  // Most bodies are not changing: spare them the noise.
+  if (all(in.moult == vec3f(0.0))) { return skin; }
   let p = in.localPos;
   let grain = noise3D(p * 3.4 + vec3f(5.0)) + 0.5 * noise3D(p * 8.0);
   let heat = in.moult.x;
