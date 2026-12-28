@@ -194,6 +194,7 @@ const CHIMES = [
   "feat",
   "focus",
   "confirm",
+  "flute",
 ] as const;
 const chimes = Object.fromEntries(
   CHIMES.map((id) => [
