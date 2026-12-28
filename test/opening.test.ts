@@ -50,6 +50,21 @@ test("the brush of the opening leaves no part of the sign out", () => {
   expect(missed).toEqual([]);
 });
 
+test("the brush lights nothing again that has gone out", () => {
+  const again = PULLS.flatMap((old) => {
+    const later = PULLS.filter(
+      (p) => p.stroke === old.stroke && p.from > old.to + 200,
+    );
+    const corners = cornersOf(SIGN_STROKES[old.stroke]);
+    return SHEET.filter((at) =>
+      later.some((p) =>
+        [p, old].every((q) => toLine(at, q.line) <= q.width / 2),
+      ),
+    ).filter((at) => isIn(corners, at));
+  });
+  expect(again).toEqual([]);
+});
+
 const event = (type: string, more: Partial<KeyboardEvent> = {}) => ({
   ...{ type, code: "", repeat: false, isTrusted: true },
   ...{ ctrlKey: false, metaKey: false, altKey: false },
@@ -71,6 +86,7 @@ const gateAt = (...before: ReturnType<typeof event>[]) => {
 test("one key ends the opening, and nothing of that press goes further", () => {
   const gate = gateAt();
   expect(gate.takes("keydown", { code: "Enter" })).toBe(true);
+  gate.open();
   expect(gate.takes("keydown", { code: "Enter", repeat: true })).toBe(true);
   expect(gate.takes("keyup", { code: "Enter" })).toBe(true);
   expect(gate.presses()).toBe(1);
@@ -94,6 +110,13 @@ test("a finger ends the opening, and its late click starts no run", () => {
 test("a swipe ends it too, and the tap after it is a tap", () => {
   const gate = gateAt(event("pointerdown"), event("pointerup"));
   expect(gate.takes("pointerdown")).toBe(false);
+  expect(gate.takes("click")).toBe(false);
+});
+
+test("a click with no finger or key before it is a whole press", () => {
+  const gate = gateAt();
+  expect(gate.takes("click")).toBe(true);
+  expect(gate.presses()).toBe(1);
   expect(gate.takes("click")).toBe(false);
 });
 

@@ -146,7 +146,7 @@ body {
 .opening-static {
   inset: -96px;
   opacity: 0;
-  background-size: 384px 256px;
+  background-size: 384px 800px;
   image-rendering: pixelated;
   animation: openingStatic 0.56s steps(1) infinite;
 }

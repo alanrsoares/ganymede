@@ -43,7 +43,7 @@ export interface Opening {
 const noise = (): string => {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
-  canvas.height = 256;
+  canvas.height = 400;
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
   const image = ctx.createImageData(canvas.width, canvas.height);
