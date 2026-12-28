@@ -20,7 +20,7 @@ import {
 } from "@ganymede/ui/components/radio-group";
 import { Section, SectionTitle } from "@ganymede/ui/components/section";
 import { tint } from "@ganymede/ui/lib/utils";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { PadHints } from "./padPrompts";
@@ -187,6 +187,8 @@ export interface DialogShellProps {
   wide?: boolean;
   /** Ms to ignore the pad after it opens, for a menu that opens mid-fight. */
   padArm?: number;
+  /** What a press must be to count (`createFreshPresses`), for the same menu. */
+  presses?: HTMLAttributes<HTMLElement>;
   /** Start on the main action, for a menu that asks "again?" first. */
   focusAction?: boolean;
 }
@@ -218,6 +220,7 @@ export const DialogShell = ({
   padStart,
   wide = false,
   padArm,
+  presses,
   focusAction = false,
 }: DialogShellProps) => (
   <Dialog
@@ -231,6 +234,7 @@ export const DialogShell = ({
       $size={wide ? "wide" : "default"}
       data-pad-arm={padArm}
       onKeyDownCapture={dropRepeat}
+      {...presses}
       initialFocus={focusAction ? firstFocus : undefined}
     >
       <DialogHeader>

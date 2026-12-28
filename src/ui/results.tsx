@@ -5,6 +5,7 @@ import type { Audio } from "~/runtime/audio";
 import { keepFlight } from "~/runtime/lastFlight";
 import { placeOf, type RunReport, type WhatIsLeft } from "~/runtime/report";
 import type { StageScript } from "~/world";
+import { ARM_MS, createFreshPresses } from "./augmentOffer";
 import { useCountUp } from "./countUp";
 import {
   createDialogStore,
@@ -32,9 +33,6 @@ export interface ResultsOpts {
   onQuit: () => void;
   audio: Pick<Audio, "recall" | "hush">;
 }
-
-// The run ends with a thumb still on the fire button.
-const ARM_MS = 700;
 
 const Best = ({ report, landed }: { report: RunReport; landed: boolean }) => (
   <p
@@ -237,6 +235,8 @@ const ResultsView = ({
     if (open) openedAt.current = performance.now();
   }, [open]);
   const armed = () => performance.now() - openedAt.current >= ARM_MS;
+  // The run ends with a thumb still on the stick, and it lifts on a button.
+  const [freshPresses] = useState(() => createFreshPresses(armed));
   const leaveTo = (next: () => void) => () => {
     if (!armed()) return;
     store.close();
@@ -256,6 +256,7 @@ const ResultsView = ({
       onClose={leaveTo(onLobby)}
       ignore={["outside-press"]}
       padArm={ARM_MS}
+      presses={freshPresses}
       focusAction
       action={{
         label: "Fly again",
