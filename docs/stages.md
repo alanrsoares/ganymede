@@ -287,7 +287,7 @@ Built on 2026-12-28. He is a mini-boss: he comes up in the halfway fight of stag
 - **What a mini-boss is:** two forms, a name and a bar as a boss has them, and no cry. Nothing hurts it while it comes up. If nobody beats it in a minute it goes down again, and the stage goes on. The growth card of the fight comes after it in both cases. Rocks, stations and pickups do not touch it. In a tall window it stands lower, or no shot would reach it.
 - **Fair:** a mark and a row never lie in the top 15% of the window. He steers for nobody after the row is lit.
 - **The ambush on a phone:** the ships at its sides stood partly past the edge. They now stand 16 cells inside it, in all three stages. Nothing moves on a wide screen.
-- **Balance**, on a desktop: on seeds 7 to 27 the casual bot clears 151 of 252 flights (153 before) and the skilled bot 191 (188 before). On seeds 28 to 41 they clear 100 and 117 of 168. The skilled bot beats him in 29 seconds, and 215 times of 230. On a phone, on seeds 7 to 13, the casual bot clears 126 of 168 flights.
+- **Balance**, on a desktop: on seeds 7 to 27 the casual bot clears 151 of 252 flights (153 before) and the skilled bot 191 (188 before). On seeds 42 to 62 they clear 152 and 189 of 252. The skilled bot beats him in 29 seconds, and 215 times of 230. On a phone he makes the stage harder: on seeds 7 to 20 the casual bot clears 97 of 168 flights (118 before) and the skilled bot 140 (161 before).
 
 ### The belts of rock
 
