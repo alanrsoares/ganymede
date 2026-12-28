@@ -38,6 +38,7 @@ import {
   DRONE_KIND,
   type FortSpec,
   HEAL_KIND,
+  type MiniBossSpec,
   MUSTER_KIND,
   OVERCHARGE_KIND,
   SHIELD_KIND,
@@ -483,6 +484,25 @@ export const STAGE_ONE: StageScript = {
   },
 };
 
+/** He comes when the hollow wing is beaten (dagon.ts). He fires no shots, so his
+ * phases have an emitter only by name. */
+const FATHER_DAGON: MiniBossSpec = {
+  name: "FATHER DAGON",
+  hull: "heavy",
+  level: 3,
+  skin: "dagon",
+  radius: 22,
+  hp: 64,
+  shield: 0,
+  holdY: 74,
+  stay: 3100,
+  brood: "deepone",
+  phases: [
+    { emitter: "aimed", hpFraction: 1, path: "cling" },
+    { emitter: "aimed", hpFraction: 0.5, path: "swim" },
+  ],
+};
+
 /**
  * Stage 2 ("Orbital Trench"): escalates with crafted Bastion cross-fortresses,
  * Cyclone pinwheel mini-bosses, Lancer dive-snipers, and Reaper shotgun
@@ -559,6 +579,7 @@ export const STAGE_TWO: StageScript = {
       banner: "THE HOLLOW WING",
       maxGens: 2640,
       offer: true,
+      mini: FATHER_DAGON,
       spawns: [
         {
           x: 240,

@@ -3,6 +3,7 @@
 // move, overshoots, settles, and blends from one behaviour into the next.
 
 import { normalize } from "~/engine/physics";
+import { swimVelocity } from "./dagon";
 import { clampFieldX } from "./math";
 import { scrollSpeed } from "./scroll";
 import {
@@ -12,7 +13,20 @@ import {
   type World,
 } from "./types";
 
-export type BossPathKind = "prowl" | "stalk" | "lunge" | "orbit" | "moult";
+const PATHS = [
+  "prowl",
+  "stalk",
+  "lunge",
+  "orbit",
+  "moult",
+  "rise",
+  "sink",
+  "cling",
+  "swim",
+] as const;
+export type BossPathKind = (typeof PATHS)[number];
+/** Here the body does not turn: it is not yet awake, or it holds on. */
+const STILL: readonly StagePathKind[] = ["rise", "sink", "cling"];
 
 const STIFFNESS = 0.012;
 const DAMPING = 0.17;
@@ -57,7 +71,7 @@ const lunge = (
 };
 
 const targetFor = (
-  kind: BossPathKind,
+  kind: Exclude<BossPathKind, "swim">,
   s: LightCycle,
   age: number,
   hold: number,
@@ -86,15 +100,16 @@ const targetFor = (
       return lunge(s, age, hold, px, depth);
     case "moult": // sinks to the middle and hangs there while it changes
       return [mid, hold + 12, STIFFNESS * 0.7];
+    case "rise":
+    case "cling":
+      return [mid, hold, STIFFNESS];
+    case "sink": // where it is
+      return [s.x, s.y - ARENA.y0, STIFFNESS];
   }
 };
 
 export const isBossPath = (kind: StagePathKind): kind is BossPathKind =>
-  kind === "prowl" ||
-  kind === "stalk" ||
-  kind === "lunge" ||
-  kind === "orbit" ||
-  kind === "moult";
+  (PATHS as readonly StagePathKind[]).includes(kind);
 
 /** Velocity for one gen, plus a heading that keeps the face on the pilot. */
 export const bossVelocity = (
@@ -102,6 +117,7 @@ export const bossVelocity = (
   world: World,
   kind: BossPathKind,
 ): { vx: number; vy: number; hx: number; hy: number } => {
+  if (kind === "swim") return swimVelocity(s, world);
   const pilot = pilotOf(world);
   const px = clampFieldX(pilot?.x ?? ARENA.x0 + ARENA.w / 2, WALL);
   const age = s.stagePath?.age ?? 0;
@@ -121,9 +137,10 @@ export const bossVelocity = (
   const vy = own + (world.scrollY + ty - s.y) * k - own * DAMPING;
   const over = Math.max(1, Math.hypot(vx, vy) / MAX_SPEED);
 
-  const gaze = pilot
-    ? Math.atan2(pilot.x - s.x, Math.max(40, pilot.y - s.y))
-    : 0;
+  const gaze =
+    pilot && !STILL.includes(kind)
+      ? Math.atan2(pilot.x - s.x, Math.max(40, pilot.y - s.y))
+      : 0;
   const turn = Math.max(-GAZE_MAX, Math.min(GAZE_MAX, gaze));
   const [hx, hy] = normalize([Math.sin(turn), Math.cos(turn)], [0, 1]);
   return { vx: vx / over, vy: vy / over + drift, hx, hy };

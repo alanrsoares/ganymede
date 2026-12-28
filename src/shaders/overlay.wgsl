@@ -1400,6 +1400,31 @@ fn floorFire(p: vec2f, burnt: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(tint * vec3f(1.0, 0.72, 0.5), mix(tint, vec3f(1.0), 0.5), hot), lum * (1.0 - smoothstep(0.97, 1.0, r)));
 }
 
+// The row that Father Dagon swims next (world/dagon.ts). The water runs along it
+// the way that he will go, its own +x, from the edge where he comes in. `share`:
+// half of how lit it is, and 0.5 more where nothing may move.
+fn swimRow(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
+    let still = share >= 0.5;
+    let lit = (share - select(0.0, 0.5, still)) * 2.0;
+    let clock = select(t, 0.0, still);
+    let size = 1.0 / max(pixel, vec2f(0.0001));
+    let q = p * size / size.y; // the row is 1 to each side of its middle
+    let off = abs(q.y);
+    let long = size.x / size.y;
+    // Bow waves: each one points the way that he will go.
+    let slot = q.x * 0.55 + off * 0.45 - clock * 0.9;
+    let torn = valueNoise2(vec2f(q.x * 2.2 - clock * 2.0, q.y * 3.0));
+    let wave = exp(-abs(fract(slot) - 0.5) * 16.0) * (0.35 + 0.65 * torn) * smoothstep(1.0, 0.5, off);
+    let foam = exp(-abs(off - 0.90) * 20.0) * (0.35 + 0.65 * valueNoise2(vec2f(q.x * 3.0 - clock * 3.0, 7.0)));
+    let door = exp(-(q.x + long) * 0.85) * (0.75 + 0.25 * sin(clock * 5.0)) * smoothstep(1.05, 0.2, off);
+    // He leaves the row behind the middle of it.
+    let along = mix(1.0, 0.25, smoothstep(0.0, 0.5, p.x));
+    let glow = clamp((wave * 0.45 + foam * 0.75) * along + door * 0.95, 0.0, 1.0);
+    let dark = 0.42 * smoothstep(1.0, 0.8, off) * along;
+    let rgb = mix(tint, vec3f(1.0, 0.86, 0.66), door * 0.5) * glow;
+    return vec4f(rgb / max(max(dark, glow), 0.001), max(dark, glow) * lit * smoothstep(1.0, 0.94, off));
+}
+
 // What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
 // comes. Light is safe, and a shadow is not. Kinds as in SIGN (sprites.ts).
 fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
@@ -1557,6 +1582,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 8: { lit = openRing(in.local, in.color.rg, share * 1024.0, px); }
             case 9: { lit = floorFire(in.local, share, u.time, in.color.rgb, px); }
             case 10: { lit = vec4f(in.color.rgb, mix(0.45, 0.88, share)); } // behind a rock
+            case 11: { lit = swimRow(in.local, share, u.time, in.color.rgb, pixel); }
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }
         if lit.a < 0.004 { discard; }

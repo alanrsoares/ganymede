@@ -721,6 +721,13 @@ interface Baked {
   rig: [number[], number[], number[]];
 }
 
+/** How far along its limb each vertex is. What a limb carries does not start at
+ * the root of that limb, so its own reach would count from the wrong place. */
+const limbReach = ({ pos, rig }: PartDef, { reach }: Prim) =>
+  !rig?.pivot || (rig.pivot[0] === pos[0] && rig.pivot[1] === pos[1])
+    ? reach
+    : undefined;
+
 /** Bake one part (and its optional mirror) into triangles. */
 const bakePart = <P extends PartDef>(
   def: P,
@@ -743,7 +750,8 @@ const bakePart = <P extends PartDef>(
     const normals = prim.normals?.map((n) =>
       norm(place([n[0] / sx, n[1] / sy, n[2] / sz])),
     );
-    const rig = verts.map((v, i) => row(def, mx, v, prim.reach?.[i], centre));
+    const reach = limbReach(def, prim);
+    const rig = verts.map((v, i) => row(def, mx, v, reach?.[i], centre));
     const cols = verts.map((_, i) =>
       partColor(def, (prim.fade ?? prim.reach)?.[i] ?? 0),
     );

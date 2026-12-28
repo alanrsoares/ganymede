@@ -2,6 +2,7 @@ import { elastic, normalize } from "~/engine/physics";
 import { goesDark } from "~/world/adrift";
 import { isMoored } from "~/world/forts";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
+import { isUnder } from "~/world/mini-boss";
 import {
   diesOnStage,
   goreOf,
@@ -190,7 +191,7 @@ function collidePair(ctx: TickCtx, i: number, j: number): void {
   const b = moved[j];
   if (removed.has(a.id) || removed.has(b.id)) return;
   // A base stands on the floor, so ships fly over it.
-  if (isMoored(a) || isMoored(b)) return;
+  if ([a, b].some((s) => isMoored(s) || isUnder(s))) return;
   const dx = distX(a.x, b.x);
   const dy = distY(a.y, b.y);
   const d2 = dx * dx + dy * dy;

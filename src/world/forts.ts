@@ -1,6 +1,7 @@
 // Enemy bases of a scroll stage: a core fixed to the floor behind a ward, and
 // the guns that hold the ward up. Break the guns and the core lies open.
 
+import { isUnder } from "./mini-boss";
 import { ARENA, type LightCycle } from "./types";
 
 type Moored = Pick<LightCycle, "stagePath">;
@@ -17,7 +18,7 @@ export const inWindow = (y: number, share = 1): boolean =>
 
 /** Worth a shot: open, and for a moored thing also on screen. */
 export const isTarget = (s: LightCycle): boolean =>
-  !isWarded(s) && (!isMoored(s) || inWindow(s.y));
+  !isWarded(s) && !isUnder(s) && (!isMoored(s) || inWindow(s.y));
 
 /** A caller only sings, and a night-gaunt has claws. Guns fall silent once the
  * pilot has them beside or behind, where there is no room left to dodge. */
@@ -25,4 +26,6 @@ export const holdsFire = (s: LightCycle): boolean =>
   s.calls !== undefined ||
   s.stagePath?.kind === "hunt" ||
   isWarded(s) ||
+  isUnder(s) ||
+  s.skin === "dagon" ||
   (isMoored(s) && !inWindow(s.y, 0.5));

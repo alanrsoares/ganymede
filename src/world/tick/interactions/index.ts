@@ -1,5 +1,6 @@
 import { spawnDroneBolt } from "~/world/factory";
 import { hasArenaFurniture, hasBaseObjective } from "~/world/field";
+import { isMini } from "~/world/mini-boss";
 import { gridNeighbors } from "~/world/tick/broadphase";
 import type { TickCtx } from "~/world/tick/context";
 import type { MotionState } from "~/world/tick/motion";
@@ -67,6 +68,25 @@ const resolveFurniture = (
   dockAtHomeBase(ctx, s, steps);
 };
 
+/** Escort drones auto-fire at the nearest enemy in range (bolts go through the
+ * normal bullet pipeline, so they hit/credit like any bolt). */
+const fireDrones = (
+  { moved, removed }: TickCtx,
+  { drones, bullets }: MotionState,
+  firstId: number,
+): number => {
+  let bulletId = firstId;
+  for (const d of drones) {
+    if (d.fireCooldown > 0) continue;
+    const foe = nearestEnemyToDrone(d, moved, removed);
+    if (!foe) continue;
+    bullets.push(spawnDroneBolt(bulletId, d, foe.x, foe.y));
+    bulletId += 1;
+    d.fireCooldown = DRONE_FIRE_COOLDOWN;
+  }
+  return bulletId;
+};
+
 /** Weapons, pickups, portals, mines, home base, and force-field auras. */
 export const resolveInteractions = (
   ctx: TickCtx,
@@ -74,7 +94,7 @@ export const resolveInteractions = (
   interactions: InteractionState,
 ) => {
   const { moved, removed, steps } = ctx;
-  const { bubbles, mines, bullets, missiles, drones } = motion;
+  const { bubbles, mines, bullets, missiles } = motion;
   const { takenPickups } = interactions;
   let seed = ctx.seed;
   let { bulletId, missileId, mineId } = motion;
@@ -84,6 +104,7 @@ export const resolveInteractions = (
   for (const s of moved) {
     if (removed.has(s.id)) continue;
     bulletId = fireWeapon(ctx, s, bullets, bulletId);
+    if (isMini(ctx.world, s)) continue;
     [missileId, seed] = fireMissile(ctx, s, missiles, missileId, seed);
     seed = fireArc(ctx, s, seed);
     missileId = collectPickups(
@@ -98,16 +119,7 @@ export const resolveInteractions = (
     [mineId, seed] = dropMine(ctx, s, mines, mineId, seed, steps);
   }
 
-  // Escort drones auto-fire at the nearest enemy in range (bolts go through the
-  // normal bullet pipeline, so they hit/credit like any bolt).
-  for (const d of drones) {
-    if (d.fireCooldown > 0) continue;
-    const foe = nearestEnemyToDrone(d, moved, removed);
-    if (!foe) continue;
-    bullets.push(spawnDroneBolt(bulletId, d, foe.x, foe.y));
-    bulletId += 1;
-    d.fireCooldown = DRONE_FIRE_COOLDOWN;
-  }
+  bulletId = fireDrones(ctx, motion, bulletId);
 
   // One neighbour grid over the (now settled) ship positions for every aura pass.
   const nbr = gridNeighbors(moved, ARENA, AURA_BAND);

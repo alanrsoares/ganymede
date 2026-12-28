@@ -65,7 +65,7 @@ export const smooth = (t: number): number => t * t * (3 - 2 * t);
 /** The mask a boss wears: 0 before it comes, then 1, 2 and 3. It slides from one
  * to the next while the body changes. */
 export const maskOf = ({ boss, scrollY }: World): number => {
-  if (!boss) return 0;
+  if (!boss || boss.mini) return 0;
   const { form = 0, moult = MOULT_GENS, y } = boss.body;
   const [from, to] = ENTRANCE;
   const t = form ? moult / MOULT_GENS : (y - scrollY - from) / (to - from);
@@ -89,7 +89,7 @@ const EYE_WAKES_GENS = 150;
 const wakeOf = ({ boss, winner, config }: World): number =>
   winner !== null && winner === config.run?.playerTeam
     ? 1
-    : smooth(clamp01((boss?.dying ?? 0) / EYE_WAKES_GENS));
+    : smooth(clamp01(((!boss?.mini && boss?.dying) || 0) / EYE_WAKES_GENS));
 
 /** Eyes of the court that are open, 0..3: one after another on the last steps,
  * when the window has let the pilot go. In stage 3, see `wakeOf`. */

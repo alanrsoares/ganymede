@@ -1,11 +1,18 @@
 // Horror hulls: plain data, sane bounds, and a body that names its attack.
 import { expect, test } from "bun:test";
 import { makeHullMesh } from "~/hull/bake";
-import { HULL_TIERS, PALETTE, TIER_LEVELS } from "~/hull/catalog";
-import { GREAT_HORRORS, HORROR_IDS, HORRORS } from "~/hull/horrors";
+import { PALETTE, TIER_LEVELS } from "~/hull/catalog";
+import {
+  GREAT_HORRORS,
+  HORROR_IDS,
+  HORRORS,
+  LESSER_LORDS,
+} from "~/hull/horrors";
 import { hullParts, tiersOf } from "~/hull/ids";
 import { type Mesh, meshStride } from "~/render/mesh";
 import { STAGES, skinFor } from "~/world";
+
+const BOSSES = [...GREAT_HORRORS, ...LESSER_LORDS];
 
 const reachOf = (mesh: Mesh): number => {
   let reach = 0;
@@ -23,7 +30,7 @@ test("horror recipes are serializable, coloured from the palette and in bounds",
       const reach = reachOf(mesh);
       expect(reach).toBeGreaterThan(0.8);
       // Nobody aims at an arm's tip: limbs spread past the body that is hit.
-      expect(reach).toBeLessThan(GREAT_HORRORS.includes(id) ? 2.7 : 2.1);
+      expect(reach).toBeLessThan(BOSSES.includes(id) ? 2.7 : 2.1);
     }
   }
 });
@@ -31,12 +38,12 @@ test("horror recipes are serializable, coloured from the palette and in bounds",
 test("each boss wears its own body and brings something new in every form", () => {
   const skins = STAGES.map((s) => s.boss?.skin);
   expect(new Set(skins).size).toBe(STAGES.length);
-  for (const id of GREAT_HORRORS) {
+  for (const id of BOSSES) {
     // Growth or a change of mask: either way a form is not the last one again.
-    const forms = HULL_TIERS.map((t) =>
+    const forms = tiersOf(id).map((t) =>
       hullParts(id, TIER_LEVELS[t]).map((p) => JSON.stringify(p)),
     );
-    for (const i of [1, 2])
+    for (let i = 1; i < forms.length; i++)
       expect(forms[i].some((p) => !forms[i - 1].includes(p))).toBe(true);
   }
 });

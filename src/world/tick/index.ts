@@ -15,6 +15,7 @@ import { arcadeStep } from "./arcade";
 import { resolveBreath } from "./breath";
 import { createTickCtx } from "./context";
 import { resolveCourt } from "./court";
+import { resolveDagon } from "./dagon";
 import { finalizeTick } from "./finalize";
 import { resolveGrazes } from "./graze";
 import {
@@ -54,6 +55,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   resolveBreath(ctx, motion, world);
   resolveStructures(ctx, motion);
   resolveCourt(ctx, motion);
+  resolveDagon(ctx);
 
   // Ship×ship dogfights run through the spatial-hash broad-phase (candidate
   // pairs → live narrow-phase), bit-identical to the old nested loop but O(n)

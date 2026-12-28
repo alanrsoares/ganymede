@@ -449,7 +449,7 @@ export const finalizeTick = (
     landed: world.landed,
     stageCursor: world.stageCursor,
     stageDrops: world.stageDrops,
-    boss: world.boss ?? null,
+    boss: ctx.boss,
     controlModel: world.controlModel,
     controlledShipId: world.controlledShipId,
     lockedTargetId: resolveLock(world, ships),

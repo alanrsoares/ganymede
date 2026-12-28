@@ -237,7 +237,7 @@ const driftOf = (
 const isQuiet = (world: World, cells: number): boolean =>
   !lineFor(world) &&
   !lineFor({ ...world, scrollY: world.scrollY - cells }) &&
-  !(world.boss && spokenFor(world, formOf(world)) < 0);
+  !(world.boss && !world.boss.mini && spokenFor(world, formOf(world)) < 0);
 
 /** May an answer begin? All is quiet, or its own voice has said enough and no
  * other line comes soon. */

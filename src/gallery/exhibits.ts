@@ -2,7 +2,7 @@
 // game's own overlay and renderer, so an exhibit cannot differ from play.
 
 import type { HullTier } from "~/hull/catalog";
-import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
+import { GREAT_HORRORS, HORROR_IDS, LESSER_LORDS } from "~/hull/horrors";
 import { type Passage, passageWorld } from "~/render/passage";
 import {
   ARCHETYPES,
@@ -44,6 +44,7 @@ import {
 } from "~/world";
 import { beltStep, drift } from "~/world/belts";
 import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
+import { fallen, lapOf, SWIM } from "~/world/dagon";
 import { syncField } from "~/world/field";
 import { GAZE } from "~/world/gaze";
 import { growGear } from "~/world/gear";
@@ -59,8 +60,10 @@ import {
   CENTER_PAD_PHASE_GENS,
   CENTER_PAD_PHASES,
   DEFAULT_CONFIG,
+  MOULT_GENS,
   SHIELD_FLASH,
 } from "~/world/tuning";
+import { spare, weave } from "./autopilot";
 
 export interface Pose {
   /** The exhibit's own slider, 0..1. */
@@ -239,14 +242,16 @@ const GUNS: readonly Exhibit[] = ARMS.map((arm) => {
 });
 
 const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
-  const great = GREAT_HORRORS.includes(skin);
+  const lesser = LESSER_LORDS.includes(skin);
+  const great = lesser || GREAT_HORRORS.includes(skin);
+  const forms = lesser ? 2 : 3;
   return {
     id: skin,
     group: great ? "Great horrors" : "Creatures",
     name: title(skin),
     span: great ? 210 : 30,
     hittable: true,
-    ...(great ? { dial: { label: "Form", steps: 3 } } : {}),
+    ...(great ? { dial: { label: "Form", steps: forms } } : {}),
     pose: (p) =>
       at0(
         oneShip(skin === "nightgaunt" ? TEAM.name : TEAM_BASES[1].name, p, {
@@ -260,7 +265,7 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
               }
             : {}),
           ...(great
-            ? { bodyRadius: 24, form: stop(p.dial, 3) as HullTier }
+            ? { bodyRadius: 24, form: stop(p.dial, forms) as HullTier }
             : {}),
         }),
       ),
@@ -818,6 +823,42 @@ const HALFWAY: Exhibit = {
   },
 };
 
+const isThrown = ({ boss }: World): boolean =>
+  boss?.falls?.length === 3 && fallen(boss.falls[0]) > 0.7;
+const isTorn = ({ boss }: World): boolean =>
+  (boss?.body.moult ?? 0) > MOULT_GENS / 2;
+const isAcross = (w: World): boolean => (lapOf(w)?.gens ?? 0) > SWIM.lap * 0.42;
+
+/** The fight with Father Dagon: his ice in the air, the change of his body, and
+ * the row that he swims, while he goes out at one edge and in at the other. */
+const flyDagon = (): readonly World[] => {
+  const { flips = [], ...stage } = STAGES[1];
+  const beats = flips.map((f) => ({ ...f, at: 0, spawns: [] }));
+  const alone = { ...stage, entries: [], bones: [], flips: beats };
+  const config = { ...VOID.config, run: { ...ARCADE_RUN, stage: alone } };
+  let w: World = initArcadeWorld(1, config);
+  const kept = [isThrown, isTorn, isAcross].map((here, form) => {
+    while (!here(w)) w = weave(spare(w, form ? 0.4 : 1));
+    return { ...w, bursts: none };
+  });
+  syncField(VOID);
+  return kept;
+};
+
+let dagon: readonly World[] = [];
+const DAGON: Exhibit = {
+  id: "fight-dagon",
+  group: "Boss fights",
+  name: "Father Dagon",
+  span: DEFAULT_GRID_H,
+  dial: { label: "Moment", steps: 3 },
+  pose: (p) => {
+    if (dagon.length === 0) dagon = flyDagon();
+    const world = dagon[stop(p.dial, 3)];
+    return { world, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
+  },
+};
+
 /** The way down from each stage, with no more in it than the pilot has. */
 const PASSAGES: readonly Exhibit[] = STAGES.slice(0, -1).map((stage, i) => ({
   id: `passage-${i + 1}`,
@@ -861,6 +902,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...SUMMONS,
   ...FIGHTS,
   HALFWAY,
+  DAGON,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

@@ -7,6 +7,7 @@ import { drift } from "~/world/belts";
 import { DOOR, type Door, doorOf, drawsIn, waterOf } from "~/world/breath";
 import { inView } from "~/world/field";
 import { clampFieldX, within, wrapX } from "~/world/math";
+import { bossSpec } from "~/world/mini-boss";
 import { hitRadius, shipRadius } from "~/world/tuning";
 import type { Bullet, LightCycle, Mutable, World } from "~/world/types";
 import type { TickCtx } from "./context";
@@ -85,7 +86,7 @@ const workDoor = (
 
 /** A boss that breathes with the water has one attack for each way. */
 const bossBreathes = ({ world, moved }: TickCtx): void => {
-  const phase = world.config.run?.stage?.boss?.phases[world.boss?.phase ?? -1];
+  const phase = bossSpec(world)?.phases[world.boss?.phase ?? -1];
   const body = moved.find((s) => s.id === world.boss?.shipId);
   if (body && phase?.out)
     body.emitter = drawsIn(world) ? phase.emitter : phase.out;

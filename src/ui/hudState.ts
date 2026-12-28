@@ -14,6 +14,7 @@ import { bonesOn } from "~/world/bones";
 import { BREATH_GENS, breathIsNew, doorNears, doorOf } from "~/world/breath";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
+import { bossSpec } from "~/world/mini-boss";
 import { formMarks } from "~/world/stage";
 import { isSpent, standing } from "~/world/structures";
 import {
@@ -226,7 +227,7 @@ const structureNote = (world: World): string => {
 const fightNote = ({ flip, ships }: World): string => {
   if (flip?.phase !== "fight") return "";
   const left = ships.items.filter((s) => flip.ids.includes(s.id)).length;
-  return `${flip.banner.toLowerCase()}: ${left} left`;
+  return left > 0 ? `${flip.banner.toLowerCase()}: ${left} left` : "";
 };
 
 /** What somebody says now, as text. */
@@ -318,7 +319,7 @@ export const matchWinner = (world: World): string | null => {
 
 export const readBossHud = (world: World, told?: Told): BossHudState | null => {
   const boss = world.boss;
-  const spec = world.config.run?.stage?.boss;
+  const spec = bossSpec(world);
   if (!boss || !spec || world.run?.over) return null;
   const ship = world.ships.items.find((s) => s.id === boss.shipId);
   if (!ship) return null;

@@ -1,6 +1,7 @@
 import { elastic, normalize, reflectOffDisc } from "~/engine/physics";
 import { hasArenaFurniture } from "~/world/field";
 import { deltaX, deltaY, within, wrapX, wrapY } from "~/world/math";
+import { isMini } from "~/world/mini-boss";
 import {
   BASE_RADIUS,
   BASE_RAM_DAMAGE,
@@ -8,6 +9,7 @@ import {
   CENTER_PAD_RADIUS,
   HIT_COOLDOWN,
   hitRadius,
+  SEEN,
   SHRAPNEL_RADIUS,
   shipRadius,
 } from "~/world/tuning";
@@ -67,10 +69,6 @@ const ramBase = (
 
 /** Long enough for a belt to scroll past, so all of its rows cost one hit. */
 const BELT_COOLDOWN = 5 * HIT_COOLDOWN;
-/** The share of the window over which it does no harm yet: a pilot up there had
- * no time to see it come in. A phone has its panels there. */
-const SEEN = 0.15;
-
 /** A rock of a belt breaks on the pilot. The ships of a stage fly over it. */
 const breakOnPilot = (
   ctx: TickCtx,
@@ -143,7 +141,7 @@ const collideShipsRocks = (
   hazards: HazardState,
 ): void => {
   for (const s of ctx.moved) {
-    if (ctx.removed.has(s.id)) continue;
+    if (ctx.removed.has(s.id) || isMini(ctx.world, s)) continue;
     for (const r of motion.rocks) {
       if (shipVsRock(ctx, motion, hazards, s, r) === "break") break;
     }
@@ -266,7 +264,8 @@ const collideBodiesCenterPad = (
   hazards: HazardState,
 ): void => {
   for (const s of ctx.moved) {
-    if (!ctx.removed.has(s.id)) shipVsCenterPad(ctx, s);
+    if (!ctx.removed.has(s.id) && !isMini(ctx.world, s))
+      shipVsCenterPad(ctx, s);
   }
   for (const r of motion.rocks) {
     if (!hazards.removedRocks.has(r.id)) rockVsCenterPad(r);

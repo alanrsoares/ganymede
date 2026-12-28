@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GREAT_HORRORS } from "~/hull/horrors";
+import { GREAT_HORRORS, LESSER_LORDS } from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { bodyOf } from "~/render/overlay/ships";
 import { castOf, createCurtain } from "~/runtime/cast";
@@ -25,6 +25,12 @@ test("a stage has all that is small, and its own boss in each form", () => {
     expect(pilot).toBe("heavy");
     expect(greatIn(hulls)).toEqual([boss]);
     expect(hulls.filter(([id]) => id === boss)).toHaveLength(3);
+    // Each body of a boss of its halfway fight, and of no other stage.
+    const minis = (stage.flips ?? []).flatMap((f) => (f.mini ? [f.mini] : []));
+    for (const id of LESSER_LORDS)
+      expect(hulls.filter(([hull]) => hull === id)).toHaveLength(
+        minis.some((m) => m.skin === id) ? 2 : 0,
+      );
     // What a singer calls is one of the small ones.
     const called = stage.entries.flatMap((e) =>
       e.calls ? [e.calls.skin] : [],

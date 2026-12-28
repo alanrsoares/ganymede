@@ -18,7 +18,9 @@ import {
 import type { Callout } from "~/ui/events";
 import { createFeatLog, type Feat } from "~/ui/feats";
 import type { Pops } from "~/ui/pops";
+import { createMetLog } from "~/ui/progress";
 import { MAX_WEAPON, PATHS, type PathId, type World } from "~/world";
+import { bossSpec } from "~/world/mini-boss";
 
 /** How long the world hangs in slow motion before the growth offer opens. */
 export const WAVE_BEAT_MS = 900;
@@ -183,7 +185,7 @@ const popFor = (pops: Pops, cue: Cue, world: World) => {
 };
 
 const cryFor = (audio: Pick<Audio, "cry">, when: CryMoment, world: World) => {
-  const skin = world.config.run?.stage?.boss?.skin;
+  const skin = bossSpec(world)?.skin;
   const boss = CRIES.find((id) => id === skin);
   if (boss) audio.cry(boss, when);
 };
@@ -229,6 +231,7 @@ export interface Juice {
 
 export const createJuice = (deps: JuiceDeps): Juice => {
   const log = createFeatLog();
+  const meets = createMetLog();
   let prev: World | null = null;
   let earned: Feat[] = [];
   const hurt = createHurt(deps.audio);
@@ -252,6 +255,7 @@ export const createJuice = (deps: JuiceDeps): Juice => {
       if (world.age < last.age && !world.run?.kills) earned = [];
       const cues = [...readCues(last, world, best), ...novaCues(last, world)];
       for (const cue of cues) play(cue, world, now);
+      meets(world);
       for (const feat of log.check(world)) {
         earned.push(feat);
         deps.audio.chime("feat");

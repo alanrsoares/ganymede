@@ -21,7 +21,7 @@
 import { rollOffer } from "./augments";
 import { inField } from "./math";
 import { FLIP_HALT_GENS, FLIP_RESUME_GENS, SCROLL_RATE } from "./scroll";
-import { buildFormation, owed, stageTravelled } from "./stage";
+import { buildFormation, owed, spawnBoss, stageTravelled } from "./stage";
 import { CORE_KIND, type FlipState, type StageFlip, type World } from "./types";
 
 /**
@@ -78,6 +78,7 @@ const beginHalt = (world: World, beat: StageFlip): World => ({
     ids: [],
     ...(beat.offer ? { offer: true } : {}),
     ...(beat.goesDark ? { goesDark: true } : {}),
+    ...(beat.mini ? { mini: beat.mini } : {}),
   },
 });
 
@@ -128,6 +129,21 @@ const endFight = (world: World, live: FlipState, wiped: boolean): World => {
   return { ...resumed, seed, run: { ...world.run, offer } };
 };
 
+/** Wiped is the deal the pilot is playing to; the cap is only there so a
+ * survivor that can't be reached never hangs the run. What the ambush stood over
+ * comes up next. It has a time of its own, so it holds the beat until it is gone. */
+const advanceFight = (stepped: World, live: FlipState): World => {
+  if (stepped.boss) return stepped;
+  const wiped = ambushWiped(stepped, live.ids);
+  const { mini, ...rest } = live;
+  const cfg = stepped.config.run;
+  if (wiped && mini && cfg)
+    return spawnBoss({ ...stepped, flip: rest }, mini, cfg);
+  return wiped || live.gens >= live.maxGens
+    ? endFight(stepped, live, wiped)
+    : stepped;
+};
+
 /**
  * Carry a live beat forward one tick: run the clock on the current phase and
  * hand over to the next one when it is done.
@@ -139,14 +155,8 @@ const advanceBeat = (world: World, live: FlipState, steps: number): World => {
     // The corridor has stopped: swap the topology and plant the ambush.
     case "halt":
       return gens >= FLIP_HALT_GENS ? openFight(world, live) : stepped;
-    // Wiped is the deal the pilot is playing to; the cap is only there so a
-    // survivor that can't be reached never hangs the run.
-    case "fight": {
-      const wiped = ambushWiped(world, live.ids);
-      return wiped || gens >= live.maxGens
-        ? endFight(world, live, wiped)
-        : stepped;
-    }
+    case "fight":
+      return advanceFight(stepped, { ...live, gens });
     // Back up to rate, and then the beat is simply over.
     case "resume":
       return gens >= FLIP_RESUME_GENS ? { ...world, flip: null } : stepped;
@@ -196,6 +206,7 @@ export const flipSlice = (world: World, steps: number): number => {
   if (live) {
     // The easing phases are a curve, so only a single generation is exact.
     if (live.phase !== "fight") return 1;
+    if (world.boss) return steps;
     // The fight holds position; all that batching can blur is the cap, and the
     // wipe it is really waiting on is only ever read at the top of a tick.
     return Math.max(1, Math.min(steps, live.maxGens - live.gens));

@@ -607,15 +607,16 @@ const CRY_GENS = 45;
 const isLost = ({ run, winner, config }: World): boolean =>
   !!run?.over && winner !== config.run?.playerTeam;
 
-/** Gens since the boss took its killing blow. A cleared stage is past them all. */
+/** Gens since the boss took its killing blow. A cleared stage is past them all.
+ * The words are for the last boss: a mini-boss has none. */
 const dyingFor = ({ run, boss }: World): number =>
-  run?.over ? Infinity : (boss?.dying ?? -1);
+  run?.over ? Infinity : boss?.mini ? -1 : (boss?.dying ?? -1);
 
 /** Gens since the boss came in this form, or began to change to it. */
 const inForm = ({ boss, ships, config }: World, form: number): number => {
   const body = ships.items.find((s) => s.id === boss?.shipId);
   const phases = config.run?.stage?.boss?.phases.length ?? 0;
-  if (!boss || !body || (body.form ?? 0) !== form) return -1;
+  if (!boss || boss.mini || !body || (body.form ?? 0) !== form) return -1;
   if (body.moult !== undefined) return body.moult;
   // A later phase of the same form: its words are long gone.
   if (boss.phase > 0 && bossForm(boss.phase - 1, phases) === form)

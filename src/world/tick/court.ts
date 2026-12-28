@@ -239,17 +239,28 @@ const stopShots = (ctx: TickCtx, motion: MotionState): void => {
   }
 };
 
+/** What falls on a place hurts all that is there, but not who let it fall. */
+export const crush = (
+  ctx: TickCtx,
+  { x, y }: { readonly x: number; readonly y: number },
+  reach: number,
+  damage: number,
+  by: number,
+): void => {
+  for (const s of ctx.moved) {
+    if (s.id === by || ctx.removed.has(s.id)) continue;
+    if (!within(s.x, s.y, x, y, reach + hitRadius(s))) continue;
+    hit(ctx, s, damage, "melee");
+    if (s.hp <= 0) killShip(ctx, s);
+  }
+};
+
 const STONE_DAMAGE = 3;
 const dropStone = (ctx: TickCtx, boss: LightCycle): void => {
   const mark = ctx.world.boss?.mark;
   if (!mark) return;
   ctx.burstAt.push({ ...mark, kind: BURST_DETONATION });
-  for (const s of ctx.moved) {
-    if (s.id === boss.id || ctx.removed.has(s.id)) continue;
-    if (!within(s.x, s.y, mark.x, mark.y, RUIN.reach + hitRadius(s))) continue;
-    hit(ctx, s, STONE_DAMAGE, "melee");
-    if (s.hp <= 0) killShip(ctx, s);
-  }
+  crush(ctx, mark, RUIN.reach, STONE_DAMAGE, boss.id);
 };
 
 export const resolveCourt = (ctx: TickCtx, motion: MotionState): void => {

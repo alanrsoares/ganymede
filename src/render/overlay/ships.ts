@@ -26,11 +26,13 @@ import {
   type LightCycle,
   type RunState,
   SCROLL_FIELD_W,
+  type StageBossState,
   type World,
 } from "~/world";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
+import { risen } from "~/world/mini-boss";
 import {
   BOSS_BURST_GENS,
   BOSS_CLEAR_GENS,
@@ -108,6 +110,20 @@ const drawnSize = (cycle: LightCycle): number =>
   (cycle.bodyRadius ?? shipSize(cycle.level)) *
   (cycle.droneShip ? MUSTER_DRONE_SIZE_MULT : 1) *
   (cycle.skin ? (cycle.bodyRadius ? GREAT_SIZE_MULT : HORROR_SIZE_MULT) : 1);
+
+const TAIL_REACH = 2.7; // of the longest body that swims, in drawn half-lengths
+
+/** The edges of the fight that a mini-boss swims in are one. A body over one of
+ * them shows at the other also: how far aside, in cells, for each time. */
+export const placesOf = (cycle: LightCycle): readonly number[] => {
+  if (cycle.stagePath?.kind !== "swim") return [0];
+  const reach = drawnSize(cycle) * TAIL_REACH;
+  return [
+    0,
+    ...(cycle.x - reach < ARENA.x0 ? [ARENA.w] : []),
+    ...(cycle.x + reach > ARENA.x0 + ARENA.w ? [-ARENA.w] : []),
+  ];
+};
 
 /** A phone held upright has small cells, so the pilot's hull is drawn larger
  * there. Only drawn: the hit radius stays. */
@@ -198,7 +214,9 @@ export function computeShipVisual(
   const breath = boss
     ? 1 + 0.035 * Math.sin(now * (0.0012 + 0.0007 * (cycle.form ?? 0)))
     : 1;
-  const size = drawnSize(cycle) * breath * moultScale(cycle) * zoom;
+  const up = risen(cycle);
+  const size =
+    drawnSize(cycle) * breath * moultScale(cycle) * zoom * (0.5 + 0.5 * up);
 
   // Positive roll drops the hull's +x wing away from the viewer, and positive
   // lean is a move toward that wing: the leading wing dips.
@@ -501,11 +519,17 @@ function packShipHull(
   const n = ships.counts[cls][tier];
   if (n >= MAX_MESH_SHIPS) return;
   const data = ships.instances[cls][tier];
-  const o = n * SHIP_LAYOUT.floats;
+  const { floats, idx } = SHIP_LAYOUT;
+  const o = n * floats;
   const spin = ((v.art.spin ?? 0) * now) / 1000;
   packBody(data, o, cycle, v, cellPx, now, spin);
   if (cycle.skin) packHorror(ships, data, o, cycle, v, spin, now, around);
-  ships.counts[cls][tier] = n + 1;
+  const places = placesOf(cycle).slice(0, MAX_MESH_SHIPS - n);
+  places.forEach((aside, i) => {
+    data.copyWithin(o + i * floats, o, o + floats);
+    data[o + i * floats + idx.cx] = v.scx + aside * cellPx;
+  });
+  ships.counts[cls][tier] = n + places.length;
 }
 
 /** The piloted ship flies its own mesh, grown to what it carries. */
@@ -561,7 +585,7 @@ function packBody(
   data[o + S.r] = cycle.color[0] * lvl;
   data[o + S.g] = cycle.color[1] * (1 - dr) * lvl;
   data[o + S.b] = cycle.color[2] * (1 - dr) * lvl;
-  data[o + S.alpha] = 0.95 * cloak;
+  data[o + S.alpha] = 0.95 * cloak * risen(cycle);
 }
 
 function drawShipStatusEffects(
@@ -936,7 +960,14 @@ function drawShip(
       around.carriers.has(cycle.id),
     );
   // A dying boss is the light, so it throws no shadow on it.
-  else if (cycle !== around.corpse) drawShipShadow(push, v, cellPx, cellPy);
+  else if (cycle !== around.corpse)
+    for (const aside of placesOf(cycle))
+      drawShipShadow(
+        push,
+        { ...v, scx: v.scx + aside * cellPx },
+        cellPx,
+        cellPy,
+      );
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);
   const nextShieldCount = drawShipShield(
@@ -1034,6 +1065,15 @@ const drawDeathLight = (
   );
 };
 
+/** How much of its page shows, and which one it is. The crawling chaos has none:
+ * each of its masks brings its own light. */
+const pageOf = (world: World, { body, phase }: StageBossState) => {
+  const mask = body.skin === "chaos" ? maskOf(world) : 0;
+  return mask
+    ? [Math.min(1, mask), 1 + Math.max(1, mask)]
+    : [risen(body), Math.min(0.95, phase * 0.24)];
+};
+
 /** The lit page a boss stands against; it goes out with the body. */
 export const drawBossPage = (
   push: PushFn,
@@ -1049,22 +1089,28 @@ export const drawBossPage = (
     moult === undefined ? 0 : moultPose(clamp01(moult / MOULT_GENS)).heat;
   const reach = drawnSize(boss.body) * SIGIL_REACH * (1 + 0.16 * flare);
   const k = clamp01((boss.dying ?? 0) / BOSS_BURST_GENS);
-  // The crawling chaos has no page: each of its masks brings its own light.
-  const mask = boss.body.skin === "chaos" ? maskOf(world) : 0;
-  const shown = mask ? Math.min(1, mask) : 1;
-  if (k < 1)
-    push(
-      (boss.body.x + 0.5) * cellPx,
-      (boss.body.y + 0.5) * cellPy,
-      reach * cellPx,
-      reach * cellPy,
-      0,
-      SHAPE.sigil,
-      [1 + 0.7 * flare, 1 + 0.5 * flare, 1 + 0.2 * flare, shown * (1 - k * k)],
-      mask ? 1 + Math.max(1, mask) : Math.min(0.95, boss.phase * 0.24),
-    );
-  if (boss.dying !== undefined)
-    drawDeathLight(push, boss.body, boss.dying, cellPx, cellPy);
+  const [shown, page] = pageOf(world, boss);
+  for (const aside of placesOf(boss.body)) {
+    const body = { ...boss.body, x: boss.body.x + aside };
+    if (k < 1)
+      push(
+        (body.x + 0.5) * cellPx,
+        (body.y + 0.5) * cellPy,
+        reach * cellPx,
+        reach * cellPy,
+        0,
+        SHAPE.sigil,
+        [
+          1 + 0.7 * flare,
+          1 + 0.5 * flare,
+          1 + 0.2 * flare,
+          shown * (1 - k * k),
+        ],
+        page,
+      );
+    if (boss.dying !== undefined)
+      drawDeathLight(push, body, boss.dying, cellPx, cellPy);
+  }
 };
 
 /** The beaten ships of the lost patrol, and the wreck of the last pilot: bare

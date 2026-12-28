@@ -47,13 +47,15 @@ interface RockStuff {
   readonly rgb: readonly [number, number, number];
 }
 const GREY: RockStuff = { stuff: 0, rgb: [0.52, 0.53, 0.6] };
-const BELT_ROCK: Partial<Record<Scenery, RockStuff>> = {
+export const BELT_ROCK = {
   boneyard: { stuff: 1, rgb: [0.62, 0.52, 0.41] }, // stone that has bones in it
   trench: { stuff: 2, rgb: [0.5, 0.76, 0.86] }, // ice
   womb: { stuff: 3, rgb: [0.66, 0.56, 0.52] }, // what the flesh has turned to stone
+} as const satisfies Partial<Record<Scenery, RockStuff>>;
+export const beltRock = (world: World): RockStuff => {
+  const at = world.config.run?.stage?.scenery;
+  return at && at !== "court" ? BELT_ROCK[at] : GREY;
 };
-export const beltRock = (world: World): RockStuff =>
-  BELT_ROCK[world.config.run?.stage?.scenery ?? "court"] ?? GREY;
 
 /** How hot the light of the eye has made a rock, 0..1. It ends in dust. */
 const heatOf = ({ looks = [], asteroids }: World, r: Asteroid): number =>

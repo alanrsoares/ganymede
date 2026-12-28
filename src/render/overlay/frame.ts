@@ -152,6 +152,8 @@ export interface FrameInstances {
   topStart: number;
   rockInstances: Float32Array<ArrayBuffer>;
   rockCount: number;
+  /** Of these, the last ones that are high over the hulls. */
+  aloft: number;
   shieldInstances: Float32Array<ArrayBuffer>;
   shieldCount: number;
   baseInstances: Float32Array<ArrayBuffer>;

@@ -25,6 +25,7 @@ import {
   PATHS,
   SCROLL_FIELD_W,
   STAGES,
+  type StageBossState,
   type StageScript,
   setGridBounds,
   syncField,
@@ -34,6 +35,7 @@ import {
 import { type Bone, bonesOn, stops } from "~/world/bones";
 import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
+import { fallen, lapOf, SWIM, THROW } from "~/world/dagon";
 import { shotFor } from "~/world/enemies";
 import { isTarget } from "~/world/forts";
 import { finds, GAZE, shaded } from "~/world/gaze";
@@ -319,6 +321,30 @@ const readBelt = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
   return x === undefined ? null : { x, until: w.age + 1 };
 };
 
+/** Out of the place where the ice of Father Dagon falls next. */
+const readIce = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const far = THROW.reach + hitRadius(p) + 4;
+  const falls = (w.boss?.falls ?? []).filter((f) => fallen(f) > seenAt(kind));
+  const over = falls.find((f) => Math.hypot(f.x - p.x, f.y - p.y) < far);
+  if (!over) return null;
+  const [dx, dy] = [p.x - over.x || 1, p.y - over.y];
+  const k = (far + 4) / Math.hypot(dx, dy);
+  return { x: over.x + dx * k, y: over.y + dy * k, until: w.age + 1 };
+};
+
+/** Over or under the row that he swims, whichever is nearer. */
+const readRow = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const lap = lapOf(w);
+  if (!lap || lap.gens > SWIM.up) return null;
+  const shown = SWIM.out - SWIM.set;
+  if (lap.gens < seenAt(kind) * (shown + SWIM.down) - shown) return null;
+  const far = SWIM.reach + hitRadius(p) + 6;
+  if (Math.abs(p.y - lap.y) > far) return null;
+  const floor = ARENA.y0 + ARENA.h * 0.94;
+  const under = lap.y + far < floor && p.y >= lap.y;
+  return { y: lap.y + (under ? far : -far), until: w.age + 1 };
+};
+
 /** What a bot sees of the court. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
   const seen = seenAt(kind);
@@ -334,25 +360,31 @@ const toward = (to: number | undefined, at: number): number =>
 const wobble = (w: World): number =>
   0.3 * Math.sin(w.age * 0.021 + seed * 2.4) * Math.sin(w.age * 0.0043 + seed);
 
+/** Low in the window, but near enough to a mini-boss that holds its place. */
+const restOf = ({ scrollY, boss }: World): number => {
+  const low = scrollY + ARENA.h * 0.78;
+  const { stagePath, y } = boss?.body ?? {};
+  return stagePath?.kind === "cling" && y ? Math.min(low, y + 136) : low;
+};
+
 const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   const skilled = kind === "skilled";
   const danger = dangerVector(w, p, skilled ? 48 : 34);
   const foe = nearestTarget(w, p);
   refuge =
+    readIce(kind, w, p) ??
+    readRow(kind, w, p) ??
     readDoor(kind, w) ??
     readGaze(kind, w, p) ??
     readStar(w, p) ??
     readBelt(kind, w, p) ??
     readBones(kind, w, p) ??
     readCourt(kind, w, p);
-  const preferredY = w.scrollY + ARENA.h * 0.78;
   let mx =
     danger.dx * (skilled ? 2.4 : 1.5) + toward(refuge.x, p.x) + wobble(w);
   const my =
     danger.dy * (skilled ? 2.2 : 1.0) +
-    (refuge.y === undefined
-      ? (preferredY - p.y) * 0.04
-      : toward(refuge.y, p.y));
+    (refuge.y === undefined ? (restOf(w) - p.y) * 0.04 : toward(refuge.y, p.y));
   if (foe && danger.count < 2 && refuge.x === undefined) {
     const x = clearColumn(bonesOn(w), p, foe);
     mx += Math.max(-1, Math.min(1, (x - p.x) * 0.025));
@@ -405,6 +437,9 @@ interface Tracker {
   /** Cells flown at each death, or the phase of the boss, and what killed. */
   died: string[];
   bossPhaseGens: number[];
+  /** The same for the mini-boss, and did it fall? */
+  miniGens: number[];
+  miniFell: boolean;
   cores: Set<number>;
   /** Gens of this stage at which each rank and weapon level came. */
   growth: { what: string; at: number }[];
@@ -430,12 +465,14 @@ const makeTracker = (lives: number): Tracker => ({
   deathsByAct: { act1: 0, flip: 0, act3: 0, boss: 0 },
   died: [],
   bossPhaseGens: [],
+  miniGens: [],
+  miniFell: false,
   cores: new Set(),
   growth: [],
 });
 
 const actOf = (w: World, sawFlip: boolean): ActKey => {
-  if (w.boss) return "boss";
+  if (w.boss && !w.boss.mini) return "boss";
   if (w.flip) return "flip";
   return sawFlip ? "act3" : "act1";
 };
@@ -496,6 +533,7 @@ const killer = (was: World, w: World): string => {
   if (!p) return "touch";
   const fresh = w.bursts.items.filter((b) => b.id >= was.bursts.nextId);
   if (fresh.some((b) => isNear(p, { x: b.x2, y: b.y2 }))) return "arc";
+  if (was.boss?.falls?.some((f) => f.left <= 1 && isNear(p, f))) return "ice";
   if (fresh.some((b) => b.kind === BURST_DETONATION && isNear(p, b)))
     return was.mines.items.some((m) => isNear(p, m)) ? "mine" : "missile";
   const shots = was.bullets.items.filter((b) => b.team !== "cyan");
@@ -508,10 +546,19 @@ const recordDeaths = (t: Tracker, was: World, w: World): void => {
   const lives = w.run?.lives ?? 0;
   if (lives < t.prevLives) {
     t.deathsByAct[actOf(w, t.sawFlip)] += t.prevLives - lives;
-    const at = w.boss ? `P${w.boss.phase + 1}` : `${Math.round(-w.scrollY)}`;
+    const who = w.boss?.mini ? "M" : "P";
+    const at = w.boss
+      ? `${who}${w.boss.phase + 1}`
+      : `${Math.round(-w.scrollY)}`;
     t.died.push(`${at}/${killer(was, w)}`);
     t.prevLives = lives;
   }
+};
+
+const recordBoss = (t: Tracker, { mini, phase, dying }: StageBossState) => {
+  const gens = mini ? t.miniGens : t.bossPhaseGens;
+  gens[phase] = (gens[phase] ?? 0) + 1;
+  t.miniFell ||= Boolean(mini) && dying !== undefined;
 };
 
 const recordTick = (t: Tracker, was: World, w: World): void => {
@@ -529,9 +576,7 @@ const recordTick = (t: Tracker, was: World, w: World): void => {
   t.peakEnemyBullets = Math.max(t.peakEnemyBullets, enemyBullets);
   if (!w.flip && !w.boss)
     recordCorridor(t, hostiles, Math.round(0 - w.scrollY));
-  if (w.boss) {
-    t.bossPhaseGens[w.boss.phase] = (t.bossPhaseGens[w.boss.phase] ?? 0) + 1;
-  }
+  if (w.boss) recordBoss(t, w.boss);
 };
 
 const side = parseArg("--path=", "a");
@@ -598,6 +643,8 @@ interface RunMetrics {
   deathsByAct: Record<ActKey, number>;
   died: string[];
   bossPhaseSecs: number[];
+  /** `12.1+9.8s fell`, or `left`. */
+  mini?: string;
   /** Cores that formations left, of all that the stage can pay. */
   cores: string;
   growth: Tracker["growth"];
@@ -605,6 +652,11 @@ interface RunMetrics {
 
 const resolveOutcome = (w: World): RunMetrics["outcome"] =>
   !w.run?.over ? "TIMEOUT" : w.winner === "cyan" ? "CLEAR" : "GAME_OVER";
+
+const miniOf = ({ miniGens, miniFell }: Tracker): string | undefined => {
+  const secs = miniGens.map((g) => (g / TEMPO).toFixed(1)).join("+");
+  return secs && `${secs}s ${miniFell ? "fell" : "left"}`;
+};
 
 const runBot = (bot: BotKind, start: World): RunMetrics => {
   let w = start;
@@ -644,6 +696,7 @@ const runBot = (bot: BotKind, start: World): RunMetrics => {
     deathsByAct: t.deathsByAct,
     died: t.died,
     bossPhaseSecs: t.bossPhaseGens.map((g) => +(g / TEMPO).toFixed(1)),
+    mini: miniOf(t),
     cores: `${t.cores.size}/${start.config.run?.stage?.entries.filter((e) => e.drop === CORE_KIND).length}`,
     growth: t.growth,
   };
@@ -743,7 +796,7 @@ for (const stage of selectedStages) {
       `${m.bot.padEnd(11)} | ${m.outcome.padEnd(9)} | ${String(m.secs).padStart(5)}s | lives:${m.lives} | pts:${String(m.score).padStart(5)} | kills:${String(m.kills).padStart(3)} | chain:${String(m.maxChain).padStart(2)} | L${m.peakLevel} | W${m.end.run?.weapon} | cores:${m.cores} | brk:${m.breaks} | forts:${m.forts}`,
     );
     console.log(
-      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s${m.spared ? ` · spared ${m.spared}` : ""} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | died[${m.died.join(" ")}] | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
+      `  pacing: active ${m.activePct}% · maxGap ${m.maxGapSecs}s · peakShips ${m.peakShips} · peakEBullets ${m.peakEnemyBullets} · blind ${m.blindShots}/${m.shots} · fight ${m.fightSecs}s${m.spared ? ` · spared ${m.spared}` : ""}${m.mini ? ` · mini ${m.mini}` : ""} | deaths(a1:${d.act1} fl:${d.flip} a3:${d.act3} bo:${d.boss}) | died[${m.died.join(" ")}] | boss[${boss}] | gaps[${m.gaps.join(" ")}]${flags.length ? ` | FLAGS: ${flags.join(", ")}` : ""}`,
     );
   }
 }

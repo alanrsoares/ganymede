@@ -34,6 +34,13 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   become an arena, so the furniture is there too. The picture of it is in
   `render/overlay/halfway.ts`: a sign burns, a ring lights the four edges, which stay
   lit while they wrap, and each ship of the ambush comes out of a seal.
+- **Mini-boss** (`world/mini-boss.ts`): a boss of two forms in the middle of a stage.
+  While it lives it is `World.boss`, so all that a boss has works for it; `boss.mini`
+  is its script, and `bossSpec` gives the script of the boss that is here now. It comes
+  up from below (`rise`), where nothing hurts it, and goes back there (`sink`) if its
+  time runs out. Rocks, pads and portals do not touch it. **Father Dagon**
+  (`world/dagon.ts`) is the one of stage 2: he holds the halfway fight open after the
+  ambush is beaten, and the growth card comes after him.
 - **Passage** (`render/passage.ts`, `runtime/passage.ts`): the four seconds from a stage
   that is won to the page of the next one. It is only a picture: no tick runs, and its
   last frame is the start of the next stage. The backdrop has an opening from the one

@@ -15,6 +15,7 @@ import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
 import { huntVelocity } from "./hunter";
+import { TIDE_GENS } from "./mini-boss";
 import { pathsOf } from "./paths";
 import { scrollSpeed } from "./scroll";
 import { gateAt } from "./structures";
@@ -42,10 +43,12 @@ import {
   type Burst,
   type Called,
   CORE_KIND,
+  DEFAULT_GRID_H,
   type FormationShape,
   type FormationSpec,
   type FortSpec,
   type LightCycle,
+  type MiniBossSpec,
   type Pickup,
   type RunConfig,
   type StageBossSpec,
@@ -514,9 +517,12 @@ const cancelBullets = (world: World, struck: (b: Bullet) => boolean): World => {
   };
 };
 
-/** Spread the three body forms over however many phases a boss has. */
-export const bossForm = (phase: number, phases: number): HullTier =>
-  phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
+/** Spread the three body forms over however many phases a boss has. A mini-boss
+ * has two of each. */
+export const bossForm = (phase: number, phases: number): HullTier => {
+  if (phases < 3) return phase > 0 ? 1 : 0;
+  return phase >= phases - 1 ? 2 : phase * 2 >= phases - 1 ? 1 : 0;
+};
 
 /** The HP this form holds on to until it has moulted: where the next begins. */
 const hpFloorFor = (
@@ -540,11 +546,21 @@ export const formMarks = ({ phases }: StageBossSpec): number[] =>
     )
     .map((p) => p.hpFraction);
 
-const spawnBoss = (
+/** A mini-boss holds its place, so in a tall window it stands lower: the shots
+ * of a pilot must reach it. */
+const holdOf = (spec: StageBossSpec | MiniBossSpec): number =>
+  "stay" in spec
+    ? spec.holdY + Math.max(0, ARENA.h - DEFAULT_GRID_H) / 2
+    : spec.holdY;
+
+/** A boss flies in over the top edge. A mini-boss comes up in its place, and it
+ * cannot be hurt until it is there. */
+export const spawnBoss = (
   world: World,
-  spec: StageBossSpec,
+  spec: StageBossSpec | MiniBossSpec,
   cfg: RunConfig,
 ): World => {
+  const mini = "stay" in spec ? spec : null;
   const teams = activeTeams(world.config);
   const name = spec.team ?? cfg.enemyTeams[0];
   const team = teams.find((t) => t.name === name) ?? teams[teams.length - 1];
@@ -553,7 +569,7 @@ const spawnBoss = (
   const base = placeShip(
     id,
     cx,
-    world.scrollY - 30,
+    world.scrollY + (mini ? holdOf(mini) : -30),
     spec.level,
     spec.hull,
     team,
@@ -568,13 +584,13 @@ const spawnBoss = (
     maxHp: spec.hp,
     shield: spec.shield,
     maxShield: spec.shield,
-    ...hpFloorFor(spec, 0),
+    ...(mini ? { hpFloor: spec.hp } : hpFloorFor(spec, 0)),
     emitter: spec.phases[0]?.emitter ?? "spread",
     stagePath: {
-      kind: spec.phases[0]?.path ?? "hover",
+      kind: mini ? "rise" : (spec.phases[0]?.path ?? "hover"),
       age: 0,
       anchorX: cx,
-      holdY: spec.holdY,
+      holdY: holdOf(spec),
       holdGens: 999999,
     },
   };
@@ -587,6 +603,7 @@ const spawnBoss = (
       phase: 0,
       maxHp: spec.hp + spec.shield,
       body: bossShip,
+      ...(mini ? { mini, since: 0 } : {}),
     },
   };
 };
@@ -803,7 +820,8 @@ const breakFort = (world: World, at: StageDrop, now: number): World => {
 };
 
 /** One step of a boss death: its brood dies with it, it tears open, it bursts.
- * Nothing hostile is left, so the pilot cannot lose a fight already won. */
+ * Nothing hostile is left, so the pilot cannot lose a fight already won. The
+ * rocks of the halfway fight stay: more would come in their place at once. */
 const bossDeath = (
   world: World,
   boss: StageBossState,
@@ -817,9 +835,10 @@ const bossDeath = (
   }) => ({ ...p, items: p.items.filter((e) => e.team === cfg.playerTeam) });
   const mine = (s: LightCycle) => s.colorName === cfg.playerTeam;
   const brood = world.ships.items.filter((s) => !mine(s));
+  const rocks = boss.mini ? [] : world.asteroids.items;
   const splashes: Splash[] = [
     ...brood.map((s): Splash => [s.x, s.y, hitRadius(s)]),
-    ...world.asteroids.items.map((r): Splash => [r.x, r.y]),
+    ...rocks.map((r): Splash => [r.x, r.y]),
     ...deathSplashes(boss.body, boss.dying ?? 0, dying),
   ];
   return {
@@ -829,14 +848,23 @@ const bossDeath = (
     bullets: ours(world.bullets),
     missiles: ours(world.missiles),
     mines: ours(world.mines),
-    asteroids: { ...world.asteroids, items: [] },
-    boss: { ...boss, dying },
+    asteroids: boss.mini ? world.asteroids : { ...world.asteroids, items: [] },
+    boss: { ...boss, dying, falls: undefined },
   };
 };
 
-const clearBoss = (world: World, cfg: RunConfig): World => ({
+/** The stage is won. A mini-boss ends only its own fight. */
+const clearBoss = (
+  world: World,
+  { mini }: StageBossState,
+  cfg: RunConfig,
+): World => ({
   ...world,
   boss: null,
+  ...(mini ? {} : wonStage(world, cfg)),
+});
+
+const wonStage = (world: World, cfg: RunConfig): Partial<World> => ({
   winner: cfg.playerTeam,
   score: {
     ...world.score,
@@ -983,21 +1011,76 @@ const advanceMoult = (
   };
 };
 
-const advanceBoss = (
+/** A mini-boss that its time has run out for goes down, and its people too. */
+const sinkMini = (
   world: World,
   boss: StageBossState,
-  spec: StageBossSpec,
+  { brood }: MiniBossSpec,
+): World => {
+  const items = world.ships.items.map((s): LightCycle => {
+    if (s.id !== boss.shipId && s.skin !== brood) return s;
+    const stagePath: StagePathState = { kind: "sink", age: 0, anchorX: s.x };
+    return { ...s, hpFloor: s.hp, stagePath };
+  });
+  const body = items.find((s) => s.id === boss.shipId) ?? boss.body;
+  return {
+    ...world,
+    boss: { ...boss, body },
+    ships: { ...world.ships, items },
+  };
+};
+
+/** The way up and the way down of a mini-boss. Null while it fights. */
+const comeOrGo = (
+  world: World,
+  boss: StageBossState,
+  ship: LightCycle,
+  mini: MiniBossSpec,
+): World | null => {
+  const { kind, age = 0 } = ship.stagePath ?? {};
+  if (kind !== "rise" && kind !== "sink")
+    return (boss.since ?? 0) >= mini.stay && ship.moult === undefined
+      ? sinkMini(world, boss, mini)
+      : null;
+  if (age < TIDE_GENS) return { ...world, boss: { ...boss, body: ship } };
+  if (kind === "rise")
+    return enterPhase(
+      world,
+      boss,
+      { ...ship, ...hpFloorFor(mini, 0) },
+      mini,
+      0,
+    );
+  const items = world.ships.items.filter(
+    (s) => s !== ship && s.skin !== mini.brood,
+  );
+  return { ...world, boss: null, ships: { ...world.ships, items } };
+};
+
+/** A mini-boss dies this much faster: the stage goes on after it. */
+const MINI_DEATH = 1.5;
+
+const advanceDeath = (
+  world: World,
+  boss: StageBossState,
   cfg: RunConfig,
   steps: number,
   now: number,
 ): World => {
-  const ship = world.ships.items.find((s) => s.id === boss.shipId);
-  if (!ship) {
-    const dying = (boss.dying ?? 0) + steps;
-    // The death runs even on the step that clears, so a long batch skips none.
-    const dead = bossDeath(world, boss, dying, cfg, now);
-    return dying < BOSS_CLEAR_GENS ? dead : clearBoss(dead, cfg);
-  }
+  const dying = (boss.dying ?? 0) + steps * (boss.mini ? MINI_DEATH : 1);
+  // The death runs even on the step that clears, so a long batch skips none.
+  const dead = bossDeath(world, boss, dying, cfg, now);
+  return dying < BOSS_CLEAR_GENS ? dead : clearBoss(dead, boss, cfg);
+};
+
+const advanceBoss = (
+  world: World,
+  boss: StageBossState,
+  ship: LightCycle,
+  spec: StageBossSpec,
+  steps: number,
+  now: number,
+): World => {
   if (ship.moult !== undefined)
     return advanceMoult(world, boss, ship, spec, steps, now);
   const frac = (ship.hp + ship.shield) / Math.max(1, boss.maxHp);
@@ -1015,14 +1098,41 @@ const advanceBoss = (
     : enterPhase(cancelled, boss, struck, spec, phase);
 };
 
+const advanceMini = (
+  world: World,
+  was: StageBossState,
+  ship: LightCycle,
+  mini: MiniBossSpec,
+  steps: number,
+  now: number,
+): World => {
+  const boss = { ...was, since: (was.since ?? 0) + steps };
+  return (
+    comeOrGo(world, boss, ship, mini) ??
+    advanceBoss(world, boss, ship, mini, steps, now)
+  );
+};
+
+const bossStep = (
+  world: World,
+  boss: StageBossState,
+  cfg: RunConfig,
+  steps: number,
+  now: number,
+): World => {
+  const ship = world.ships.items.find((s) => s.id === boss.shipId);
+  const last = cfg.stage?.boss;
+  if (!ship) return advanceDeath(world, boss, cfg, steps, now);
+  if (boss.mini) return advanceMini(world, boss, ship, boss.mini, steps, now);
+  return last ? advanceBoss(world, boss, ship, last, steps, now) : world;
+};
+
 /** Clear the stage once all scripted beats (and optional boss) are resolved. */
 const checkStageClear = (world: World, steps: number, now: number): World => {
   const cfg = world.config.run;
   const script = cfg?.stage;
   if (!cfg || !script?.length || !world.run || world.run.over) return world;
-  if (world.boss && script.boss) {
-    return advanceBoss(world, world.boss, script.boss, cfg, steps, now);
-  }
+  if (world.boss) return bossStep(world, world.boss, cfg, steps, now);
   if (stageTravelled(world) < script.length) return world;
   if (world.stageCursor < script.entries.length) return world;
   if (world.flipCursor < (script.flips?.length ?? 0)) return world;
@@ -1071,7 +1181,10 @@ const askPath = (world: World): World => {
  */
 export const stageStep = (world: World, steps: number, now: number): World => {
   if (world.config.format !== "scroll") return world;
-  if (world.flip || world.run?.over) return world;
+  if (world.run?.over) return world;
+  // Only a mini-boss can stand in the halfway fight, and the script waits there.
+  if (world.flip)
+    return world.boss ? checkStageClear(world, steps, now) : world;
   const asked = askPath(world);
   const met = answerRites(openForts(enterFormations(asked), now), now);
   const flown = passGate(met, now);

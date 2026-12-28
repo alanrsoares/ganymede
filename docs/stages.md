@@ -277,6 +277,18 @@ It stays in stages 1 to 3, and each one is fought by the rule of its stage: amon
 - **The lost patrol, as built:** a beaten ship of the first fight does not burst, also not one that outlives the fight. Its light goes out, it stops firing, and it drifts. It pays what a kill pays, and the growth card comes when all eight are beaten, dark or finished off. Nothing aims at a dark ship, and only a shot of the pilot can finish it. It takes three times its whole hull, and for the first 40 gens nothing, so the salvo that beat a ship does not kill it. (One hull was too little: a shot that was meant for another ship goes through it.) Shots go through it, so it is never cover for a ship that still fights. After the fight nothing can hit it. The rules are in `src/world/adrift.ts`.
 - **Balance:** on seven seeds the casual bot clears 55 of 84 flights (56 before) and the skilled bot 58 (59 before). Bots know nothing of the mark: the casual bot spares all eight in 62 of 80 fights, and the skilled bot in 44 of 77. With three hulls and the belt, on 21 seeds, the skilled bot loses a ship by accident in 56 of 223 fights (118 of 234 before), and the casual bot in 47 of 242 (59 of 238 before).
 
+### Father Dagon
+
+Built on 2026-12-28. He is a mini-boss: he comes up in the halfway fight of stage 2 when the hollow wing is beaten.
+
+- **What he does:** first he holds a carved pillar and throws ice, three blocks at a time. A mark on the floor shows where each block comes down, 1.4 seconds before it does. The first mark is where the water will have the pilot by then, and the others are on both sides of it. Then he lets go. Once in each breath he takes the row that the pilot is in and swims along it, out at one edge and in at the other. The row lights up a second before he goes, and it is brightest at the edge where he comes in.
+- **The edges are one for him also:** a body that large shows at both edges at once and takes hits at both. While he is on the screen in full he has only one body.
+- **His people**, the Deep Ones, come out of his ice and come in with him over the edge. There are three of them at most, and they go when he goes.
+- **What a mini-boss is:** two forms, a name and a bar as a boss has them, and no cry. Nothing hurts it while it comes up. If nobody beats it in a minute it goes down again, and the stage goes on. The growth card of the fight comes after it in both cases. Rocks, stations and pickups do not touch it. In a tall window it stands lower, or no shot would reach it.
+- **Fair:** a mark and a row never lie in the top 15% of the window. He steers for nobody after the row is lit.
+- **The ambush on a phone:** the ships at its sides stood partly past the edge. They now stand 16 cells inside it, in all three stages. Nothing moves on a wide screen.
+- **Balance**, on a desktop: on seeds 7 to 27 the casual bot clears 151 of 252 flights (153 before) and the skilled bot 191 (188 before). On seeds 28 to 41 they clear 100 and 117 of 168. The skilled bot beats him in 29 seconds, and 215 times of 230. On a phone, on seeds 7 to 13, the casual bot clears 126 of 168 flights.
+
 ### The belts of rock
 
 Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the stages 1 to 3. The pilot shoots a way through, or flies to a way that is open. Stage 4 has none: it has its own rule.

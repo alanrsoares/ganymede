@@ -3,7 +3,7 @@
 
 import { inSlices } from "~/engine/slices";
 import { SHIP_CLASSES } from "~/hull/catalog";
-import { GREAT_HORRORS } from "~/hull/horrors";
+import { GREAT_HORRORS, LESSER_LORDS } from "~/hull/horrors";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
 import type { Cast, Renderer } from "~/render/gpu";
 import { bodyOf } from "~/render/overlay/ships";
@@ -14,17 +14,19 @@ import { isTitle } from "./title";
 const allTiers = (ids: readonly HullId[]): Cast["hulls"] =>
   ids.flatMap((id) => tiersOf(id).map((tier) => [id, tier] as const));
 
-const SMALL = HULL_IDS.filter(
-  (id) => !(GREAT_HORRORS as readonly HullId[]).includes(id),
-);
+const BOSSES: readonly HullId[] = [...GREAT_HORRORS, ...LESSER_LORDS];
+const SMALL = HULL_IDS.filter((id) => !BOSSES.includes(id));
 
 export const castOf = (world: World): Cast => {
   const { run } = world.config;
   const pilot = run?.playerArchetype ?? null;
   // Nothing dies or changes behind the title.
   if (isTitle(world)) return { hulls: world.ships.items.map(bodyOf), pilot };
-  const boss = run?.stage?.boss?.skin;
-  const fly = run ? [...SMALL, ...(boss ? [boss] : [])] : SHIP_CLASSES;
+  const { boss, flips = [] } = run?.stage ?? {};
+  const bosses = [boss, ...flips.map((f) => f.mini)].flatMap(
+    (b) => b?.skin ?? [],
+  );
+  const fly = run ? [...SMALL, ...bosses] : SHIP_CLASSES;
   return { hulls: allTiers(fly), pilot };
 };
 

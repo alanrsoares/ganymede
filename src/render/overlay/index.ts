@@ -9,6 +9,7 @@ import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type LightCycle, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
 import { drawCourt } from "./court";
+import { drawDagon, packIce } from "./dagon";
 import {
   drawLockReticle,
   drawRallyBeacon,
@@ -106,6 +107,8 @@ const drawDynamicEntities = (
     world,
     detail,
   );
+  const lying = rockCount;
+  rockCount = packIce(rockInstances, lying, cellPx, world);
   // A boss flies apart over its own ichor, or the splash would hide the pieces.
   const flung = (world.boss?.dying ?? 0) >= BOSS_BURST_GENS;
   if (flung) drawBursts(push, cellPx, cellPy, now, world);
@@ -133,7 +136,7 @@ const drawDynamicEntities = (
   drawBolts(push, cellPx, cellPy, now, world);
   if (!flung) drawBursts(push, cellPx, cellPy, now, world);
 
-  return { rockCount, shieldCount, topStart };
+  return { rockCount, aloft: rockCount - lying, shieldCount, topStart };
 };
 
 // Per-class, per-tier hull instance buffers for the 3D ship passes.
@@ -193,9 +196,11 @@ const drawFloor = (
   cell: number,
   now: number,
   world: World,
+  still: boolean,
 ): void => {
   drawStructures(push, cell, world);
   drawCourt(push, cell, world);
+  drawDagon(push, cell, world, still);
   drawGaze(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
   drawAmbushSeals(push, cell, world);
@@ -224,14 +229,14 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
         world,
         { still, ring: !still && detail >= RING_DETAIL },
       );
-      drawFloor(push, cellPx, now, world);
+      drawFloor(push, cellPx, now, world, still);
       const portalCount = getCount();
 
       if (hasArenaFurniture(world)) {
         drawRallyBeacon(push, cellPx, cellPx, now, world);
         drawLockReticle(push, cellPx, cellPx, now, world);
       }
-      const { rockCount, shieldCount, topStart } = drawDynamicEntities(
+      const { rockCount, aloft, shieldCount, topStart } = drawDynamicEntities(
         push,
         getCount,
         bufs.rockInstances,
@@ -252,6 +257,7 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
         portalCount,
         topStart,
         rockCount,
+        aloft,
         shieldCount,
         baseCount: drawForts(
           bufs.baseInstances,

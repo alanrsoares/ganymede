@@ -20,6 +20,7 @@ import {
   HORROR_IDS,
   HORRORS,
   type HorrorId,
+  LESSER_LORDS,
 } from "./horrors";
 
 export type HullId = ShipClass | HorrorId;
@@ -53,6 +54,9 @@ export const formParts = (id: HullId, level: number): FormPart[] => {
 export const hullArticulation = (id: HullId): ArticulationDef =>
   isHorror(id) ? HORROR_ARTICULATION[id] : ARTICULATION[id];
 
-/** Tiers worth baking: a lesser horror has one form, so it gets one pass. */
-export const tiersOf = (id: HullId): readonly HullTier[] =>
-  isHorror(id) && !GREAT_HORRORS.includes(id) ? [0] : HULL_TIERS;
+/** Tiers worth baking, one pass for each form: a small horror has one, and a
+ * mini-boss two. */
+export const tiersOf = (id: HullId): readonly HullTier[] => {
+  if (!isHorror(id) || GREAT_HORRORS.includes(id)) return HULL_TIERS;
+  return LESSER_LORDS.includes(id) ? [0, 1] : [0];
+};

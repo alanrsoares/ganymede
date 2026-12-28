@@ -88,6 +88,7 @@ export interface TickCtx {
   grazes: number; // enemy bolts that just missed the pilot (see graze.ts)
   cores: number; // weapon cores the pilot took this tick
   adrift: World["adrift"];
+  boss: World["boss"];
 }
 
 export const createTickCtx = (
@@ -116,6 +117,7 @@ export const createTickCtx = (
   grazes: 0,
   cores: 0,
   adrift: world.adrift,
+  boss: world.boss ?? null,
 });
 
 export function replace(ctx: TickCtx) {

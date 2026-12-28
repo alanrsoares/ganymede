@@ -4,12 +4,18 @@ import { type Kv, kv } from "~/drydock/env";
 import { buildRunConfig, Pilots, stageBlurb } from "~/ui/arcade-lobby";
 import { createCoach } from "~/ui/coach";
 import { Growing } from "~/ui/codex";
-import { CREATURES, creatureEntry } from "~/ui/creatures";
+import { CREATURES } from "~/ui/creatures";
 import { FEATS, featName } from "~/ui/feats";
 import { keptPlan } from "~/ui/flightPlan";
 import { readObjective } from "~/ui/hudState";
 import { shown } from "~/ui/lines";
-import { metControl, metPaths, stageReached } from "~/ui/progress";
+import {
+  createMetLog,
+  metControl,
+  metCreature,
+  metPaths,
+  stageReached,
+} from "~/ui/progress";
 import { CardBody } from "~/ui/shipCard";
 import {
   CORE_KIND,
@@ -48,8 +54,9 @@ describe("story gates", () => {
   test("a new pilot has reached the first stage and not met CONTROL", () => {
     expect(stageReached(memory())).toBe(1);
     expect(metControl(memory())).toBe(false);
-    expect(creatureEntry("chaos", false)).toBeNull();
-    expect(creatureEntry("chaos", true)).toBe(CREATURES.chaos);
+    expect(metCreature("chaos", memory())).toBe(false);
+    expect(metCreature("chaos", feats("radio-silence"))).toBe(true);
+    expect(metCreature("byakhee", memory())).toBe(true);
   });
 
   test("feats and finished runs both open later stages", () => {
@@ -103,6 +110,18 @@ describe("story gates", () => {
     ]);
     kv.setItem("ganymede.feats.v1", kept);
   });
+});
+
+test("a mini-boss has no record before it comes", () => {
+  const storage = memory();
+  const mini = STAGES[1].flips?.[0].mini;
+  const watch = createMetLog(storage);
+  watch({} as World);
+  expect(metCreature("dagon", storage)).toBe(false);
+  expect(metCreature("deepone", storage)).toBe(false);
+  watch({ boss: { mini } } as unknown as World);
+  expect(metCreature("dagon", storage)).toBe(true);
+  expect(metCreature("deepone", storage)).toBe(true); // they come with him
 });
 
 test("the lobby asks who goes down, and says where the last one fell", () => {

@@ -49,6 +49,11 @@ shortcut of the installed app names a mode.
   short, and what waits there does not keep one shape. Score, lives, rank, weapon
   level and path carry from stage to stage. Pick any stage to start from: the ship
   starts with a gun and a rank that fit it. Stage runs keep their own best-run board.
+- **Father Dagon**: he comes up in the second stage, when its open-field brawl is
+  won. He holds a carved pillar and throws ice: get off the marks on the floor. Then he
+  lets go and swims, out at one edge and in at the other. The row that lights up is the
+  row that he takes, and its bright end is where he comes in. The growth card waits
+  until he is gone.
 - **Belts of rock**: once in each of the first three stages rock lies across the way.
   Shoot through it, or fly to a gap: there is always one. In the second stage the gaps
   shut and open with the breath, and in the third a rock hides you from the eye, once.

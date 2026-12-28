@@ -2,6 +2,7 @@
 // pilot's too, and do no harm to a ship that touches them. Like the structures,
 // the script and the scroll alone say where each one is.
 
+import { bossSpec } from "./mini-boss";
 import { ARENA, type Bullet, type StageBone, type World } from "./types";
 
 /** Half the width of a bone at its thick end, in cells. */
@@ -20,8 +21,9 @@ const DRIFT = 0.5;
 
 /** The bones that drift past the boss in its present phase. The clock is that of
  * its path, which starts again with each phase. */
-const adrift = ({ boss, config, scrollY }: World): readonly Bone[] => {
-  const bones = config.run?.stage?.boss?.phases[boss?.phase ?? -1]?.bones;
+const adrift = (world: World): readonly Bone[] => {
+  const { boss, scrollY } = world;
+  const bones = bossSpec(world)?.phases[boss?.phase ?? -1]?.bones;
   if (!boss || !bones || boss.body.moult !== undefined) return [];
   const gone = ((boss.body.stagePath?.age ?? 0) + (boss.dying ?? 0)) * DRIFT;
   return bones.flatMap(({ at, ...bone }) => {

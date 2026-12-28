@@ -2497,6 +2497,238 @@ const BYAKHEE: PartDef[] = [
   ),
 ];
 
+// --- Father Dagon and his people --------------------------------------------------
+
+/** He clings, then he swims. */
+const CLINGS: Extra = { maxLevel: 2 };
+const SWIMS: Extra = { minLevel: 3 };
+
+type Arm = readonly [Spot, Spot, Spot];
+
+interface Web {
+  heading: number;
+  span: number;
+  spread: number;
+}
+
+/** Skin between bones, open about `heading`: a hand or the end of a tail. It
+ * turns with what it grows on. */
+const web = (
+  [x, y, z]: Spot,
+  { heading, span, spread }: Web,
+  rig: RigDef,
+  e: Extra,
+): PartDef[] =>
+  [true, false].map((skin) => ({
+    prim: {
+      kind: "wing",
+      span,
+      fingers: 4,
+      spread: spread * RAD,
+      torn: 0.1,
+      skin,
+    },
+    scale: [1, 1, 1],
+    rot: [0, 0, 0 - (heading - spread / 2) * RAD],
+    pos: [x, y, skin ? z : z + 0.02],
+    color: skin ? "pallor" : "slate",
+    tip: skin ? "liver" : "bone",
+    rig,
+    ...extra(e),
+  }));
+
+/** An arm that thins from the shoulder, a fin along the forearm, and its hand. */
+const finned = (arm: Arm, w: number, hand: Web, e: Extra): PartDef[] => {
+  const [from, elbow, wrist] = arm;
+  const rig = armRig(arm);
+  const out = Math.sign(elbow[0]) * w * 0.4;
+  const beside = ([x, y, z]: Spot): Spot => [x + out, y, z - 0.06];
+  const fin = bone(
+    beside(elbow),
+    beside(between(elbow, wrist, 0.8)),
+    w * 0.62,
+    "liver",
+  );
+  return [
+    ...[
+      orb(from, [w * 1.3, w * 1.3, w * 1.1], "slate"),
+      bone(from, elbow, w * 1.06, "slate"),
+      orb(elbow, [w * 0.92, w * 0.92, w * 0.86], "slate"),
+      bone(elbow, wrist, w * 0.8, "slate"),
+      { ...fin, scale: [fin.scale[0], fin.scale[1], 0.05] as Spot },
+    ].map((p) => ({ ...p, rig, ...extra(e) })),
+    ...web(wrist, hand, rig, e),
+  ];
+};
+
+/** Old stone that somebody cut: drums that do not quite stand on each other,
+ * with a sign on each, broken off at the end. */
+const pillar = (): PartDef[] => [
+  ...(
+    [
+      [-1.66, 0.66, 0.44, -3],
+      [-1.2, 0.6, 0.48, 3],
+      [-0.7, 0.64, 0.52, -1],
+      [0.8, 0.6, 0.56, 2],
+    ] as const
+  ).flatMap(([y, wide, tall, turn], i): PartDef[] => [
+    {
+      prim: SLAB(0.94, 0.94, 0.12),
+      scale: [wide, tall, 0.5],
+      rot: [0, 0, turn * RAD],
+      pos: [turn * 0.008, y, -0.36],
+      color: "hide",
+      ...CLINGS,
+    },
+    ...(i === 2 ? [] : [-0.13, 0.13]).flatMap((x, k) =>
+      SIGNS[(i * 2 + k) % SIGNS.length].map(
+        ([across, out, length, tilt]): PartDef => ({
+          prim: SLAB(1, 1),
+          scale: [0.035, length * 1.3, 0.05],
+          rot: [0, 0, 0 - tilt * RAD],
+          pos: [x + across * 1.2, y + out * 1.3 + (i === 3 ? 0.12 : 0), -0.1],
+          color: "rune",
+          ...CLINGS,
+        }),
+      ),
+    ),
+  ]),
+  ...[
+    [-0.16, 1.1, 14, 0.24],
+    [0.12, 1.18, -20, 0.36],
+  ].map(
+    ([x, y, turn, tall]): PartDef => ({
+      prim: HEX(0.2),
+      scale: [0.28, tall, 0.4],
+      rot: [0, 0, turn * RAD],
+      pos: [x, y, -0.36],
+      color: "hide",
+      ...CLINGS,
+    }),
+  ),
+];
+
+/** One arm holds the pillar, and the other throws. */
+const HOLD: Arm = [
+  [-0.42, -0.12, 0.08],
+  [-1.06, -0.5, 0.04],
+  [-0.4, -1.04, 0.1],
+];
+const THROW: Arm = [
+  [0.42, -0.12, 0.1],
+  [1.1, -0.42, 0.12],
+  [1.3, 0.24, 0.2],
+];
+/** Folded back, to swim. */
+const STROKE: Arm = [
+  [0.4, -0.1, 0.04],
+  [0.78, -0.62, 0.02],
+  [0.56, -1.12, 0],
+];
+const COIL: Limb = {
+  at: [0.04, -0.46, 0.06],
+  heading: 124,
+  curl: 30,
+  joints: 8,
+  length: 2.1,
+  width: 0.56,
+  lift: -0.09,
+  color: "slate",
+  swing: 0.08,
+  supple: true,
+  ...CLINGS,
+};
+const TAIL: Limb = {
+  at: [0, -0.5, -0.1],
+  heading: 180,
+  curl: 3,
+  joints: 4,
+  length: 1.44,
+  width: 0.74,
+  color: "slate",
+  swing: 0.3,
+  ...SWIMS,
+};
+
+/** The end of a tail, as wide as `spread`. */
+const fluke = (tail: Limb, span: number, spread: number): PartDef[] => {
+  const heading = tail.heading + tail.curl * tail.joints;
+  const end = alongLimb(tail, 0.94);
+  const { rig } = carried(tail, 1, [...end], [0, 0, 0], "slate");
+  return web([...end], { heading, span, spread }, rig as RigDef, tail);
+};
+
+/** Father Dagon: a giant of the deep, frog in the face and fish behind. He holds
+ * a carved pillar with one arm and his tail, and throws with the other hand.
+ * Then he lets go, folds his arms back, opens his mouth and swims. */
+const DAGON: PartDef[] = [
+  ...pillar(),
+  ...limb(COIL),
+  ...limb(TAIL),
+  ...fluke(TAIL, 0.84, 130),
+  orb([0, -0.24, 0.04], [0.92, 1, 0.66], "slate"),
+  orb([0, -0.62, 0.02], [0.8, 1.3, 0.64], "slate", SWIMS),
+  // The spines of his back.
+  ...[-0.86, -0.64, -0.42, -0.2, 0.02].map(
+    (y, i): PartDef => ({
+      prim: HEX(0.1),
+      scale: [0.1, 0.36 - Math.abs(i - 2) * 0.05, 0.12],
+      rot: [0, 0, Math.PI],
+      pos: [0, y, 0.4 - Math.abs(i - 3) * 0.05],
+      color: "bone",
+    }),
+  ),
+  // A frog's head: broad, flat, and its eyes break the outline.
+  orb([0, 0.36, 0.14], [1.16, 0.7, 0.6], "slate"),
+  orb([0.42, 0.26, 0.28], [0.46, 0.5, 0.42], "slate", { mirror: true }),
+  ...eye(0.46, 0.28, 0.45, 0.21, { mirror: true, pupil: "bar" }),
+  // Wide loose lips.
+  orb([0, 0.6, 0.28], [1, 0.26, 0.34], "pallor"),
+  orb([0, 0.69, 0.42], [0.8, 0.08, 0.2], "hollow", CLINGS),
+  orb([0, 0.79, 0.26], [0.78, 0.24, 0.32], "pallor", CLINGS),
+  // The mouth, open.
+  orb([0, 0.88, 0.2], [0.9, 0.5, 0.36], "pallor", SWIMS),
+  orb([0, 0.82, 0.34], [0.72, 0.36, 0.24], "hollow", SWIMS),
+  ...finned(HOLD, 0.34, { heading: 60, span: 0.56, spread: 110 }, CLINGS),
+  ...finned(THROW, 0.34, { heading: 8, span: 0.66, spread: 120 }, CLINGS),
+  ...finned(
+    STROKE,
+    0.3,
+    { heading: 196, span: 0.66, spread: 84 },
+    { ...SWIMS, mirror: true },
+  ),
+];
+
+/** A Deep One: what is left of a crewman, bent like a frog. It reaches with both
+ * hands, and its feet trail. */
+const DEEPONE: PartDef[] = [
+  orb([0, -0.14, 0], [0.6, 0.94, 0.5], "slate"),
+  orb([0, -0.04, 0.16], [0.4, 0.62, 0.36], "carapace"),
+  orb([0, 0.44, 0.1], [0.72, 0.5, 0.44], "slate"),
+  ...eye(0.28, 0.42, 0.26, 0.17, { mirror: true, pupil: "round" }),
+  orb([0, 0.64, 0.14], [0.52, 0.15, 0.24], "pallor"),
+  ...finned(
+    [
+      [0.24, 0.1, 0.02],
+      [0.78, 0.22, 0.04],
+      [0.56, 0.84, 0.08],
+    ],
+    0.2,
+    { heading: -6, span: 0.5, spread: 100 },
+    { mirror: true },
+  ),
+  ...finned(
+    [
+      [0.16, -0.48, 0],
+      [0.54, -0.72, 0],
+      [0.26, -1.14, 0],
+    ],
+    0.24,
+    { heading: 172, span: 0.46, spread: 80 },
+    { mirror: true },
+  ),
+];
+
 /** The same body in other pigments, so that a kind is known by its colour too.
  * Magenta stays out: it is the colour of a shot. */
 const dye = (
@@ -2525,6 +2757,8 @@ export const HORRORS = {
   darkyoung: dye(DARK_YOUNG, { flesh: "hide", carapace: "hide" }),
   byakhee: dye(BYAKHEE, { flesh: "hide", carapace: "liver" }),
   nightgaunt: dye(NIGHTGAUNT, { flesh: "slate", carapace: "slate" }),
+  deepone: dye(DEEPONE, { slate: "kelp", carapace: "brine" }),
+  dagon: DAGON,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: dye(ELDER, { flesh: "liver" }),
@@ -2541,6 +2775,9 @@ export const GREAT_HORRORS: readonly HorrorId[] = [
   "elder",
   "chaos",
 ];
+
+/** The mini-bosses: two forms each. */
+export const LESSER_LORDS: readonly HorrorId[] = ["dagon"];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
 // they announce stays legible.
@@ -2574,6 +2811,8 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   darkyoung: sway(0.06, 0.5, 0.2),
   byakhee: sway(0.12, 1.1, 0.1),
   nightgaunt: sway(0.12, 1.1, 0.1),
+  deepone: sway(0.14, 1.2, 0.2),
+  dagon: sway(0.06, 0.45, 0.1),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

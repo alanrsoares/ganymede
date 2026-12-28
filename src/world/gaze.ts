@@ -4,6 +4,7 @@
 // The script says when it looks. The world keeps only where the pilot was then,
 // so what burns (tick/structures.ts) is what the picture shows.
 
+import { bossSpec } from "./mini-boss";
 import type { Asteroid, Look, StageLook, World } from "./types";
 import { ARENA } from "./types";
 
@@ -41,7 +42,7 @@ type Course = readonly [looks: readonly StageLook[] | undefined, clock: number];
 const courses = (world: World): readonly Course[] => {
   const { config, flip, flipCursor, boss, landed = -1, scrollY } = world;
   const stage = config.run?.stage;
-  const phase = stage?.boss?.phases[boss?.phase ?? -1];
+  const phase = bossSpec(world)?.phases[boss?.phase ?? -1];
   return [
     [stage?.looks, -scrollY],
     [stage?.landing?.looks, landed],

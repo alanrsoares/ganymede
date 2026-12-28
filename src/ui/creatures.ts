@@ -95,6 +95,14 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Night-gaunt",
     note: "It has no face. It hates what sleeps below, so it hunts beside you.",
   },
+  deepone: {
+    name: "Deep One",
+    note: "They kept their hands. Nothing else is left of the crew.",
+  },
+  dagon: {
+    name: "Father Dagon",
+    note: "The water here is his. He holds it still for the one that sleeps.",
+  },
   seraph: {
     name: "VALKYRIE-01",
     note: "First ship to reach the ice. It still answers to its callsign.",
@@ -112,9 +120,3 @@ export const CREATURES: Record<HorrorId, Creature> = {
     note: "The voice that gave you your orders. Nobody remembers its face.",
   },
 };
-
-/** The codex entry, or null for the commander before the pilot has met it. */
-export const creatureEntry = (
-  id: HorrorId,
-  metControl: boolean,
-): Creature | null => (id === "chaos" && !metControl ? null : CREATURES[id]);

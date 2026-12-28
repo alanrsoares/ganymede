@@ -574,7 +574,8 @@ const encodeScenePass = (
   // rocks, shrapnel and bases fly OVER the portal vortices (background floor).
   drawSprites(frame.portalCount, 0);
 
-  input.rockPass.draw(pass, frame.rockInstances, frame.rockCount);
+  const lying = frame.rockCount - frame.aloft;
+  input.rockPass.draw(pass, frame.rockInstances, lying);
   input.basePass.draw(pass, frame.baseInstances, frame.baseCount);
   input.centerPadPass.draw(
     pass,
@@ -590,6 +591,7 @@ const encodeScenePass = (
   drawSprites(frame.topStart - pilotSprites, pilotSprites);
   pass.setViewport(0, 0, ...size, 0, PILOT_DEPTH);
   drawPilot(pass, input);
+  input.rockPass.draw(pass, frame.rockInstances, frame.aloft, lying);
   pass.setViewport(0, 0, ...size, PILOT_DEPTH, 1);
 
   // Shots and bursts over the hulls.

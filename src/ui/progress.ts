@@ -2,9 +2,10 @@
 // clears among the feats, the stage boards among the high scores, and where the
 // last pilots fell. Story lines that would give a late turn away wait for it.
 
-import { type Kv, kv } from "~/drydock/env";
+import { type Kv, keepIds, keptIds, kv } from "~/drydock/env";
+import { type HorrorId, LESSER_LORDS } from "~/hull/horrors";
 import { lastFall } from "~/runtime/lastFlight";
-import { ARCHETYPES } from "~/world";
+import { ARCHETYPES, type World } from "~/world";
 import { STAGE_THREE, STAGES } from "~/world/stages";
 import { earnedFeats } from "./feats";
 import { loadScores } from "./highscores";
@@ -47,3 +48,28 @@ export const metControl = (storage: Kv = kv): boolean =>
  */
 export const metPaths = (storage: Kv = kv): boolean =>
   stageReached(storage) > STAGES.indexOf(STAGE_THREE);
+
+const MET_KEY = "ganymede.met.v1";
+
+/** Keeps which mini-bosses the pilot has met. Call it each frame: it writes one
+ * only once. */
+export const createMetLog = (storage: Kv = kv) => {
+  const met = new Set(keptIds(MET_KEY, storage));
+  return ({ boss }: World): void => {
+    const skin = boss?.mini?.skin;
+    if (!skin || met.has(skin)) return;
+    met.add(skin);
+    keepIds(MET_KEY, met, storage);
+  };
+};
+
+/** Those who come only with a mini-boss. */
+const PEOPLE_OF: Partial<Record<HorrorId, HorrorId>> = { deepone: "dagon" };
+
+/** What the codex shows. It holds back the commander, the mini-bosses and their
+ * people until the pilot has met them. */
+export const metCreature = (id: HorrorId, storage: Kv = kv): boolean => {
+  if (id === "chaos") return metControl(storage);
+  const lord = PEOPLE_OF[id] ?? id;
+  return !LESSER_LORDS.includes(lord) || keptIds(MET_KEY, storage).has(lord);
+};

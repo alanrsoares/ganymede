@@ -29,14 +29,19 @@ import {
 import { tint } from "@ganymede/ui/lib/utils";
 import tw from "@styled-cva/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { GREAT_HORRORS, HORROR_IDS, type HorrorId } from "~/hull/horrors";
+import {
+  GREAT_HORRORS,
+  HORROR_IDS,
+  type HorrorId,
+  LESSER_LORDS,
+} from "~/hull/horrors";
 import type { HullId } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import type { Audio } from "~/runtime/audio";
 import { BTN } from "~/runtime/gamepad";
 import { ARCHETYPES, type Archetype, MAX_LEVEL, MAX_WEAPON } from "~/world";
 import { BestRuns } from "./bestRuns";
-import { creatureEntry, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
+import { CREATURES, ELDER_SIGN_NOTE, PLACES, PREMISE } from "./creatures";
 import {
   createDialogStore,
   type DialogStore,
@@ -49,7 +54,7 @@ import { BothPaths } from "./hullForm";
 import { isTouchPrimary } from "./mobileControls";
 import { PadHints, usePrompt } from "./padPrompts";
 import { PilotMemos } from "./pilotMemos";
-import { metControl, metPaths } from "./progress";
+import { metCreature, metPaths } from "./progress";
 import {
   ARCHETYPE_INFO,
   CLASS_TINT,
@@ -411,10 +416,11 @@ const CREATURE_TINT = "#b79cff";
 const BOSS_TINT = "#ffb545";
 
 const CreatureRow = ({ id, met }: { id: HorrorId; met: boolean }) => {
-  const color = GREAT_HORRORS.includes(id) ? BOSS_TINT : CREATURE_TINT;
-  const entry = creatureEntry(id, met);
+  const boss = GREAT_HORRORS.includes(id) || LESSER_LORDS.includes(id);
+  const color = boss ? BOSS_TINT : CREATURE_TINT;
+  const entry = CREATURES[id];
   // Not even its shape, until it has been met.
-  if (!entry)
+  if (!met)
     return (
       <li className="flex items-center gap-3">
         <span className="size-11 shrink-0 rounded bg-white/[0.03]" />
@@ -436,7 +442,7 @@ const CreatureRow = ({ id, met }: { id: HorrorId; met: boolean }) => {
 };
 
 const CreaturePage = () => {
-  const met = useMemo(() => metControl(), []);
+  const met = useMemo(() => HORROR_IDS.filter((id) => metCreature(id)), []);
   return (
     <>
       <p className="text-sm leading-relaxed">{PREMISE}</p>
@@ -449,7 +455,7 @@ const CreaturePage = () => {
       </section>
       <ul className="grid gap-4 sm:grid-cols-2">
         {HORROR_IDS.map((id) => (
-          <CreatureRow key={id} id={id} met={met} />
+          <CreatureRow key={id} id={id} met={met.includes(id)} />
         ))}
       </ul>
       <section className="flex flex-col gap-3">

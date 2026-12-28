@@ -317,6 +317,9 @@ export const BULLET_CANCEL_ORB_SPEED = 0.25;
 
 /** Share of the stage window, from the bottom, that lies under the cockpit. */
 export const COCKPIT_SHARE = 0.11;
+/** Share of the window, from the top, in which what comes in does no harm yet: a
+ * pilot up there had no time to see it. A phone has its panels there. */
+export const SEEN = 0.15;
 
 // Shmup player kit (scroll corridor): Focus mode, Break Special, and pickup
 // magnetism / top-of-screen vacuum.

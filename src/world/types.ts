@@ -171,7 +171,12 @@ export type StagePathKind =
   | "stalk"
   | "lunge"
   | "orbit"
-  | "moult";
+  | "moult"
+  // A mini-boss (mini-boss.ts), and Father Dagon (dagon.ts).
+  | "rise"
+  | "sink"
+  | "cling"
+  | "swim";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -289,6 +294,8 @@ export interface StageFlip {
   /** A beaten ship of it goes dark and drifts, and does not burst (adrift.ts). */
   readonly goesDark?: boolean;
   readonly looks?: readonly StageLook[];
+  /** What comes when the ambush is wiped. The beat ends when it is gone. */
+  readonly mini?: MiniBossSpec;
 }
 
 /** One bullet-pattern phase of an authored stage boss. */
@@ -327,6 +334,15 @@ export interface StageBossSpec {
   readonly team?: string;
 }
 
+/** A boss of two forms that does not stand at the end of its stage. */
+export interface MiniBossSpec extends StageBossSpec {
+  /** Gens that it stays. Nobody has to beat it: then it goes, and the run goes
+   * on. */
+  readonly stay: number;
+  /** Its people. They go when it goes. */
+  readonly brood: HorrorId;
+}
+
 /** Live stage-boss encounter state on the World (null outside a boss fight). */
 export interface StageBossState {
   readonly shipId: number;
@@ -339,6 +355,32 @@ export interface StageBossState {
   readonly dying?: number;
   /** Where the next stone of its ruin falls (court.ts). */
   readonly mark?: { readonly x: number; readonly y: number };
+  /** A mini-boss brings its own script: the stage has that of its last boss. */
+  readonly mini?: MiniBossSpec;
+  /** Gens since a mini-boss came. */
+  readonly since?: number;
+  /** The ice that Father Dagon threw, and the row that he swims (dagon.ts). */
+  readonly falls?: readonly IceFall[];
+  readonly row?: SwimRow;
+}
+
+/** A block of ice on its way down. */
+export interface IceFall {
+  readonly x: number;
+  readonly y: number;
+  /** Gens until it lands. */
+  readonly left: number;
+  /** One of his people is in it. */
+  readonly holds?: boolean;
+}
+
+/** The row that he swims in one breath of the water. */
+export interface SwimRow {
+  /** Gens of the world at which he goes, and where he comes from. */
+  readonly out: number;
+  readonly from: number;
+  readonly y: number;
+  readonly way: -1 | 1;
 }
 
 /** The place a stage flies through, drawn behind the play plane. */
@@ -475,6 +517,8 @@ export interface FlipState {
   readonly ids: readonly number[];
   readonly offer?: boolean;
   readonly goesDark?: boolean;
+  /** Still to come. */
+  readonly mini?: MiniBossSpec;
 }
 
 // The arcade wave director (null outside arcade). Everything here is about
