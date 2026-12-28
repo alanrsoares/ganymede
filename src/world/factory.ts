@@ -9,6 +9,7 @@ import { nextInt, nextRange, pick, rollMany, type Seed } from "~/engine/rng";
 import { shotFor } from "./enemies";
 import { isTarget, isWarded } from "./forts";
 import { applyHit, deltaX, deltaY, distSq, wrapX, wrapY } from "./math";
+import { isUnder } from "./mini-boss";
 import {
   ASTEROID_VARIANTS,
   asteroidHp,
@@ -193,9 +194,11 @@ export const hurtShip = (
     hitFlash: number;
     hpFloor?: number;
     guards?: readonly number[];
+    stagePath?: LightCycle["stagePath"];
   },
   amt: number,
 ): void => {
+  if (isUnder(s)) return;
   if (!isWarded(s)) applyHit(s, amt);
   s.hitFlash = SHIELD_FLASH;
 };

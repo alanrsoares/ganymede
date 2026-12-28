@@ -176,7 +176,8 @@ export type StagePathKind =
   | "rise"
   | "sink"
   | "cling"
-  | "swim";
+  | "swim"
+  | "pounce"; // out of a corner and into another one: the Hound (hound.ts)
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -185,6 +186,7 @@ export interface StagePathState {
   readonly anchorX: number; // ship's initial x (reference for side/peel)
   readonly holdY?: number; // window-relative y offset to hold at ("hover")
   readonly holdGens?: number; // gens to hold before peeling off ("hover")
+  readonly open?: number; // how far it is out of its corner, 0..1 ("pounce")
 }
 
 /** One formation, and where along the stage it arrives. */
@@ -362,6 +364,8 @@ export interface StageBossState {
   /** The ice that Father Dagon threw, and the row that he swims (dagon.ts). */
   readonly falls?: readonly IceFall[];
   readonly row?: SwimRow;
+  /** The lines of the Hound that are up now (hound.ts). */
+  readonly runs?: readonly HoundRun[];
 }
 
 /** A block of ice on its way down. */
@@ -372,6 +376,17 @@ export interface IceFall {
   readonly left: number;
   /** One of his people is in it. */
   readonly holds?: boolean;
+}
+
+/** One line of a Hound, from corner to corner. */
+export interface HoundRun {
+  readonly ship: number;
+  readonly from: { readonly x: number; readonly y: number };
+  readonly to: { readonly x: number; readonly y: number };
+  /** Gens of its form at which it smokes, comes out, and is gone. */
+  readonly smoke: number;
+  readonly out: number;
+  readonly home: number;
 }
 
 /** The row that he swims in one breath of the water. */

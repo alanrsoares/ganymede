@@ -829,15 +829,19 @@ const isTorn = ({ boss }: World): boolean =>
   (boss?.body.moult ?? 0) > MOULT_GENS / 2;
 const isAcross = (w: World): boolean => (lapOf(w)?.gens ?? 0) > SWIM.lap * 0.42;
 
-/** The fight with Father Dagon: his ice in the air, the change of his body, and
- * the row that he swims, while he goes out at one edge and in at the other. */
-const flyDagon = (): readonly World[] => {
-  const { flips = [], ...stage } = STAGES[1];
+type Moment = (w: World) => boolean;
+
+/** The fight with the mini-boss of a stage, at each of these moments. The first
+ * is in its first form, and the others come after it has lost its first half. */
+const flyMini = (
+  { flips = [], ...stage }: StageScript,
+  moments: readonly Moment[],
+): readonly World[] => {
   const beats = flips.map((f) => ({ ...f, at: 0, spawns: [] }));
   const alone = { ...stage, entries: [], bones: [], flips: beats };
   const config = { ...VOID.config, run: { ...ARCADE_RUN, stage: alone } };
   let w: World = initArcadeWorld(1, config);
-  const kept = [isThrown, isTorn, isAcross].map((here, form) => {
+  const kept = moments.map((here, form) => {
     while (!here(w)) w = weave(spare(w, form ? 0.4 : 1));
     return { ...w, bursts: none };
   });
@@ -845,19 +849,51 @@ const flyDagon = (): readonly World[] => {
   return kept;
 };
 
-let dagon: readonly World[] = [];
-const DAGON: Exhibit = {
-  id: "fight-dagon",
-  group: "Boss fights",
-  name: "Father Dagon",
-  span: DEFAULT_GRID_H,
-  dial: { label: "Moment", steps: 3 },
-  pose: (p) => {
-    if (dagon.length === 0) dagon = flyDagon();
-    const world = dagon[stop(p.dial, 3)];
-    return { world, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
-  },
+const miniFight = (
+  id: string,
+  name: string,
+  stage: StageScript,
+  moments: readonly Moment[],
+): Exhibit => {
+  let flown: readonly World[] = [];
+  return {
+    id,
+    group: "Boss fights",
+    name,
+    span: DEFAULT_GRID_H,
+    dial: { label: "Moment", steps: moments.length },
+    pose: (p) => {
+      if (flown.length === 0) flown = flyMini(stage, moments);
+      const world = flown[stop(p.dial, moments.length)];
+      return { world, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
+    },
+  };
 };
+
+/** His ice in the air, the change of his body, and the row that he swims, while
+ * he goes out at one edge and in at the other. */
+const DAGON = miniFight("fight-dagon", "Father Dagon", STAGES[1], [
+  isThrown,
+  isTorn,
+  isAcross,
+]);
+
+/** How far the first of a wave of the Hound is on its way, 0..1. */
+const strode = ({ boss }: World): number => {
+  const age = boss?.body.stagePath?.age ?? 0;
+  const run = boss?.runs?.find((r) => r.out > r.smoke);
+  return run ? (age - run.out) / (run.home - run.out) : 0;
+};
+const isLoose: Moment = (w) => strode(w) > 0.3;
+const isPack: Moment = (w) => w.boss?.body.form === 1 && strode(w) > 0.6;
+
+/** One of it out of its corner, the change, and then three of it: the first and
+ * the second are out, and the smoke of the last is still on its way. */
+const HOUND = miniFight("fight-hound", "Hound of Tindalos", STAGES[2], [
+  isLoose,
+  isTorn,
+  isPack,
+]);
 
 /** The way down from each stage, with no more in it than the pilot has. */
 const PASSAGES: readonly Exhibit[] = STAGES.slice(0, -1).map((stage, i) => ({
@@ -903,6 +939,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...FIGHTS,
   HALFWAY,
   DAGON,
+  HOUND,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

@@ -47,7 +47,8 @@ const courses = (world: World): readonly Course[] => {
     [stage?.looks, -scrollY],
     [stage?.landing?.looks, landed],
     [
-      stage?.flips?.[flipCursor - 1]?.looks,
+      // A boss brings its own looks.
+      boss ? undefined : stage?.flips?.[flipCursor - 1]?.looks,
       flip?.phase === "fight" ? flip.gens : -1,
     ],
     [phase?.looks, boss?.body.stagePath?.age ?? -1],

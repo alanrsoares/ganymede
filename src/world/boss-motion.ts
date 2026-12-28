@@ -23,6 +23,7 @@ const PATHS = [
   "sink",
   "cling",
   "swim",
+  "pounce",
 ] as const;
 export type BossPathKind = (typeof PATHS)[number];
 /** Here the body does not turn: it is not yet awake, or it holds on. */
@@ -71,7 +72,7 @@ const lunge = (
 };
 
 const targetFor = (
-  kind: Exclude<BossPathKind, "swim">,
+  kind: Exclude<BossPathKind, "swim" | "pounce">,
   s: LightCycle,
   age: number,
   hold: number,
@@ -118,6 +119,8 @@ export const bossVelocity = (
   kind: BossPathKind,
 ): { vx: number; vy: number; hx: number; hy: number } => {
   if (kind === "swim") return swimVelocity(s, world);
+  // tick/hound.ts puts it where its line has it.
+  if (kind === "pounce") return { vx: 0, vy: 0, hx: s.dx, hy: s.dy };
   const pilot = pilotOf(world);
   const px = clampFieldX(pilot?.x ?? ARENA.x0 + ARENA.w / 2, WALL);
   const age = s.stagePath?.age ?? 0;

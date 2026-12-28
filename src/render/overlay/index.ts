@@ -43,6 +43,7 @@ import {
   drawRocks,
   drawShrapnel,
 } from "./hazards";
+import { drawHound } from "./hound";
 import { createLimbs } from "./limbs";
 import {
   drawBolts,
@@ -79,8 +80,9 @@ export interface Overlay {
 // Re-export the seam value so consumers can `import { … } from "~/render/overlay"`.
 export * from "./frame";
 
-/** The low graphics level goes without the ring that fills the screen. */
-const RING_DETAIL = 0.5;
+/** Under this the graphics are low: no ring that fills the screen, and a plain
+ * smoke. */
+const FULL_DETAIL = 0.5;
 
 const drawDynamicEntities = (
   push: PushFn,
@@ -199,11 +201,13 @@ const drawFloor = (
   now: number,
   world: World,
   still: boolean,
+  detail: number,
   shut: number | null,
 ): void => {
   drawStructures(push, cell, world);
   drawCourt(push, cell, world);
   drawDagon(push, cell, world, still);
+  drawHound(push, cell, world, still, detail < FULL_DETAIL);
   drawGaze(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
   drawAmbushSeals(push, cell, world);
@@ -231,9 +235,9 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
         cellPx,
         now,
         world,
-        { still, ring: !still && detail >= RING_DETAIL },
+        { still, ring: !still && detail >= FULL_DETAIL },
       );
-      drawFloor(push, cellPx, now, world, still, shut);
+      drawFloor(push, cellPx, now, world, still, detail, shut);
       const portalCount = getCount();
 
       if (hasArenaFurniture(world)) {

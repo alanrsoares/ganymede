@@ -22,6 +22,7 @@ import {
   createHazardState,
   resolveHazardCollisions,
 } from "./hazard-collisions";
+import { resolveHound } from "./hound";
 import {
   createInteractionState,
   resolveFieldEffects,
@@ -56,6 +57,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   resolveStructures(ctx, motion);
   resolveCourt(ctx, motion);
   resolveDagon(ctx);
+  resolveHound(ctx);
 
   // Ship×ship dogfights run through the spatial-hash broad-phase (candidate
   // pairs → live narrow-phase), bit-identical to the old nested loop but O(n)

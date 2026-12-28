@@ -2748,6 +2748,142 @@ const DEEPONE: PartDef[] = [
   ),
 ];
 
+// --- the Hound of Tindalos ----------------------------------------------------------
+
+/** One lean body, then one of a pack with all of its edges open. */
+const FOLDED: Extra = { maxLevel: 2 };
+const OPENED: Extra = { minLevel: 3 };
+
+/** A blade from joint to joint: `w` wide at the first, a point at the second.
+ * It has a ridge and no round side, like all of this body. */
+const shard = (
+  a: Spot,
+  b: Spot,
+  w: number,
+  color: PaletteKey,
+  e: Extra & { end?: number; deep?: number; rig?: RigDef } = {},
+): PartDef => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const [end, deep] = [e.end ?? 0.06, e.deep ?? 0.7];
+  return {
+    prim: SLAB(end, end),
+    scale: [w * Math.SQRT1_2, Math.hypot(dx, dy), w * Math.SQRT1_2 * deep],
+    rot: [0, 45 * RAD, 0 - Math.atan2(dx, dy)],
+    pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
+    color,
+    ...(e.rig ? { rig: e.rig } : {}),
+    ...extra(e),
+  };
+};
+
+/** A leg of three blades that turns about its first joint. */
+const shank = (
+  [hip, knee, heel, claw]: readonly [Spot, Spot, Spot, Spot],
+  w: number,
+  phase: number,
+  e: Extra,
+): PartDef[] => {
+  const rig: RigDef = { ...armRig([hip, knee, claw]), phase, swing: 0.16 };
+  const more = { ...e, rig, mirror: true };
+  return [
+    shard(hip, between(hip, knee, 1.2), w * 1.7, "pitch", more),
+    shard(knee, heel, w, "pitch", { ...more, end: 0.4 }),
+    shard(heel, claw, w * 0.8, "bone", more),
+  ];
+};
+
+/** The Hound, at full stretch: a long head with its ears laid back, a deep chest
+ * and next to no waist. It is ridges, blades and a needle of a tongue. */
+const HOUND: PartDef[] = [
+  // Chest, waist and haunch: three splinters, none of them quite in line.
+  shard([0, 0.36, 0.06], [0, -0.5, 0.1], 0.6, "pitch", { end: 0.1 }),
+  shard([0, -0.66, 0.06], [0, 0.04, 0.08], 0.44, "pitch", { end: 0.14 }),
+  shard([0, 0.24, 0.12], [0, 0.84, 0.18], 0.24, "pitch", { end: 0.7 }),
+  ...[0.3, 0.12, -0.06, -0.24, -0.42].map((y, i) =>
+    shard([0, y + 0.1, 0.26], [0, y - 0.2, 0.36], 0.1 + (i % 2) * 0.03, "bone"),
+  ),
+  // The skull is the head of an arrow, with two slits in it. The ears are its barbs.
+  shard([0, 0.7, 0.2], [0, 1.44, 0.14], 0.52, "pitch", { end: 0.16 }),
+  shard([0.15, 0.82, 0.22], [0.46, 0.34, 0.26], 0.2, "carapace", {
+    mirror: true,
+  }),
+  shard([0.05, 1.06, 0.34], [0.15, 0.86, 0.32], 0.06, "gleam", {
+    mirror: true,
+  }),
+  // Ribs that stand off the chest.
+  ...[0.02, -0.14, -0.3].map((y, i) =>
+    shard([0.1, y, 0.1], [0.32 - i * 0.04, y - 0.24, 0.12], 0.07, "bone", {
+      mirror: true,
+    }),
+  ),
+  // The tail goes one way and then the other.
+  shard([0, -0.6, 0.02], [0.1, -1.0, 0], 0.13, "pitch", { end: 0.5 }),
+  shard([0.11, -0.94, 0], [-0.08, -1.3, 0], 0.09, "pitch", { end: 0.5 }),
+  shard([-0.08, -1.25, 0], [0.06, -1.76, 0], 0.06, "bone"),
+  // Folded: the mouth is shut round the needle, and the legs lie along the body.
+  shard([0, 1.36, 0.08], [0, 1.8, 0.06], 0.045, "gleam", FOLDED),
+  ...shank(
+    [
+      [0.22, 0.2, 0.02],
+      [0.4, 0.52, 0],
+      [0.36, 0.9, 0],
+      [0.32, 1.3, 0],
+    ],
+    0.15,
+    0,
+    FOLDED,
+  ),
+  ...shank(
+    [
+      [0.1, -0.44, 0.02],
+      [0.36, -0.78, 0],
+      [0.26, -1.12, 0],
+      [0.32, -1.56, 0],
+    ],
+    0.18,
+    1.6,
+    FOLDED,
+  ),
+  // Open: the jaw comes apart, the hackles stand up, and it is at a gallop.
+  shard([0.06, 0.96, 0.12], [0.36, 1.64, 0.1], 0.22, "bone", {
+    ...OPENED,
+    mirror: true,
+  }),
+  shard([0, 1.1, 0.06], [0, 2, 0.04], 0.06, "gleam", OPENED),
+  ...shank(
+    [
+      [0.22, 0.2, 0.02],
+      [0.5, 0.48, 0],
+      [0.5, 0.94, 0],
+      [0.64, 1.42, 0],
+    ],
+    0.18,
+    0,
+    OPENED,
+  ),
+  ...shank(
+    [
+      [0.1, -0.44, 0.02],
+      [0.44, -0.76, 0],
+      [0.38, -1.18, 0],
+      [0.56, -1.7, 0],
+    ],
+    0.2,
+    1.6,
+    OPENED,
+  ),
+  ...[
+    [0.34, 0.54, -0.12],
+    [0.16, 0.47, -0.4],
+    [-0.02, 0.38, -0.68],
+  ].map(([y, x, end]) =>
+    shard([0.06, y, 0.24], [x, end, 0.4], 0.2, "carapace", {
+      ...OPENED,
+      mirror: true,
+    }),
+  ),
+];
+
 /** The same body in other pigments, so that a kind is known by its colour too.
  * Magenta stays out: it is the colour of a shot. */
 const dye = (
@@ -2778,6 +2914,7 @@ export const HORRORS = {
   nightgaunt: dye(NIGHTGAUNT, { flesh: "slate", carapace: "slate" }),
   deepone: dye(DEEPONE, { slate: "kelp", carapace: "brine" }),
   dagon: DAGON,
+  hound: HOUND,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: dye(ELDER, { flesh: "liver" }),
@@ -2796,7 +2933,7 @@ export const GREAT_HORRORS: readonly HorrorId[] = [
 ];
 
 /** The mini-bosses: two forms each. */
-export const LESSER_LORDS: readonly HorrorId[] = ["dagon"];
+export const LESSER_LORDS: readonly HorrorId[] = ["dagon", "hound"];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
 // they announce stays legible.
@@ -2832,6 +2969,7 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   nightgaunt: sway(0.12, 1.1, 0.1),
   deepone: sway(0.14, 1.2, 0.2),
   dagon: sway(0.06, 0.45, 0.1),
+  hound: sway(0.05, 1.4, 0.8),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

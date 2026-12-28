@@ -293,6 +293,28 @@ Built on 2026-12-28. He is a mini-boss: he comes up in the halfway fight of stag
 - **The ambush on a phone:** the ships at its sides stood partly past the edge. They now stand 16 cells inside it, in all three stages. Nothing moves on a wide screen.
 - **Balance**, on a desktop: on seeds 7 to 27 the casual bot clears 151 of 252 flights (153 before) and the skilled bot 191 (188 before). On seeds 42 to 62 they clear 152 and 189 of 252. The skilled bot beats him in 29 seconds, and 215 times of 230. On a phone he makes the stage harder: on seeds 7 to 20 the casual bot clears 97 of 168 flights (118 before) and the skilled bot 140 (161 before).
 
+### The Hound of Tindalos
+
+Built on 2026-12-29. It is a mini-boss: it comes in the halfway fight of stage 3 when the last squadron is beaten.
+
+- **What it does:** it comes only out of corners. Smoke rises in a corner for 1.5 seconds, and it runs along the line that the Hound will take. Then the Hound comes out, crosses in a straight line and folds into the angle that the line makes at the other edge. The line goes through the place where the pilot was when the smoke rose, so the pilot has to leave it. Shots hurt the Hound only while it is all out of its corner.
+- **The pack:** at half of its bar it comes apart into three. They have one bar, and a wound of one is a wound of all. The three lines cross where the pilot was. The smoke of the first reaches the end of its line first, and the others follow 0.6 seconds apart. The pack is also its minions: it has no others.
+- **The eye** looks at the pilot as the smoke rises: with each second wave of the first form, and with each wave of the pack. The light and the lines are at the same place, so one move can leave both. The looks of the squadron stop when the Hound comes.
+- **The corners** are the four corners of the window. In a tall window the lower two are at 74% of its height, because the thumbs of the pilot are below that. The Hound never comes out of the corner that is nearest to the pilot. At the upper corners a panel can hide the angle, so the smoke reaches 110 cells into the field and the line is lit from end to end.
+- **Fair:** a line never aims into the top 15% of the window. The Hound steers for nobody after the smoke rises. The edges of the fight are one, but the Hound touches nothing across them. As it changes it cannot hurt anybody.
+- **The words of the pilot:** "It knows me. I have never been here." The pilot says them once, as the Hound changes. The first smoke of the pack rises after the longest of the four clips. The Hound has no words.
+- **It leaves** after 50 seconds if nobody beats it, from inside a corner, and the growth card comes then also.
+- **What moved:** the two wings of the last squadron are one level stronger, 2 and not 1. The fight is about 27 seconds longer now, and in that time the pilot mends at the stations. Without the stronger wings the casual bot cleared about 62%. A faster Hound changed nothing, because the bots leave each line.
+- **Balance**, before and after:
+
+  | Window  | Seeds    | Casual bot             | Skilled bot            |
+  | ------- | -------- | ---------------------- | ---------------------- |
+  | Desktop | 7 to 27  | 298 → 304 of 504 (60%) | 416 → 419 of 504 (83%) |
+  | Desktop | 28 to 48 | 297 → 289 of 504 (57%) | 414 → 430 of 504 (85%) |
+  | Phone   | 7 to 27  | 429 → 406 of 504 (81%) | 483 → 476 of 504 (94%) |
+
+  The numbers were set on seeds 7 to 27 and then checked once on 28 to 48. Both bots clear the stage with every hull and path. The skilled bot beats the Hound in 31 to 33 seconds on a desktop and in 29 on a phone.
+
 ### The belts of rock
 
 Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the stages 1 to 3. The pilot shoots a way through, or flies to a way that is open. Stage 4 has none: it has its own rule.

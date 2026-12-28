@@ -32,7 +32,7 @@ import {
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { hasRaidedAllEnemyBases } from "~/world/math";
-import { risen } from "~/world/mini-boss";
+import { isMini, openOf, risen } from "~/world/mini-boss";
 import {
   BOSS_BURST_GENS,
   BOSS_CLEAR_GENS,
@@ -115,9 +115,10 @@ const TAIL_REACH = 2.7; // of the longest body that swims, in drawn half-lengths
 
 /** The edges of the fight that a mini-boss swims in are one. A body over one of
  * them shows at the other also, and where it stops it goes down: how far aside,
- * in cells, for each time. */
+ * in cells, for each time. What is all under shows nowhere. */
 export const placesOf = (cycle: LightCycle): readonly number[] => {
   const { kind } = cycle.stagePath ?? {};
+  if (risen(cycle) === 0) return [];
   if (kind !== "swim" && kind !== "sink") return [0];
   const reach = drawnSize(cycle) * TAIL_REACH;
   return [
@@ -225,8 +226,10 @@ export function computeShipVisual(
   const lean = cycle.lean ?? 0;
   const stock = hullArticulation(hullOf(cycle));
   const turn = stock.turn ?? 1;
+  // On its edge a body is a line, so a Hound folds out of a corner and into one.
+  const folded = (1 - openOf(cycle.stagePath)) * (Math.PI / 2);
   const roll = boss
-    ? softCap(cycle.vx, BOSS_BANK, ROLL_MAX) * turn
+    ? softCap(cycle.vx, BOSS_BANK, ROLL_MAX) * turn + folded
     : softCap(lean, ROLL_GAIN, ROLL_MAX);
 
   // Distress ramp: 0 above 30% HP → 1 near death. Drives smoke + a reddening
@@ -1069,12 +1072,18 @@ const drawDeathLight = (
 
 /** How much of its page shows, and which one it is. The crawling chaos has none:
  * each of its masks brings its own light. */
-const pageOf = (world: World, { body, phase }: StageBossState) => {
+const pageOf = (world: World, phase: number, body: LightCycle) => {
   const mask = body.skin === "chaos" ? maskOf(world) : 0;
   return mask
     ? [Math.min(1, mask), 1 + Math.max(1, mask)]
-    : [risen(body), Math.min(0.95, phase * 0.24)];
+    : [risen(body) * openOf(body.stagePath), Math.min(0.95, phase * 0.24)];
 };
+
+/** The boss, or each of its pack: none of the three is the real one. */
+const lordsOf = (world: World, { body, mini, dying }: StageBossState) =>
+  mini && dying === undefined
+    ? world.ships.items.filter((s) => isMini(world, s))
+    : [body];
 
 /** The lit page a boss stands against; it goes out with the body. */
 export const drawBossPage = (
@@ -1091,9 +1100,11 @@ export const drawBossPage = (
     moult === undefined ? 0 : moultPose(clamp01(moult / MOULT_GENS)).heat;
   const reach = drawnSize(boss.body) * SIGIL_REACH * (1 + 0.16 * flare);
   const k = clamp01((boss.dying ?? 0) / BOSS_BURST_GENS);
-  const [shown, page] = pageOf(world, boss);
-  for (const aside of placesOf(boss.body)) {
-    const body = { ...boss.body, x: boss.body.x + aside };
+  const places = lordsOf(world, boss).flatMap((s) =>
+    placesOf(s).map((aside) => ({ ...s, x: s.x + aside })),
+  );
+  for (const body of places) {
+    const [shown, page] = pageOf(world, boss.phase, body);
     if (k < 1)
       push(
         (body.x + 0.5) * cellPx,

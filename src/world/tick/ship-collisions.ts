@@ -2,7 +2,7 @@ import { elastic, normalize } from "~/engine/physics";
 import { goesDark } from "~/world/adrift";
 import { isMoored } from "~/world/forts";
 import { deltaX, deltaY, distX, distY, wrapX, wrapY } from "~/world/math";
-import { isUnder } from "~/world/mini-boss";
+import { isOverEdge, isUnder } from "~/world/mini-boss";
 import {
   diesOnStage,
   goreOf,
@@ -195,7 +195,7 @@ function collidePair(ctx: TickCtx, i: number, j: number): void {
   const dx = distX(a.x, b.x);
   const dy = distY(a.y, b.y);
   const d2 = dx * dx + dy * dy;
-  if (d2 < SEMITOUCH_D2) resolvePair(ctx, a, b, d2);
+  if (d2 < SEMITOUCH_D2 && !isOverEdge(a, b)) resolvePair(ctx, a, b, d2);
 }
 
 /**

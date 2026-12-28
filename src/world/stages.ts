@@ -32,6 +32,7 @@ import {
   SHOGGOTH,
   wave,
 } from "./enemies";
+import { looksWith } from "./hound";
 import {
   CORE_KIND,
   type ColumnVolley,
@@ -503,6 +504,34 @@ const FATHER_DAGON: MiniBossSpec = {
   ],
 };
 
+/** It comes when the last squadron is beaten (hound.ts). It fires no shots. */
+const HOUND: MiniBossSpec = {
+  name: "HOUND OF TINDALOS",
+  hull: "heavy",
+  level: 3,
+  skin: "hound",
+  radius: 12,
+  hp: 28,
+  shield: 0,
+  holdY: 104,
+  stay: 2600,
+  brood: "hound",
+  phases: [
+    {
+      emitter: "aimed",
+      hpFraction: 1,
+      path: "pounce",
+      looks: looksWith(0, 1, 2),
+    },
+    {
+      emitter: "aimed",
+      hpFraction: 0.5,
+      path: "pounce",
+      looks: looksWith(1, 0, 1),
+    },
+  ],
+};
+
 /**
  * Stage 2 ("Orbital Trench"): escalates with crafted Bastion cross-fortresses,
  * Cyclone pinwheel mini-bosses, Lancer dive-snipers, and Reaper shotgun
@@ -731,6 +760,7 @@ export const STAGE_THREE: StageScript = {
       banner: "THE LAST SQUADRON",
       maxGens: 2640,
       offer: true,
+      mini: HOUND,
       looks: Array.from({ length: 10 }, (_, i) => ({
         at: 120 + i * 260,
         warn: 60,
@@ -743,7 +773,7 @@ export const STAGE_THREE: StageScript = {
           shape: "line",
           count: 2,
           hull: "interceptor",
-          level: 1,
+          level: 2,
         },
         {
           x: 395,
@@ -751,7 +781,7 @@ export const STAGE_THREE: StageScript = {
           shape: "line",
           count: 2,
           hull: "interceptor",
-          level: 1,
+          level: 2,
         },
       ],
     },

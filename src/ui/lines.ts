@@ -393,6 +393,12 @@ export const LINES = {
     { at: 2235 },
     "This is the last one. Break it.",
   ),
+  "core-hound": line(
+    STAGE_THREE,
+    "pilot",
+    { mini: 1 },
+    "It knows me. I have never been here.",
+  ),
   "core-elder-1": line(
     STAGE_THREE,
     "elder",

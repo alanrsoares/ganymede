@@ -6,7 +6,7 @@ import { isMoored, isWarded } from "~/world/forts";
 import { BUFF_GENS, growGear } from "~/world/gear";
 import { isHunter } from "~/world/hunter";
 import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
-import { isUnder } from "~/world/mini-boss";
+import { isMini, isUnder } from "~/world/mini-boss";
 import { scrollSpeed } from "~/world/scroll";
 import { stagePathVelocity } from "~/world/stage";
 import { flockSteer, fuelCarriers } from "~/world/steering";
@@ -241,7 +241,7 @@ const followsStagePath = (
   (world.flip?.phase !== "fight" ||
     isHunter(s) ||
     isUnder(s) ||
-    world.boss?.shipId === s.id);
+    isMini(world, s));
 
 const resolveVelocity = (
   s: LightCycle,

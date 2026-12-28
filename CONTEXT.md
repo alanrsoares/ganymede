@@ -41,6 +41,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   time runs out. Rocks, pads and portals do not touch it. **Father Dagon**
   (`world/dagon.ts`) is the one of stage 2: he holds the halfway fight open after the
   ambush is beaten, and the growth card comes after him.
+  The **Hound of Tindalos** (`world/hound.ts`) is the one of stage 3: it does not
+  come up, because a corner is its door. Its lines are `boss.runs`, and
+  `stagePath.open` says how far out of a corner each body is. In its second form
+  three ships share one bar.
 - **Passage** (`render/passage.ts`, `runtime/passage.ts`): the four seconds from a stage
   that is won to the page of the next one. It is only a picture: no tick runs, and its
   last frame is the start of the next stage. The backdrop has an opening from the one

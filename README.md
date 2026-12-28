@@ -54,6 +54,10 @@ shortcut of the installed app names a mode.
   lets go and swims, out at one edge and in at the other. The row that lights up is the
   row that he takes, and its bright end is where he comes in. The growth card waits
   until he is gone.
+- **The Hound of Tindalos**: it comes in the third stage, when the last squadron is
+  beaten. It comes only out of corners. Smoke rises in one first, and a line shows
+  where it will go: leave the line, and shoot it while it is out. Then it is a pack
+  of three, their lines cross where you were, and the smoke tells the order.
 - **Belts of rock**: once in each of the first three stages rock lies across the way.
   Shoot through it, or fly to a gap: there is always one. In the second stage the gaps
   shut and open with the breath, and in the third a rock hides you from the eye, once.

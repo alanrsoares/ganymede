@@ -39,6 +39,7 @@ import { fallen, lapOf, SWIM, THROW } from "~/world/dagon";
 import { shotFor } from "~/world/enemies";
 import { isTarget } from "~/world/forts";
 import { finds, GAZE, shaded } from "~/world/gaze";
+import { LINE, offLine, smoked } from "~/world/hound";
 import { standing } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
@@ -282,11 +283,15 @@ const nearestColumn = (
     .filter((x) => x > ARENA.x0 + r && x < ARENA.x0 + ARENA.w - r && willDo(x))
     .toSorted((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0];
 
-/** The nearest place out of the light of the eye. A casual one sees it later. */
-const readGaze = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
-  const seen = (w.looks ?? []).filter(
+/** The looks of the eye that a bot sees. A casual one sees each one later. */
+const looksSeen = (kind: BotKind, w: World) =>
+  (w.looks ?? []).filter(
     ({ t, warn }) => t > seenAt(kind) * warn && t < warn + GAZE.burn,
   );
+
+/** The nearest place out of the light of the eye. */
+const readGaze = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const seen = looksSeen(kind, w);
   if (seen.length === 0) return null;
   const r = hitRadius(p) + 4;
   const edges = seen.flatMap(({ x }) => [
@@ -345,6 +350,38 @@ const readRow = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
   return { y: lap.y + (under ? far : -far), until: w.age + 1 };
 };
 
+/** Cells and ways to look for a place off the lines of the Hound. */
+const STEPS = [0, 12, 24, 36, 50, 66, 84];
+const WAYS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+
+/** The nearest place off each line that the smoke shows, and out of the light. */
+const readHound = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const age = w.boss?.body.stagePath?.age ?? 0;
+  const seen = (w.boss?.runs ?? []).filter(
+    (r) => r.out > r.smoke && smoked(r, age) > seenAt(kind) && age < r.home,
+  );
+  if (seen.length === 0) return null;
+  const looks = looksSeen(kind, w);
+  const isFree = (at: Spot): boolean =>
+    !looks.some((l) => finds(l, at.x, hitRadius(p) + 4)) &&
+    seen.every((r) => {
+      const { off, t } = offLine(r, at);
+      return off > LINE + 5 || t < (age - r.out) / (r.home - r.out) - 0.08;
+    });
+  const spot = STEPS.flatMap((far) =>
+    WAYS.map((a) => ({
+      x: p.x + Math.cos(a) * far,
+      y: p.y + Math.sin(a) * far,
+    })),
+  ).find(
+    (at) =>
+      Math.abs(at.x - ARENA.x0 - ARENA.w / 2) < ARENA.w / 2 - 12 &&
+      Math.abs(at.y - ARENA.y0 - ARENA.h * 0.55) < ARENA.h * 0.39 &&
+      isFree(at),
+  );
+  return spot ? { ...spot, until: w.age + 1 } : null;
+};
+
 /** What a bot sees of the court. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
   const seen = seenAt(kind);
@@ -374,6 +411,7 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
   refuge =
     readIce(kind, w, p) ??
     readRow(kind, w, p) ??
+    readHound(kind, w, p) ??
     readDoor(kind, w) ??
     readGaze(kind, w, p) ??
     readStar(w, p) ??

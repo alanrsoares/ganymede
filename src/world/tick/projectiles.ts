@@ -2,6 +2,7 @@ import { angleTo, normalize } from "~/engine/physics";
 import { nextRange } from "~/engine/rng";
 import { hasArenaFurniture } from "~/world/field";
 import { deltaX, deltaY, within, wrapX, wrapY } from "~/world/math";
+import { isUnder } from "~/world/mini-boss";
 import {
   BASE_RADIUS,
   BULLET_RADIUS,
@@ -114,7 +115,8 @@ const bulletVsShip = (
   bt: Bolt,
   projectiles: ProjectileState,
 ): Step => {
-  if (ctx.removed.has(s.id) || s.colorName === bt.team) return "next";
+  if (ctx.removed.has(s.id) || s.colorName === bt.team || isUnder(s))
+    return "next";
   const rad = BULLET_RADIUS + (bt.traits?.girth ?? 0) + hitRadius(s);
   if (!within(s.x, s.y, bt.x, bt.y, rad)) return "next";
   const struck = bt.struck ?? [];
@@ -220,7 +222,8 @@ const missileVsShip = (
   mi: MotionState["missiles"][number],
   projectiles: ProjectileState,
 ): Step => {
-  if (ctx.removed.has(s.id) || s.colorName === mi.team) return "next";
+  if (ctx.removed.has(s.id) || s.colorName === mi.team || isUnder(s))
+    return "next";
   const rad = MISSILE_RADIUS + hitRadius(s);
   if (!within(s.x, s.y, mi.x, mi.y, rad)) return "next";
   projectiles.removedMissiles.add(mi.id);

@@ -15,7 +15,7 @@ import { skinFor } from "./enemies";
 import { placePickup, placeShip } from "./factory";
 import { isWarded } from "./forts";
 import { huntVelocity } from "./hunter";
-import { TIDE_GENS } from "./mini-boss";
+import { isUnder, TIDE_GENS } from "./mini-boss";
 import { pathsOf } from "./paths";
 import { scrollSpeed } from "./scroll";
 import { gateAt } from "./structures";
@@ -553,14 +553,24 @@ const holdOf = (spec: StageBossSpec | MiniBossSpec): number =>
     ? spec.holdY + Math.max(0, ARENA.h - DEFAULT_GRID_H) / 2
     : spec.holdY;
 
-/** A boss flies in over the top edge. A mini-boss comes up in its place, and it
- * cannot be hurt until it is there. */
+/** A mini-boss comes up in its place. The Hound is in a corner from the start. */
+const entrance = (
+  spec: StageBossSpec | MiniBossSpec,
+): Pick<StagePathState, "kind" | "open"> => {
+  const kind = spec.phases[0]?.path ?? "hover";
+  if (kind === "pounce") return { kind, open: 0 };
+  return { kind: "stay" in spec ? "rise" : kind };
+};
+
+/** A boss flies in over the top edge. A mini-boss is in its place, and it cannot
+ * be hurt until it is all there. */
 export const spawnBoss = (
   world: World,
   spec: StageBossSpec | MiniBossSpec,
   cfg: RunConfig,
 ): World => {
   const mini = "stay" in spec ? spec : null;
+  const way = entrance(spec);
   const teams = activeTeams(world.config);
   const name = spec.team ?? cfg.enemyTeams[0];
   const team = teams.find((t) => t.name === name) ?? teams[teams.length - 1];
@@ -584,10 +594,10 @@ export const spawnBoss = (
     maxHp: spec.hp,
     shield: spec.shield,
     maxShield: spec.shield,
-    ...(mini ? { hpFloor: spec.hp } : hpFloorFor(spec, 0)),
+    ...(way.kind === "rise" ? { hpFloor: spec.hp } : hpFloorFor(spec, 0)),
     emitter: spec.phases[0]?.emitter ?? "spread",
     stagePath: {
-      kind: mini ? "rise" : (spec.phases[0]?.path ?? "hover"),
+      ...way,
       age: 0,
       anchorX: cx,
       holdY: holdOf(spec),
@@ -849,7 +859,7 @@ const bossDeath = (
     missiles: ours(world.missiles),
     mines: ours(world.mines),
     asteroids: boss.mini ? world.asteroids : { ...world.asteroids, items: [] },
-    boss: { ...boss, dying, falls: undefined },
+    boss: { ...boss, dying, falls: undefined, runs: undefined },
   };
 };
 
@@ -1019,7 +1029,9 @@ const sinkMini = (
 ): World => {
   const items = world.ships.items.map((s): LightCycle => {
     if (s.id !== boss.shipId && s.skin !== brood) return s;
-    const stagePath: StagePathState = { kind: "sink", age: 0, anchorX: s.x };
+    // What is in a corner is down already.
+    const age = isUnder(s) ? TIDE_GENS : 0;
+    const stagePath: StagePathState = { kind: "sink", age, anchorX: s.x };
     return { ...s, hpFloor: s.hp, stagePath };
   });
   const body = items.find((s) => s.id === boss.shipId) ?? boss.body;
@@ -1039,7 +1051,9 @@ const comeOrGo = (
 ): World | null => {
   const { kind, age = 0 } = ship.stagePath ?? {};
   if (kind !== "rise" && kind !== "sink")
-    return (boss.since ?? 0) >= mini.stay && ship.moult === undefined
+    return (boss.since ?? 0) >= mini.stay &&
+      ship.moult === undefined &&
+      !boss.runs?.length
       ? sinkMini(world, boss, mini)
       : null;
   if (age < TIDE_GENS) return { ...world, boss: { ...boss, body: ship } };

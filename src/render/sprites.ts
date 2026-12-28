@@ -243,7 +243,12 @@ export const SIGN = {
   ring: 8,
   elder: 9,
   shade: 10, // behind a rock that stands in the light of the eye
-  row: 11, // where Father Dagon swims next; 0.5 more where nothing may move
+  // Where Father Dagon swims next, and the line and the corners of the Hound: 0.5
+  // more where nothing may move.
+  row: 11,
+  scent: 12,
+  angle: 13,
+  plain: 2, // more, for the scent and the angle on low graphics
 } as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */

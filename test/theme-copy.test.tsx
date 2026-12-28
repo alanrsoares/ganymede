@@ -122,6 +122,7 @@ test("a mini-boss has no record before it comes", () => {
   watch({ boss: { mini } } as unknown as World);
   expect(metCreature("dagon", storage)).toBe(true);
   expect(metCreature("deepone", storage)).toBe(true); // they come with him
+  expect(metCreature("hound", storage)).toBe(false);
 });
 
 test("the lobby asks who goes down, and says where the last one fell", () => {

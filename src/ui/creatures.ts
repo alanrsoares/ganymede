@@ -103,6 +103,10 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Father Dagon",
     note: "The water here is his. He holds it still for the one that sleeps.",
   },
+  hound: {
+    name: "Hound of Tindalos",
+    note: "It comes only out of corners. It has your scent, and you have never met.",
+  },
   seraph: {
     name: "VALKYRIE-01",
     note: "First ship to reach the ice. It still answers to its callsign.",

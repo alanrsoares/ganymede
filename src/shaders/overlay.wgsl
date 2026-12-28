@@ -1429,6 +1429,78 @@ fn swimRow(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
     return vec4f(rgb / max(max(dark, glow), 0.001), max(dark, glow) * lit * smoothstep(1.0, 0.94, off));
 }
 
+const WET = vec3f(0.42, 0.80, 1.0); // the light that the smoke of the Hound drips
+
+// Smoke of violet ink that rolls along +x, with cold light in it. `thick`: how
+// much of it there is, 0..1. `plain`: with one noise and not six, for low graphics.
+fn wetSmoke(q: vec2f, thick: f32, clock: f32, plain: bool) -> vec4f {
+    let drift = vec2f(clock * 0.55, 0.0);
+    var roll = 0.0;
+    if plain {
+        roll = 0.15 + 0.6 * valueNoise2(q * 1.5 - drift);
+    } else {
+        let warp = fbm2(q * 0.8 - drift * 0.6);
+        roll = fbm2(q * 1.5 - drift + vec2f(warp * 1.6, warp * 2.2));
+    }
+    let body = smoothstep(1.0 - thick, 1.35 - thick, roll + 0.22);
+    let fold = smoothstep(0.42, 0.72, roll) * body;
+    let rgb = mix(vec3f(0.035, 0.018, 0.065), vec3f(0.23, 0.18, 0.38), fold) + WET * pow(fold, 4.0) * 0.26;
+    return vec4f(rgb, body * 0.86);
+}
+
+// The line that the Hound takes (world/hound.ts), from its corner to the angle at
+// its own +x. All of it shows at once, and the smoke comes along it like a fuse:
+// when it is at the end, the Hound goes. `share` as in `swimRow`.
+fn scentLine(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f, plain: bool) -> vec4f {
+    let still = share >= 0.5;
+    let come = (share - select(0.0, 0.5, still)) * 2.0;
+    let clock = select(t, 0.0, still);
+    let size = 1.0 / max(pixel, vec2f(0.0001));
+    let unit = size.y / 1.5; // the line is 1 to each side of its middle
+    let q = vec2f(p.x - 1.0, p.y) * size / unit; // from the angle, which stands
+    let long = 2.0 * size.x / unit;
+    let off = abs(q.y);
+    let ragged = valueNoise2(vec2f(q.x * 1.3 - clock * 1.6, q.y * 2.0));
+    // How far the smoke has come past this place, in half widths of the line.
+    let past = (come * 1.06 - 1.0) * long - q.x + 1.4 * (ragged - 0.5);
+    let here = smoothstep(-0.2, 1.2, past);
+    let smoke = wetSmoke(q, here * smoothstep(1.5, 0.5, off) * 0.95, clock, plain);
+    let kerb = exp(-abs(off - 1.0) * 10.0) * (0.22 + 0.40 * here) * (0.45 + 0.9 * ragged);
+    // Scratches that point the way that it will go.
+    let slot = fract(q.x * 0.30 + off * 0.34 - clock * 1.1);
+    let barb = exp(-abs(slot - 0.5) * 13.0) * smoothstep(1.0, 0.4, off) * ragged * (0.26 + 0.30 * here);
+    let head = exp(-abs(past - 0.4) * 0.9) * smoothstep(1.2, 0.1, off) * step(0.02, come) * step(come, 0.99);
+    let glow = tint * (kerb + barb) + WET * head * 0.55;
+    let lum = clamp(max(kerb + barb, head * 0.6), 0.0, 1.0);
+    let a = max(smoke.a, lum);
+    let ends = smoothstep(1.5, 1.3, off) * smoothstep(0.0, 0.9, q.x + long);
+    return vec4f((smoke.rgb * smoke.a + glow) / max(a, 0.001), a * ends);
+}
+
+// A corner that the Hound comes out of, or an angle that it goes into. It opens
+// along its own +x at a right angle, so both of its arms lie on the edges of the
+// window. The smoke creeps out along them. `share` as in `swimRow`.
+fn smokingAngle(p: vec2f, share: f32, t: f32, tint: vec3f, plain: bool) -> vec4f {
+    let still = share >= 0.5;
+    let come = (share - select(0.0, 0.5, still)) * 2.0;
+    let clock = select(t, 0.0, still);
+    let r = length(p);
+    let a = vec2f(p.x + abs(p.y), p.x - abs(p.y)) * 0.7071; // along an arm, and off it
+    let reach = 0.30 + 0.70 * come;
+    // Thick at the point, and it keeps to the arms as it goes out.
+    let thick = (1.0 - r / reach) * 1.25 - 0.55 * smoothstep(0.05, 0.6, a.y) * r;
+    let q = vec2f(a.x, a.y * sign(p.y + 0.0001)) * 4.2;
+    let smoke = wetSmoke(q, clamp(thick, 0.0, 1.0), clock, plain) * smoothstep(-0.12, 0.02, a.y);
+    // Light runs down the arms in drops.
+    let bead = pow(0.5 + 0.5 * sin(a.x * 24.0 - clock * 2.4), 3.0);
+    let arm = exp(-abs(a.y - 0.03) * 46.0) * smoothstep(reach, reach * 0.2, a.x) * step(-0.02, a.x);
+    let heart = exp(-r * 9.0) * come;
+    let glow = clamp(arm * (0.30 + 0.70 * bead) + heart, 0.0, 1.0);
+    let alpha = max(smoke.a, glow);
+    let rgb = (smoke.rgb * smoke.a + mix(tint, vec3f(1.0), 0.6 * heart) * glow) / max(alpha, 0.001);
+    return vec4f(rgb, alpha * smoothstep(1.0, 0.85, r));
+}
+
 // What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
 // comes. Light is safe, and a shadow is not. Kinds as in SIGN (sprites.ts).
 fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
@@ -1587,6 +1659,8 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 9: { lit = floorFire(in.local, share, u.time, in.color.rgb, px); }
             case 10: { lit = vec4f(in.color.rgb, mix(0.45, 0.88, share)); } // behind a rock
             case 11: { lit = swimRow(in.local, share, u.time, in.color.rgb, pixel); }
+            case 12, 14: { lit = scentLine(in.local, share, u.time, in.color.rgb, pixel, kind == 14); }
+            case 13, 15: { lit = smokingAngle(in.local, share, u.time, in.color.rgb, kind == 15); }
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }
         if lit.a < 0.004 { discard; }
