@@ -3,6 +3,7 @@
 // that is left of the stage falls behind, and the pilot flies to where the next
 // stage begins. Nothing here is in the world: the last world stands still.
 
+import type { Entity, EntityList } from "~/engine/entities";
 import { clamp01 } from "~/engine/physics";
 import {
   ARENA,
@@ -137,6 +138,25 @@ const deadBoss = ({ from, t }: Passage, pilot: LightCycle): LightCycle[] => {
   ];
 };
 
+const EDGE = 12; // cells: what reaches into the window is seen
+const LEAVES = 3; // times faster than the place does
+
+/** What the window shows of the stage falls behind, and is out of sight when the
+ * next place is there. What it does not show stays away. */
+const leaving =
+  ({ from, t }: Passage) =>
+  <T extends Entity & { readonly y: number }>(
+    list: EntityList<T>,
+  ): EntityList<T> => {
+    const off = LEAVES * (courseOf(from).run(t) - GOES * t) * ARENA.h;
+    const seen = ({ y }: T) =>
+      Math.abs(y - from.scrollY - ARENA.h / 2) < ARENA.h / 2 + EDGE;
+    return {
+      ...list,
+      items: list.items.filter(seen).map((it) => ({ ...it, y: it.y + off })),
+    };
+  };
+
 /** What was fired still flies. */
 const flownOn = (b: Bullet, gens: number): Bullet => ({
   ...b,
@@ -155,9 +175,16 @@ export const passageWorld = (way: Passage): World => {
   const below = { ...next, y: from.scrollY + 1.2 * ARENA.h };
   const at = pilotAt(way, pilotOf(from) ?? below, next);
   const pilot = { ...at, y: at.y + scrollY };
+  const leave = leaving(way);
   return {
-    ...withPilot(from, pilot),
+    ...withPilot({ ...from, ships: leave(from.ships) }, pilot),
     scrollY,
+    asteroids: leave(from.asteroids),
+    drones: leave(from.drones),
+    mines: leave(from.mines),
+    missiles: leave(from.missiles),
+    pickups: leave(from.pickups),
+    projectiles: leave(from.projectiles),
     bullets: {
       ...from.bullets,
       items: from.bullets.items

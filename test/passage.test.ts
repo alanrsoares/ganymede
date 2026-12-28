@@ -13,8 +13,10 @@ import {
 } from "~/runtime/passage";
 import { loadRun, saveRun } from "~/runtime/savedRun";
 import {
+  ARENA,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
+  type Mine,
   setGridBounds,
   syncField,
   update,
@@ -141,6 +143,35 @@ test.each(WAYS)("from stage %i it has no cut, at %ix%i", (n, w, h) => {
     gear: pilotOf(played).gear,
   });
   expect(seenIn(passageWorld({ from, to, t: 0.999 }))).toEqual(seenIn(end));
+});
+
+test.each([
+  [1, 0.7],
+  [2, 0.6],
+  [3, 0.7],
+])("nothing of stage %i hangs before the next place", (n, there) => {
+  const won = wonAt(n);
+  const mine: Omit<Mine, "id" | "y"> = {
+    ...{ x: 100, team: "Cyan", rgb: [0, 1, 1] },
+    ...{ arm: 0, life: 999, spin: 0, spinRate: 0 },
+  };
+  const mines = [-0.4, 0.05, 0.5, 0.95, 1.4].map((share, id) => ({
+    ...mine,
+    id,
+    y: won.scrollY + share * ARENA.h,
+  }));
+  const from = { ...won, mines: { nextId: 9, items: mines } };
+  const to = update({ kind: "nextStage" }, from);
+  /** The mines that the window shows, and part of one is enough. */
+  const seenAt = (t: number) => {
+    const { mines, scrollY } = passageWorld({ from, to, t });
+    const mid = scrollY + ARENA.h / 2;
+    return mines.items
+      .filter(({ y }) => Math.abs(y - mid) < ARENA.h / 2 + 6)
+      .map(({ id }) => id);
+  };
+  expect(seenAt(0)).toEqual([1, 2, 3]);
+  for (let t = there; t < 1; t += 0.05) expect(seenAt(t)).toEqual([]);
 });
 
 test("Go down starts the stage that the last picture shows", () => {
