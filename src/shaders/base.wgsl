@@ -2,16 +2,6 @@
 // body from the inside: a base has a living eye, the pad has a star. The
 // instance color is the team, or the resource the pad gives now.
 
-struct Uniforms {
-    resolution: vec2f,
-    time: f32,
-    _pad: f32,
-    // World pixels -> clip space. Shared by every pass (see render/view.ts);
-    // identity ortho today, so the depth scale it folds in is the old one.
-    viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
 struct VSIn {
     @location(0) inst_loc: vec4f,  // [cx, cy, radius(px), form (center pad)]
     @location(1) inst_rot: vec4f,  // [rx, ry, rz, _] angles
@@ -69,17 +59,6 @@ fn morph(q: vec3f, in: VSIn, w: vec4f) -> vec3f {
 }
 
 const PLATES = 8.0; // BASE_PLATES in hull/stations.ts
-
-// Compose Rz * Ry * Rx from a vector of angles.
-fn rotMat(a: vec3f) -> mat3x3f {
-    let cx = cos(a.x); let sx = sin(a.x);
-    let cy = cos(a.y); let sy = sin(a.y);
-    let cz = cos(a.z); let sz = sin(a.z);
-    let rx = mat3x3f(1, 0, 0, 0, cx, sx, 0, -sx, cx);
-    let ry = mat3x3f(cy, 0, -sy, 0, 1, 0, sy, 0, cy);
-    let rz = mat3x3f(cz, sz, 0, -sz, cz, 0, 0, 0, 1);
-    return rz * ry * rx;
-}
 
 @vertex
 fn vsRigged(in: VSIn) -> VSOut {

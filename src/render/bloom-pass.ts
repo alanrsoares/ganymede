@@ -10,7 +10,7 @@ import {
   type Target,
   target,
 } from "vgpu";
-import bloomWGSL from "~/shaders/bloom.wgsl" with { type: "text" };
+import { bloomWGSL } from "~/shaders";
 import type { CameraView } from "./gpu";
 import type { QualitySettings } from "./quality";
 

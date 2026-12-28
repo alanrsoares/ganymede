@@ -5,6 +5,7 @@
 //
 // Renders each class at 4x supersampling (512x512 -> 128x128) on a transparent
 // background using the same ship shader and 28° camera tilt as in-game.
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { init as initNode } from "vgpu/node";
@@ -18,7 +19,7 @@ import {
 import { createMeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
-import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import { shipWGSL } from "~/shaders";
 import { TEAMS } from "~/world/types";
 import { downsampleRgba, encodePng } from "./lib/png";
 

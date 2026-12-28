@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { init as initNode } from "vgpu/node";
 import { orthoPixels } from "~/render/view";
-import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
+import { backgroundWGSL } from "~/shaders";
 
 const SIZE = 256;
 const ROW_BYTES = Math.ceil((SIZE * 4) / 256) * 256;

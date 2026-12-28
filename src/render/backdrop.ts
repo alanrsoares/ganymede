@@ -1,7 +1,7 @@
 // The backdrop pass. It is most of what a frame costs and most of it is soft, so
 // a low level draws it with fewer pixels and stretches it over the scene.
 
-import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
+import { backgroundWGSL } from "~/shaders";
 import type { SceneView } from "./scenery";
 
 /** Ten bits, so that the stretched dark gradients keep their steps. */

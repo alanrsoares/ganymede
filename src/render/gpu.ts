@@ -21,12 +21,14 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
 import type { SceneView } from "~/render/scenery";
-import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
-import overlayWGSL from "~/shaders/overlay.wgsl" with { type: "text" };
-import plumeWGSL from "~/shaders/plume.wgsl" with { type: "text" };
-import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
-import shieldWGSL from "~/shaders/shield.wgsl" with { type: "text" };
-import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import {
+  baseWGSL,
+  overlayWGSL,
+  plumeWGSL,
+  rockWGSL,
+  shieldWGSL,
+  shipWGSL,
+} from "~/shaders";
 import { type Backdrop, createBackdrop } from "./backdrop";
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
 import { createSignTexture } from "./elder-sign";

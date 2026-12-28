@@ -5,16 +5,6 @@
 // banking (replaces the 5-frame sprite bank flip). Shares the frame uniform
 // layout with the other passes: resolution .xy, time .z, depth scale .w.
 
-struct Uniforms {
-  resolution: vec2f,
-  time: f32,
-  _pad: f32,
-  // World pixels -> clip space. Shared by every pass (see render/view.ts);
-  // identity ortho today, so the depth scale it folds in is the old one.
-  viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
 struct VSIn {
   @location(0) inst_loc: vec4f, // [cx, cy, radius(px), roll]
   @location(1) inst_att: vec4f, // [heading, tilt, wavePhase, bendCurve]
@@ -48,18 +38,6 @@ struct RigIn {
   @location(9) root: vec4f,
   @location(10) play: vec4f, // [phase, swing, grip, lag, or 4 and up on a tentacle: finishOf]
   @location(12) arm: vec4f, // [heading, curl, length or 0 for a blade, its place among the limbs]
-}
-
-// heading about Z (screen plane, y-down), tilt about X, roll about Y (the
-// ship's forward axis) — applied Rz(heading) * Rx(tilt) * Ry(roll).
-fn shipMat(heading: f32, tilt: f32, roll: f32) -> mat3x3f {
-  let ch = cos(heading); let sh = sin(heading);
-  let ct = cos(tilt);    let st = sin(tilt);
-  let cr = cos(roll);    let sr = sin(roll);
-  let rz = mat3x3f(ch, sh, 0, -sh, ch, 0, 0, 0, 1);
-  let rx = mat3x3f(1, 0, 0, 0, ct, st, 0, -st, ct);
-  let ry = mat3x3f(cr, 0, -sr, 0, 1, 0, sr, 0, cr);
-  return rz * rx * ry;
 }
 
 // Spine articulation: a travelling lateral wave nose→tail plus a parabolic

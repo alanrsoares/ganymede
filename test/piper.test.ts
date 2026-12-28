@@ -8,6 +8,7 @@ import { createOverlay } from "~/render/overlay";
 import { FLOATS_PER_INSTANCE } from "~/render/overlay/frame";
 import { SHAPE, SIGN } from "~/render/sprites";
 import { type Cue, readCues } from "~/runtime/rewards";
+import { overlayWGSL } from "~/shaders";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { lineFor } from "~/ui/lines";
 import {
@@ -86,6 +87,13 @@ const flown = (over: Partial<MiniBossSpec> = {}): World => {
 };
 const playing = (form: 0 | 1): World =>
   until(form ? spare(flown(), 0.45) : flown(), (w) => songOf(w)?.form === form);
+
+test("the picture has the rings where the sim has them", () => {
+  const { from, wide, most } = RING;
+  expect(overlayWGSL).toContain(`const SONG_FROM = ${from}.0;`);
+  expect(overlayWGSL).toContain(`const SONG_WIDE = ${wide}.0;`);
+  expect(overlayWGSL).toContain(`const SONG_MOST = ${most}.0;`);
+});
 
 test("two beats in a row are never the same ring, and none comes too soon", () => {
   for (const [form, { gaps, first }] of TUNES.entries()) {

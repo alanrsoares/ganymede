@@ -3,16 +3,6 @@
 // draws the whole jet in it: the exhaust of the ship's own drive (CLASS_SLOT in
 // hull/catalog.ts), the glow of the nozzle and a long faint wake. Blended additively with no depth write; the hull still occludes it.
 
-struct Uniforms {
-  resolution: vec2f,
-  time: f32,
-  _pad: f32,
-  // World pixels -> clip space. Shared by every pass (see render/view.ts);
-  // identity ortho today, so the depth scale it folds in is the old one.
-  viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
 struct VSIn {
   @location(0) inst_loc: vec4f, // [cx, cy, radius(px), roll]
   @location(1) inst_att: vec4f, // [heading, tilt, throttle, phase]
@@ -38,16 +28,6 @@ const FURNACE = 2u;
 // By drive (0 pulse, 1 burner, 2 furnace, 3 needle): how long the jet and its wake are.
 const FLAME_LEN = array<f32, 4>(1.15, 1.0, 0.85, 1.75);
 const WAKE_LEN = array<f32, 4>(0.8, 1.0, 0.75, 1.35);
-
-fn shipMat(heading: f32, tilt: f32, roll: f32) -> mat3x3f {
-  let ch = cos(heading); let sh = sin(heading);
-  let ct = cos(tilt);    let st = sin(tilt);
-  let cr = cos(roll);    let sr = sin(roll);
-  let rz = mat3x3f(ch, sh, 0, -sh, ch, 0, 0, 0, 1);
-  let rx = mat3x3f(1, 0, 0, 0, ct, st, 0, -st, ct);
-  let ry = mat3x3f(cr, 0, -sr, 0, 1, 0, sr, 0, cr);
-  return rz * rx * ry;
-}
 
 @vertex
 fn vs(in: VSIn) -> VSOut {

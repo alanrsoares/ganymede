@@ -5,7 +5,7 @@ import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
 import { createMeshPass, type MeshPass } from "~/render/mesh-pass";
 import { SHIP_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels, type ViewProj } from "~/render/view";
-import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import { shipWGSL } from "~/shaders";
 
 const WIDTH = 64;
 const HEIGHT = 64;

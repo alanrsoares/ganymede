@@ -30,12 +30,14 @@ import {
 } from "~/render/mesh-pass";
 import { PLUME_LAYOUT } from "~/render/overlay/frame";
 import { orthoPixels } from "~/render/view";
-import backgroundWGSL from "~/shaders/background.wgsl" with { type: "text" };
-import gridWGSL from "~/shaders/drydock-grid.wgsl" with { type: "text" };
-import outlineWGSL from "~/shaders/drydock-outline.wgsl" with { type: "text" };
-import plumeWGSL from "~/shaders/plume.wgsl" with { type: "text" };
-import rockWGSL from "~/shaders/rock.wgsl" with { type: "text" };
-import shipWGSL from "~/shaders/ship.wgsl" with { type: "text" };
+import {
+  backgroundWGSL,
+  gridWGSL,
+  outlineWGSL,
+  plumeWGSL,
+  rockWGSL,
+  shipWGSL,
+} from "~/shaders";
 import { TEAMS } from "~/world/types";
 import { HOME, type Pose } from "./camera";
 import { outlineMesh } from "./outline";

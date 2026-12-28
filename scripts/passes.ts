@@ -12,13 +12,12 @@
 // share, and for a before and after. They do not say how fast a phone is. Needs
 // belt-webdriver, as openPage in scripts/lib/browser.ts says.
 
-import { join } from "node:path";
-import { Glob } from "bun";
 import { TIERS } from "~/render/quality";
 import { stageWindow } from "~/render/view";
 import { call, openPage, type Page, serve } from "./lib/browser";
 import { type Held, holdFrames, median } from "./lib/hold";
 import { flyTo, packed } from "./lib/moment";
+import { shadersOf } from "./lib/studio";
 import { treeOf } from "./lib/tree";
 
 const MOMENTS = ["1:600", "1:boss", "2:halt", "2:boss", "3:look", "3:boss"];
@@ -157,15 +156,10 @@ const store = (kept: (readonly string[])[]) => {
 };
 
 /** Each shader of a tree by its text, to know a module by its code. */
-const shadersOf = async (tree: string): Promise<Record<string, string>> => {
-  const files: Record<string, string> = {};
-  const glob = new Glob("src/shaders/*.wgsl");
-  for await (const path of glob.scan({ cwd: tree })) {
-    const code = await Bun.file(join(tree, path)).text();
-    files[code] = path.split("/").at(-1)?.slice(0, -5) ?? "";
-  }
-  return files;
-};
+const byCode = async (tree: string): Promise<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(await shadersOf(tree)).map(([name, code]) => [code, name]),
+  );
 
 interface Build {
   readonly name: string;
@@ -251,7 +245,7 @@ try {
     const server = await serve("/", tree);
     servers.push(server);
     const name = i < trees.length - 1 ? vs : "now";
-    builds.push({ name, url: server.url, shaders: await shadersOf(tree) });
+    builds.push({ name, url: server.url, shaders: await byCode(tree) });
   }
   for (const moment of moments)
     for (const level of levels) await measure(builds, moment, level);

@@ -3,16 +3,6 @@
 // and lit normals. Shares the frame uniform layout with the sprite/bg passes:
 // resolution in .xy, time in .z, and a depth-compression scale in .w.
 
-struct Uniforms {
-    resolution: vec2f,
-    time: f32,
-    _pad: f32,
-    // World pixels -> clip space. Shared by every pass (see render/view.ts);
-    // identity ortho today, so the depth scale it folds in is the old one.
-    viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
 struct VSIn {
     @location(0) inst_loc: vec4f,  // [cx, cy, radius(px), _]
     @location(1) inst_rot: vec4f,  // [rx, ry, rz] tumble angles, what it is made of
@@ -27,17 +17,6 @@ struct VSOut {
     @location(1) color: vec4f,
     @location(2) localPos: vec3f,
     @location(3) @interpolate(flat) stuff: f32,
-}
-
-// Compose Rz * Ry * Rx from a vector of angles.
-fn rotMat(a: vec3f) -> mat3x3f {
-    let cx = cos(a.x); let sx = sin(a.x);
-    let cy = cos(a.y); let sy = sin(a.y);
-    let cz = cos(a.z); let sz = sin(a.z);
-    let rx = mat3x3f(1, 0, 0, 0, cx, sx, 0, -sx, cx);
-    let ry = mat3x3f(cy, 0, -sy, 0, 1, 0, sy, 0, cy);
-    let rz = mat3x3f(cz, sz, 0, -sz, cz, 0, 0, 0, 1);
-    return rz * ry * rx;
 }
 
 @vertex
@@ -63,32 +42,6 @@ fn vs(in: VSIn) -> VSOut {
     out.localPos = in.pos;
     out.stuff = in.inst_rot.w;
     return out;
-}
-
-// --- cheap 3D value noise (hash from Dave Hoskins' hash13) ---
-fn hash13(p3in: vec3f) -> f32 {
-    var p3 = fract(p3in * 0.1031);
-    p3 += dot(p3, p3.zyx + 31.32);
-    return fract((p3.x + p3.y) * p3.z);
-}
-
-fn noise3(x: vec3f) -> f32 {
-    let i = floor(x);
-    let f = fract(x);
-    let u2 = f * f * (3.0 - 2.0 * f);
-    let n000 = hash13(i + vec3f(0.0, 0.0, 0.0));
-    let n100 = hash13(i + vec3f(1.0, 0.0, 0.0));
-    let n010 = hash13(i + vec3f(0.0, 1.0, 0.0));
-    let n110 = hash13(i + vec3f(1.0, 1.0, 0.0));
-    let n001 = hash13(i + vec3f(0.0, 0.0, 1.0));
-    let n101 = hash13(i + vec3f(1.0, 0.0, 1.0));
-    let n011 = hash13(i + vec3f(0.0, 1.0, 1.0));
-    let n111 = hash13(i + vec3f(1.0, 1.0, 1.0));
-    let nx00 = mix(n000, n100, u2.x);
-    let nx10 = mix(n010, n110, u2.x);
-    let nx01 = mix(n001, n101, u2.x);
-    let nx11 = mix(n011, n111, u2.x);
-    return mix(mix(nx00, nx10, u2.y), mix(nx01, nx11, u2.y), u2.z);
 }
 
 // Height of the surface at a mesh point: broad lumps, then round pits worn or

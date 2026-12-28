@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { init } from "vgpu/node";
 import { BLAST, BLAST_SEEDS } from "~/render/sprites";
-import overlayWGSL from "~/shaders/overlay.wgsl" with { type: "text" };
+import { overlayWGSL } from "~/shaders";
 
 // A blast is drawn on a quad. If its light has not faded where the quad ends, the
 // player sees the border. A phone showed that, and no picture test did.

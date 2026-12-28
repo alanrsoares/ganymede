@@ -74,12 +74,6 @@ fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
   return vec4f(p[vi], 0.0, 1.0);
 }
 
-fn hash21(p: vec2f) -> f32 {
-  var q = fract(vec3f(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
 // Value noise with its analytic slope: x = value, yz = d/dp. The slope is what
 // lets every surface below be lit without sampling the noise again.
 fn noised(p: vec2f) -> vec3f {

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { assembleShipMesh } from "~/hull/bake";
 import { BASE_PARTS, BASE_PLATES, PAD_PARTS } from "~/hull/stations";
 import { padForm, phaseLeft } from "~/render/overlay/field";
-import baseWGSL from "~/shaders/base.wgsl" with { type: "text" };
+import { baseWGSL } from "~/shaders";
 import { CENTER_PAD_PHASE_GENS, CENTER_PAD_PHASES } from "~/world/tuning";
 
 test("every share of a base's health has its own plate", () => {

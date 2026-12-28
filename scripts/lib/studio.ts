@@ -13,6 +13,25 @@ import { TEAMS } from "~/world/types";
 const DEPTH_SCALE = 0.0016;
 export const CYAN = TEAMS[0]?.rgb ?? [0.0, 0.78, 1.0];
 
+/** Each finished shader of a tree, by its name. A tree from before
+ * `shaders/index.ts` has whole files. */
+export const shadersOf = async (
+  root: string,
+): Promise<Record<string, string>> => {
+  const dir = join(root, "src/shaders");
+  const index = join(dir, "index.ts");
+  if (await Bun.file(index).exists()) {
+    const all = Object.entries<string>(await import(index));
+    return Object.fromEntries(all.map(([k, v]) => [k.replace("WGSL", ""), v]));
+  }
+  const files = [...new Bun.Glob("*.wgsl").scanSync(dir)];
+  const texts = files.map((f) => Bun.file(join(dir, f)).text());
+  const names = files.map((f) => f.slice(0, -5).replace("drydock-", ""));
+  return Object.fromEntries(
+    (await Promise.all(texts)).map((text, i) => [names[i], text]),
+  );
+};
+
 /** The code that draws a hull, from this tree or from one of `treeOf`. */
 export const kitOf = async (root = process.cwd()) => {
   const load = <M>(file: string): Promise<M> => import(join(root, "src", file));
@@ -23,7 +42,7 @@ export const kitOf = async (root = process.cwd()) => {
     load<typeof import("~/render/mesh-pass")>("render/mesh-pass.ts"),
     load<typeof import("~/render/overlay/frame")>("render/overlay/frame.ts"),
     load<typeof import("~/render/overlay/limbs")>("render/overlay/limbs.ts"),
-    Bun.file(join(root, "src/shaders/ship.wgsl")).text(),
+    shadersOf(root).then((all) => all.ship),
   ]);
   return {
     bake,

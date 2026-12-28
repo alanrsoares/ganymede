@@ -4,15 +4,6 @@
 // even line round the whole part, and it shows through the hull, so a part
 // under the belly stays findable. Same instance layout as ship.wgsl.
 
-struct Uniforms {
-  resolution: vec2f,
-  time: f32,
-  _pad: f32,
-  // World pixels -> clip space. Shared by every pass (see render/view.ts).
-  viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
 struct VSIn {
   @location(0) inst_loc: vec4f, // [cx, cy, radius(px), roll]
   @location(1) inst_att: vec4f, // [heading, tilt, line width(px), unused]
@@ -24,16 +15,6 @@ struct VSIn {
 struct VSOut {
   @builtin(position) position: vec4f,
   @location(0) color: vec3f,
-}
-
-fn shipMat(heading: f32, tilt: f32, roll: f32) -> mat3x3f {
-  let ch = cos(heading); let sh = sin(heading);
-  let ct = cos(tilt);    let st = sin(tilt);
-  let cr = cos(roll);    let sr = sin(roll);
-  let rz = mat3x3f(ch, sh, 0, -sh, ch, 0, 0, 0, 1);
-  let rx = mat3x3f(1, 0, 0, 0, ct, st, 0, -st, ct);
-  let ry = mat3x3f(cr, 0, -sr, 0, 1, 0, sr, 0, cr);
-  return rz * rx * ry;
 }
 
 @vertex

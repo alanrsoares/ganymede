@@ -1,11 +1,3 @@
-struct Uniforms {
-    resolution: vec2f,
-    time: f32,
-    _pad: f32,
-    // World pixels -> clip space. Shared by every pass (see render/view.ts).
-    viewProj: mat4x4f,
-}
-@group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var t_array: texture_2d_array<f32>;
 @group(0) @binding(2) var s_sampler: sampler;
 @group(0) @binding(3) var t_sign: texture_2d<f32>;
@@ -33,14 +25,6 @@ struct VSOut {
 }
 
 // 2D value noise — warps portal spirals so arms read organic, not geometric.
-// No sine: a phone rounds a large one so coarsely that the noise breaks along the
-// straight borders of its cells.
-fn hash21(p: vec2f) -> f32 {
-    var q = fract(vec3f(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
 /** Three of them for the `f`th piece of a blast. */
 fn hash3(f: f32, seed: f32) -> vec3f {
     return vec3f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)), hash21(vec2f(f + 7.7, seed + 1.3)));
@@ -1432,16 +1416,20 @@ fn swimRow(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
 // The rings that the Piper plays (world/piper.ts), 0 to 2 and over again. `which`:
 // the ring that sounds next, the one that has just sounded, and how long ago, 0..1.
 // `share`: the way to the beat in 0..0.5, and 0.5 more where nothing may move.
-const SONG_REACH = 450.0; // cells; the first ring begins at 30 and each is 30 wide
+// `RING` in world/piper.ts, in cells.
+const SONG_FROM = 30.0;
+const SONG_WIDE = 30.0;
+const SONG_MOST = 14.0;
+const SONG_REACH = SONG_FROM + SONG_WIDE * SONG_MOST;
 fn songRings(p: vec2f, share: f32, which: vec3f, pixel: vec2f) -> vec4f {
     let still = share >= 0.5;
     let come = (share - select(0.0, 0.5, still)) * 2.0;
-    let k = (length(p) * SONG_REACH - 30.0) / 30.0;
-    if k < 0.0 || k > 14.0 { return vec4f(0.0); }
+    let k = (length(p) * SONG_REACH - SONG_FROM) / SONG_WIDE;
+    if k < 0.0 || k > SONG_MOST { return vec4f(0.0); }
     let ring = floor(k) % 3.0;
     let across = fract(k);
     let side = min(across, 1.0 - across) * 2.0; // 0 at an edge, 1 in the middle
-    let edge = max(max(pixel.x, pixel.y) * SONG_REACH / 15.0, 0.05);
+    let edge = max(max(pixel.x, pixel.y) * SONG_REACH * 2.0 / SONG_WIDE, 0.05);
     let kerb = smoothstep(edge * 2.0, edge * 0.5, side);
     let gold = vec3f(1.0, 0.72, 0.34);
     var rgb = gold;
