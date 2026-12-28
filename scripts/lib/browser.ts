@@ -23,6 +23,8 @@ export const serve = async (path = "/", cwd = process.cwd()) => {
     stdout: "ignore",
     stderr: "ignore",
   });
+  // `process.exit()` in a script skips its `using`.
+  process.once("exit", () => proc.kill());
   const url = `http://localhost:${port}`;
   const up = () =>
     fetch(url + path).then(
