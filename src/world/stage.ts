@@ -98,10 +98,14 @@ const EDGE_MARGIN = 8;
  * to the edge: a per-ship clamp stacks the outer ships on one x and throws away
  * the spacing the shape was authored for.
  */
-const formationCentre = (spec: FormationSpec, offsets: [number, number][]) => {
+const formationCentre = (
+  spec: FormationSpec,
+  offsets: [number, number][],
+  margin: number,
+) => {
   const xs = offsets.map(([ox]) => ox);
-  const lo = ARENA.x0 + EDGE_MARGIN - Math.min(...xs);
-  const hi = ARENA.x0 + ARENA.w - EDGE_MARGIN - Math.max(...xs);
+  const lo = ARENA.x0 + margin - Math.min(...xs);
+  const hi = ARENA.x0 + ARENA.w - margin - Math.max(...xs);
   // A formation wider than the corridor can't fit; centre it and let the edges
   // spill rather than pinning it to one side.
   if (hi < lo) return (lo + hi) / 2;
@@ -133,6 +137,7 @@ export const buildFormation = (
   spec: FormationSpec,
   firstId: number,
   noseY: number,
+  margin = EDGE_MARGIN,
 ): LightCycle[] => {
   const teams = activeTeams(world.config);
   const name = spec.team ?? world.config.run?.enemyTeams[0];
@@ -140,7 +145,7 @@ export const buildFormation = (
   const offsets: [number, number][] = [];
   for (let i = 0; i < spec.count; i++)
     offsets.push(formationOffset(spec.shape, i, spec.count));
-  const centre = formationCentre(spec, offsets);
+  const centre = formationCentre(spec, offsets, margin);
   return offsets.map(([ox, oy], i) => {
     const sx = centre + ox;
     const ship = placeShip(

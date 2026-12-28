@@ -153,6 +153,8 @@ test.each(PLACES)(
     const ids = open.flip?.ids ?? [];
     const ambush = open.ships.items.filter((s) => ids.includes(s.id));
     expect(ambush.length).toBeGreaterThan(3);
+    syncField(open);
+    const { x0, w: wide } = ARENA;
     for (const world of beat.slice(1, FLIP_HALT_GENS + 10)) {
       const { marks } = drawnOf(world);
       const seals = marks.filter((m) => m.shape === SHAPE.seal);
@@ -163,6 +165,11 @@ test.each(PLACES)(
       for (const { color, size } of seals) {
         expect(color[3]).toBeGreaterThanOrEqual(shown);
         expect(size).toBeGreaterThan(8);
+      }
+      // All of a seal shows, on a narrow screen also.
+      for (const { x, size } of seals) {
+        expect(x - size).toBeGreaterThanOrEqual(x0);
+        expect(x + size).toBeLessThanOrEqual(x0 + wide);
       }
     }
     const { ships, grown } = hatching(beat[FLIP_HALT_GENS - 1]);

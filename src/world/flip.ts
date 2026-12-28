@@ -81,6 +81,9 @@ const beginHalt = (world: World, beat: StageFlip): World => ({
   },
 });
 
+/** The ambush stands in the window, so all of each ship shows, and its seal. */
+const PLANT_MARGIN = 16;
+
 /** Plant the beat's ambush in the now-stopped window and open act two. */
 const openFight = (world: World, live: FlipState): World => {
   const cleared = clearOffscreen(world);
@@ -95,6 +98,7 @@ const openFight = (world: World, live: FlipState): World => {
       spawn,
       nextId,
       world.scrollY + spawn.y,
+      PLANT_MARGIN,
     );
     items.push(...flight);
     ids.push(...flight.map((s) => s.id));
