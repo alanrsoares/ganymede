@@ -18,7 +18,7 @@ import type { ClearedStage } from "~/runtime/report";
 import { isPath, type PathId, STAGE_FOUR } from "~/world";
 import {
   ARM_MS,
-  createFreshKeys,
+  createFreshPresses,
   FORK,
   OfferCards,
   stepFocus,
@@ -198,7 +198,7 @@ const Panel = ({
   leaveTo: (next: () => void) => void;
 }) => {
   const armed = () => performance.now() - since >= ARM_MS;
-  const [freshKeys] = useState(() => createFreshKeys(armed));
+  const [freshPresses] = useState(() => createFreshPresses(armed));
   const ways = useRef<HTMLElement>(null);
   const main = () =>
     ways.current?.querySelector<HTMLElement>("[data-pad-first]");
@@ -208,7 +208,7 @@ const Panel = ({
       className="max-w-140"
       data-pad-arm={ARM_MS}
       initialFocus={main}
-      {...freshKeys}
+      {...freshPresses}
       onKeyDown={stepFocus}
     >
       <Words {...page} />

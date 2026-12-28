@@ -78,12 +78,26 @@ const STAT_TINT = {
 } satisfies Record<AugmentStat, string>;
 
 type Key = Pick<KeyboardEvent, "code" | "repeat" | "preventDefault">;
+type Click = Pick<UIEvent, "detail" | "preventDefault" | "stopPropagation">;
 
 /** The key that fires also presses a card. So a key counts only if it went down
- * in here, and one that presses only if it did so once the cards are armed. */
-export const createFreshKeys = (armed: () => boolean) => {
+ * in here, and one that presses only if it did so once the cards are armed. The
+ * same goes for a finger, which clicks what it leaves. */
+export const createFreshPresses = (armed: () => boolean) => {
   const down = new Set<string>();
+  let touched = false;
   return {
+    onPointerDownCapture: () => {
+      touched = armed();
+    },
+    onClickCapture: (e: Click) => {
+      // A key and the pad click with no count.
+      if (e.detail > 0 && !touched) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      touched = false;
+    },
     onKeyDownCapture: (e: Key) => {
       const presses = /Space|Enter/.test(e.code);
       if (!e.repeat && (armed() || !presses)) down.add(e.code);
@@ -167,7 +181,7 @@ const OfferView = ({
 }) => {
   const offer = useSyncExternalStore(store.subscribe, store.get);
   const fork = offer?.some(isPath);
-  const [freshKeys] = useState(() => createFreshKeys(store.armed));
+  const [freshPresses] = useState(() => createFreshPresses(store.armed));
   return (
     // Controlled with no change handler: the pick is the only way out.
     <AlertDialog open={offer !== null && offer.length > 0}>
@@ -175,7 +189,7 @@ const OfferView = ({
       <AlertDialogContent
         className="max-w-140"
         data-pad-arm={ARM_MS}
-        {...freshKeys}
+        {...freshPresses}
         onKeyDown={stepFocus}
       >
         <DialogHeader>

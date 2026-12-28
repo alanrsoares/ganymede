@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createFreshKeys, createOfferStore } from "~/ui/augmentOffer";
+import { createFreshPresses, createOfferStore } from "~/ui/augmentOffer";
 
 test("a key that was down before the offer opened chooses nothing", () => {
   let armed = true;
-  const keys = createFreshKeys(() => armed);
+  const keys = createFreshPresses(() => armed);
   const counts = (
     on: "onKeyDownCapture" | "onKeyUpCapture",
     repeat = false,
@@ -43,7 +43,7 @@ test("a new offer takes no pick until it has been up for a moment", () => {
 });
 
 test("an Enter that is held presses once", () => {
-  const keys = createFreshKeys(() => true);
+  const keys = createFreshPresses(() => true);
   const stops = (repeat: boolean) => {
     let stopped = false;
     const preventDefault = () => {
@@ -53,4 +53,28 @@ test("an Enter that is held presses once", () => {
     return stopped;
   };
   expect([stops(false), stops(true), stops(true)]).toEqual([false, true, true]);
+});
+
+test("a finger that was down before the page opened chooses nothing", () => {
+  let armed = true;
+  const presses = createFreshPresses(() => armed);
+  const counts = (detail: number) => {
+    let through = true;
+    const stopPropagation = () => {
+      through = false;
+    };
+    const preventDefault = () => {};
+    presses.onClickCapture({ detail, stopPropagation, preventDefault });
+    return through;
+  };
+  expect(counts(1)).toBe(false);
+  presses.onPointerDownCapture();
+  expect(counts(1)).toBe(true);
+  // Each click needs a finger of its own, but a key or the pad has none.
+  expect(counts(1)).toBe(false);
+  expect(counts(0)).toBe(true);
+  armed = false;
+  presses.onPointerDownCapture();
+  armed = true;
+  expect(counts(1)).toBe(false);
 });
