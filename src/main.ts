@@ -700,8 +700,12 @@ const openTitle = async (
   session: Session,
 ) => {
   const shortcut = takeShortcut();
-  if (shortcut) welcome.begin(shortcut);
-  else if (await opening.play(session.hear)) welcome.enter();
+  if (shortcut) return welcome.begin(shortcut);
+  const skip = () => {
+    session.hear();
+    welcome.stand();
+  };
+  if (await opening.play(skip)) welcome.enter();
 };
 
 const main = async () => {

@@ -6,6 +6,7 @@
 import { kv, prefersReducedMotion } from "~/drydock/env";
 import { createSignPainter, FLAME_MS } from "./openingSign";
 import { createPressGate, PRESS_EVENTS } from "./pressGate";
+import { BUTTONS_AT } from "./welcome";
 
 // When each thing begins, in ms.
 const SIGN_AT = 800;
@@ -30,11 +31,12 @@ const wanted = () =>
 
 export interface Opening {
   /** Play it. True when it ran to its end, false when a press ended it or when
-   * it does not play. `onPress` runs inside the press. */
+   * it does not play. `onPress` runs inside the press, which can also come while
+   * the title still comes up. */
   play(onPress: () => void): Promise<boolean>;
   /** Ask on each frame of the game: true when nobody would see it. */
   hides(): boolean;
-  /** The pad while it plays. True when the press must go no further. */
+  /** The pad, on each poll. True when it must go no further. */
   takesPad(pressed: boolean): boolean;
 }
 
@@ -56,6 +58,14 @@ const noise = (): string => {
   ctx.putImageData(image, 0, 0);
   return `url(${canvas.toDataURL()})`;
 };
+
+/** A tab that opens behind another one plays nothing yet. */
+const inSight = () =>
+  new Promise<void>((resolve) => {
+    if (!document.hidden) return resolve();
+    const once = { once: true };
+    document.addEventListener("visibilitychange", () => resolve(), once);
+  });
 
 const layer = (root: HTMLElement, name: string, tag = "div"): HTMLElement => {
   const el = document.createElement(tag);
@@ -168,7 +178,6 @@ const animate = (eye: Element, snow: HTMLElement, halo: HTMLElement) => {
 
 /** Put the opening on the cover. */
 const stage = (root: HTMLElement, eye: Element) => {
-  root.classList.remove("loaded");
   root.classList.add("opening");
   // The words under the eye push it up.
   const drop = middle(eye).y - root.clientHeight / 2;
@@ -203,40 +212,56 @@ const stage = (root: HTMLElement, eye: Element) => {
   };
 };
 
+/** Each press on the page comes here first. */
+const watchPresses = (onPress: () => void) => {
+  const gate = createPressGate(onPress);
+  for (const type of PRESS_EVENTS)
+    window.addEventListener(
+      type,
+      (e) => {
+        if (!gate.takes(e as KeyboardEvent)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
+  return gate;
+};
+
 export const createOpening = (): Opening => {
-  let end: ((whole: boolean) => void) | null = null;
+  let covers = false;
   let drawn = 0;
-  let press = () => {};
+  /** Takes each press until the title does. */
+  let press: (() => void) | null = null;
   const run = (root: HTMLElement, eye: Element, onPress: () => void) =>
     new Promise<boolean>((resolve) => {
       const { frame, lift } = stage(root, eye);
-      press = () => {
-        onPress();
-        end?.(false);
-      };
-      const gate = createPressGate(press);
-      for (const type of PRESS_EVENTS)
-        window.addEventListener(
-          type,
-          (e) => {
-            if (!gate.takes(e as KeyboardEvent)) return;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-          },
-          true,
-        );
+      const gate = watchPresses(() => press?.());
       const t0 = performance.now();
       let raf = 0;
-      end = (whole) => {
-        end = null;
+      const uncover = (whole: boolean) => {
+        covers = false;
         cancelAnimationFrame(raf);
-        gate.open();
         lift();
         resolve(whole);
       };
+      const handOver = () => {
+        press = null;
+        gate.open();
+      };
+      covers = true;
+      press = () => {
+        onPress();
+        handOver();
+        if (covers) uncover(false);
+      };
       const tick = (now: number) => {
         const ms = now - t0;
-        if (ms >= LIFT_AT) return end?.(true);
+        if (ms >= LIFT_AT) {
+          // Nobody means a button that is not there yet.
+          setTimeout(handOver, BUTTONS_AT);
+          return uncover(true);
+        }
         // First: a fault in a picture must not leave the cover on the title.
         raf = requestAnimationFrame(tick);
         frame(ms);
@@ -248,15 +273,17 @@ export const createOpening = (): Opening => {
       const root = document.getElementById("loader");
       const eye = root?.querySelector("svg");
       if (!root || !eye || !wanted()) return false;
+      root.classList.remove("loaded");
+      await inSight();
       return run(root, eye, onPress).catch((fault) => {
         // The title is up behind it, and that is all that the player needs.
         console.error(fault);
         return false;
       });
     },
-    hides: () => end !== null && ++drawn > WARM_FRAMES,
+    hides: () => covers && ++drawn > WARM_FRAMES,
     takesPad: (pressed) => {
-      if (!end) return false;
+      if (!press) return false;
       if (pressed) press();
       return true;
     },

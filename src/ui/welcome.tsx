@@ -48,6 +48,8 @@ export interface Welcome {
   /** Come in again, as the opening goes away: the eye in the A is open first,
    * and the title comes up round it. */
   enter(): void;
+  /** Stand at once, whatever was still to come. */
+  stand(): void;
 }
 
 const easeOutCubic = (k: number) => 1 - (1 - k) ** 3;
@@ -293,6 +295,10 @@ const BUILD_LABEL = `build ${typeof __BUILD__ === "string" ? __BUILD__ : "dev"}`
 
 // --- Entrance animation (WAAPI, skipped under reduced motion) --------------
 
+const ENTRANCE = "entrance";
+/** The buttons begin to show this long after the start, in ms. */
+export const BUTTONS_AT = 1180;
+
 const playEntrance = (root: Element | null) => {
   if (!root || prefersReducedMotion()) return;
   root.querySelectorAll(".splash-letter").forEach((l, i) => {
@@ -306,6 +312,7 @@ const playEntrance = (root: Element | null) => {
         duration: 900,
         delay: 160 + i * 110,
         easing: "cubic-bezier(.16,1,.3,1)",
+        id: ENTRANCE,
         fill: "backwards",
       },
     );
@@ -315,7 +322,13 @@ const playEntrance = (root: Element | null) => {
       { opacity: 0, transform: "translateY(10px)" },
       { opacity: 1, transform: "translateY(0)" },
     ],
-    { duration: 600, delay: 1180, easing: "ease-out", fill: "backwards" },
+    {
+      duration: 600,
+      delay: BUTTONS_AT,
+      easing: "ease-out",
+      id: ENTRANCE,
+      fill: "backwards",
+    },
   );
 };
 
@@ -325,6 +338,7 @@ const coolEye = (root: Element | null) =>
   root?.querySelector(".splash-eye")?.animate([{ opacity: 1 }, {}], {
     duration: 900,
     delay: 1500,
+    id: ENTRANCE,
     fill: "backwards",
   });
 
@@ -632,5 +646,9 @@ export const mountWelcome = (): Welcome => {
     playEntrance(rootRef.current);
     coolEye(rootRef.current);
   };
-  return { camera: director.camera, begun, begin, enter };
+  const stand = () => {
+    for (const move of rootRef.current?.getAnimations({ subtree: true }) ?? [])
+      if (move.id === ENTRANCE) move.finish();
+  };
+  return { camera: director.camera, begun, begin, enter, stand };
 };
