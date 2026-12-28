@@ -2581,7 +2581,7 @@ const pillar = (): PartDef[] => [
       ...CLINGS,
     },
     ...(i === 2 ? [] : [-0.13, 0.13]).flatMap((x, k) =>
-      SIGNS[(i * 2 + k) % SIGNS.length].map(
+      SIGNS[Math.min(i, 2) * 2 + k].map(
         ([across, out, length, tilt]): PartDef => ({
           prim: SLAB(1, 1),
           scale: [0.035, length * 1.3, 0.05],
@@ -2658,6 +2658,24 @@ const fluke = (tail: Limb, span: number, spread: number): PartDef[] => {
   return web([...end], { heading, span, spread }, rig as RigDef, tail);
 };
 
+/** Two rows of needles in an open mouth. Uneven, or they look machined. */
+const gape = (n: number, [x, y, z]: Spot, [rx, ry]: [number, number]) =>
+  Array.from({ length: n }, (_, i) => (2 * (i + 0.5)) / n - 1).flatMap(
+    (t, i): PartDef[] =>
+      [-1, 1].map((side) => {
+        const long = i % 2 === (side > 0 ? 0 : 1) ? 0.15 : 0.1;
+        const root = side * ry * Math.sqrt(1 - t * t);
+        return {
+          prim: HEX(0.1),
+          scale: [0.05, long, 0.05],
+          rot: [0, 0, side > 0 ? Math.PI : 0],
+          pos: [x + t * rx, y + root - (side * long) / 2, z],
+          color: "bone",
+          ...SWIMS,
+        };
+      }),
+  );
+
 /** Father Dagon: a giant of the deep, frog in the face and fish behind. He holds
  * a carved pillar with one arm and his tail, and throws with the other hand.
  * Then he lets go, folds his arms back, opens his mouth and swims. */
@@ -2689,6 +2707,7 @@ const DAGON: PartDef[] = [
   // The mouth, open.
   orb([0, 0.88, 0.2], [0.9, 0.5, 0.36], "pallor", SWIMS),
   orb([0, 0.82, 0.34], [0.72, 0.36, 0.24], "hollow", SWIMS),
+  ...gape(9, [0, 0.82, 0.44], [0.34, 0.17]),
   ...finned(HOLD, 0.34, { heading: 60, span: 0.56, spread: 110 }, CLINGS),
   ...finned(THROW, 0.34, { heading: 8, span: 0.66, spread: 120 }, CLINGS),
   ...finned(
