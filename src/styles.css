@@ -377,7 +377,7 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
       top: auto;
       bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px + 0.5rem);
       left: var(--edge-left);
-      max-width: min(17rem, calc(100vw - 12rem));
+      max-width: min(17rem, calc(100vw - 192px));
       translate: none;
       text-align: left;
     }
