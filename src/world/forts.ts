@@ -29,4 +29,6 @@ export const holdsFire = (s: LightCycle): boolean =>
   isUnder(s) ||
   s.skin === "dagon" ||
   s.skin === "hound" ||
+  s.skin === "piper" ||
+  s.skin === "dancer" ||
   (isMoored(s) && !inWindow(s.y, 0.5));

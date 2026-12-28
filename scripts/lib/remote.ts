@@ -15,7 +15,8 @@ export const runOn = async (
   args: readonly string[],
 ): Promise<number> => {
   const dir = `.cache/ganymede/${basename(process.cwd())}`;
-  await Bun.$`ssh ${host} mkdir -p ${dir}`;
+  // A host that is off must fail here, and not hang.
+  await Bun.$`ssh -o ConnectTimeout=8 -o BatchMode=yes ${host} mkdir -p ${dir}`;
   await Bun.$`rsync -a --delete --exclude node_modules --exclude dist ${PARTS} ${`${host}:${dir}/`}`;
   const words = [script, ...args].map((word) => Bun.$.escape(word)).join(" ");
   // It is a guest there, so it gives way to all other work.

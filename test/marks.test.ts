@@ -79,7 +79,7 @@ const fly = (
     initArcadeWorld(5, buildRunConfig(hull, "normal", "stage", stage));
   syncField(world);
   const said: LineId[] = [];
-  for (let i = 0; i < 9000 && !until(world); i++) {
+  for (let i = 0; i < 13000 && !until(world); i++) {
     const [offer] = world.run?.offer ?? [];
     if (offer) world = update({ kind: "pickAugment", id: offer }, world);
     world = update(

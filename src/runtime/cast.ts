@@ -22,8 +22,8 @@ export const castOf = (world: World): Cast => {
   const pilot = run?.playerArchetype ?? null;
   // Nothing dies or changes behind the title.
   if (isTitle(world)) return { hulls: world.ships.items.map(bodyOf), pilot };
-  const { boss, flips = [] } = run?.stage ?? {};
-  const bosses = [boss, ...flips.map((f) => f.mini)].flatMap(
+  const { boss, flips = [], entries = [] } = run?.stage ?? {};
+  const bosses = [boss, ...[...flips, ...entries].map((e) => e.mini)].flatMap(
     (b) => b?.skin ?? [],
   );
   const fly = run ? [...SMALL, ...bosses] : SHIP_CLASSES;

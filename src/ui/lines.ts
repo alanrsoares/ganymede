@@ -499,6 +499,12 @@ export const LINES = {
     "I can see you now. You stopped for the bones.",
     "bones",
   ),
+  "court-piper": line(
+    STAGE_FOUR,
+    "inside",
+    { mini: 0 },
+    "That is the last song. Break it.",
+  ),
   "court-mask-1": line(
     STAGE_FOUR,
     "inside",

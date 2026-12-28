@@ -40,6 +40,7 @@ import { shotFor } from "~/world/enemies";
 import { isTarget } from "~/world/forts";
 import { finds, GAZE, shaded } from "~/world/gaze";
 import { LINE, offLine, smoked } from "~/world/hound";
+import { DANCE, RING, songOf, soundsAt } from "~/world/piper";
 import { standing } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
@@ -382,6 +383,27 @@ const readHound = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
   return spot ? { ...spot, until: w.age + 1 } : null;
 };
 
+/** In light on the floor that the Piper plays on, and clear of its dancers. A
+ * pilot who has not yet seen which ring sounds next stays where it is. */
+const readSong = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const song = songOf(w);
+  if (!song || song.come < seenAt(kind)) return null;
+  const { from, form, next } = song;
+  const [aside, down] = [p.x - from.x, ARENA.y0 + ARENA.h * 0.92 - from.y];
+  const now = Math.hypot(aside, p.y - from.y);
+  const spots = Array.from({ length: RING.most }, (_, ring) => ring)
+    .filter((ring) => ring >= 1 && ring % 3 !== soundsAt(form, next))
+    .map((ring) => {
+      const near = RING.from + ring * RING.wide + 6;
+      return Math.max(near, Math.min(near + RING.wide - 12, now));
+    })
+    .filter((r) => r > Math.abs(aside) && r > DANCE.far + 16 && r < down)
+    .sort((a, b) => Math.abs(a - now) - Math.abs(b - now));
+  if (spots.length === 0) return null;
+  const y = from.y + Math.sqrt(spots[0] ** 2 - aside ** 2);
+  return { y, until: w.age + 1 };
+};
+
 /** What a bot sees of the court. */
 const readCourt = (kind: BotKind, w: World, p: LightCycle): Refuge => {
   const seen = seenAt(kind);
@@ -401,7 +423,8 @@ const wobble = (w: World): number =>
 const restOf = ({ scrollY, boss }: World): number => {
   const low = scrollY + ARENA.h * 0.78;
   const { stagePath, y } = boss?.body ?? {};
-  return stagePath?.kind === "cling" && y ? Math.min(low, y + 136) : low;
+  const holds = stagePath?.kind === "cling" || stagePath?.kind === "play";
+  return holds && y ? Math.min(low, y + 136) : low;
 };
 
 const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
@@ -412,6 +435,7 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
     readIce(kind, w, p) ??
     readRow(kind, w, p) ??
     readHound(kind, w, p) ??
+    readSong(kind, w, p) ??
     readDoor(kind, w) ??
     readGaze(kind, w, p) ??
     readStar(w, p) ??

@@ -2884,6 +2884,194 @@ const HOUND: PartDef[] = [
   ),
 ];
 
+// --- the Piper of Azathoth ----------------------------------------------------------
+
+/** It plays. Then the flute is broken, and it plays on with what is left. */
+const PLAYS: Extra = { maxLevel: 2 };
+const BROKEN: Extra = { minLevel: 3 };
+
+/** A thin arm that ends in a paw of three fingers. */
+const paw = (arm: Arm, w: number, e: Extra): PartDef[] => {
+  const [from, elbow, hand] = arm;
+  const rig: RigDef = { ...armRig(arm), swing: 0.1, phase: from[1] * 5 };
+  const bone = (a: Spot, b: Spot, wide: number, end: number): PartDef => ({
+    prim: HEX(end),
+    scale: [wide, Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.08, wide],
+    rot: [0, 0, 0 - Math.atan2(b[0] - a[0], b[1] - a[1])],
+    pos: [...between(a, b, 0.5)],
+    color: "pallor",
+    rig,
+    ...extra(e),
+  });
+  const way = Math.atan2(hand[0] - elbow[0], hand[1] - elbow[1]);
+  return [
+    bone(from, elbow, w * 1.3, 0.7),
+    bone(elbow, hand, w, 0.7),
+    ...[-0.6, 0, 0.6].map((a) => {
+      const long = 0.2;
+      const tip: Spot = [
+        hand[0] + Math.sin(way + a) * long,
+        hand[1] + Math.cos(way + a) * long,
+        hand[2] + 0.04,
+      ];
+      return { ...bone(hand, tip, w * 0.6, 0.2), color: "bone" as const };
+    }),
+  ];
+};
+
+/** A paw on the flute, `y` along it. No two arms bend alike, or they make a
+ * ladder. */
+const holds = (
+  side: 1 | -1,
+  y: number,
+  [ex, ey]: readonly [number, number],
+  root: number,
+): PartDef[] =>
+  paw(
+    [
+      [side * 0.46, root, 0.14],
+      [side * ex, ey, 0.22],
+      [side * 0.13, y, 0.36],
+    ],
+    0.13,
+    PLAYS,
+  );
+
+const PIPER: PartDef[] = [
+  // A heap that was never meant to have a shape.
+  orb([0, -0.22, 0], [1.72, 1.36, 0.8], "slate"),
+  orb([0.5, -0.5, 0.06], [0.98, 0.94, 0.66], "flesh", { mirror: true }),
+  orb([0.1, -0.86, 0], [1.1, 0.7, 0.56], "slate"),
+  orb([0, 0.26, 0.16], [1.12, 0.72, 0.62], "slate"),
+  // Warts, each with a hole in it.
+  ...(
+    [
+      [-0.5, -0.12, 0.36, 0.2],
+      [0.34, -0.36, 0.42, 0.26],
+      [-0.2, -0.56, 0.4, 0.3],
+      [0.66, -0.7, 0.32, 0.18],
+      [-0.68, -0.6, 0.32, 0.22],
+      [0.16, -0.98, 0.26, 0.2],
+    ] as const
+  ).flatMap(([x, y, z, r]) => [
+    orb([x, y, z], [r, r, r * 0.7], "pallor"),
+    orb([x, y, z + r * 0.26], [r * 0.4, r * 0.4, r * 0.3], "hollow"),
+  ]),
+  // Stubs of legs under it, that never carried it.
+  ...[104, 142].flatMap((heading, i) =>
+    limb({
+      at: [0.7 - i * 0.3, -0.5 - i * 0.36, -0.06],
+      heading,
+      curl: -24,
+      joints: 4,
+      length: 0.8,
+      width: 0.4,
+      color: "slate",
+      tip: "bone",
+      swing: 0.14,
+      barbs: 0,
+      mirror: true,
+    }),
+  ),
+  // The face is a pair of lips. Its cheeks are full.
+  orb([0.34, 0.42, 0.24], [0.5, 0.46, 0.44], "pallor", { mirror: true }),
+  orb([0, 0.62, 0.3], [0.38, 0.24, 0.3], "flesh", PLAYS),
+  // The flute: one long bone, with cold light in each of its holes.
+  {
+    prim: HEX(0.72),
+    scale: [0.17, 1.5, 0.17],
+    pos: [0, 1.36, 0.34],
+    color: "ivory",
+    ...PLAYS,
+  },
+  orb([0, 2.1, 0.34], [0.3, 0.16, 0.26], "bone", PLAYS),
+  ...[0.92, 1.16, 1.4, 1.64, 1.88].map((y) =>
+    orb([0, y, 0.44], [0.07, 0.09, 0.06], "gleam", PLAYS),
+  ),
+  ...holds(1, 1.0, [0.74, 0.72], 0.34),
+  ...holds(-1, 1.18, [1.02, 0.62], 0.3),
+  ...holds(1, 1.36, [1.2, 0.94], 0.1),
+  ...holds(-1, 1.58, [0.92, 1.24], 0.16),
+  ...holds(1, 1.8, [1.0, 1.5], 0),
+  ...holds(-1, 1.94, [1.34, 1.3], -0.14),
+  // Broken: a stump in a mouth that is open now, and the paws have let go.
+  orb([0, 0.62, 0.26], [0.86, 0.6, 0.4], "flesh", BROKEN),
+  orb([0, 0.66, 0.4], [0.62, 0.4, 0.24], "hollow", BROKEN),
+  ...[-0.24, -0.08, 0.1, 0.26].map(
+    (x, i): PartDef => ({
+      prim: HEX(0.1),
+      scale: [0.07, 0.2 + (i % 2) * 0.08, 0.07],
+      rot: [0, 0, Math.PI],
+      pos: [x, 0.82, 0.48],
+      color: "bone",
+      ...BROKEN,
+    }),
+  ),
+  {
+    prim: HEX(0.3),
+    scale: [0.17, 0.62, 0.17],
+    rot: [0, 0, 14 * RAD],
+    pos: [-0.06, 0.98, 0.46],
+    color: "ivory",
+    ...BROKEN,
+  },
+  orb([-0.08, 1.02, 0.56], [0.09, 0.12, 0.07], "gleam", BROKEN),
+  // The cheeks have burst up into sacs.
+  orb([0.66, 0.46, 0.2], [0.72, 0.72, 0.5], "membrane", {
+    ...BROKEN,
+    mirror: true,
+  }),
+  ...(
+    [
+      [0.3, 1.16, 0.96, 1.52, 0.5],
+      [0.06, 1.42, 0.5, 1.86, -0.06],
+      [-0.2, 1.36, -0.12, 1.7, -0.72],
+    ] as const
+  ).flatMap(([root, ex, ey, hx, hy]) =>
+    paw(
+      [
+        [0.5, root, 0.1],
+        [ex, ey, 0.16],
+        [hx, hy, 0.24],
+      ],
+      0.12,
+      { ...BROKEN, mirror: true },
+    ),
+  ),
+];
+
+/** A dancer: a thin thing with no face, thrown round by the note. */
+const DANCER: PartDef[] = [
+  {
+    prim: HEX(0.5),
+    scale: [0.24, 1.2, 0.22],
+    pos: [0, 0, 0],
+    color: "pallor",
+  },
+  orb([0, 0.7, 0.04], [0.26, 0.44, 0.26], "bone"),
+  orb([0, 0.02, 0.06], [0.4, 0.34, 0.26], "flesh"),
+  ...[
+    [0.34, 62, -20, 1.3],
+    [-0.42, 140, 18, 1.2],
+  ].flatMap(([y, heading, curl, length], i) =>
+    [1, -1].flatMap((side) =>
+      limb({
+        at: [side * 0.08, y, 0],
+        // One side is thrown up and the other down: it spins.
+        heading: side * heading + (i ? -14 : 14),
+        curl: curl * side,
+        joints: 4,
+        length,
+        width: 0.13,
+        color: "pallor",
+        tip: "bone",
+        swing: 0.3,
+        barbs: 0,
+      }),
+    ),
+  ),
+];
+
 /** The same body in other pigments, so that a kind is known by its colour too.
  * Magenta stays out: it is the colour of a shot. */
 const dye = (
@@ -2915,6 +3103,8 @@ export const HORRORS = {
   deepone: dye(DEEPONE, { slate: "kelp", carapace: "brine" }),
   dagon: DAGON,
   hound: HOUND,
+  dancer: DANCER,
+  piper: PIPER,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: dye(ELDER, { flesh: "liver" }),
@@ -2933,7 +3123,7 @@ export const GREAT_HORRORS: readonly HorrorId[] = [
 ];
 
 /** The mini-bosses: two forms each. */
-export const LESSER_LORDS: readonly HorrorId[] = ["dagon", "hound"];
+export const LESSER_LORDS: readonly HorrorId[] = ["dagon", "hound", "piper"];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
 // they announce stays legible.
@@ -2970,6 +3160,8 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   deepone: sway(0.14, 1.2, 0.2),
   dagon: sway(0.06, 0.45, 0.1),
   hound: sway(0.05, 1.4, 0.8),
+  dancer: sway(0.16, 1.6, 0.3),
+  piper: sway(0.05, 0.5, 0.1),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

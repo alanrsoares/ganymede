@@ -58,6 +58,10 @@ shortcut of the installed app names a mode.
   beaten. It comes only out of corners. Smoke rises in one first, and a line shows
   where it will go: leave the line, and shoot it while it is out. Then it is a pack
   of three, their lines cross where you were, and the smoke tells the order.
+- **The Piper of Azathoth**: it plays in the aisle of the fourth stage. The floor
+  round it is rings, and each beat sounds the dark one: step into the light before
+  that. Its dancers move only when the note does. Then the flute breaks, and the
+  beat is faster and wrong.
 - **Belts of rock**: once in each of the first three stages rock lies across the way.
   Shoot through it, or fly to a gap: there is always one. In the second stage the gaps
   shut and open with the breath, and in the third a rock hides you from the eye, once.

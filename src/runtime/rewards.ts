@@ -7,6 +7,7 @@ import { readBossHud } from "~/ui/hudState";
 import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
 import type { PathId } from "~/world/paths";
+import { songOf, soundsAt } from "~/world/piper";
 import {
   BREAK_MAX_CHARGE,
   chainMultiplier,
@@ -38,6 +39,8 @@ export type Cue =
   | { readonly kind: "chainLost"; readonly chain: number }
   | { readonly kind: "fort"; readonly points: number }
   | { readonly kind: "gate" }
+  /** A beat of the Piper: which of its notes, the wrong ones after the right. */
+  | { readonly kind: "flute"; readonly note: number }
   /** The stage stops for its halfway fight. */
   | { readonly kind: "halt"; readonly name: string }
   | { readonly kind: "called" | "ally"; readonly name: string }
@@ -206,6 +209,14 @@ const bossCues = (prev: World, next: World): Cue[] => {
   return hud ? [{ kind: "boss", when, name: hud.name, form: hud.form }] : [];
 };
 
+const fluteCues = (prev: World, next: World): Cue[] => {
+  const [was, is] = [songOf(prev), songOf(next)];
+  if (!was || !is || is.form !== was.form || is.next <= was.next) return [];
+  return [
+    { kind: "flute", note: is.form * 3 + soundsAt(is.form, is.next - 1) },
+  ];
+};
+
 const pointCues = (prev: World, next: World, run: RunState): Cue[] =>
   next.bursts.items.flatMap((b) =>
     b.points && b.id >= prev.bursts.nextId
@@ -238,6 +249,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...calledCues(prev, next),
     ...haltCues(prev, next),
     ...bossCues(prev, next),
+    ...fluteCues(prev, next),
     ...(passed ? [{ kind: "best" } as const] : []),
   ];
 };

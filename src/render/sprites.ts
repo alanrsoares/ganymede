@@ -249,6 +249,7 @@ export const SIGN = {
   scent: 12,
   angle: 13,
   plain: 2, // more, for the scent and the angle on low graphics
+  song: 16, // the rings of the Piper; its colour carries numbers (`songRings`)
 } as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */

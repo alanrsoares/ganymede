@@ -532,6 +532,24 @@ const HOUND: MiniBossSpec = {
   ],
 };
 
+/** It plays in the aisle of the court (piper.ts). It fires no shots. */
+const PIPER: MiniBossSpec = {
+  name: "PIPER OF AZATHOTH",
+  hull: "heavy",
+  level: 3,
+  skin: "piper",
+  radius: 18,
+  hp: 125,
+  shield: 0,
+  holdY: 72,
+  stay: 3100,
+  brood: "dancer",
+  phases: [
+    { emitter: "aimed", hpFraction: 1, path: "play" },
+    { emitter: "aimed", hpFraction: 0.5, path: "play" },
+  ],
+};
+
 /**
  * Stage 2 ("Orbital Trench"): escalates with crafted Bastion cross-fortresses,
  * Cyclone pinwheel mini-bosses, Lancer dive-snipers, and Reaper shotgun
@@ -903,7 +921,16 @@ export const STAGE_FOUR: StageScript = {
     wave(1480, 240, ENEMY_WASP, { count: 5, path: "pincer" }),
 
     // --- The last offering ---------------------------------------------------
-    wave(1570, 240, ENEMY_LOTUS, { drop: CORE_KIND }),
+    {
+      at: 1570,
+      x: 240,
+      shape: "line",
+      count: 1,
+      hull: "heavy",
+      level: 3,
+      mini: PIPER,
+      drop: CORE_KIND,
+    },
     wave(1710, 240, ENEMY_LANCER, {
       count: 5,
       shape: "vee",

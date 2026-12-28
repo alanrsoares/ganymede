@@ -315,6 +315,27 @@ Built on 2026-12-29. It is a mini-boss: it comes in the halfway fight of stage 3
 
   The numbers were set on seeds 7 to 27 and then checked once on 28 to 48. Both bots clear the stage with every hull and path. The skilled bot beats the Hound in 31 to 33 seconds on a desktop and in 29 on a phone.
 
+### The Piper of Azathoth
+
+Built on 2026-12-29. It is the mini-boss of stage 4, at cell 1,570, in place of the Lotus. Stage 4 has no halfway fight, so it comes in the aisle, and the window waits until it is gone. From cell 1,860 on nothing changed.
+
+- **What it does:** the floor round it is rings, each 30 cells wide. Each beat sounds one ring of every three, and it hurts only on the beat and only who stands in it. The ring that sounds next is dark and fills with ink. The light of the others is safe, as in all of the court. It fires no shots.
+- **The broken flute:** at half of its bar the flute breaks. The beat was one in 0.96 seconds and always outward. Now it is uneven, 0.6 to 0.9 seconds, and it runs out and then in. The same ring never sounds twice in a row, so there is always a way out.
+- **The dancers** are four at most. They go round it, and they move only on the beat. A new one comes on each second beat.
+- **Seen and heard:** the ink, the swelling body and the dancers all show the beat, so a pilot with no sound can follow it. The flute plays one quiet note for each beat, and three wrong ones after it breaks. All of them follow the clock of the sim, and not the music. The fastest beats are 0.6 seconds apart, so nothing flashes three times in a second. With less motion the note lights its ring in place.
+- **The words:** "That is the last song. Break it." The voice says it once, as it comes.
+- **What it pays:** the weapon core that the Lotus carried. If nobody beats it in a minute it goes, and the next formation carries the core.
+- **What it costs:** a pilot who stays in one place is hit on each third beat. A scout then loses a ship in about 16 seconds.
+- **Balance**, before and after:
+
+  | Window  | Seeds    | Casual bot             | Skilled bot             |
+  | ------- | -------- | ---------------------- | ----------------------- |
+  | Desktop | 7 to 27  | 393 → 384 of 504 (76%) | 413 → 403 of 504 (80%)  |
+  | Desktop | 28 to 48 | 376 → 375 of 504 (74%) | 430 → 425 of 504 (84%)  |
+  | Phone   | 7 to 27  | 444 → 436 of 504 (87%) | 504 → 503 of 504 (100%) |
+
+  Both bots clear the stage with every hull and path. The skilled bot beats the Piper in 25 seconds on a desktop and in 24 on a phone, and the casual bot in 40 and 37. The stage is about 30 seconds longer. It is still far from the target of 50% for the casual bot, because the bots read the rings and step out of each one.
+
 ### The belts of rock
 
 Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the stages 1 to 3. The pilot shoots a way through, or flies to a way that is open. Stage 4 has none: it has its own rule.

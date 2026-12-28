@@ -24,10 +24,12 @@ const PATHS = [
   "cling",
   "swim",
   "pounce",
+  "play",
+  "dance",
 ] as const;
 export type BossPathKind = (typeof PATHS)[number];
 /** Here the body does not turn: it is not yet awake, or it holds on. */
-const STILL: readonly StagePathKind[] = ["rise", "sink", "cling"];
+const STILL: readonly StagePathKind[] = ["rise", "sink", "cling", "play"];
 
 const STIFFNESS = 0.012;
 const DAMPING = 0.17;
@@ -72,7 +74,7 @@ const lunge = (
 };
 
 const targetFor = (
-  kind: Exclude<BossPathKind, "swim" | "pounce">,
+  kind: Exclude<BossPathKind, "swim" | "pounce" | "dance">,
   s: LightCycle,
   age: number,
   hold: number,
@@ -103,6 +105,7 @@ const targetFor = (
       return [mid, hold + 12, STIFFNESS * 0.7];
     case "rise":
     case "cling":
+    case "play":
       return [mid, hold, STIFFNESS];
     case "sink": // where it is
       return [s.x, s.y - ARENA.y0, STIFFNESS];
@@ -119,8 +122,9 @@ export const bossVelocity = (
   kind: BossPathKind,
 ): { vx: number; vy: number; hx: number; hy: number } => {
   if (kind === "swim") return swimVelocity(s, world);
-  // tick/hound.ts puts it where its line has it.
-  if (kind === "pounce") return { vx: 0, vy: 0, hx: s.dx, hy: s.dy };
+  // tick/hound.ts puts it where its line has it, and tick/piper.ts a dancer.
+  if (kind === "pounce" || kind === "dance")
+    return { vx: 0, vy: 0, hx: s.dx, hy: s.dy };
   const pilot = pilotOf(world);
   const px = clampFieldX(pilot?.x ?? ARENA.x0 + ARENA.w / 2, WALL);
   const age = s.stagePath?.age ?? 0;

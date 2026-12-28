@@ -14,6 +14,7 @@ import {
 } from "~/world/court";
 import { dagonTell } from "./dagon";
 import { wardSize } from "./field";
+import { piperTell } from "./piper";
 import type { Pull } from "./pulls";
 import type { PushFn } from "./push";
 
@@ -68,7 +69,7 @@ const swell = (t: number, at: number, rise: number, fade: number): number =>
 
 export const tellOf = (world: World): Tell => {
   const at = attackOf(world);
-  if (!at) return { ...CALM, ...dagonTell(world) };
+  if (!at) return { ...CALM, ...dagonTell(world), ...piperTell(world) };
   const { rite, age, from } = at;
   const sign = floorSigns(world).at(-1);
   if (rite === "rank" && sign) {

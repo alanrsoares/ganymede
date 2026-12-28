@@ -49,6 +49,7 @@ import { syncField } from "~/world/field";
 import { GAZE } from "~/world/gaze";
 import { growGear } from "~/world/gear";
 import { spawnShip } from "~/world/init";
+import { songOf } from "~/world/piper";
 import { SCROLL_RATE } from "~/world/scroll";
 import { formMarks, stageStep } from "~/world/stage";
 import { PULSAR_SPIN, STRUCTURE_REACH } from "~/world/structures";
@@ -838,7 +839,10 @@ const flyMini = (
   moments: readonly Moment[],
 ): readonly World[] => {
   const beats = flips.map((f) => ({ ...f, at: 0, spawns: [] }));
-  const alone = { ...stage, entries: [], bones: [], flips: beats };
+  const entries = stage.entries.flatMap((e) =>
+    e.mini ? [{ ...e, at: 0 }] : [],
+  );
+  const alone = { ...stage, entries, bones: [], flips: beats };
   const config = { ...VOID.config, run: { ...ARCADE_RUN, stage: alone } };
   let w: World = initArcadeWorld(1, config);
   const kept = moments.map((here, form) => {
@@ -895,6 +899,20 @@ const HOUND = miniFight("fight-hound", "Hound of Tindalos", STAGES[2], [
   isPack,
 ]);
 
+const isPlayed =
+  (form: number): Moment =>
+  (w) => {
+    const song = songOf(w);
+    return song?.form === form && song.next > 3 && song.come > 0.7;
+  };
+
+/** A ring that is about to sound, the change, and the broken flute. */
+const PIPER = miniFight("fight-piper", "Piper of Azathoth", STAGES[3], [
+  isPlayed(0),
+  isTorn,
+  isPlayed(1),
+]);
+
 /** The way down from each stage, with no more in it than the pilot has. */
 const PASSAGES: readonly Exhibit[] = STAGES.slice(0, -1).map((stage, i) => ({
   id: `passage-${i + 1}`,
@@ -940,6 +958,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   HALFWAY,
   DAGON,
   HOUND,
+  PIPER,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

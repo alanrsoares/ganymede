@@ -177,7 +177,9 @@ export type StagePathKind =
   | "sink"
   | "cling"
   | "swim"
-  | "pounce"; // out of a corner and into another one: the Hound (hound.ts)
+  | "pounce" // out of a corner and into another one: the Hound (hound.ts)
+  | "play" // the Piper and its dancers (piper.ts)
+  | "dance";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -187,6 +189,7 @@ export interface StagePathState {
   readonly holdY?: number; // window-relative y offset to hold at ("hover")
   readonly holdGens?: number; // gens to hold before peeling off ("hover")
   readonly open?: number; // how far it is out of its corner, 0..1 ("pounce")
+  readonly slot?: number; // its place in the round ("dance")
 }
 
 /** One formation, and where along the stage it arrives. */
@@ -211,6 +214,8 @@ export interface StageEntry {
   readonly drop?: PickupKind;
   /** An enemy base stands here: the entry itself is its core. */
   readonly fort?: FortSpec;
+  /** A mini-boss comes here, in place of ships. The window waits for it. */
+  readonly mini?: MiniBossSpec;
   /** What comes through these ships, unless they die in time (calls.ts). */
   readonly calls?: Called;
 }
@@ -248,7 +253,7 @@ export interface FortSpec {
  * places one by distance (StageEntry), the flip beat places one in the window
  * (FlipSpawn), and both build it the same way.
  */
-export type FormationSpec = Omit<StageEntry, "at" | "drop" | "fort">;
+export type FormationSpec = Omit<StageEntry, "at" | "drop" | "fort" | "mini">;
 
 /**
  * A formation's unclaimed reward, tracked until the last of its ships is gone.

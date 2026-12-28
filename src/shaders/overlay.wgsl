@@ -1429,6 +1429,41 @@ fn swimRow(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
     return vec4f(rgb / max(max(dark, glow), 0.001), max(dark, glow) * lit * smoothstep(1.0, 0.94, off));
 }
 
+// The rings that the Piper plays (world/piper.ts), 0 to 2 and over again. `which`:
+// the ring that sounds next, the one that has just sounded, and how long ago, 0..1.
+// `share`: the way to the beat in 0..0.5, and 0.5 more where nothing may move.
+const SONG_REACH = 450.0; // cells; the first ring begins at 30 and each is 30 wide
+fn songRings(p: vec2f, share: f32, which: vec3f, pixel: vec2f) -> vec4f {
+    let still = share >= 0.5;
+    let come = (share - select(0.0, 0.5, still)) * 2.0;
+    let k = (length(p) * SONG_REACH - 30.0) / 30.0;
+    if k < 0.0 || k > 14.0 { return vec4f(0.0); }
+    let ring = floor(k) % 3.0;
+    let across = fract(k);
+    let side = min(across, 1.0 - across) * 2.0; // 0 at an edge, 1 in the middle
+    let edge = max(max(pixel.x, pixel.y) * SONG_REACH / 15.0, 0.05);
+    let kerb = smoothstep(edge * 2.0, edge * 0.5, side);
+    let gold = vec3f(1.0, 0.72, 0.34);
+    var rgb = gold;
+    var a = 0.16 + 0.16 * side + 0.20 * kerb;
+    if abs(ring - which.x) < 0.5 {
+        // Ink comes up from the middle of the ring, and it is full on the beat.
+        let ink = smoothstep(1.0 - come - 0.15, 1.0 - come + 0.10, side);
+        let front = exp(-abs(side - 1.0 + come) * 14.0) * smoothstep(0.0, 0.1, come);
+        let ember = clamp(front * 0.55 + kerb * (0.35 + 0.65 * come), 0.0, 1.0);
+        a = max(0.30 + 0.50 * ink, ember);
+        rgb = vec3f(1.0, 0.30, 0.12) * ember / a;
+    }
+    if abs(ring - which.y) < 0.5 && which.z < 1.0 {
+        // The note goes out through the ring that it has struck.
+        let crest = select(exp(-abs(across - which.z) * 9.0), 0.6, still);
+        let hot = crest * (1.0 - which.z);
+        rgb = mix(rgb, vec3f(1.0, 0.42, 0.20), hot);
+        a = max(a, 0.8 * hot);
+    }
+    return vec4f(rgb, a);
+}
+
 const WET = vec3f(0.42, 0.80, 1.0); // the light that the smoke of the Hound drips
 
 // Smoke of violet ink that rolls along +x, with cold light in it. `thick`: how
@@ -1661,6 +1696,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 11: { lit = swimRow(in.local, share, u.time, in.color.rgb, pixel); }
             case 12, 14: { lit = scentLine(in.local, share, u.time, in.color.rgb, pixel, kind == 14); }
             case 13, 15: { lit = smokingAngle(in.local, share, u.time, in.color.rgb, kind == 15); }
+            case 16: { lit = songRings(in.local, share, in.color.rgb, pixel); }
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }
         if lit.a < 0.004 { discard; }

@@ -89,7 +89,8 @@ const upTo = (n: number, step = 10) =>
 
 /** Its mini-boss, as it comes up, takes its second form and goes down. */
 const visitMini = (world: World): World[] => {
-  const mini = world.config.run?.stage?.flips?.find((f) => f.mini)?.mini;
+  const { flips = [], entries = [] } = world.config.run?.stage ?? {};
+  const mini = [...flips, ...entries].find((e) => e.mini)?.mini;
   if (!mini) return [];
   const at = (kind: string, form: number) => (age: number) => {
     const w = fight(world, form, { form, stagePath: { kind, age } });

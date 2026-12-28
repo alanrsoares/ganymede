@@ -26,7 +26,9 @@ test("a stage has all that is small, and its own boss in each form", () => {
     expect(greatIn(hulls)).toEqual([boss]);
     expect(hulls.filter(([id]) => id === boss)).toHaveLength(3);
     // Each body of a boss of its halfway fight, and of no other stage.
-    const minis = (stage.flips ?? []).flatMap((f) => (f.mini ? [f.mini] : []));
+    const minis = [...(stage.flips ?? []), ...stage.entries].flatMap((e) =>
+      e.mini ? [e.mini] : [],
+    );
     for (const id of LESSER_LORDS)
       expect(hulls.filter(([hull]) => hull === id)).toHaveLength(
         minis.some((m) => m.skin === id) ? 2 : 0,

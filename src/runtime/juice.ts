@@ -142,6 +142,7 @@ export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   wave: "wave",
   fort: "fort",
   gate: "gate",
+  flute: "flute",
   called: "called",
   ally: "ally",
   rank: "rank",
@@ -190,13 +191,18 @@ const cryFor = (audio: Pick<Audio, "cry">, when: CryMoment, world: World) => {
   if (boss) audio.cry(boss, when);
 };
 
+const noteOf = (cue: Cue): number => {
+  if (cue.kind === "flute") return cue.note;
+  return cue.kind === "kill" ? cue.chain : 1;
+};
+
 const soundFor = (
   audio: Pick<Audio, "chime" | "cry" | "grow">,
   cue: Cue,
   world: World,
 ) => {
   const chime = CHIME_FOR[cue.kind];
-  if (chime) audio.chime(chime, cue.kind === "kill" ? cue.chain : 1);
+  if (chime) audio.chime(chime, noteOf(cue));
   if (cue.kind === "boss") cryFor(audio, cue.when, world);
   if (cue.kind === "weapon") audio.grow("gun");
   if (cue.kind === "path") audio.grow("form");

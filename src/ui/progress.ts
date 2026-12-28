@@ -64,7 +64,10 @@ export const createMetLog = (storage: Kv = kv) => {
 };
 
 /** Those who come only with a mini-boss. */
-const PEOPLE_OF: Partial<Record<HorrorId, HorrorId>> = { deepone: "dagon" };
+const PEOPLE_OF: Partial<Record<HorrorId, HorrorId>> = {
+  deepone: "dagon",
+  dancer: "piper",
+};
 
 /** What the codex shows. It holds back the commander, the mini-bosses and their
  * people until the pilot has met them. */

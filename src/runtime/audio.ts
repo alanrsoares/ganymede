@@ -66,7 +66,8 @@ export interface Audio {
   setLevel(bus: Bus, v: number): void;
   getLevels(): Levels & { muted: boolean };
   skip(): void;
-  /** Play a reward or menu sound. `chain` picks the note of a kill. */
+  /** Play a reward or menu sound. `chain` picks the note of a kill
+   * or of the flute. */
   chime(id: ChimeId, chain?: number): void;
   /** A boss cries out. It is slower and deeper as it dies. */
   cry(boss: CryId, when: CryMoment): void;
@@ -135,6 +136,15 @@ export const CHIMES = {
     gap: 0.15,
     dur: 1,
     gain: 0.16,
+    type: "sine",
+  },
+  // The Piper plays one of these on each beat: three that agree, and then, on a
+  // broken flute, the three of the scale that never come to rest.
+  flute: {
+    notes: [12, 15, 19, 14, 20, 17],
+    gap: 0,
+    dur: 0.42,
+    gain: 0.12,
     type: "sine",
   },
   // Something else has answered: the one interval of the scale with no rest in it.
@@ -310,7 +320,8 @@ const playChime = (k: Kit | undefined, id: ChimeId, chain: number) => {
   if (t - (k.rung.get(id) ?? -1) < SAME_CHIME) return;
   k.rung.set(id, t);
   const c: Chime = CHIMES[id];
-  const notes = id === "kill" ? [chainNote(chain)] : c.notes;
+  const one = { kill: chainNote(chain), flute: c.notes[chain] };
+  const notes = id === "kill" || id === "flute" ? [one[id]] : c.notes;
   for (const [i, n] of notes.entries()) pluck(k, n, t + i * c.gap, c);
   if (c.over) hush(k, c.over);
 };

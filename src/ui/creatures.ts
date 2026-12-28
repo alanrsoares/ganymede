@@ -107,6 +107,14 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Hound of Tindalos",
     note: "It comes only out of corners. It has your scent, and you have never met.",
   },
+  piper: {
+    name: "Piper of Azathoth",
+    note: "It plays so that something does not wake. It has no ears.",
+  },
+  dancer: {
+    name: "Dancer",
+    note: "It moves when the note moves.",
+  },
   seraph: {
     name: "VALKYRIE-01",
     note: "First ship to reach the ice. It still answers to its callsign.",

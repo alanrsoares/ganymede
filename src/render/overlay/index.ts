@@ -45,6 +45,7 @@ import {
 } from "./hazards";
 import { drawHound } from "./hound";
 import { createLimbs } from "./limbs";
+import { drawPiper } from "./piper";
 import {
   drawBolts,
   drawBursts,
@@ -208,6 +209,7 @@ const drawFloor = (
   drawCourt(push, cell, world);
   drawDagon(push, cell, world, still);
   drawHound(push, cell, world, still, detail < FULL_DETAIL);
+  drawPiper(push, cell, world, still);
   drawGaze(push, cell, world);
   drawFortFloors(push, cell, cell, now, world);
   drawAmbushSeals(push, cell, world);

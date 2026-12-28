@@ -45,6 +45,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   come up, because a corner is its door. Its lines are `boss.runs`, and
   `stagePath.open` says how far out of a corner each body is. In its second form
   three ships share one bar.
+  The **Piper of Azathoth** (`world/piper.ts`) is the one of stage 4. No halfway
+  fight is there, so a `StageEntry` with `mini` brings it, and the window waits.
+  `songOf` says which ring sounds next and when. The sim, the picture, the flute and
+  the bots all read it, and none of them follows the music.
 - **Passage** (`render/passage.ts`, `runtime/passage.ts`): the four seconds from a stage
   that is won to the page of the next one. It is only a picture: no tick runs, and its
   last frame is the start of the next stage. The backdrop has an opening from the one

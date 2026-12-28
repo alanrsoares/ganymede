@@ -376,6 +376,31 @@ export const owed = (d: StageDrop): StageDrop => ({ ...d, ids: [] });
 
 const isOwed = (d: StageDrop): boolean => d.ids.length === 0;
 
+/** The first core that is owed passes to a formation with no reward of its own. */
+const payDebt = (
+  drops: StageDrop[],
+  entry: StageEntry,
+  flight: readonly LightCycle[],
+): void => {
+  const debt = drops.findIndex(isOwed);
+  if (debt >= 0 && entry.drop === undefined)
+    drops[debt] = { ...drops[debt], ids: flight.map((s) => s.id) };
+};
+
+/** A mini-boss of the corridor. It owes what a formation would. */
+const enterLord = (world: World, { mini, drop, x }: StageEntry): World => {
+  const cfg = world.config.run;
+  if (!mini || !cfg) return world;
+  const ids = [world.ships.nextId];
+  const debt = { ids, kind: drop, x, y: world.scrollY };
+  const stageDrops = drop === undefined ? [] : [{ ...debt, kind: drop }];
+  return spawnBoss(
+    { ...world, stageDrops: [...world.stageDrops, ...stageDrops] },
+    mini,
+    cfg,
+  );
+};
+
 // Enter every formation the stage has now reached, and open a pending reward
 // for each one authored to carry a drop.
 const enterFormations = (world: World): World => {
@@ -384,27 +409,32 @@ const enterFormations = (world: World): World => {
   const travelled = stageTravelled(world);
   let cursor = world.stageCursor;
   let nextId = world.ships.nextId;
+  let lord: StageEntry | undefined;
   const items = [...world.ships.items];
   const drops = [...world.stageDrops];
   while (cursor < script.entries.length) {
     const entry = script.entries[cursor];
     if (entry.at > travelled) break;
+    if (entry.mini) {
+      lord = entry;
+      cursor += 1;
+      break; // the window stops for it, so nothing else is due
+    }
     const entered = enterEntry(world, entry, nextId);
     items.push(...entered.flight);
     drops.push(...entered.drops);
-    const debt = drops.findIndex(isOwed);
-    if (debt >= 0 && entry.drop === undefined)
-      drops[debt] = { ...drops[debt], ids: entered.flight.map((s) => s.id) };
+    payDebt(drops, entry, entered.flight);
     nextId += entered.flight.length;
     cursor += 1;
   }
   if (cursor === world.stageCursor) return world;
-  return {
+  const entered: World = {
     ...world,
     stageCursor: cursor,
     stageDrops: drops,
     ships: { items, nextId },
   };
+  return lord ? enterLord(entered, lord) : entered;
 };
 
 /** Mean position of a formation's survivors, or null once they are all gone. */
