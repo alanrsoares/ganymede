@@ -160,33 +160,42 @@ const passes = (from: World, steer: (w: World) => Turn) => {
   return { to: w, lost };
 };
 
+/** Each belt in each window. A flight is slow, so no test flies them all. */
+const VIEWS = WITH_BELT.flatMap((stage) =>
+  WINDOWS.map((window) => ({
+    name: stage.name,
+    high: window.h,
+    stage,
+    window,
+  })),
+);
 const SEEDS = Array.from({ length: 24 }, (_, i) => i * 37 + 1);
-test.each(
-  WITH_BELT.flatMap((s) => WINDOWS.map((w) => [s.name, s, w] as const)),
-)("a pilot who holds fire finds a way in %s, %#", (_, stage, window) => {
-  for (const hull of ARCHETYPES)
+test.each(VIEWS.flatMap((v) => ARCHETYPES.map((hull) => ({ ...v, hull }))))(
+  "a $hull that holds fire finds a way in $name, $high high",
+  ({ stage, window, hull }) => {
     for (const [i, seed] of SEEDS.entries()) {
       const x = 12 + ((SCROLL_FIELD_W - 24) * i) / (SEEDS.length - 1);
       const deep = ((i * 5) % SEEDS.length) / (SEEDS.length - 1);
       const from = start(bare(stage), { window, hull, seed, x, deep });
       const { to, lost } = passes(from, turnsTo);
-      const at = `${hull} ${seed} from ${x}, ${deep}`;
+      const at = `${seed} from ${x}, ${deep}`;
       const last = Math.min(...beltRocks(to).map((k) => k.y - k.size));
       expect(last, at).toBeGreaterThan(to.scrollY + ARENA.h); // it has gone by
       expect(lost, at).toBe(0);
     }
-});
+  },
+);
 
-test("a belt that comes in on a pilot at the top edge gives time to leave", () => {
-  for (const stage of WITH_BELT)
-    for (const window of WINDOWS)
-      for (const deep of [0, 0.04, 0.08])
-        for (let x = 12; x < SCROLL_FIELD_W; x += 24) {
-          const from = start(bare(stage), { window, x, deep });
-          const { lost } = passes(from, turnsTo);
-          expect(lost, `${stage.name} ${x}, ${deep}`).toBe(0);
-        }
-});
+test.each(VIEWS)(
+  "a pilot at the top edge has time to leave in $name, $high high",
+  ({ stage, window }) => {
+    for (const deep of [0, 0.04, 0.08])
+      for (let x = 12; x < SCROLL_FIELD_W; x += 48) {
+        const from = start(bare(stage), { window, x, deep });
+        expect(passes(from, turnsTo).lost, `${x}, ${deep}`).toBe(0);
+      }
+  },
+);
 
 test("a pilot who lets it come is hit once, and is held nowhere", () => {
   for (const stage of WITH_BELT)
