@@ -160,6 +160,20 @@ test("the card of the fight comes after him, and then the memo", () => {
   expect(lineFor({ ...dying, scrollY: -place })).toBeNull();
 });
 
+test("he speaks once, as he changes, and not again as he goes down", () => {
+  let w = spare(
+    until(flown({ stay: 900 }), (w) => pathOf(w) === "cling"),
+    0.45,
+  );
+  const said: unknown[] = [null];
+  while (w.boss) {
+    w = spare(ticks(w, 5));
+    const line = lineFor(w);
+    if (w.boss && line !== said.at(-1)) said.push(line);
+  }
+  expect(said).toEqual([null, "trench-dagon", null]);
+});
+
 test("he leaves after his time, and the card is still paid", () => {
   const last = until(flown({ stay: 260 }), (w) => w.boss?.since === 259);
   expect(people(last)).toHaveLength(1);

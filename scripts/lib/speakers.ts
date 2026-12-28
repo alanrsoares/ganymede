@@ -118,6 +118,9 @@ const inTheHead =
 // - dreamer: "A very deep, slow, gentle old man who tells a child to sleep. Heavy,
 //   warm and tired, but every word is spoken clearly and carefully. Close to the
 //   ear."
+// - dagon: "A deep, gravelly, ancient sea creature that speaks like a man. Very
+//   low, thick, bubbling voice from the bottom of the throat. Slow, heavy, cold
+//   and certain. Each word is clear."
 
 const control = {
   take: "control",
@@ -154,6 +157,11 @@ const VOICES: Record<Speaker, (hull: Archetype) => Voice> = {
     take: "dreamer",
     says: "Hush, little one. You will wake it.",
     air: inTheHead({ pitch: 0.97, shadows: [0.5, 0.99], swell: 0.2 }),
+  }),
+  dagon: () => ({
+    take: "dagon",
+    says: "The water here is mine. I hold it still. You are not drowned yet. Turn back.",
+    air: inTheHead({ pitch: 0.97, shadows: [0.5, 0.74], swell: 0.3 }),
   }),
 };
 

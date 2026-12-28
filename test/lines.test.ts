@@ -39,6 +39,7 @@ import {
   type StageScript,
   type World,
 } from "~/world";
+import { TIDE_GENS } from "~/world/mini-boss";
 import { BOSS_CLEAR_GENS, MOULT_GENS } from "~/world/tuning";
 import { secondsOf } from "../scripts/lib/speakers";
 
@@ -86,6 +87,23 @@ const path = (age: number) => ({ stagePath: { age } });
 const upTo = (n: number, step = 10) =>
   Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step);
 
+/** Its mini-boss, as it comes up, takes its second form and goes down. */
+const visitMini = (world: World): World[] => {
+  const mini = world.config.run?.stage?.flips?.find((f) => f.mini)?.mini;
+  if (!mini) return [];
+  const at = (kind: string, form: number) => (age: number) => {
+    const w = fight(world, form, { form, stagePath: { kind, age } });
+    return { ...w, boss: { ...w.boss, mini } as World["boss"] };
+  };
+  return [
+    ...upTo(TIDE_GENS).map(at("rise", 0)),
+    ...upTo(500).map(at("hover", 0)),
+    ...upTo(MOULT_GENS).map(at("moult", 1)),
+    ...upTo(500).map(at("hover", 1)),
+    ...upTo(TIDE_GENS).map(at("sink", 1)),
+  ];
+};
+
 /** A stage from its start to its clear, with a boss that takes its three forms. */
 const visit = (stage: StageScript): World[] => {
   const world = start(stage);
@@ -101,6 +119,7 @@ const visit = (stage: StageScript): World[] => {
       ...flown(world, stop + c),
       landed: stage.landing?.gens,
     })),
+    ...visitMini(world),
     ...upTo(200).map((g) => fight(world, 0, path(g))),
     ...upTo(MOULT_GENS).map((moult) =>
       fight(world, Math.ceil(last / 2), { form: 1, moult }),

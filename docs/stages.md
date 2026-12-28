@@ -286,6 +286,7 @@ Built on 2026-12-28. He is a mini-boss: he comes up in the halfway fight of stag
 
 - **What he does:** first he holds a carved pillar and throws ice, three blocks at a time. A mark on the floor shows where each block comes down, 1.4 seconds before it does. The first mark is where the water will have the pilot by then, and the others are on both sides of it. Then he lets go. Once in each breath he takes the row that the pilot is in and swims along it, out at one edge and in at the other. The row lights up a second before he goes, and it is brightest at the edge where he comes in.
 - **The edges are one for him also:** a body that large shows at both edges at once and takes hits at both. While he is on the screen in full he has only one body.
+- **His words:** "You are not drowned yet. Turn back." He says them once, as he changes to his second form. He has no radio, so the screen does not say who speaks.
 - **His people**, the Deep Ones, come out of his ice and come in with him over the edge. There are three of them at most, and they go when he goes.
 - **What a mini-boss is:** two forms, a name and a bar as a boss has them, and no cry. Nothing hurts it while it comes up. If nobody beats it in a minute it goes down again, and the stage goes on. The growth card of the fight comes after it in both cases. Rocks, stations and pickups do not touch it. In a tall window it stands lower, or no shot would reach it.
 - **Fair:** a mark and a row never lie in the top 15% of the window. He steers for nobody after the row is lit.

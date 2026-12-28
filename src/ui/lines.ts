@@ -16,6 +16,7 @@ import {
   type StageScript,
   type World,
 } from "~/world";
+import { TIDE_GENS } from "~/world/mini-boss";
 import { SCROLL_RATE } from "~/world/scroll";
 import { MOULT_GENS } from "~/world/tuning";
 
@@ -28,6 +29,7 @@ export type Speaker =
   | "seraph"
   | "dreamer"
   | "elder"
+  | "dagon"
   | "inside"
   | "three";
 
@@ -38,6 +40,8 @@ type When =
   | { readonly landed: number }
   /** The form that the boss comes in, or changes to. */
   | { readonly form: number }
+  /** The form that a mini-boss comes up in, or changes to. */
+  | { readonly mini: number }
   /** Gens since the boss took its killing blow. */
   | { readonly dying: number }
   /** From when to when it is up, in gens since a voice began to answer this. */
@@ -298,6 +302,12 @@ export const LINES = {
     "control",
     { at: 2250 },
     "It only sleeps. Break it.",
+  ),
+  "trench-dagon": line(
+    STAGE_TWO,
+    "dagon",
+    { mini: 1 },
+    "You are not drowned yet. Turn back.",
   ),
   "trench-dreamer-1": line(
     STAGE_TWO,
@@ -631,6 +641,18 @@ const inForm = ({ boss, ships, config }: World, form: number): number => {
   return (body.stagePath?.age ?? 0) + (form > 0 ? MOULT_GENS : 0);
 };
 
+/** Gens since a mini-boss began to come up, or to change to this form. Its path
+ * starts again when it settles, and also when it goes down. */
+const inMini = ({ boss, ships }: World, form: number): number => {
+  const body = ships.items.find((s) => s.id === boss?.shipId);
+  if (!boss?.mini || boss.dying !== undefined) return -1;
+  if (!body || (body.form ?? 0) !== form) return -1;
+  const { kind, age = 0 } = body.stagePath ?? {};
+  if (kind === "sink") return -1;
+  if (kind === "rise" || kind === "moult") return age;
+  return age + (form > 0 ? MOULT_GENS : TIDE_GENS);
+};
+
 /** Gens since the boss began its words in this form, below 0 before it does. */
 export const spokenFor = (world: World, form: number): number =>
   inForm(world, form) - CRY_GENS;
@@ -646,15 +668,21 @@ const flownFor = ({ config, landed, scrollY }: World, at: number): number =>
     ? -1
     : (Math.max(0, -scrollY) - at) / SCROLL_RATE;
 
+/** Gens since the voice came to this line of its answer. */
+const answeredFor = (
+  { age }: World,
+  when: Extract<When, { reply: Deed }>,
+  reply: Told["reply"],
+): number =>
+  when.reply === reply?.to ? age - (reply.at ?? Infinity) - when.from : -1;
+
 /** Gens since this line came on, below 0 before it does. */
 const since = (world: World, when: When, reply: Told["reply"]): number => {
   if (typeof when === "string") return -1;
   if ("dying" in when) return dyingFor(world) - when.dying;
   if ("form" in when) return spokenFor(world, when.form);
-  if ("reply" in when)
-    return when.reply === reply?.to
-      ? world.age - (reply.at ?? Infinity) - when.from
-      : -1;
+  if ("mini" in when) return inMini(world, when.mini);
+  if ("reply" in when) return answeredFor(world, when, reply);
   if (world.boss) return -1;
   if ("landed" in when) return (world.landed ?? -1) - when.landed;
   return flownFor(world, when.at);
