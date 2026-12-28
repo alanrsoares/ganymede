@@ -9,11 +9,13 @@ import { createOverlay } from "~/render/overlay";
 import { FLOATS_PER_INSTANCE } from "~/render/overlay/frame";
 import { placesOf } from "~/render/overlay/ships";
 import { SHAPE, SIGN } from "~/render/sprites";
+import { stageWindow } from "~/render/view";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { readObjective } from "~/ui/hudState";
 import { lineFor } from "~/ui/lines";
 import {
   ARENA,
+  CENTER_PAD,
   DEFAULT_GRID_H,
   DEFAULT_GRID_W,
   initArcadeWorld,
@@ -24,7 +26,7 @@ import {
   type World,
 } from "~/world";
 import { BREATH_GENS } from "~/world/breath";
-import { aimOf, entryOf, lapOf, SWIM, THROW } from "~/world/dagon";
+import { aimOf, entryOf, lapOf, SWIM, THROW, takeRow } from "~/world/dagon";
 import { nearestEnemy, rollAsteroid, spawnBullet } from "~/world/factory";
 import { isUnder, TIDE_GENS } from "~/world/mini-boss";
 import { tick } from "~/world/tick";
@@ -84,6 +86,15 @@ const flown = (over: Partial<MiniBossSpec> = {}, wing = false): World => {
   );
   return { ...w, asteroids: none, pickups: none };
 };
+/** One shot of the pilot, on the middle of him. */
+const shotAt = (w: World, damage: number): World => {
+  const { x, y } = body(w);
+  const shot = {
+    ...spawnBullet(1, pilot(w), x, y),
+    ...{ x, y, vx: 0, vy: -1, damage },
+  };
+  return ticks({ ...w, bullets: { items: [shot], nextId: 2 } }, 1);
+};
 /** The first gen of his first form, or of his second. */
 const inForm = (form: 0 | 1): World => {
   const up = until(flown(), (w) => pathOf(w) === "cling");
@@ -107,14 +118,34 @@ test("he comes up when the wing is beaten, and nothing hurts him on his way", ()
   });
   const later = ticks(under, 20);
   expect(pilot(later).hp).toBe(pilot(under).hp);
-  expect(body(later).hp).toBe(mini.hp);
+  expect(body(shotAt(later, 999)).hp).toBe(mini.hp);
   expect(pathOf(ticks(w, TIDE_GENS + 2))).toBe("cling");
 });
 
+test("no blow skips his second form, and he does not go while he changes", () => {
+  const w = shotAt(inForm(0), 999);
+  expect(body(w).hp).toBe(mini.hp / 2);
+  const late = { ...w, boss: w.boss && { ...w.boss, since: mini.stay } };
+  const changing = ticks(late, 5);
+  expect(body(changing).moult).toBeDefined();
+  expect(pathOf(changing)).not.toBe("sink");
+  const w2 = shotAt(
+    until(w, (w) => pathOf(w) === "swim"),
+    999,
+  );
+  expect(w2.boss?.dying).toBeDefined();
+});
+
 test("the card of the fight comes after him, and then the memo", () => {
+  const [rock] = rollAsteroid(3 as Seed, 1);
   const w = spare(inForm(1), 0.001);
-  const dying = until(w, (w) => w.boss?.dying !== undefined);
+  const strewn = {
+    ...w,
+    asteroids: { items: [{ ...rock, x: 60 }], nextId: 2 },
+  };
+  const dying = until(strewn, (w) => w.boss?.dying !== undefined);
   expect(people(dying)).toHaveLength(0);
+  expect(dying.asteroids.items).not.toHaveLength(0); // more would come at once
   expect(dying.run?.offer).toBeNull();
   // The wing is long gone, so the panel does not count it.
   expect(readObjective(dying)?.note).not.toContain("0 left");
@@ -130,12 +161,32 @@ test("the card of the fight comes after him, and then the memo", () => {
 });
 
 test("he leaves after his time, and the card is still paid", () => {
-  const w = until(flown({ stay: 200 }), (w) => pathOf(w) === "sink");
-  expect(body(w).hp).toBeGreaterThan(0);
+  const last = until(flown({ stay: 260 }), (w) => w.boss?.since === 259);
+  expect(people(last)).toHaveLength(1);
+  const w = until(last, (w) => pathOf(w) === "sink");
+  const { hp } = body(w);
+  expect(hp).toBeGreaterThan(0);
+  expect(body(shotAt(w, 999)).hp).toBe(hp);
   const gone = ticks(w, TIDE_GENS + 2);
   expect(gone.boss).toBeNull();
+  expect(people(gone)).toHaveLength(0);
   expect(gone.flip?.phase).toBe("resume");
   expect(gone.run?.offer).toHaveLength(3);
+});
+
+test("he goes down whole at both edges, and nobody comes in after him", () => {
+  const edge = until(inForm(1), (w) => (lapOf(w)?.gens ?? 0) > SWIM.lap / 2);
+  const falls = [{ x: 240, y: body(edge).y, left: 5, holds: true }];
+  const alone = edge.ships.items.filter((s) => s.skin !== mini.brood);
+  const late: World = {
+    ...edge,
+    ships: { ...edge.ships, items: alone },
+    boss: edge.boss && { ...edge.boss, since: mini.stay, falls },
+  };
+  const down = ticks(late, 10);
+  expect(pathOf(down)).toBe("sink");
+  expect(seen(down)).toMatchObject({ bodies: [0, 2], rows: 0 });
+  expect(people(down)).toHaveLength(0);
 });
 
 test("the ice falls where the water carries the pilot, and never unseen", () => {
@@ -184,10 +235,25 @@ test("he shows his row before he goes, and a lap brings him home", () => {
   const off = Math.abs(body(gone).x - out);
   expect(Math.min(off, ARENA.w - off)).toBeLessThan(12);
   expect(Math.abs(body(gone).y - lap.y)).toBeLessThan(6);
-  expect(placesOf(body(gone))).toHaveLength(2);
+  const over = (x: number) => placesOf({ ...body(gone), x });
+  expect(over(ARENA.x0 + 2)).toEqual([0, ARENA.w]);
+  expect(over(ARENA.x0 + ARENA.w - 2)).toEqual([0, -ARENA.w]);
+  expect(people(ticks(gone, 2))).toHaveLength(2);
   const home = until(gone, (w) => lapOf(w) === null);
   expect(Math.abs(body(home).x - (ARENA.x0 + ARENA.w / 2))).toBeLessThan(14);
   expect(placesOf(body(home))).toEqual([0]);
+});
+
+test("he comes in at the back of the pilot, and in sight", () => {
+  const w = inForm(1);
+  const { x } = body(w);
+  const top = ARENA.y0;
+  expect(entryOf(takeRow(w, { x, y: 60 }, { x: x + 40, y: top }))).toBe(
+    ARENA.x0 + ARENA.w,
+  );
+  const row = takeRow(w, { x, y: 60 }, { x: x - 40, y: top });
+  expect(entryOf(row)).toBe(ARENA.x0);
+  expect(row.y - SWIM.reach).toBeGreaterThanOrEqual(top + ARENA.h * SEEN);
 });
 
 /** What the screen shows of him: his bodies, his ice, and his signs. */
@@ -222,6 +288,9 @@ test("the screen shows his marks, his row, and his body at both edges", () => {
   expect(seen(shown).rows).toBe(1);
   const edge = until(shown, (w) => (lapOf(w)?.gens ?? 0) >= SWIM.lap / 2);
   expect(seen(edge)).toMatchObject({ bodies: [0, 2], rows: 1 });
+  const dead = shotAt(spare(edge, 0.001), 999);
+  expect(dead.boss?.dying).toBeDefined();
+  expect(seen(dead)).toMatchObject({ rows: 0 });
 });
 
 test("a shot at one edge hits the part of him that is there", () => {
@@ -250,6 +319,12 @@ test("his people come with him, and there are never many", () => {
   expect(most).toBe(SWIM.most);
 });
 
+test("in a tall window he stands lower, where shots reach him", () => {
+  const wide = body(inForm(0)).y - ARENA.y0;
+  setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, stageWindow(390, 844));
+  expect(body(inForm(0)).y - ARENA.y0).toBeGreaterThan(wide + 40);
+});
+
 test("rocks and pads do not touch him", () => {
   const w = inForm(0);
   const { x, y } = body(w);
@@ -258,4 +333,7 @@ test("rocks and pads do not touch him", () => {
   const out = ticks({ ...w, asteroids }, 3);
   expect(body(out).hp).toBe(mini.hp);
   expect(Math.abs(body(out).x - x)).toBeLessThan(1);
+  const { x: px, y: py } = CENTER_PAD;
+  const on = patch(w, w.boss?.shipId, { x: px, y: py + 4, hitCooldown: 0 });
+  expect(body(ticks(on, 1)).hp).toBe(mini.hp);
 });

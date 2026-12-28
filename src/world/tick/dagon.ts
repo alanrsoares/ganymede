@@ -6,6 +6,7 @@ import { BREATH_GENS } from "~/world/breath";
 import { aimOf, entryOf, SWIM, THROW, takeRow } from "~/world/dagon";
 import { placeShip } from "~/world/factory";
 import { wrapY } from "~/world/math";
+import { isUnder } from "~/world/mini-boss";
 import {
   BURST_ROCK,
   type IceFall,
@@ -59,7 +60,8 @@ const land = (
 ): void => {
   ctx.burstAt.push({ x, y, kind: BURST_ROCK, reach: THROW.reach * 2 });
   crush(ctx, { x, y }, THROW.reach, THROW.damage, body.id);
-  if (holds) bring(ctx, mini, body, x, y);
+  // Nobody comes in while he goes down: they would leave with him at once.
+  if (holds && !isUnder(body)) bring(ctx, mini, body, x, y);
 };
 
 /** He takes the row, and two of his people come in with him. */

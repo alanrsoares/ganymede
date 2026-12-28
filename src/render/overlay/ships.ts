@@ -114,9 +114,11 @@ const drawnSize = (cycle: LightCycle): number =>
 const TAIL_REACH = 2.7; // of the longest body that swims, in drawn half-lengths
 
 /** The edges of the fight that a mini-boss swims in are one. A body over one of
- * them shows at the other also: how far aside, in cells, for each time. */
+ * them shows at the other also, and where it stops it goes down: how far aside,
+ * in cells, for each time. */
 export const placesOf = (cycle: LightCycle): readonly number[] => {
-  if (cycle.stagePath?.kind !== "swim") return [0];
+  const { kind } = cycle.stagePath ?? {};
+  if (kind !== "swim" && kind !== "sink") return [0];
   const reach = drawnSize(cycle) * TAIL_REACH;
   return [
     0,
