@@ -473,11 +473,14 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
   const { memory } = c.sim;
   const cleared = clearedStage(world, memory);
   if (cleared)
-    return () =>
+    return () => {
+      // The page keeps the run too, but a phone can end the app before it.
+      c.flow.keepRun();
       startPassage(c.loopState, c.sim.world, (next) => {
         c.flow.wayDown.show(cleared, c.toasts.take(), trialOf(world, c.audio));
         void c.curtain.prepare(next);
       });
+    };
   const report = closeRun(world, c.flow.startedIn(), memory);
   clearRun();
   return () => {
