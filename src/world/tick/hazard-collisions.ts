@@ -34,6 +34,7 @@ import {
 } from "./context";
 import type { MotionState } from "./motion";
 import { shatterRock } from "./rocks";
+import { burn } from "./structures";
 
 export interface HazardState {
   removedRocks: Set<number>;
@@ -66,6 +67,9 @@ const ramBase = (
 
 /** Long enough for a belt to scroll past, so all of its rows cost one hit. */
 const BELT_COOLDOWN = 5 * HIT_COOLDOWN;
+/** The share of the window over which it does no harm yet: a pilot up there had
+ * no time to see it come in. A phone has its panels there. */
+const SEEN = 0.15;
 
 /** A rock of a belt breaks on the pilot. The ships of a stage fly over it. */
 const breakOnPilot = (
@@ -79,12 +83,8 @@ const breakOnPilot = (
   if (!within(s.x, s.y, r.x, r.y, r.size + hitRadius(s))) return "next";
   hazards.removedRocks.add(r.id);
   shatterRock(ctx, motion, r);
-  if (s.hitCooldown > 0) return "next";
-  hit(ctx, s, 1, "melee");
-  s.hitCooldown = BELT_COOLDOWN;
-  if (s.hp > 0) return "next";
-  killShip(ctx, s);
-  return "break";
+  if (r.y > ARENA.y0 + ARENA.h * SEEN) burn(ctx, s, BELT_COOLDOWN);
+  return s.hp > 0 ? "next" : "break";
 };
 
 /** Resolve one overlapping ship/rock pair; returns whether to break the inner loop. */

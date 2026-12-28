@@ -287,8 +287,8 @@ Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the s
 | 2     | 145   | Ice with light in it  | 2, at 150 and 330     | The breath shuts both ways, and opens them again above the pilot. |
 | 3     | 1,200 | Stone with red veins  | 2, at 120 and 300     | The eye looks at 1,275, and a rock is cover from it, once.        |
 
-- **A way is always there.** It is 56 cells wide, and a phone shows at least 40 of them, wherever the pilot is. The script names the ways, so they are the same in each run. `test/stage-belts.test.ts` flies every hull through every belt on 24 seeds and three windows, and nobody shoots and nobody is hit.
-- **It cannot trap a pilot.** A rock breaks on the pilot who touches it, costs one hit, and does not push. All rows of a belt together cost that one hit. The ships of the stage fly over the rocks.
+- **A way is always there.** It is 56 cells wide, and a phone shows at least 40 of them, wherever the pilot is. The script names the ways, so they are the same in each run. `test/stage-belts.test.ts` flies every hull through every belt on 24 seeds and three windows, from each depth of the window, and nobody shoots and nobody is hit. Each hull can also hold its place and shoot its way through.
+- **It cannot trap a pilot.** A rock breaks on the pilot who touches it, costs one hit, and does not push. All rows of a belt together cost that one hit. In the top 15% of the window a rock breaks and costs nothing, because a pilot up there could not see it come. The ships of the stage fly over the rocks.
 - **The ice** turns with the ice of the water, one second before the breath. The cell of this belt may only move by whole breaths, 125 cells.
 - **The shadow:** the eye is above the window. A rock takes its light for all that is below it, glows, and falls to dust as the light goes out. The column shows the shadow, so what is dark is safe. A pilot who holds fire keeps the cover, and one who shoots breaks it.
 - **What moved:** in stage 1 the Lancers of 560 come at 600, when the belt is low, because its rocks stopped their shots and a pilot who only held fire lived too long. The scouts of 740 come at 750. In stage 2 the Wasps of 150 and 175 come at 100 and 125. In stage 3 the Cantor of 1,340 comes at 1,400 and the Cyclone of 1,400 at 1,425, so that no song begins over the belt.
@@ -300,7 +300,7 @@ Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the s
   | 2     | 60%    | 146 → 153 of 252 (61%) | 195 → 188 of 252 (75%) |
   | 3     | 55%    | 291 → 298 of 504 (59%) | 428 → 416 of 504 (83%) |
 
-  Stage 4 has no belt, and its numbers are the same as before. On a phone, with three seeds, the casual bot clears 22 of 36, 26 of 36 and 66 of 72 (25, 26 and 61 before).
+  On fresh seeds, 28 to 41, the casual bot clears 58%, 61% and 59% (60%, 61% and 58% before). Stage 4 has no belt, and its numbers are the same as before. On a phone, with three seeds, the casual bot clears 22 of 36, 26 of 36 and 66 of 72 (25, 26 and 61 before).
 - A run that was saved or recorded before this change does not open any more: the sim is another one.
 
 ## How it is judged

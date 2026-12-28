@@ -24,6 +24,7 @@ import {
   type World,
 } from "~/world";
 import { beltStep, WAY } from "~/world/belts";
+import { iceShuts } from "~/world/breath";
 import { GAZE, shaded } from "~/world/gaze";
 import { SCROLL_FIELD_W, SCROLL_RATE } from "~/world/scroll";
 import { tick } from "~/world/tick";
@@ -87,17 +88,20 @@ const pilotOf = (w: World) => {
   if (!pilot) throw new Error("no pilot");
   return pilot;
 };
-/** The pilot steers, does not shoot, and no shield of time helps. */
-const fly = (w: World, sx = 0, steps = 1, sy = 0): World => {
+/** The pilot steers, does not shoot if not told to, and no shield of time
+ * helps. */
+const fly = (w: World, sx = 0, steps = 1, sy = 0, space = false): World => {
   const items = w.ships.items.map((s) => ({ ...s, invulnTime: 0 }));
-  const controlKeys = { ...w.controlKeys, space: false, sx, sy };
+  const controlKeys = { ...w.controlKeys, space, sx, sy };
   return tick({ ...w, controlKeys, ships: { ...w.ships, items } }, steps, 0);
 };
 const beltRocks = (w: World): readonly Asteroid[] =>
   w.asteroids.items.filter((r) => r.moored);
 
-/** Cells to each side that a phone shows of the pilot. */
-const SIGHT = 105;
+/** The left edge of what a phone shows, which slides with the pilot (`pan` in
+ * runtime/frame.ts). */
+const phoneLeft = (x: number): number =>
+  (SCROLL_FIELD_W - PHONE.w) * (x / SCROLL_FIELD_W);
 /** Gens that a person needs to see a belt and turn. */
 const REACTS = 52;
 
@@ -117,8 +121,8 @@ const waysOf = (w: World): readonly (readonly [number, number])[] => {
   return ways;
 };
 
-/** To the nearest way that this pilot can see. If it is too narrow the pilot
- * stays below the belt, and if it is wide the pilot flies up through it. */
+/** To the nearest way that this pilot can see, first to one that is wide. The
+ * pilot flies up through it, but waits below one that is narrow or that shuts. */
 const turnsTo = (w: World): Turn => {
   const pilot = pilotOf(w);
   const r = hitRadius(pilot);
@@ -126,26 +130,34 @@ const turnsTo = (w: World): Turn => {
   const low = Math.max(...rocks.map((k) => k.y + k.size));
   const high = Math.min(...rocks.map((k) => k.y - k.size));
   if (rocks.length === 0 || high > pilot.y + r) return [0, 0];
+  const isWide = (wide: number) => wide > WAY / 2 + r;
+  const view = phoneLeft(pilot.x);
   const [way] = waysOf(w)
+    .filter(([left, right]) => right > view && left < view + PHONE.w)
     .map(([left, right]) => ({ x: (left + right) / 2, wide: right - left }))
-    .filter(({ x }) => Math.abs(x - pilot.x) <= SIGHT + WAY / 2)
-    .toSorted((a, b) => Math.abs(a.x - pilot.x) - Math.abs(b.x - pilot.x));
-  const inWay = way && Math.abs(way.x - pilot.x) < way.wide / 2 - r - 2;
-  const goes = inWay && way.wide > WAY / 2 + r;
+    .map((at) => ({ ...at, far: Math.abs(at.x - pilot.x) }))
+    .toSorted((a, b) => +isWide(b.wide) - +isWide(a.wide) || a.far - b.far);
+  const inWay = way && way.far < way.wide / 2 - r - 2;
+  const shuts = iceShuts(w, 1) > iceShuts(w);
+  const goes = inWay && isWide(way.wide) && !shuts;
   const near = low + 12 > pilot.y - r;
   const sx = way ? Math.max(-1, Math.min(1, (way.x - pilot.x) / 4)) : 0;
   return [sx, goes ? -1 : near ? 1 : 0];
 };
 
-/** Until the belt has gone by. */
-const passes = (from: World, steer: (w: World) => Turn): World => {
+/** Until the belt has gone by. A hull mends itself, so count what it lost on
+ * the way. */
+const passes = (from: World, steer: (w: World) => Turn) => {
   let w = from;
+  let lost = 0;
   const gens = (ARENA.h + 60) / SCROLL_RATE;
   for (let i = 0; i < gens; i++) {
     const [sx, sy] = i < REACTS ? [0, 0] : steer(w);
+    const { hp } = pilotOf(w);
     w = fly(w, sx, 1, sy);
+    lost += Math.max(0, hp - pilotOf(w).hp);
   }
-  return w;
+  return { to: w, lost };
 };
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i * 37 + 1);
@@ -155,19 +167,30 @@ test.each(
   for (const hull of ARCHETYPES)
     for (const [i, seed] of SEEDS.entries()) {
       const x = 12 + ((SCROLL_FIELD_W - 24) * i) / (SEEDS.length - 1);
-      const deep = 0.35 + (((i * 5) % SEEDS.length) / SEEDS.length) * 0.6;
+      const deep = ((i * 5) % SEEDS.length) / (SEEDS.length - 1);
       const from = start(bare(stage), { window, hull, seed, x, deep });
-      const to = passes(from, turnsTo);
+      const { to, lost } = passes(from, turnsTo);
       const at = `${hull} ${seed} from ${x}, ${deep}`;
       const last = Math.min(...beltRocks(to).map((k) => k.y - k.size));
       expect(last, at).toBeGreaterThan(to.scrollY + ARENA.h); // it has gone by
-      expect(pilotOf(to).hp, at).toBe(pilotOf(from).maxHp);
+      expect(lost, at).toBe(0);
     }
+});
+
+test("a belt that comes in on a pilot at the top edge gives time to leave", () => {
+  for (const stage of WITH_BELT)
+    for (const window of WINDOWS)
+      for (const deep of [0, 0.04, 0.08])
+        for (let x = 12; x < SCROLL_FIELD_W; x += 24) {
+          const from = start(bare(stage), { window, x, deep });
+          const { lost } = passes(from, turnsTo);
+          expect(lost, `${stage.name} ${x}, ${deep}`).toBe(0);
+        }
 });
 
 test("a pilot who lets it come is hit once, and is held nowhere", () => {
   for (const stage of WITH_BELT)
-    for (const x of [6, 60, 200, 280, 474]) {
+    for (const x of [6, 60, 200, 440, 474]) {
       let on = start(bare(stage), { x, hull: "scout" });
       const none = { ...bare(stage), belts: [] };
       const config = buildRunConfig("scout", "normal", "stage", none);
@@ -178,7 +201,7 @@ test("a pilot who lets it come is hit once, and is held nowhere", () => {
         [on, free] = [fly(on), fly(free)];
         if (pilotOf(on).hp < hp) hits += 1;
       }
-      expect(hits, `${stage.name} ${x}`).toBeLessThanOrEqual(1);
+      expect(hits, `${stage.name} ${x}`).toBe(1);
       // It is where it would be with no belt in the way.
       const [here, there] = [pilotOf(on), pilotOf(free)];
       expect([here.x, here.y]).toEqual([there.x, there.y]);
@@ -278,6 +301,23 @@ test("shots wear a rock of a belt, and it falls to dust that harms nobody", () =
   expect(beltRocks(down)).toHaveLength(all - 1);
   expect(down.projectiles.items).toEqual([]);
   expect(down.bursts.items.some((b) => b.kind === BURST_ROCK)).toBe(true);
+});
+
+test("a pilot who only shoots breaks a way through each belt", () => {
+  for (const stage of WITH_BELT)
+    for (const window of [DESK, PHONE])
+      for (const hull of ARCHETYPES) {
+        let w = start(bare(stage), { window, hull, x: 200 });
+        const all = beltRocks(fly(w, 0, 6)).length;
+        let lost = 0;
+        for (let i = 0; i < (ARENA.h + 60) / SCROLL_RATE; i++) {
+          const { hp } = pilotOf(w);
+          w = fly(w, 0, 1, 0, true);
+          lost += Math.max(0, hp - pilotOf(w).hp);
+        }
+        expect(lost, `${stage.name} ${hull} ${window.h}`).toBe(0);
+        expect(beltRocks(w).length).toBeLessThan(all);
+      }
 });
 
 /** The eye looks at two rocks, one over the other. The pilot stands under them,
