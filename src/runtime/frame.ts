@@ -3,8 +3,10 @@
 // sync. Pure glue between the immutable World and the imperative renderer/DOM.
 
 import { kv } from "~/drydock/env";
+import { withFleeing } from "~/render/fleeing";
 import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
+import { HORNS_MEET } from "~/render/overlay/structures";
 import { inSeenColours } from "~/render/palette";
 import type { Passage } from "~/render/passage";
 import { fieldViewport } from "~/render/view";
@@ -67,6 +69,8 @@ export interface LoopState {
   wait: { ms: number; readonly run: () => void } | null;
   /** The way down to the next stage. It holds its last picture for the page. */
   passage: Crossing | null;
+  /** How far the gate has shut round the pilot who stays, 0..1. */
+  shut: number | null;
   shake: number;
   flash: number;
   hitstopUntil: number;
@@ -92,6 +96,7 @@ export const initLoopState = (): LoopState => ({
   resetScheduled: false,
   wait: null,
   passage: null,
+  shut: null,
   shake: 0,
   flash: 0,
   hitstopUntil: 0,
@@ -179,6 +184,7 @@ export const endWait = (state: LoopState): void => {
   state.resetScheduled = false;
   state.wait = null;
   state.passage = null;
+  state.shut = null;
 };
 
 // Match end: show the winner banner once, then reopen the setup screen so the
@@ -212,6 +218,19 @@ const RESULTS_DELAY_MS = 1500;
 /** As long as the animation of .hud-epilogue, and longer than any of its clips. */
 export const EPILOGUE_LINE_MS = 5400;
 
+/** "I am staying." */
+const STAYS: LineId = "end-3";
+/** Its horns meet as the clip says so. */
+const SHUT_MS = 4400;
+
+/** Shuts the gate a little more. True on the step that its horns meet. */
+export const stepShut = (state: LoopState, dt: number): boolean => {
+  const { shut } = state;
+  if (shut === null) return false;
+  state.shut = Math.min(1, shut + (dt * 1000) / SHUT_MS);
+  return shut < HORNS_MEET && state.shut >= HORNS_MEET;
+};
+
 /** Says the lines one by one over the held scene, then goes on. */
 const sayThen = (
   lines: readonly LineId[],
@@ -221,6 +240,7 @@ const sayThen = (
 ): void => {
   const [line, ...rest] = lines;
   ui.epilogue.val = line ?? "";
+  if (line === STAYS) state.shut = 0;
   if (line === undefined) goOn();
   else
     state.wait = {
@@ -319,6 +339,7 @@ export const buildAndRender = (
   pan = 0.5,
   wreck: Wreck | null = null,
   passage: Passage | null = null,
+  shut: number | null = null,
 ) => {
   // Align the furniture ring to the world being drawn (the sim advances age
   // between renders; this keeps rendered bases/portals/pads on the live orbit).
@@ -338,9 +359,10 @@ export const buildAndRender = (
   const frame = overlay.build({
     cellPx: vp.scale,
     now,
-    world: inSeenColours(world),
+    world: withFleeing(inSeenColours(world), pan),
     wreck: wreckBody(world, wreck),
     passage,
+    shut,
     showHp,
     detail,
   });

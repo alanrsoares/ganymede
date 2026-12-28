@@ -54,7 +54,7 @@ import {
 import { createPusher, type PushFn } from "./push";
 import { drawRites } from "./rites";
 import { drawBossPage, drawFocusCore, drawShips } from "./ships";
-import { drawStructures } from "./structures";
+import { drawShutGate, drawStructures } from "./structures";
 
 export interface OverlayFrame {
   /** Drawing-buffer pixels per cell — `fieldViewport().scale`. */
@@ -68,6 +68,8 @@ export interface OverlayFrame {
   detail?: number;
   /** The way down that `world` is a picture of (passage.ts). */
   passage?: Passage | null;
+  /** How far the gate has shut round the pilot who stays, 0..1. */
+  shut?: number | null;
 }
 
 export interface Overlay {
@@ -197,6 +199,7 @@ const drawFloor = (
   now: number,
   world: World,
   still: boolean,
+  shut: number | null,
 ): void => {
   drawStructures(push, cell, world);
   drawCourt(push, cell, world);
@@ -206,6 +209,7 @@ const drawFloor = (
   drawAmbushSeals(push, cell, world);
   drawRites(push, cell, now, world);
   drawCastSigns(push, cell, cell, now, world);
+  if (shut !== null) drawShutGate(push, cell, world, shut, still);
 };
 
 export const createOverlay = (still = prefersReducedMotion()): Overlay => {
@@ -213,7 +217,7 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
   const { push, reset, getCount } = createPusher(bufs.instances);
 
   return {
-    build: ({ cellPx, now, world, passage, ...rest }) => {
+    build: ({ cellPx, now, world, passage, shut = null, ...rest }) => {
       const { wreck = null, showHp, detail = 1 } = rest;
       reset();
       // Cells are square on screen, so the two axes take the same scale. Every
@@ -229,7 +233,7 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
         world,
         { still, ring: !still && detail >= RING_DETAIL },
       );
-      drawFloor(push, cellPx, now, world, still);
+      drawFloor(push, cellPx, now, world, still, shut);
       const portalCount = getCount();
 
       if (hasArenaFurniture(world)) {

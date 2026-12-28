@@ -639,6 +639,13 @@ export const spokenFor = (world: World, form: number): number =>
 export type Told = Pick<Memory, "marks" | "reply" | "follows" | "wreck">;
 const UNTOLD: Told = { marks: {}, reply: null, follows: false, wreck: null };
 
+/** Gens since the window came to this cell. The cells stand still while it does,
+ * so what was up as it stopped would come back after the orders. */
+const flownFor = ({ config, landed, scrollY }: World, at: number): number =>
+  landed !== undefined && at < (config.run?.stage?.landing?.at ?? 0)
+    ? -1
+    : (Math.max(0, -scrollY) - at) / SCROLL_RATE;
+
 /** Gens since this line came on, below 0 before it does. */
 const since = (world: World, when: When, reply: Told["reply"]): number => {
   if (typeof when === "string") return -1;
@@ -650,7 +657,7 @@ const since = (world: World, when: When, reply: Told["reply"]): number => {
       : -1;
   if (world.boss) return -1;
   if ("landed" in when) return (world.landed ?? -1) - when.landed;
-  return (Math.max(0, -world.scrollY) - when.at) / SCROLL_RATE;
+  return flownFor(world, when.at);
 };
 
 /** Is it said to a pilot for what they did a moment ago? */

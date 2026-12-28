@@ -97,7 +97,10 @@ const visit = (stage: StageScript): World[] => {
       ...flown(world, stop),
       landed,
     })),
-    ...upTo((stage.length ?? 0) - stop).map((c) => flown(world, stop + c)),
+    ...upTo((stage.length ?? 0) - stop).map((c) => ({
+      ...flown(world, stop + c),
+      landed: stage.landing?.gens,
+    })),
     ...upTo(200).map((g) => fight(world, 0, path(g))),
     ...upTo(MOULT_GENS).map((moult) =>
       fight(world, Math.ceil(last / 2), { form: 1, moult }),
@@ -112,8 +115,12 @@ const VISITS = STAGES.flatMap(visit);
 /** The lines of all stages, as a run with these marks hears them. */
 const heard = (told: Told): LineId[] => {
   const seen = new Set<LineId>();
+  let last: LineId | null = null;
   for (const world of VISITS) {
     const line = lineFor(world, told);
+    // Once another has come on, or nobody speaks, it does not come back.
+    if (line && line !== last) expect([...seen]).not.toContain(line);
+    last = line;
     if (!line) continue;
     seen.add(line);
     const boss = readBossHud(world, told)?.says;

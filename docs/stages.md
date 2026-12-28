@@ -224,6 +224,8 @@ Built on 2026-12-28, as a trial. The player tries it, and then it stays or goes.
 - The codex does not keep the recorder of number three, because no pilot of the player recorded it.
 - The card is in `src/ui/trialCard.tsx`, and its lines are in `src/ui/lines.ts`. To drop it, revert the commit that added the card.
 
+Two pictures of stage 4 have no words, and both are only drawn. On the last steps one night-gaunt flies the other way, past the pilot and out (`src/render/fleeing.ts`). On "I am staying." the two horns of an elder gate shut round the ship, and the sign burns with the ship in it (`drawShutGate` in `src/render/overlay/structures.ts`).
+
 The ending changes the canon in `CONTEXT.md`: the pilot becomes the fourth lock, and a new run is the next pilot. The three lines of now ("The three were locks. You broke them because a voice told you to. The voice is gone. Ganymede is not.") go away.
 
 ## The stages

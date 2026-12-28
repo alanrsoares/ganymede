@@ -247,6 +247,8 @@ test("a press brings the next of the last words, once they were all heard", () =
   again.pass(1600);
   for (const line of ENDING) {
     expect(again.ui.epilogue.val).toBe(line);
+    // The gate shuts from "I am staying." on, whoever hurries.
+    expect(again.state.shut).toBe(line < "end-3" ? null : 0);
     press(again);
   }
   expect(again.resultsShown()).toBe(1);

@@ -223,7 +223,7 @@ export const SHAPE = {
   gauge: 21.0, // rounded bar on a dark track; layer = how full it is (0..1)
   seal: 20.0, // the seal of a caller; layer = share of the rite done (0..1), or 1 + age as it flares
   pulsar: 19.0, // the pulsar, beams along x; layer = share of its size that is the star
-  gate: 18.0, // the elder gate; layer = 1 once its light is spent
+  gate: 18.0, // the elder gate; layer = 1 once its light is spent, or 2 + how far its horns have met + how bright its sign burns again
   dead: 17.0, // dead star; layer = share of its size that is the black disc
   sigil: 15.0, // lit page behind a boss; layer = how far it has mutated (0..1), or 1 + seed for bare haze
 } as const;

@@ -1,5 +1,7 @@
 // view: the cosmic structures of a stage floor (world/structures.ts).
 
+import { clamp01 } from "~/engine/physics";
+import { smooth } from "~/render/scenery";
 import { SHAPE } from "~/render/sprites";
 import type { World } from "~/world";
 import { BONE_HALF, type Bone, bonesOn } from "~/world/bones";
@@ -72,4 +74,31 @@ export const drawStructures = (
     const [x, y] = [(s.x + 0.5) * cell, (s.y + 0.5) * cell];
     push(x, y, size, size, angle, shape, tint, layer);
   }
+};
+
+/** Cells from the pilot to the rim of the gate that shuts. */
+const SHUT_REACH = 34;
+/** The share of its way at which the two horns meet. */
+export const HORNS_MEET = 0.75;
+
+/** The gate that shuts round the pilot who stays. It draws in from outside the
+ * ship, its horns meet, and then the sign burns with the ship in it. `still` has
+ * it closed from the start, and only its light comes up. */
+export const drawShutGate = (
+  push: PushFn,
+  cell: number,
+  world: World,
+  shut: number,
+  still: boolean,
+): void => {
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  if (!pilot) return;
+  const near = still ? 1 : smooth(clamp01(shut / 0.55));
+  const met = still ? 1 : smooth(clamp01((shut - 0.4) / (HORNS_MEET - 0.4)));
+  const lit = smooth(clamp01((shut - HORNS_MEET) / (1 - HORNS_MEET)));
+  const size = wardSize(SHUT_REACH, cell) * (3.5 - 2.5 * near);
+  const [r, g, b] = GOLD;
+  const seen = smooth(clamp01(shut / 0.3));
+  const [x, y] = [(pilot.x + 0.5) * cell, (pilot.y + 0.5) * cell];
+  push(x, y, size, size, 0, SHAPE.gate, [r, g, b, seen], 2 + met + lit);
 };

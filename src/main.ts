@@ -35,6 +35,7 @@ import {
   type Sim,
   skipLine,
   stepDeploy,
+  stepShut,
   stepSimulation,
   stepWait,
   syncControlModel,
@@ -490,6 +491,12 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
   };
 };
 
+/** What comes after the last tick of a run. */
+const stepEnd = ({ loopState, audio }: LiveCtx, dt: number) => {
+  stepWait(loopState, dt);
+  if (stepShut(loopState, dt)) audio.chime("gate");
+};
+
 const stepLive = (c: LiveCtx, dt: number, now: number) => {
   adaptQuality(c.quality, c.governor, dt);
   if (isTitle(c.sim.world)) {
@@ -497,7 +504,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
       c.sim.world = flyTitle(c.sim.world, now);
     return;
   }
-  stepWait(c.loopState, dt);
+  stepEnd(c, dt);
   if (stepPassage(c.loopState, dt)) return;
   syncControlModel(c.dispatch, c.sim.world, c.ui.directOn.val);
   stepDeploy(c.dispatch, dt, c.loopState);
@@ -552,6 +559,7 @@ const drawScene = (c: LiveCtx, now: number, beats: number) => {
     panTo(title ? watchBoss(sim.world) : shown, loopState, beats),
     title ? null : sim.memory.wreck,
     passage,
+    loopState.shut,
   );
   document.body.toggleAttribute("data-passage", passage !== null);
 };

@@ -1160,13 +1160,17 @@ fn deadStar(p: vec2f, t: f32, core: f32, tint: vec3f, px: f32) -> vec4f {
 }
 
 // The elder gate: two horns of old stone, and the elder sign burning between
-// them. `spent` is 1 once the pilot has flown through: only cold stone is left.
-fn elderGate(p: vec2f, t: f32, spent: f32, tint: vec3f, px: f32) -> vec4f {
+// them. `state` is 1 once the pilot has flown through: only cold stone is left.
+// From 2 on the gate shuts: 3 when its horns have met, 4 when the sign burns.
+fn elderGate(p: vec2f, t: f32, state: f32, tint: vec3f, px: f32) -> vec4f {
+    let spent = select(state, 1.0 - saturate(state - 3.0), state >= 2.0);
     let live = 1.0 - spent;
     let r = length(p);
-    // Each horn is a disc less a wider disc set off to the far side.
+    // Each horn is a disc less a wider disc set off to the far side. As the gate
+    // shuts, that disc comes to the middle, and two horns are one ring.
+    let off = 0.916 * (1.0 - saturate(state - 2.0));
     let outer = r - 0.96;
-    let inner = 1.636 - length(vec2f(abs(p.x) + 0.916, p.y));
+    let inner = 0.72 + off - length(vec2f(abs(p.x) + off, p.y));
     let d = max(outer, inner);
 
     // A sheet of light hangs from horn to horn, and the sign burns in it.
