@@ -166,10 +166,11 @@ test("the pilot can finish one, but not with the salvo that beat it", () => {
   const later = ticks(w, SPARE_GENS + 1);
   const [hull] = dark(later);
   const other = shot(later, hull, { owner: live(later)[0].id });
-  expect(dark(ticks(other, 1))[0].hp).toBe(hull.maxHp);
-  // Its hull stands for one more whole hull, and the shot flies on.
+  expect(dark(ticks(other, 1))[0].hp).toBe(hull.hp);
+  // It stands for three more whole hulls, and the shot flies on.
+  expect(hull.hp).toBe(hull.maxHp * 3);
   const worn = ticks(shot(later, hull, { damage: 1 }), 1);
-  expect(dark(worn)[0].hp).toBeLessThan(hull.maxHp);
+  expect(dark(worn)[0].hp).toBeLessThan(hull.hp);
   expect(worn.bullets.items).toHaveLength(1);
   const mine = shot(later, hull, { damage: 999 });
   const done = ticks(mine, 1);
@@ -182,7 +183,7 @@ test("the pilot can finish one, but not with the salvo that beat it", () => {
 });
 
 test.each([1, 3])(
-  "one whole hull of shots finishes it, %d gens a tick",
+  "three whole hulls of shots finish it, %d gens a tick",
   (steps) => {
     let w = ticks(beatOne(fight()), SPARE_GENS + 1);
     const fire = () => {
@@ -194,11 +195,12 @@ test.each([1, 3])(
         steps,
       );
     };
-    fire();
-    expect(dark(w)[0].hp).toBeLessThan(dark(w)[0].maxHp * 0.7);
-    fire();
-    if (dark(w).length) fire();
-    expect(dark(w)).toEqual([]);
+    let shots = 0;
+    while (dark(w).length > 0 && shots < 9) {
+      fire();
+      shots += 1;
+    }
+    expect(shots).toBe(5); // 5 * 0.65 is the first over 3
   },
 );
 
@@ -209,7 +211,7 @@ test("a shot that a live ship stops does not wear the dark one under it", () => 
   const over = patch(w, (s) => s === other, { x: hull.x, y: hull.y, hp: 50 });
   const hit = ticks(shot(over, hull, { damage: 1 }), 1);
   expect(hit.bullets.items).toEqual([]);
-  expect(dark(hit)[0].hp).toBe(hull.maxHp);
+  expect(dark(hit)[0].hp).toBe(hull.hp);
 });
 
 test("one that outlives the fight still goes dark", () => {

@@ -26,11 +26,14 @@ export const lastLight = (s: LightCycle) =>
     rgb: s.color,
   }) satisfies Partial<Burst>;
 
+/** Whole hulls that the pilot has to break to finish a dark ship. A shot that
+ * was meant for another ship goes through it, so one hull was lost by accident. */
+export const DARK_HULLS = 3;
+
 const darkened = (s: LightCycle): LightCycle => ({
   ...s,
   dark: 0,
-  // To finish it, the pilot has to break the whole hull once more.
-  hp: s.maxHp,
+  hp: s.maxHp * DARK_HULLS,
   // It is drawn as it stands: no drive, no coil before a shot and no cloak.
   fuel: 0,
   fireCooldown: 0,
