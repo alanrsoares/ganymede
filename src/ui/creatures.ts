@@ -20,7 +20,7 @@ export const PLACES: readonly Creature[] = [
   { name: "Pulsar", note: "It turns in its sleep. Keep out of its look." },
   {
     name: "Elder gate",
-    note: "Someone built these to keep the way shut. One still opens for you.",
+    note: "Someone built these to keep the way shut, and never left.",
   },
   {
     name: "Base",
@@ -93,7 +93,7 @@ export const CREATURES: Record<HorrorId, Creature> = {
   },
   nightgaunt: {
     name: "Night-gaunt",
-    note: "It has no face. It hates what sleeps below, so it hunts beside you.",
+    note: "It has no face. It serves whoever takes its sign, and never asks why.",
   },
   deepone: {
     name: "Deep One",

@@ -135,6 +135,7 @@ Behind the Door each pilot records one memo that the other three do not have:
 | ------------------------ | --------------------- | ------------------------------------------------------------------ |
 | The start                | CONTROL               | The lock is open. Walk. (now)                                      |
 | The last gate            | Pilot                 | Memo eleven. I opened the radio. It has been dead since the bones. |
+| Before the landing       | CONTROL, in the head  | You have grown enough.                                             |
 | The landing and after it | CONTROL, in the head  | The seven lines of now, with no radio                              |
 | The boss comes           | CONTROL, in the head  | You did everything I asked.                                        |
 | Second mask              | CONTROL, in the head  | I have a thousand masks. That was the kind one.                    |

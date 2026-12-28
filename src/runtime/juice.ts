@@ -62,8 +62,8 @@ const GATE_CALLOUT: CalloutSpec = {
 };
 
 const gunCallout = (level: number): CalloutSpec => ({
-  text: level === MAX_WEAPON ? "Fully grown" : "Your gun grows",
-  note: `Level ${level}`,
+  text: level === MAX_WEAPON ? "Fully grown" : "You are growing",
+  note: `Gun level ${level}`,
   tone: "gold",
   weight: 3,
 });

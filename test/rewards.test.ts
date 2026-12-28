@@ -226,7 +226,7 @@ test("a core that grows the gun, and a path, are one event each", () => {
   const grown = later({ ...run({ weapon: 4 }), pickups: w.pickups });
   juice.frame(from, 1000, 0);
   juice.frame(grown, 1016, 0);
-  expect(heard).toEqual(["gun", "Your gun grows"]);
+  expect(heard).toEqual(["gun", "You are growing"]);
   expect(state.slowUntil).toBeGreaterThan(1016);
   expect(readDeeds(from, grown)).toEqual([]);
   juice.frame(later(patchRun(grown, { path: "cage" })), 9000, 0);

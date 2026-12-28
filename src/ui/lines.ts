@@ -433,6 +433,13 @@ export const LINES = {
     { at: 1052 },
     "Memo eleven. I opened the radio. It has been dead since the bones.",
   ),
+  // In the empty stretch before the window stops, so it has under four seconds.
+  "court-grown": line(
+    STAGE_FOUR,
+    "inside",
+    { at: 1862 },
+    "You have grown enough.",
+  ),
   "court-stop": line(
     STAGE_FOUR,
     "inside",
