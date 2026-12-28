@@ -60,6 +60,10 @@ export const call = <A, R>(fn: (arg: A) => R, arg?: A): string =>
 export const NO_OPENING =
   'try { localStorage.setItem("ganymede.opening", "off") } catch {}';
 
+/** A page without a window hears a real controller too, and the one who holds it
+ * plays something else. scripts/pad-walk.ts puts in a pad of its own. */
+const NO_PAD = "navigator.getGamepads = () => []";
+
 /** The browser driver, 0.21 or later: https://github.com/alanrsoares/belt.
  * BELT=<path> picks another build than the one on the PATH. */
 export const { BELT = "belt-webdriver" } = process.env;
@@ -76,7 +80,7 @@ export const openPage = async (
 ) => {
   const dir = await mkdtemp(join(tmpdir(), "ganymede-page-"));
   const script = join(dir, "before.js");
-  await Bun.write(script, `${NO_OPENING};\n${before}`);
+  await Bun.write(script, `${NO_PAD};\n${NO_OPENING};\n${before}`);
   const { CHROME } = process.env;
   const metal = process.platform === "darwin" ? ["--use-angle=metal"] : [];
   const flags = ["--enable-unsafe-webgpu", ...metal];
