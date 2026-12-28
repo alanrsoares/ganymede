@@ -423,7 +423,9 @@ const wobble = (w: World): number =>
 const restOf = ({ scrollY, boss }: World): number => {
   const low = scrollY + ARENA.h * 0.78;
   const { stagePath, y } = boss?.body ?? {};
-  const holds = stagePath?.kind === "cling" || stagePath?.kind === "play";
+  const holds = ["cling", "play", "pick", "carry"].includes(
+    stagePath?.kind ?? "",
+  );
   return holds && y ? Math.min(low, y + 136) : low;
 };
 

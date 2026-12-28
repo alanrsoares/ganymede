@@ -2,6 +2,7 @@
 // pilot's too, and do no harm to a ship that touches them. Like the structures,
 // the script and the scroll alone say where each one is.
 
+import { deadBones } from "./migo";
 import { bossSpec } from "./mini-boss";
 import { ARENA, type Bullet, type StageBone, type World } from "./types";
 
@@ -14,6 +15,8 @@ export const BONE_TAPER = 0.62;
  * run from the thick end to the tip. */
 export interface Bone extends Omit<StageBone, "at"> {
   readonly y: number;
+  /** Half of a dead ship, drawn as one (migo.ts). */
+  readonly ship?: true;
 }
 
 /** Cells that the bones of a boss fight drift in one gen. */
@@ -42,7 +45,7 @@ export const bonesOn = (world: World): readonly Bone[] =>
       const deep = y - world.scrollY;
       return deep > -r - BONE_HALF && deep < ARENA.h + r + BONE_HALF;
     })
-    .concat(adrift(world));
+    .concat(adrift(world), deadBones(world));
 
 /** How far along the bone this direction is: 0 at the thick end, 1 at the tip. */
 const alongOf = ({ root, tip }: Bone, angle: number): number => {

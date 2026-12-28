@@ -131,6 +131,25 @@ const ribs = (at: number, r: number, gap: number): readonly StageBone[] => {
   ];
 };
 
+/** It picks a dead ship apart after the Ribcage, and it is the first mini-boss
+ * that a pilot meets (migo.ts). It throws its shots itself. */
+const MI_GO: MiniBossSpec = {
+  name: "MI-GO",
+  hull: "heavy",
+  level: 3,
+  skin: "migo",
+  radius: 18,
+  hp: 50,
+  shield: 0,
+  holdY: 66,
+  stay: 2300,
+  brood: "bud",
+  phases: [
+    { emitter: "aimed", hpFraction: 1, path: "pick" },
+    { emitter: "aimed", hpFraction: 0.5, path: "carry" },
+  ],
+};
+
 /**
  * Stage 1 ("Approach"): brisk Blue Revolver–paced vertical corridor (~90-110s)
  * with choreographed formations, distinct bullet emitters, and bullet-cancel
@@ -346,39 +365,39 @@ export const STAGE_ONE: StageScript = {
     },
     base(1650, 240, OSSUARY, "aimed-fan", SHIELD_KIND),
 
-    // --- Act 3 Finale: Heavy centerpiece + flanking pincers into Boss --------
+    // --- Act 3 Finale: the Mi-Go on its wreck, then the last wave ------------
+    // Two short columns, so that what comes next has the place to itself.
     {
       at: 1992,
-      x: 240,
-      shape: "vee",
+      x: 70,
+      shape: "column",
       count: 3,
+      hull: "scout",
+      level: 1,
+      path: "pincer",
+      emitter: "aimed-fan",
+    },
+    {
+      at: 2020,
+      x: 410,
+      shape: "column",
+      count: 3,
+      hull: "scout",
+      level: 1,
+      path: "pincer",
+      emitter: "aimed-fan",
+    },
+    // It has to wait until the last ribs are down by the pilot.
+    {
+      at: 2080,
+      x: 240,
+      shape: "line",
+      count: 1,
       hull: "heavy",
       level: 3,
       path: "hover",
-      holdY: 62,
-      holdGens: 220,
-      emitter: "ring",
+      mini: MI_GO,
       drop: DRONE_KIND,
-    },
-    {
-      at: 2050,
-      x: 70,
-      shape: "column",
-      count: 4,
-      hull: "scout",
-      level: 1,
-      path: "pincer",
-      emitter: "aimed-fan",
-    },
-    {
-      at: 2100,
-      x: 410,
-      shape: "column",
-      count: 4,
-      hull: "scout",
-      level: 1,
-      path: "pincer",
-      emitter: "aimed-fan",
     },
     {
       at: 2185,

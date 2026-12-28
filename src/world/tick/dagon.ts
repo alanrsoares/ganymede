@@ -17,19 +17,19 @@ import {
 import type { TickCtx } from "./context";
 import { beats, crush } from "./court";
 
-/** One of his people, if there are not too many of them. */
-const bring = (
+/** One of the people of a mini-boss, if there are not too many of them. */
+export const bring = (
   ctx: TickCtx,
   { brood }: MiniBossSpec,
   { colorName }: LightCycle,
-  x: number,
-  y: number,
+  { x, y }: { readonly x: number; readonly y: number },
+  most: number,
 ): void => {
   const here = [...ctx.moved, ...ctx.spawned].filter(
     (s) => s.skin === brood && !ctx.removed.has(s.id),
   );
   const team = TEAMS.find((t) => t.name === colorName);
-  if (!team || here.length >= SWIM.most) return;
+  if (!team || here.length >= most) return;
   const ship = placeShip(ctx.nextId, x, y, 1, "scout", team);
   ctx.spawned.push({ ...ship, skin: brood });
   ctx.nextId += 1;
@@ -61,7 +61,7 @@ const land = (
   ctx.burstAt.push({ x, y, kind: BURST_ROCK, reach: THROW.reach * 2 });
   crush(ctx, { x, y }, THROW.reach, THROW.damage, body.id);
   // Nobody comes in while he goes down: they would leave with him at once.
-  if (holds && !isUnder(body)) bring(ctx, mini, body, x, y);
+  if (holds && !isUnder(body)) bring(ctx, mini, body, { x, y }, SWIM.most);
 };
 
 /** He takes the row, and two of his people come in with him. */
@@ -79,7 +79,13 @@ const swim = (
   const row = ctx.boss?.row;
   if (!row || !due(SWIM.out + SWIM.lap / 2)) return;
   for (const side of [-1, 1])
-    bring(ctx, mini, body, entryOf(row), wrapY(row.y + side * SWIM.reach));
+    bring(
+      ctx,
+      mini,
+      body,
+      { x: entryOf(row), y: wrapY(row.y + side * SWIM.reach) },
+      SWIM.most,
+    );
 };
 
 export const resolveDagon = (ctx: TickCtx): void => {

@@ -45,6 +45,7 @@ import {
 } from "./hazards";
 import { drawHound } from "./hound";
 import { createLimbs } from "./limbs";
+import { deadHull, packPiece } from "./migo";
 import { drawPiper } from "./piper";
 import {
   drawBolts,
@@ -99,7 +100,9 @@ const drawDynamicEntities = (
   showHp: boolean,
   detail: number,
 ) => {
-  const dark = [...(wreck ? [wreck] : []), ...(world.adrift?.hulls ?? [])];
+  const dark = [wreck, deadHull(world), ...(world.adrift?.hulls ?? [])].filter(
+    (s) => s !== null,
+  );
   let rockCount = drawRocks(rockInstances, cellPx, cellPy, now, world);
   drawBossPage(push, cellPx, cellPy, world);
   drawMines(push, cellPx, cellPy, world);
@@ -114,6 +117,7 @@ const drawDynamicEntities = (
   );
   const lying = rockCount;
   rockCount = packIce(rockInstances, lying, cellPx, world);
+  rockCount = packPiece(rockInstances, rockCount, cellPx, world);
   // A boss flies apart over its own ichor, or the splash would hide the pieces.
   const flung = (world.boss?.dying ?? 0) >= BOSS_BURST_GENS;
   if (flung) drawBursts(push, cellPx, cellPy, now, world);

@@ -49,6 +49,9 @@ shortcut of the installed app names a mode.
   short, and what waits there does not keep one shape. Score, lives, rank, weapon
   level and path carry from stage to stage. Pick any stage to start from: the ship
   starts with a gun and a rank that fit it. Stage runs keep their own best-run board.
+- **The Mi-Go**: it comes near the end of the first stage and picks a dead ship apart.
+  The pieces are its shots, and the wreck stops yours and its own: hide below it, then
+  shoot from beside it. Later it flies with the last piece as a shield: shoot past it.
 - **Father Dagon**: he comes up in the second stage, when its open-field brawl is
   won. He holds a carved pillar and throws ice: get off the marks on the floor. Then he
   lets go and swims, out at one edge and in at the other. The row that lights up is the

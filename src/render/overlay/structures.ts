@@ -67,7 +67,7 @@ export const drawStructures = (
   cell: number,
   world: World,
 ): void => {
-  for (const bone of bonesOn(world)) drawBone(push, cell, bone);
+  for (const bone of bonesOn(world)) if (!bone.ship) drawBone(push, cell, bone);
   for (const s of standing(world)) {
     const size = wardSize(STRUCTURE_REACH[s.kind], cell);
     const [shape, tint, layer, angle = 0] = LOOKS[s.kind](world, s);

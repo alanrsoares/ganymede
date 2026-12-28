@@ -110,8 +110,15 @@ const visit = (stage: StageScript): World[] => {
   const world = start(stage);
   const last = (stage.boss?.phases.length ?? 0) - 1;
   const stop = stage.landing?.at ?? stage.length ?? 0;
+  // One of the corridor comes at its cell, one of the halfway fight after it all.
+  const mini = stage.entries.find((e) => e.mini)?.at ?? stop;
+  const before = upTo(stop).filter((c) => c < mini);
   return [
-    ...upTo(stop).map((c) => flown(world, c)),
+    ...before.map((c) => flown(world, c)),
+    ...(mini < stop ? visitMini(world) : []),
+    ...upTo(stop)
+      .slice(before.length)
+      .map((c) => flown(world, c)),
     ...upTo(stage.landing?.gens ?? 0).map((landed) => ({
       ...flown(world, stop),
       landed,
@@ -120,7 +127,7 @@ const visit = (stage: StageScript): World[] => {
       ...flown(world, stop + c),
       landed: stage.landing?.gens,
     })),
-    ...visitMini(world),
+    ...(mini < stop ? [] : visitMini(world)),
     ...upTo(200).map((g) => fight(world, 0, path(g))),
     ...upTo(MOULT_GENS).map((moult) =>
       fight(world, Math.ceil(last / 2), { form: 1, moult }),

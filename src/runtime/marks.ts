@@ -141,9 +141,11 @@ const MEMO_CELLS = UP_GENS * SCROLL_RATE;
 type Pilot = LightCycle | undefined;
 
 /** Would a bone stop a shot that falls straight at the ship? One that is still
- * over the top of the screen is no cover. */
+ * over the top of the screen is no cover, and a wreck is no bone: the lines that
+ * this earns speak of bones. */
 const isBehind = (world: World, { x, y }: LightCycle): boolean =>
   bonesOn(world).some((bone) => {
+    if (bone.ship) return false;
     const top = Math.max(y - COVER, world.scrollY);
     for (let at = y - STEP; at >= top; at -= STEP)
       if (stops(bone, { x, y: at, vx: 0, vy: STEP }, 1)) return true;

@@ -241,7 +241,7 @@ Bones lie on the play plane. They stop every shot, the pilot's too, and do no ha
 - **Set piece, the Ribcage (1,600 to 1,850):** the window goes through the chest of a dead leviathan. The Ossuary, the base of now, sits where its heart was, and fires between the ribs.
 - **The boss:** in its third form the Seraph fires curtains, and two ribs drift by to stand behind.
 - **As built:** the side guns of the Ossuary stand 70 cells out, so the first three pairs of ribs leave a gap of 172 cells. With a smaller gap nobody could hit them, and the whole base flew past the pilot. The wave at 1,300 has two fighters in place of three, and two waves leave a heal. Bots clear as many flights as before (83 and 92 of 168, on seven seeds).
-- **Balance:** the first fighters after the halfway fight, at 1,240, are three in place of four, and the last two columns of scouts (2,050 and 2,100) are one level weaker. The cluster of deaths at 1,740 was a fault of the bots: they hung in the pull of the dead star. They now fly round it. The cluster at 840 stays. It is the scouts of 740 (now 750), and with weaker or fewer scouts a pilot who only holds fire lives longer than `test/stage-opening.test.ts` allows. The skilled bot clears 300 of 420 flights (278 before), on 35 seeds.
+- **Balance:** the first fighters after the halfway fight, at 1,240, are three in place of four, and the last two columns of scouts (2,050 and 2,100) were one level weaker, until the Mi-Go took their place. The cluster of deaths at 1,740 was a fault of the bots: they hung in the pull of the dead star. They now fly round it. The cluster at 840 stays. It is the scouts of 740 (now 750), and with weaker or fewer scouts a pilot who only holds fire lives longer than `test/stage-opening.test.ts` allows. The skilled bot clears 300 of 420 flights (278 before), on 35 seeds.
 
 ### Stage 2: It breathes
 
@@ -279,6 +279,27 @@ It stays in stages 1 to 3, and each one is fought by the rule of its stage: amon
 - **How it opens, as built:** while the window brakes, an elder sign burns on the floor and a ring of light runs out from it. The stations rise as the ring passes them, and it lights the four edges. They have the light of the portals and no line in them, so they say "you can fly through here". The light swells where the pilot can go out, and at the same time where the pilot would come in. It goes out as the window moves on, when the edges are shut again. Each ship of the ambush comes out of a seal that burns first, at the place where it will stand, and the first rocks grow. All of it is drawn only, in `src/render/overlay/halfway.ts`. It takes the places from the rule that plants the ships. The low graphics level draws no ring, and with less motion the light comes up in place.
 - **The lost patrol, as built:** a beaten ship of the first fight does not burst, also not one that outlives the fight. Its light goes out, it stops firing, and it drifts. It pays what a kill pays, and the growth card comes when all eight are beaten, dark or finished off. Nothing aims at a dark ship, and only a shot of the pilot can finish it. It takes three times its whole hull, and for the first 40 gens nothing, so the salvo that beat a ship does not kill it. (One hull was too little: a shot that was meant for another ship goes through it.) Shots go through it, so it is never cover for a ship that still fights. After the fight nothing can hit it. The rules are in `src/world/adrift.ts`.
 - **Balance:** on seven seeds the casual bot clears 55 of 84 flights (56 before) and the skilled bot 58 (59 before). Bots know nothing of the mark: the casual bot spares all eight in 62 of 80 fights, and the skilled bot in 44 of 77. With three hulls and the belt, on 21 seeds, the skilled bot loses a ship by accident in 56 of 223 fights (118 of 234 before), and the casual bot in 47 of 242 (59 of 238 before).
+
+### The Mi-Go
+
+Built on 2026-12-29. It is the mini-boss of stage 1, at cell 2,080, after the Ribcage and before the Seraph. It takes the place of the ring wave at 1,992 and of the columns at 2,050 and 2,100. Two columns of three scouts come before it. Stage 1 has no fight there that waits for it, so the window waits until it is gone.
+
+- **What it does:** it hangs on a dead ship, on one side of it and then on the other, and tears pieces out of it. The pieces are its shots: a fan of three at the pilot. The dead ship is of the same class as the pilot's own, and its lamps are out.
+- **The dead are cover, here too:** the wreck stops every shot, the pilot's and its own. Right below it nothing reaches the pilot, and he cannot hit it either. Each throw makes the wreck smaller, so the cover goes away.
+- **The second form:** at half of its bar it opens its wings and flies from side to side with the last piece as a shield. The shield swings below it. Shoot past it. It throws five pieces at a time.
+- **Easy to read:** this is the first mini-boss that a new player meets. Each piece rises out of the wreck for 0.8 seconds before it flies, and the head of the Mi-Go changes colour. There is one attack, and it is always aimed at the pilot.
+- **Its small ones** come in on both sides with every third throw. There are two of them at most, and they go when it goes.
+- **The words:** "Do not mind that one. It only collects." CONTROL says it once, as it comes.
+- **What it pays:** the drone that the ring wave carried. If nobody beats it in 44 seconds it goes, and the next formation carries the drone.
+- **Balance**, before and after:
+
+  | Window  | Seeds    | Casual bot             | Skilled bot            |
+  | ------- | -------- | ---------------------- | ---------------------- |
+  | Desktop | 7 to 27  | 154 → 160 of 252 (63%) | 171 → 177 of 252 (70%) |
+  | Desktop | 28 to 48 | 144 → 150 of 252 (60%) | 169 → 169 of 252 (67%) |
+  | Phone   | 7 to 27  | 154 → 163 of 252 (65%) | 200 → 199 of 252 (79%) |
+
+  Both bots clear the stage with every hull. The skilled bot beats the Mi-Go in 26 seconds on a desktop and in 35 on a phone, and the casual bot in 30 and 36. No bot lost a ship in this fight. The stage is about 25 seconds longer.
 
 ### Father Dagon
 
@@ -385,5 +406,16 @@ Built on 2026-12-28. A belt of rock lies across the aisle, once in each of the s
 2. Small faults of story: the eye half shut, the star and the gate in their places.
 3. The rule and the set piece of stage 1, then 2, then 3. Each one ships alone, after a sweep.
 4. The balance of stage 4.
+
+These four are done. After them came eight parts more, and all eight are built:
+
+- [x] The arena closes for the halfway fight.
+- [x] The opening before stage 1.
+- [x] The passages from stage to stage.
+- [x] The belts of rock.
+- [x] Father Dagon, in stage 2.
+- [x] The Hound of Tindalos, in stage 3.
+- [x] The Piper of Azathoth, in stage 4.
+- [x] The Mi-Go, in stage 1.
 
 The voice model is for non-commercial use only.

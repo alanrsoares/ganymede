@@ -137,6 +137,12 @@ export const LINES = {
     { at: 1870 },
     "Memo three. That patrol flew our formation. I have flown it.",
   ),
+  "approach-mi-go": line(
+    STAGE_ONE,
+    "control",
+    { mini: 0 },
+    "Do not mind that one. It only collects.",
+  ),
   "approach-boss": line(
     STAGE_ONE,
     "control",
@@ -449,6 +455,12 @@ export const LINES = {
     { at: 1052 },
     "Memo eleven. I opened the radio. It has been dead since the bones.",
   ),
+  "court-piper": line(
+    STAGE_FOUR,
+    "inside",
+    { mini: 0 },
+    "That is the last song. Break it.",
+  ),
   // In the empty stretch before the window stops, so it has under four seconds.
   "court-grown": line(
     STAGE_FOUR,
@@ -498,12 +510,6 @@ export const LINES = {
     { at: 2060 },
     "I can see you now. You stopped for the bones.",
     "bones",
-  ),
-  "court-piper": line(
-    STAGE_FOUR,
-    "inside",
-    { mini: 0 },
-    "That is the last song. Break it.",
   ),
   "court-mask-1": line(
     STAGE_FOUR,

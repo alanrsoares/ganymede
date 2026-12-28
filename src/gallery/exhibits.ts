@@ -49,6 +49,7 @@ import { syncField } from "~/world/field";
 import { GAZE } from "~/world/gaze";
 import { growGear } from "~/world/gear";
 import { spawnShip } from "~/world/init";
+import { thrownBy, windUp } from "~/world/migo";
 import { songOf } from "~/world/piper";
 import { SCROLL_RATE } from "~/world/scroll";
 import { formMarks, stageStep } from "~/world/stage";
@@ -838,10 +839,15 @@ const flyMini = (
   { flips = [], ...stage }: StageScript,
   moments: readonly Moment[],
 ): readonly World[] => {
-  const beats = flips.map((f) => ({ ...f, at: 0, spawns: [] }));
   const entries = stage.entries.flatMap((e) =>
     e.mini ? [{ ...e, at: 0 }] : [],
   );
+  // One of the corridor needs no halfway fight to bring it.
+  const beats = (entries.length > 0 ? [] : flips).map((f) => ({
+    ...f,
+    at: 0,
+    spawns: [],
+  }));
   const alone = { ...stage, entries, bones: [], flips: beats };
   const config = { ...VOID.config, run: { ...ARCADE_RUN, stage: alone } };
   let w: World = initArcadeWorld(1, config);
@@ -913,6 +919,26 @@ const PIPER = miniFight("fight-piper", "Piper of Azathoth", STAGES[3], [
   isPlayed(1),
 ]);
 
+/** With a piece up on the wreck, the change, and with its shield as it throws. */
+const isPicked =
+  (form: number, thrown: number): Moment =>
+  ({ boss }) => {
+    const { stagePath, moult, form: now = 0 } = boss?.body ?? {};
+    const age = stagePath?.age ?? 0;
+    return (
+      (stagePath?.kind === "pick" || stagePath?.kind === "carry") &&
+      moult === undefined &&
+      now === form &&
+      thrownBy(form, age) === thrown &&
+      windUp(form, age) > 0.8
+    );
+  };
+const MI_GO = miniFight("fight-mi-go", "Mi-Go", STAGES[0], [
+  isPicked(0, 1),
+  isTorn,
+  isPicked(1, 1),
+]);
+
 /** The way down from each stage, with no more in it than the pilot has. */
 const PASSAGES: readonly Exhibit[] = STAGES.slice(0, -1).map((stage, i) => ({
   id: `passage-${i + 1}`,
@@ -959,6 +985,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   DAGON,
   HOUND,
   PIPER,
+  MI_GO,
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,

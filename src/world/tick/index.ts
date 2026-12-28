@@ -28,6 +28,7 @@ import {
   resolveFieldEffects,
   resolveInteractions,
 } from "./interactions";
+import { resolveMigo } from "./migo";
 import { advanceMotion } from "./motion";
 import { resolvePiper } from "./piper";
 import { createProjectileState, resolveProjectiles } from "./projectiles";
@@ -60,6 +61,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   resolveDagon(ctx);
   resolveHound(ctx);
   resolvePiper(ctx);
+  resolveMigo(ctx, motion);
 
   // Ship×ship dogfights run through the spatial-hash broad-phase (candidate
   // pairs → live narrow-phase), bit-identical to the old nested loop but O(n)

@@ -2,6 +2,7 @@
 // the next run, and says one memo to a pilot who flies close. It lives outside
 // the sim: where it is comes from the scroll alone, and the overlay draws it.
 
+import { DARK } from "~/render/overlay/ships";
 import { clipOf, type LineId, UP_GENS } from "~/ui/lines";
 import {
   ARENA,
@@ -33,8 +34,6 @@ const HEADING = 0.7;
 /** Cells over each edge at which nothing of it shows. */
 const EDGE = 20;
 const CLOSE = 60;
-/** ship.wgsl draws a hull with a tint below 0 with its light out. */
-const DARK = [-0.01, -0.01, -0.01] as const;
 
 /** Cells of the stage since it came on, below 0 before that. */
 const gone = ({ config, scrollY }: World): number => {

@@ -88,6 +88,8 @@ const BOSS_DRAG = 0.05; // limbs trail behind a sideways move
 const HORROR_SIZE_MULT = 1.5;
 // A great horror fills the window: the pilot fights at the feet of it.
 const GREAT_SIZE_MULT = 2.4;
+/** The colour of a hull with its lamps out: ship.wgsl knows it by a tint below 0. */
+export const DARK = [-0.01, -0.01, -0.01] as const;
 
 /** Hull mesh for a ship: archetype = class, unknown archetypes fly the scout. */
 const hullClass = (archetype: string): ShipClass =>

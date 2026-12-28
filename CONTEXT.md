@@ -49,6 +49,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   fight is there, so a `StageEntry` with `mini` brings it, and the window waits.
   `songOf` says which ring sounds next and when. The sim, the picture, the flute and
   the bots all read it, and none of them follows the music.
+  The **Mi-Go** (`world/migo.ts`) is the one of stage 1, and an entry brings it too.
+  `deadShipOf` says where its wreck is and how large. To the sim the wreck is two bones
+  (`deadBones`), so each rule of a bone holds for it; `render/overlay/migo.ts` draws it
+  as a dark hull of the pilot's own class.
 - **Passage** (`render/passage.ts`, `runtime/passage.ts`): the four seconds from a stage
   that is won to the page of the next one. It is only a picture: no tick runs, and its
   last frame is the start of the next stage. The backdrop has an opening from the one

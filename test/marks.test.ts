@@ -377,6 +377,19 @@ const letGoOfAll = (from: World, gens: number, mark?: Mark) => {
   return { marks: marksOf({ memory }), alive, shots };
 };
 
+/** The pilot and the boss, without the small ones that a stage may have left:
+ * now and then one hangs on the pilot, and that is no fault of the boss. */
+const alone = (world: World): World => {
+  const two = [world.controlledShipId, world.boss?.shipId];
+  const ships = world.ships.items.filter((s) => two.includes(s.id));
+  const shots = world.bullets.items.filter((b) => two.includes(b.owner));
+  return {
+    ...world,
+    ships: { ...world.ships, items: ships },
+    bullets: { ...world.bullets, items: shots },
+  };
+};
+
 const CHANGES = ARCHETYPES.flatMap((h) => [1, 2].map((f) => [h, f] as const));
 test.each(CHANGES)(
   "a %s that holds fire in form %i of the Seraph is not shot down",
@@ -384,6 +397,7 @@ test.each(CHANGES)(
     const [from, share] = form === 1 ? [0.9, 0.6] : [0.5, 0.3];
     let { world } = flyTo(`${hull}-2/1:boss@${from}`, WINDOW);
     while (spokenFor(world, form) < 0) world = weave(spare(world, share));
+    world = alone(world);
     // Up to the tick before its first shot.
     for (const x of [40, 120, 180, 240, 300, 360, 440])
       for (const y of [150, 190, 230])

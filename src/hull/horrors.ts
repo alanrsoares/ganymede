@@ -3072,6 +3072,156 @@ const DANCER: PartDef[] = [
   ),
 ];
 
+/** The Mi-Go in its two forms: at work with its wings shut, and in flight. */
+const PICKS: Extra = { maxLevel: 2 };
+const FLIES: Extra = { minLevel: 3 };
+
+/** A head with no face: short feelers, folded to a ball. Its light is cold, and
+ * then it burns. */
+const feelers = (y: number, r: number, tip: PaletteKey, e: Extra): PartDef[] =>
+  [...Array(11).keys()].flatMap((i) =>
+    limb({
+      at: [
+        Math.sin(i * 2.4) * r * 0.42,
+        y + Math.cos(i * 2.4) * r * 0.42,
+        0.34 + (i % 3) * 0.05,
+      ],
+      heading: (i * 360 * 0.382) % 360,
+      curl: i % 2 ? 40 : -40,
+      joints: 4,
+      length: r * 1.15,
+      width: 0.11,
+      supple: true,
+      color: "pallor",
+      tip,
+      swing: 0.24,
+      ...e,
+    }),
+  );
+
+/** A pair of thin wings of bare skin. */
+const skins = (w: Omit<Parameters<typeof batWings>[0], "torn">): PartDef[] =>
+  batWings({ ...w, torn: 0.06 }).map((p) => ({
+    ...p,
+    color: p.color === "carapace" ? "flesh" : "pallor",
+    tip: "pallor",
+  }));
+
+const MIGO: PartDef[] = [
+  // The shell of a crab, in rings that get smaller to its tail.
+  orb([0, 0.12, 0.06], [1.02, 0.86, 0.72], "pallor"),
+  orb([0, -0.3, 0.02], [0.92, 0.6, 0.64], "slate"),
+  orb([0, -0.62, 0], [0.74, 0.5, 0.54], "pallor"),
+  orb([0, -0.9, -0.02], [0.54, 0.42, 0.42], "slate"),
+  orb([0, -1.12, -0.04], [0.34, 0.34, 0.3], "pallor"),
+  // A seam and knobs along the back.
+  ...[0.22, -0.1, -0.4, -0.7].map((y, i) =>
+    orb([0.2 - i * 0.03, y, 0.36 - i * 0.05], [0.17, 0.2, 0.14], "bone", {
+      mirror: true,
+    }),
+  ),
+  orb([0, 0.62, 0.2], [0.62, 0.56, 0.5], "flesh"),
+  ...feelers(0.66, 0.42, "gleam", PICKS),
+  ...feelers(0.66, 0.5, "ichor", FLIES),
+  // Many pairs of legs. Those in front have the wreck, and the rest are tucked.
+  ...(
+    [
+      [0.4, 0.38, 38, -13, 1.24, 0.2],
+      [0.46, 0.1, 76, -15, 1.12, 0.17],
+      [0.44, -0.24, 108, -17, 0.98, 0.15],
+      [0.36, -0.56, 136, -16, 0.8, 0.13],
+    ] as const
+  ).flatMap(([x, y, heading, curl, length, width], i) =>
+    limb({
+      at: [x, y, 0.1 - i * 0.04],
+      heading,
+      curl,
+      joints: 4,
+      length,
+      width,
+      color: "pallor",
+      tip: "bone",
+      swing: 0.16,
+      mirror: true,
+    }),
+  ),
+  // The two that cut: each ends in a claw of two blades.
+  ...[-15, 19].flatMap((off, i) =>
+    limb({
+      at: [0.86, 1.02, 0.2],
+      heading: 4 + off,
+      curl: i ? -14 : 12,
+      joints: 3,
+      length: 0.56,
+      width: 0.15,
+      barbs: 0,
+      color: "bone",
+      tip: "fang",
+      swing: 0.2,
+      mirror: true,
+      ...PICKS,
+    }),
+  ),
+  ...skins({
+    at: [0.1, 0.1, -0.16],
+    heading: 150,
+    span: 1.5,
+    fingers: 4,
+    spread: 34,
+    swing: 0.08,
+    ...PICKS,
+  }),
+  ...skins({
+    at: [0.1, 0.1, -0.16],
+    heading: 62,
+    span: 1.9,
+    fingers: 6,
+    spread: 96,
+    swing: 0.3,
+    ...FLIES,
+  }),
+  ...skins({
+    at: [0.1, -0.4, -0.2],
+    heading: 128,
+    span: 1.5,
+    fingers: 4,
+    spread: 58,
+    swing: 0.3,
+    phase: 0.9,
+    ...FLIES,
+  }),
+];
+
+/** One that has only now come off the big one. */
+const BUD: PartDef[] = [
+  orb([0, 0, 0], [0.72, 0.86, 0.5], "pallor"),
+  orb([0, -0.42, 0], [0.46, 0.5, 0.36], "slate"),
+  ...feelers(0.5, 0.34, "gleam", {}),
+  ...[52, 92, 130].flatMap((heading, i) =>
+    limb({
+      at: [0.3, 0.2 - i * 0.24, 0],
+      heading,
+      curl: -20,
+      joints: 3,
+      length: 0.76,
+      width: 0.14,
+      barbs: 0,
+      color: "pallor",
+      tip: "bone",
+      swing: 0.3,
+      mirror: true,
+    }),
+  ),
+  ...skins({
+    at: [0.06, 0, -0.12],
+    heading: 84,
+    span: 1.2,
+    fingers: 4,
+    spread: 80,
+    swing: 0.5,
+  }),
+];
+
 /** The same body in other pigments, so that a kind is known by its colour too.
  * Magenta stays out: it is the colour of a shot. */
 const dye = (
@@ -3105,6 +3255,8 @@ export const HORRORS = {
   hound: HOUND,
   dancer: DANCER,
   piper: PIPER,
+  bud: BUD,
+  migo: MIGO,
   seraph: SERAPH,
   dreamer: DREAMER,
   elder: dye(ELDER, { flesh: "liver" }),
@@ -3123,7 +3275,12 @@ export const GREAT_HORRORS: readonly HorrorId[] = [
 ];
 
 /** The mini-bosses: two forms each. */
-export const LESSER_LORDS: readonly HorrorId[] = ["dagon", "hound", "piper"];
+export const LESSER_LORDS: readonly HorrorId[] = [
+  "dagon",
+  "hound",
+  "piper",
+  "migo",
+];
 
 // Flesh moves more than plate. Radial bodies keep a small sway so the ring
 // they announce stays legible.
@@ -3162,6 +3319,8 @@ export const HORROR_ARTICULATION: Record<HorrorId, ArticulationDef> = {
   hound: sway(0.05, 1.4, 0.8),
   dancer: sway(0.16, 1.6, 0.3),
   piper: sway(0.05, 0.5, 0.1),
+  bud: sway(0.12, 1.4, 0.2),
+  migo: sway(0.05, 0.7, 0.2),
   seraph: sway(0.07, 0.5, 0.2),
   dreamer: sway(0.07, 0.4, 0),
   elder: sway(0.06, 0.5, 0.1),

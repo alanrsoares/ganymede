@@ -5,6 +5,7 @@
 import { normalize } from "~/engine/physics";
 import { swimVelocity } from "./dagon";
 import { clampFieldX } from "./math";
+import { migoTarget } from "./migo";
 import { scrollSpeed } from "./scroll";
 import {
   ARENA,
@@ -26,6 +27,8 @@ const PATHS = [
   "pounce",
   "play",
   "dance",
+  "pick",
+  "carry",
 ] as const;
 export type BossPathKind = (typeof PATHS)[number];
 /** Here the body does not turn: it is not yet awake, or it holds on. */
@@ -107,6 +110,11 @@ const targetFor = (
     case "cling":
     case "play":
       return [mid, hold, STIFFNESS];
+    case "pick":
+    case "carry": {
+      const [aside, y] = migoTarget(kind, age, hold);
+      return [mid + aside, y, STIFFNESS * 1.6];
+    }
     case "sink": // where it is
       return [s.x, s.y - ARENA.y0, STIFFNESS];
   }

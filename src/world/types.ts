@@ -179,7 +179,9 @@ export type StagePathKind =
   | "swim"
   | "pounce" // out of a corner and into another one: the Hound (hound.ts)
   | "play" // the Piper and its dancers (piper.ts)
-  | "dance";
+  | "dance"
+  | "pick" // the Mi-Go on its wreck, and with a piece of it (migo.ts)
+  | "carry";
 
 /** Per-ship corridor flight state carried while on an authored stage path. */
 export interface StagePathState {
@@ -371,6 +373,18 @@ export interface StageBossState {
   readonly row?: SwimRow;
   /** The lines of the Hound that are up now (hound.ts). */
   readonly runs?: readonly HoundRun[];
+  /** What the Mi-Go had in its claws when it last held something (migo.ts). */
+  readonly dead?: DeadShip | null;
+}
+
+/** The dead ship that the Mi-Go picks apart, or what is left of it. */
+export interface DeadShip {
+  readonly x: number;
+  readonly y: number;
+  /** Half of its length, in cells. */
+  readonly size: number;
+  /** The way from it to the Mi-Go: radians clockwise from +x. */
+  readonly up: number;
 }
 
 /** A block of ice on its way down. */

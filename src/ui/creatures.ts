@@ -111,6 +111,14 @@ export const CREATURES: Record<HorrorId, Creature> = {
     name: "Piper of Azathoth",
     note: "It plays so that something does not wake. It has no ears.",
   },
+  migo: {
+    name: "Mi-Go",
+    note: "It collects what pilots leave behind: plates, engines, voices.",
+  },
+  bud: {
+    name: "Bud",
+    note: "It came off the big one. It carries the small pieces.",
+  },
   dancer: {
     name: "Dancer",
     note: "It moves when the note moves.",
