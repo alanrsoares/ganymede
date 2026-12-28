@@ -6,6 +6,7 @@ import { kv } from "~/drydock/env";
 import type { CameraView, Renderer } from "~/render/gpu";
 import type { Overlay } from "~/render/overlay";
 import { inSeenColours } from "~/render/palette";
+import type { Passage } from "~/render/passage";
 import { fieldViewport } from "~/render/view";
 import { bestScore } from "~/ui/highscores";
 import {
@@ -37,6 +38,7 @@ import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 import { lastFlight } from "./lastFlight";
 import { type Memory, memoryAfter, NO_MEMORY } from "./marks";
+import type { Crossing } from "./passage";
 import type { Recorder } from "./replay";
 import type { SavedRun } from "./savedRun";
 import { type Wreck, wreckBody } from "./wreck";
@@ -63,6 +65,8 @@ export interface LoopState {
   resetScheduled: boolean;
   /** What comes next once a run or a match is over (see stepWait). */
   wait: { ms: number; readonly run: () => void } | null;
+  /** The way down to the next stage. It holds its last picture for the page. */
+  passage: Crossing | null;
   shake: number;
   flash: number;
   hitstopUntil: number;
@@ -87,6 +91,7 @@ export const initLoopState = (): LoopState => ({
   gen: 0,
   resetScheduled: false,
   wait: null,
+  passage: null,
   shake: 0,
   flash: 0,
   hitstopUntil: 0,
@@ -173,6 +178,7 @@ export const stepWait = (state: LoopState, dt: number): void => {
 export const endWait = (state: LoopState): void => {
   state.resetScheduled = false;
   state.wait = null;
+  state.passage = null;
 };
 
 // Match end: show the winner banner once, then reopen the setup screen so the
@@ -269,7 +275,7 @@ export const goDown = (
   if (!nextStage(sim.world)) return;
   sim.memory = { ...sim.memory, path };
   dispatch({ kind: "nextStage" });
-  state.resetScheduled = false;
+  endWait(state);
 };
 
 /** The stage asks for the path that was chosen on the way down: give it before
@@ -312,6 +318,7 @@ export const buildAndRender = (
   /** 0..1 across the field: which part of it a narrow screen shows. */
   pan = 0.5,
   wreck: Wreck | null = null,
+  passage: Passage | null = null,
 ) => {
   // Align the furniture ring to the world being drawn (the sim advances age
   // between renders; this keeps rendered bases/portals/pads on the live orbit).
@@ -333,6 +340,7 @@ export const buildAndRender = (
     now,
     world: inSeenColours(world),
     wreck: wreckBody(world, wreck),
+    passage,
     showHp,
     detail,
   });

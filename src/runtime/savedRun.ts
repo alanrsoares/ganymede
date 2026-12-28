@@ -57,7 +57,7 @@ const put = (store: Kv, text: string): void => {
 };
 
 /** A cleared stage is kept as the start of the next one. */
-const settled = (world: World): World => {
+export const settled = (world: World): World => {
   if (!nextStage(world)) return world;
   const next = update({ kind: "nextStage" }, world);
   syncField(world); // the live world still draws the cleared stage

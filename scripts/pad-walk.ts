@@ -6,7 +6,7 @@
 //   bun run pad A stick:0,-1 wait:2000 START
 //   bun run pad A --size=360x640   # a menu at the size of a phone
 //   bun run pad key:Enter 'click:Start run'
-//   bun run pad --from=1:clear+285 A wait:3000 START   # A resumes this moment
+//   bun run pad --from=1:clear+285 A wait:3000 START   # A resumes this moment, START skips the passage
 //   bun run pad --from=1:clear+285 --marks=bones A     # with marks of the pilot
 //
 // Buttons: A B X Y LB RB LT RT SELECT START LS RS U D L R. The last view goes

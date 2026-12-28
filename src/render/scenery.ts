@@ -51,12 +51,16 @@ export interface SceneView extends Place {
   /** `iceOf`, for the trench. */
   readonly ice: number;
   readonly house: HouseView;
+  /** How far the way down to the next place is, 0..1, and how many pixels the
+   * camera there is below this one (passage.ts). */
+  readonly passage: number;
+  readonly onward: number;
 }
 
 /** Cells down the window by which a boss that arrives has the place its own. */
 const ENTRANCE = [-30, 50] as const;
 
-const smooth = (t: number): number => t * t * (3 - 2 * t);
+export const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** The mask a boss wears: 0 before it comes, then 1, 2 and 3. It slides from one
  * to the next while the body changes. */
@@ -120,7 +124,7 @@ const FAR_DOWN = 1.45;
 
 /** The house comes up from the deep, and it stands where the Door acts when the
  * window stops there. */
-const houseOf = (world: World, cell: number): HouseView => {
+export const houseOf = (world: World, cell: number): HouseView => {
   const { landing } = world.config.run?.stage ?? {};
   const near = landing ? clamp01(stageTravelled(world) / landing.at) : 1;
   const deep = FAR_DOWN + (DOOR.deep - FAR_DOWN) * smooth(near);
@@ -147,4 +151,6 @@ export const sceneView = (world: World, cell: number): SceneView => ({
   gaze: gazeView(world, cell),
   ice: iceOf(world),
   house: houseOf(world, cell),
+  passage: 0,
+  onward: 0,
 });

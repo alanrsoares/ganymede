@@ -86,7 +86,9 @@ const FrameUniforms = d.struct({
   ice: d.f32, // and what only the trench looks at
   door: d.vec4f, // its middle, how far it is open, its dark lane
   glare: d.f32,
+  passage: d.f32, // how far the way down to the next place is
   gaze: d.vec2f, // and what the eye of the womb looks at
+  onward: d.f32, // down to the camera of the next place
 });
 const Instance = d.struct({
   posSize: d.vec4f, // [cx, cy, hx, hy]
@@ -476,8 +478,9 @@ const writeFrameUniforms = (
       open,
       lane,
       glare,
-      0, // a vec2f starts at a multiple of 8 bytes
+      scene.passage,
       ...scene.gaze,
+      scene.onward,
     ]),
   );
   device.queue.writeBuffer(
@@ -538,7 +541,7 @@ const encodeScenePass = (
   input: ScenePassInput,
 ) => {
   const { size } = bloomPass.sceneTarget;
-  input.backdrop.prepare(encoder, size);
+  input.backdrop.prepare(encoder, size, input.frame.scene);
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {

@@ -211,6 +211,11 @@ body {
   width: 2.75rem;
   height: 2.75rem;
 }
+/* On the way down each press skips it, so there is no button to miss. */
+body[data-passage]
+  :is(.hud-menu, .hud-controls, .hud-coach, [data-mobile-controls]) {
+  visibility: hidden;
+}
 .hud-score {
   top: var(--edge-top);
   right: var(--edge-right);

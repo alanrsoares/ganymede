@@ -52,6 +52,11 @@ export const createCurtain = (
   };
   return {
     raise,
+    /** Build them with no loader, behind a page. The page is drawn first. */
+    prepare: async (world: World): Promise<void> => {
+      await new Promise((done) => setTimeout(done, 100));
+      await inSlices(missing(castOf(world)));
+    },
     /** Ask on each frame: a new match lowers it. */
     isDown: (world: World): boolean => {
       if (!busy && world.config !== of) void raise(world);

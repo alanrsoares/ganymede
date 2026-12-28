@@ -11,6 +11,7 @@
 //   bun run look title --set=ganymede.opening:on --wait=0,1000,1000  # what comes before it
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
+//   bun run look passage-2/0.45                 # the way down from stage 2, part way
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
 //   bun run look run.json                       # the end of a recorded run

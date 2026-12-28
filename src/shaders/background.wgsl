@@ -33,8 +33,12 @@ struct Uniforms {
     door: vec4f,
     // How far the light that burns comes out of it, in pixels.
     glare: f32,
+    // How far the way down from this place to the next one is, 0..1. 0 is play.
+    passage: f32,
     // The womb: where its eye looks, in world pixels across, and how hard, 0..1.
     gaze: vec2f,
+    // From this camera down to the camera of the next place, in pixels.
+    onward: f32,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
@@ -42,6 +46,16 @@ struct Uniforms {
 // draws the backdrop small (render/backdrop.ts). An edge is then one drawn pixel
 // soft, or it turns into a stair.
 override STEP: f32 = 1.0;
+
+// 1 draws the way down too. Its code alone would slow play, so render/backdrop.ts
+// has a pipeline of its own for it.
+override PASSES: bool = false;
+
+// What the way down does to a place (see `Sight`). All are 0 in play.
+var<private> loose: f32 = 0.0; // how far the drowned city has come off its floor
+var<private> dry: f32 = 0.0; // 1 where the water of the trench has gone
+var<private> behind: f32 = 0.0; // 1 where nothing stands before the deep of the trench
+var<private> dilated: f32 = 0.0; // how far the pupil of the womb has opened
 
 // The depth ladder: each layer's share of the camera, far to near. Nothing
 // reaches 1.0 — a layer that tracked the camera exactly would sit in the play
@@ -320,6 +334,12 @@ fn abyss(auv: vec2f, par: vec2f, aspect: f32, alone: f32) -> vec3f {
   return col;
 }
 
+// How deep the city goes down: out of sight, and then its ground breaks away.
+fn rootOf(x: f32) -> f32 {
+  if (!PASSES || loose <= 0.0) { return -1e6; }
+  return mix(-0.90, -0.10, smoothstep(0.0, 0.34, loose)) - 0.07 * hash21(vec2f(floor(x * 60.0), 5.0));
+}
+
 // A row of drowned towers, q.y up from their feet. x = coverage, y = light on
 // the stone, z = lit windows. No two lean the same way and no top is level.
 fn towers(q: vec2f, wide: f32, tall: f32, seed: f32) -> vec3f {
@@ -329,20 +349,26 @@ fn towers(q: vec2f, wide: f32, tall: f32, seed: f32) -> vec3f {
     let r = hash21(vec2f(id, seed));
     let s = hash21(vec2f(seed, id + 40.0));
     let h = tall * (0.45 + 0.6 * r);
-    let x = q.x - (id + 0.5) * wide - (s - 0.5) * 0.34 * q.y;
-    let up = q.y / h;
+    // Loose, each one goes up in its own time, and shows the root it stood on.
+    var y = q.y;
+    if (PASSES && loose > 0.0) {
+      y -= loose * (0.25 + 1.5 * hash21(vec2f(id + 3.0, seed)));
+      if (y < rootOf(q.x) - 0.22 * s) { continue; }
+    }
+    let x = q.x - (id + 0.5) * wide - (s - 0.5) * 0.34 * y;
+    let up = y / h;
     // Three blocks, each set back from the one below and pushed out of true.
     let level = clamp(floor(up * 3.0), 0.0, 2.0);
-    let half = wide * (0.60 - 0.12 * level) * (0.75 + 0.4 * s);
+    let half = wide * (0.60 - 0.12 * level) * (0.75 + 0.4 * s) * (1.0 - 0.48 * smoothstep(0.0, 0.35, loose));
     let bx = x - (hash21(vec2f(id + level, seed + 9.0)) - 0.5) * wide * 0.22;
     let top = 1.0 + (r - 0.5) * 1.6 * bx / half * 0.2;
     // Some crowns are two horns.
     let gap = step(0.86, up) * step(abs(bx), half * 0.4) * step(0.5, s);
     let inside = min(half - abs(bx), (top - up) * h) - gap;
     if (inside <= 0.0) { continue; }
-    let course = smoothstep(0.0, 0.16, fract(q.y * 24.0 + r));
+    let course = smoothstep(0.0, 0.16, fract(y * 24.0 + r));
     let face = smoothstep(-0.2, 0.9, -bx / half * sign(q.x + 0.0001));
-    let g = vec2f(bx * 95.0, q.y * 48.0);
+    let g = vec2f(bx * 95.0, y * 48.0);
     let pane = step(0.93, hash21(floor(g) + id * 7.0)) * step(abs(fract(g.x) - 0.5), 0.17) * step(abs(fract(g.y) - 0.5), 0.33);
     return vec3f(smoothstep(0.0, 0.003, inside), (0.25 + 0.75 * face) * (0.6 + 0.4 * course) * (0.45 + 0.55 * up), pane);
   }
@@ -355,18 +381,19 @@ fn gate(q: vec2f, open: f32) -> vec4f {
   let x = abs(q.x);
   let wall = 0.215 - 0.10 * q.y;
   let roof = 0.50 + 0.035 * step(x, 0.075) + 0.10 * x;
-  let inside = min(wall - x, roof - q.y);
+  let inside = min(min(wall - x, roof - q.y), q.y - rootOf(q.x));
   if (inside <= 0.0) { return vec4f(0.0); }
   let worn = fbmd(q * vec2f(11.0, 17.0), 3).x;
   let course = smoothstep(0.0, 0.10, fract(q.y * 15.0));
   var stone = vec3f(0.012, 0.034, 0.038) + vec3f(0.060, 0.150, 0.142) * worn * smoothstep(0.0, 0.5, q.y);
   stone *= 0.6 + 0.4 * course;
-  let frame = min(0.128 - 0.07 * q.y - x, 0.40 - q.y);
+  // The door has a sill, which nobody sees while the towers stand before it.
+  let frame = min(min(0.128 - 0.07 * q.y - x, 0.40 - q.y), select(1.0, q.y, loose > 0.0));
   stone *= 1.0 + 0.9 * smoothstep(0.020, 0.0, abs(frame + 0.010));
   if (frame > 0.0) {
     // Behind the door there is only the light he dreams in.
     let breath = 0.85 + 0.15 * sin(u.time * 0.8);
-    let within = vec3f(0.070, 0.330, 0.190) * breath * (0.35 + 0.65 * exp(-x * 14.0));
+    let within = vec3f(0.070, 0.330, 0.190) * breath * (0.35 + 0.65 * exp(-x * 14.0)) * (1.0 - 0.94 * dry);
     let leaf = x - 0.075 * open;
     let c = vec2f(q.x - sign(q.x) * 0.075 * open, q.y - 0.225);
     let r = length(c);
@@ -393,8 +420,10 @@ fn city(deep: vec3f, q: vec2f, open: f32) -> vec3f {
   let clear = smoothstep(0.10, 0.36, abs(q.x));
   let near = towers(q, 0.19, 0.08 + 0.30 * clear, 3.0);
   let nearCol = vec3f(0.003, 0.009, 0.013) + vec3f(0.014, 0.040, 0.044) * near.y + glint * near.z * 0.7;
+  behind = 1.0 - near.x;
   if (near.x >= 1.0) { return nearCol; }
-  let house = gate(q, open);
+  let house = gate(q - vec2f(0.0, 0.7 * loose), open);
+  behind *= 1.0 - house.a;
   var col = deep;
   if (house.a < 1.0) {
     // The water shines behind the city, so its rows stand dark in front of it.
@@ -404,10 +433,11 @@ fn city(deep: vec3f, q: vec2f, open: f32) -> vec3f {
     col = mix(col, vec3f(0.012, 0.050, 0.056) + haze * (0.15 + 0.35 * far.y), far.x * 0.85);
     let mid = towers(q, 0.13, 0.60, 7.0);
     col = mix(col, vec3f(0.006, 0.022, 0.028) + vec3f(0.018, 0.062, 0.066) * mid.y + glint * mid.z * 0.4, mid.x);
+    behind *= (1.0 - 0.75 * far.x) * (1.0 - mid.x);
   }
   col = mix(col, house.rgb, house.a);
   // Light spills from the open door over the water in front of it.
-  col += vec3f(0.018, 0.085, 0.050) * open * exp(-length((q - vec2f(0.0, 0.2)) * vec2f(1.0, 0.75)) * 5.0);
+  col += vec3f(0.018, 0.085, 0.050) * open * (1.0 - dry) * exp(-length((q - vec2f(0.0, 0.2)) * vec2f(1.0, 0.75)) * 5.0);
   return mix(col, nearCol, near.x);
 }
 
@@ -451,12 +481,12 @@ fn floes(p: vec2f, density: f32) -> f32 {
 fn trench(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   let door = u.door.xy / u.resolution.y - par;
   var col = canyon(auv, par, aspect, progress, door.y);
-  col += doorLight(auv - vec2f(aspect * 0.5, door.y));
+  col += doorLight(auv - vec2f(aspect * 0.5, door.y)) * (1.0 - dry);
   // Where this ice was before the water drew it in.
   let k = exp(abs(u.ice));
   let was = door + (auv - door) * vec2f(k, select(1.0, k, u.ice < 0.0));
   let ice = 0.55 * floes(was + par * 0.55, 11.0) + floes(was + par * PAR_STAR_NEAR, 6.5);
-  return col + ice * vec3f(0.070, 0.135, 0.150);
+  return col + ice * (1.0 - dry) * vec3f(0.070, 0.135, 0.150);
 }
 
 fn canyon(auv: vec2f, par: vec2f, aspect: f32, progress: f32, doorAt: f32) -> vec3f {
@@ -474,7 +504,26 @@ fn canyon(auv: vec2f, par: vec2f, aspect: f32, progress: f32, doorAt: f32) -> ve
   let q = vec2f(auv.x - aspect * 0.5, doorAt - auv.y) / mix(0.72, 1.0, room) + vec2f(0.0, 0.225);
   var col = abyss(auv, par, aspect, smoothstep(0.34, 0.12, progress));
   col = city(col, q, max(u.door.z, smoothstep(0.86, 1.0, progress)));
+  behind *= (1.0 - b.a) * (1.0 - a.a);
   return mix(mix(col, mid, b.a), a.rgb, a.a);
+}
+
+// Where the pupil is, from the middle of the eye. It searches, slowly, and never
+// settles on the centre. Then it finds the pilot.
+fn lookOf(prey: vec2f) -> vec2f {
+  let idle = vec2f(sin(u.time * 0.23) + 0.6 * sin(u.time * 0.61), 0.5 * sin(u.time * 0.37)) * vec2f(0.075, 0.018);
+  return mix(idle, vec2f(clamp(prey.x * 0.32, -0.2, 0.2), 0.012), prey.y);
+}
+
+// Below 1 in the pupil. `g` is from the middle of it.
+fn slitAt(g: vec2f, looks: f32) -> f32 {
+  return length(g * vec2f(1.0, 0.21 + 0.10 * dilated)) / ((0.017 + 0.004 * sin(u.time * 0.8) - 0.006 * looks) * (1.0 + 2.6 * dilated));
+}
+
+// The middle of the eye in the wall, and where the prey is from it.
+fn eyeAt(aspect: f32) -> vec2f { return vec2f(aspect * 0.5 + 0.05, 0.36); }
+fn preyOf(par: vec2f, aspect: f32) -> vec2f {
+  return vec2f(u.gaze.x / u.resolution.y - par.x - eyeAt(aspect).x, u.gaze.y);
 }
 
 // The eye in the wall. Returns rgb and how much of the flesh it replaces.
@@ -487,11 +536,7 @@ fn eyeIn(e: vec2f, open: f32, prey: vec2f) -> vec4f {
   let lower = open * 0.13 * arch;
   let gap = min(upper + bow, lower - bow);
   if (gap <= -0.004 || arch <= 0.0) { return vec4f(0.0); }
-  // It searches, slowly, and never settles on the centre.
-  // Then it finds the pilot.
-  let idle = vec2f(sin(u.time * 0.23) + 0.6 * sin(u.time * 0.61), 0.5 * sin(u.time * 0.37)) * vec2f(0.075, 0.018);
-  let look = mix(idle, vec2f(clamp(prey.x * 0.32, -0.2, 0.2), 0.012), prey.y);
-  let g = e - look;
+  let g = e - lookOf(prey);
   let r = length(g);
   let ang = atan2(g.y, g.x);
   let fibre = noised(vec2f(cos(ang), sin(ang)) * 9.0 + r * 5.0).x * 0.6
@@ -501,7 +546,7 @@ fn eyeIn(e: vec2f, open: f32, prey: vec2f) -> vec4f {
   let iris = mix(vec3f(0.30, 0.150, 0.026), vec3f(0.060, 0.050, 0.014), smoothstep(0.05, 0.155, r)) * (0.35 + 1.1 * fibre);
   var col = mix(iris, white, smoothstep(0.150, 0.166, r));
   col *= 1.0 + 1.3 * prey.y * smoothstep(0.166, 0.150, r);
-  let slit = length(g * vec2f(1.0, 0.21)) / (0.017 + 0.004 * sin(u.time * 0.8) - 0.006 * prey.y);
+  let slit = slitAt(g, prey.y);
   col *= smoothstep(0.85, 1.25, slit);
   // Round it, then drop the upper lid's shadow across the top.
   col *= clamp(1.12 - dot(e, e) * 4.2, 0.1, 1.0) * smoothstep(-0.02, 0.10, upper + bow);
@@ -514,13 +559,14 @@ fn eyeIn(e: vec2f, open: f32, prey: vec2f) -> vec4f {
 fn womb(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
   let p = auv + par * PAR_SCENE_NEAR;
   let mid = (auv.x - aspect * 0.5) / (aspect * 0.5);
-  let e = vec2f(auv.x - aspect * 0.5 - 0.05, auv.y - 0.36);
+  let e = auv - eyeAt(aspect);
   // Early on it opens only to look.
   let looks = u.gaze.y;
   let lids = mix(0.38, 1.0, u.eyes) * max(smoothstep(0.35, 0.6, progress), looks);
-  let open = lids * (1.0 - 0.9 * (1.0 - looks) * smoothstep(0.985, 1.0, sin(u.time * 0.31)));
-  let prey = u.gaze.x / u.resolution.y - par.x - aspect * 0.5 - 0.05;
-  let eye = eyeIn(e, open, vec2f(prey, looks));
+  // It does not blink at who goes in.
+  let blink = smoothstep(0.985, 1.0, sin(u.time * 0.31)) * step(u.passage, 0.0);
+  let open = lids * (1.0 - 0.9 * (1.0 - looks) * blink);
+  let eye = eyeIn(e, open, preyOf(par, aspect));
   if (eye.a >= 1.0) { return eye.rgb; }
   let shown = max(smoothstep(0.22, 0.5, progress), looks);
   let bulge = shown * exp(-dot(e * vec2f(1.0, 1.7), e * vec2f(1.0, 1.7)) * 4.5);
@@ -846,10 +892,26 @@ fn court(auv: vec2f, par: vec2f, aspect: f32, progress: f32, mask: f32) -> vec3f
 // --- the open field ---------------------------------------------------------------
 // Ganymede from low orbit, asleep: old dark ground, pale lanes of furrows, and a
 // shut lid as wide as a sea. What it dreams shines out along the seam.
-fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
-  let room = min(1.0, aspect / 1.1); // a tall window gets a smaller moon
+struct Moon {
+  room: f32, // a tall window gets a smaller moon
+  size: f32,
+  mid: vec2f,
+}
+
+fn moonOf(aspect: f32) -> Moon {
+  let room = min(1.0, aspect / 1.1);
   let size = mix(0.62, 0.98, room);
-  let q = (auv + par * PAR_FLOOR - vec2f(aspect * 0.5 + 0.10 * room, mix(0.24, 0.10, room) + size)) / size;
+  return Moon(room, size, vec2f(aspect * 0.5 + 0.10 * room, mix(0.24, 0.10, room) + size));
+}
+
+// Where the shut lid lies on the ground of the moon.
+fn lidOf(room: f32) -> vec3f { return vec3f(-0.08, mix(-0.50, -0.60, room), 0.30 + 0.25 * room); }
+const SAG = 0.34; // of the seam in the middle of the lid
+
+fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
+  let m = moonOf(aspect);
+  let room = m.room;
+  let q = (auv + par * PAR_FLOOR - m.mid) / m.size;
   let r2 = dot(q, q);
   let sun = normalize(vec3f(-0.62, -0.60, 0.50));
   if (r2 >= 1.0) {
@@ -862,8 +924,9 @@ fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
 
   // `e.x` runs along the seam, which sags like the lashes of a sleeper; `bow` is
   // how far a point lies below it.
-  let e = (g - vec2f(-0.08, mix(-0.50, -0.60, room))) / (0.30 + 0.25 * room);
-  let bow = e.y - 0.34 * (1.0 - e.x * e.x);
+  let l = lidOf(room);
+  let e = (g - l.xy) / l.z;
+  let bow = e.y - SAG * (1.0 - e.x * e.x);
   let up = step(bow, 0.0);
   let far = length(vec2f(e.x * 0.80, bow * mix(1.75, 0.86, up)));
   let lid = 1.0 - smoothstep(0.80, 1.04, far);
@@ -913,6 +976,153 @@ fn orbit(auv: vec2f, par: vec2f, aspect: f32) -> vec3f {
   return col + vec3f(0.095, 0.340, 0.235) * leak * (exp(-seam * 70.0) + 0.30 * exp(-seam * mix(9.0, 6.0, up)));
 }
 
+// --- the way down -----------------------------------------------------------------
+// Between two stages. Each pixel still looks at one place, the last or the next,
+// through an opening that grows: the seam of the moon, a drain, a pupil.
+
+struct Sight {
+  place: f32, // 0 is the moon here, and NOWHERE is `light` alone
+  auv: vec2f,
+  par: vec2f,
+  progress: f32,
+  tint: vec3f,
+  light: vec3f, // laid over it
+  back: vec3f, // the light in the deep of the trench
+}
+const NOWHERE = -1.0;
+
+// 0 before `a`, 1 after `b`.
+fn span(a: f32, b: f32, t: f32) -> f32 { return clamp((t - a) / (b - a), 0.0, 1.0); }
+
+// The next place, from further off, and what stands between shades it.
+fn beyond(p: vec2f, mid: vec2f, off: f32, par: vec2f, shade: f32) -> Sight {
+  return Sight(u.scene.x + 1.0, mid + p * off, par + vec2f(0.0, u.onward / u.resolution.y), 0.0, vec3f(shade), vec3f(0.0), vec3f(0.0));
+}
+
+// Down to the moon, and in by the seam that its dream shines out of. The ice
+// parts like two lids, and the trench is under it.
+fn bySeam(here: Sight, aspect: f32, t: f32) -> Sight {
+  let mid = vec2f(aspect * 0.5, 0.42);
+  let p = here.auv - mid;
+  let m = moonOf(aspect);
+  let l = lidOf(m.room);
+  let near = span(0.05, 0.80, t);
+  // Heights of the moon's picture in the window. It comes out of a point.
+  let off = exp(mix(3.6, -3.2, near * (0.55 + 0.45 * near))) * (1.0 + 12.0 * pow(1.0 - span(0.05, 0.18, t), 3.0));
+  // A point of the ground is 0.955 of the way out that it looks to be: a ball.
+  let seam = m.mid + (l.xy + vec2f(0.0, SAG * l.z)) * 0.955 * m.size;
+  let at = seam + p * off;
+  let q = (at - m.mid) / m.size;
+
+  let scale = 0.955 * m.size * l.z / off; // of the lid, in heights of the window
+  let x = p.x / scale;
+  let arch = max(1.0 - x * x, 0.0);
+  let across = p.y + SAG * x * x * scale;
+  let parted = 1.5 * pow(span(0.40, 0.76, t), 2.6);
+  // The edge is broken, and its breaks grow as they come near.
+  let run = p.x / (0.10 + parted) + 40.0 * step(0.0, across);
+  let broken = noised(vec2f(run * 2.2, 3.0)).x * 0.7 + noised(vec2f(run * 7.0, 9.0)).x * 0.3;
+  let gap = parted * arch * (0.72 + 0.5 * broken) - abs(across);
+  if (gap > 0.0) {
+    let thick = 0.30 * parted * (0.7 + 0.6 * broken) + 0.002;
+    if (gap > thick) {
+      let clear = smoothstep(0.0, 0.10 + 0.35 * parted, gap - thick);
+      let back = 1.0 - span(0.42, 1.0, t);
+      var s = beyond(p, mid, 1.0 + 1.9 * back * back, here.par, mix(0.25, 1.0, max(clear, span(0.72, 0.9, t))));
+      s.light = vec3f(0.050, 0.180, 0.125) * (1.0 - clear) * (1.0 - span(0.60, 0.85, t));
+      return s;
+    }
+    // The ice in section, lit from below.
+    let d = gap / thick;
+    let strata = fbmd(vec2f(run * 1.6, d * 2.6 + run * 0.15), 4);
+    let fold = smoothstep(0.10, 0.0, abs(strata.x * 2.0 - 0.94));
+    let ice = vec3f(0.010, 0.022, 0.032) + vec3f(0.075, 0.215, 0.205) * d * d * (0.35 + 1.1 * strata.x)
+      + vec3f(0.040, 0.170, 0.130) * fold * d;
+    return Sight(NOWHERE, at, here.par, 0.0, vec3f(0.0), ice, vec3f(0.0));
+  }
+  if (dot(q, q) < 1.0 && near > 0.0) {
+    // Far off it is a spark, and comes out of the dark.
+    return Sight(0.0, at, vec2f(0.0), 0.0, vec3f(smoothstep(3.6, 2.4, log(off))), vec3f(0.0), vec3f(0.0));
+  }
+  var s = here;
+  s.auv = mid + p * exp(-1.5 * t * t);
+  let halo = max(length(q) - 1.0, 0.0) / off;
+  s.light = vec3f(0.030, 0.070, 0.072) * exp(-halo * 14.0) * smoothstep(3.6, 1.5, log(off));
+  return s;
+}
+
+// The water runs out by a hole in the floor. What it held up falls the other
+// way, and the hole is a throat.
+fn byDrain(here: Sight, aspect: f32, t: f32) -> Sight {
+  let falls = span(0.36, 0.82, t);
+  let mid = vec2f(aspect * 0.5, mix(0.90, 0.50, smoothstep(0.0, 0.8, falls)));
+  // From above it is round, and from the side it is flat.
+  let p = here.auv - mid;
+  let r = length(p * vec2f(1.0, mix(2.6, 1.0, smoothstep(0.0, 0.6, falls)))) + 0.0001;
+  let hole = 1.9 * pow(falls, 2.8);
+  let a = atan2(p.y, p.x);
+  let turn = a + 2.2 * log(r) + t * 9.0;
+  let ragged = noised(vec2f(cos(a), sin(a)) * 2.6 + 7.0).x * 0.7 + noised(vec2f(cos(a), sin(a)) * 8.0).x * 0.3;
+  let inside = hole * (0.75 + 0.5 * ragged) - r;
+  if (inside > 0.0) {
+    let clear = smoothstep(0.0, 0.05 + 0.55 * hole, inside);
+    let back = 1.0 - span(0.40, 1.0, t);
+    var s = beyond(p, mix(vec2f(aspect * 0.5, 0.5), mid, back), 1.0 + 1.7 * back * back, here.par, mix(clear, 1.0, span(0.70, 0.92, t)));
+    // The wet edge of the throat.
+    let lip = exp(-inside / (0.012 + 0.10 * hole)) * (1.0 - span(0.62, 0.85, t));
+    s.light = vec3f(0.150, 0.030, 0.034) * lip * (0.5 + ragged);
+    return s;
+  }
+  // The surface goes down past the window, and what is over it is air.
+  let level = 1.35 * pow(span(0.02, 0.46, t), 1.7) - 0.08;
+  let wave = 0.012 * sin(here.auv.x * 9.0 + u.time * 2.3) + 0.020 * (noised(vec2f(here.auv.x * 5.0 - u.time, t * 9.0)).x - 0.5);
+  let deep = here.auv.y - level - wave - 0.10 * exp(-p.x * p.x * 14.0) * span(0.10, 0.35, t);
+  dry = smoothstep(0.0, -0.004 * STEP, deep);
+  loose = 1.9 * pow(span(0.20, 0.72, t), 1.9);
+  var s = here;
+  // What still runs down the walls, and the foam round the hole.
+  let runs = pow(noised(vec2f(here.auv.x * 70.0, here.auv.y * 2.5 - u.time * 5.0)).x, 6.0) * exp(deep * 3.0) * dry;
+  let whirl = pow(noised(vec2f(cos(turn), sin(turn)) * 3.0 + log(r)).x, 3.0) * exp(-(r - hole) * mix(9.0, 2.5, falls)) * span(0.20, 0.45, t);
+  let skin = exp(-abs(deep) * 160.0) * (0.15 + 1.1 * noised(vec2f(here.auv.x * 13.0 + u.time * 0.7, t * 14.0)).x)
+    + 0.22 * exp(-abs(deep) * 16.0) * step(0.0, deep);
+  s.light = vec3f(0.110, 0.330, 0.310) * (skin + runs * 0.7 + whirl * 1.1)
+    * (1.0 - span(0.70, 0.80, t)) * step(0.0, level + 0.08);
+  // The next place glows up out of the hole, so what falls stands dark before it.
+  let ray = noised(vec2f(cos(a), sin(a)) * 5.0 + u.time * 0.15).x * 0.65 + noised(vec2f(cos(a), sin(a)) * 13.0 - u.time * 0.1).x * 0.35;
+  s.back = vec3f(0.230, 0.040, 0.032) * exp(-length(p * vec2f(0.9, 1.0)) * 2.3) * (0.25 + 1.3 * ray * ray)
+    * smoothstep(0.16, 0.42, t) * mix(0.3, 1.0, dry);
+  s.light += s.back * 0.12 * dry;
+  return s;
+}
+
+// Into the eye that has opened, by its pupil.
+fn byPupil(here: Sight, aspect: f32, t: f32) -> Sight {
+  let pupil = eyeAt(aspect) + lookOf(preyOf(here.par, aspect));
+  let far = vec2f(aspect * 0.5, 0.395); // where the lines of the court meet
+  let mid = mix(pupil, far, smoothstep(0.0, 0.55, t));
+  let p = here.auv - mid;
+  let near = span(0.0, 0.80, t);
+  let off = exp(-4.4 * near * near * (1.6 - 0.6 * near));
+  dilated = smoothstep(0.05, 0.70, t);
+  let slit = slitAt(p * off, u.gaze.y);
+  if (slit < 1.0) {
+    let clear = mix(smoothstep(1.0, 0.45, slit), 1.0, span(0.70, 0.88, t)) * smoothstep(0.10, 0.60, t);
+    let back = 1.0 - span(0.15, 1.0, t);
+    return beyond(p, far, 1.0 + 2.4 * back * back, here.par, clear);
+  }
+  var s = here;
+  s.auv = pupil + p * off;
+  return s;
+}
+
+fn sightOf(here: Sight, aspect: f32) -> Sight {
+  let t = u.passage;
+  if (!PASSES || t <= 0.0) { return here; }
+  if (here.place == 1.0) { return bySeam(here, aspect, t); }
+  if (here.place == 2.0) { return byDrain(here, aspect, t); }
+  return byPupil(here, aspect, t);
+}
+
 // Half a step of grain: gradients this dark show 8-bit bands without it.
 fn grain(at: vec2f) -> f32 {
   return (hash21(at) - 0.5) / 255.0;
@@ -927,15 +1137,20 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   // converts to this space by that one divide — no aspect correction needed.
   let auv = vec2f(uv.x * aspect, uv.y);
   let par = u.camera / u.resolution.y;
-  let place = u.scene.x;
+  let s = sightOf(Sight(u.scene.x, auv, par, u.scene.y, vec3f(1.0), vec3f(0.0), vec3f(0.0)), aspect);
 
   var col = vec3f(0.0);
-  if (place == 2.0) { col = trench(auv, par, aspect, u.scene.y); }
-  else if (place == 3.0) { col = womb(auv, par, aspect, u.scene.y); }
-  else if (place == 4.0) { col = court(auv, par, aspect, u.scene.y, u.mask); }
-  else if (place == 1.0) { col = boneyard(auv, par, aspect, u.scene.y); }
-  else if (place == 0.0) { col = orbit(auv, par, aspect); }
-  else { col = sky(auv, par, airOf(0.0)); }
+  if (s.place == 2.0) { col = trench(s.auv, s.par, aspect, s.progress); }
+  else if (s.place == 3.0) { col = womb(s.auv, s.par, aspect, s.progress); }
+  else if (s.place == 4.0) { col = court(s.auv, s.par, aspect, s.progress, u.mask); }
+  else if (s.place == 1.0) { col = boneyard(s.auv, s.par, aspect, s.progress); }
+  else if (s.place == 0.0) { col = orbit(s.auv, s.par, aspect); }
+  else if (s.place != NOWHERE) { col = sky(s.auv, s.par, airOf(0.0)); }
+  if (PASSES) {
+    // Without its water the stone is grey, and nothing shines behind it.
+    col = mix(col, dot(col, vec3f(0.3, 0.5, 0.2)) * vec3f(0.62, 0.56, 0.72), 0.85 * dry);
+    col = col * s.tint + s.light + s.back * behind;
+  }
 
   // Vignette to focus the play area.
   let vig = 1.0 - 0.5 * pow(length(uv - 0.5) * 1.3, 2.2);

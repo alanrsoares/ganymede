@@ -3,6 +3,7 @@
 
 import type { HullTier } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS } from "~/hull/horrors";
+import { type Passage, passageWorld } from "~/render/passage";
 import {
   ARCHETYPES,
   BOLT_SPIT,
@@ -37,6 +38,7 @@ import {
   type StageStructure,
   setOrbitPhase,
   TEAM_BASES,
+  update,
   type World,
 } from "~/world";
 import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
@@ -76,7 +78,7 @@ export interface Exhibit {
   /** A ship or creature, whose shield can flare. */
   readonly hittable?: true;
   /** The world to draw, and the cell in the middle of the view. */
-  pose(p: Pose): { world: World; x: number; y: number };
+  pose(p: Pose): { world: World; x: number; y: number; passage?: Passage };
 }
 
 const TEAM = TEAM_BASES[0];
@@ -769,6 +771,37 @@ const HALFWAY: Exhibit = {
   },
 };
 
+/** The way down from each stage, with no more in it than the pilot has. */
+const PASSAGES: readonly Exhibit[] = STAGES.slice(0, -1).map((stage, i) => ({
+  id: `passage-${i + 1}`,
+  group: "Passages",
+  name: `From stage ${i + 1} to ${i + 2}`,
+  span: DEFAULT_GRID_H,
+  dial: { label: "Time", steps: 101 },
+  pose: (p) => {
+    const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+    const start = initArcadeWorld(1, config);
+    const scrollY = -(stage.length ?? 0);
+    const flown = start.ships.items.map(
+      (s): LightCycle => ({ ...s, x: 200, y: s.y + scrollY, invulnTime: 0 }),
+    );
+    const from: World = {
+      ...start,
+      scrollY,
+      ships: { ...start.ships, items: flown },
+      winner: TEAM.name,
+      run: start.run && { ...start.run, over: true },
+    };
+    const passage = {
+      from,
+      to: update({ kind: "nextStage" }, from),
+      t: p.dial,
+    };
+    const world = passageWorld(passage);
+    return { world, passage, x: 240, y: world.scrollY + DEFAULT_GRID_H / 2 };
+  },
+}));
+
 export const EXHIBITS: readonly Exhibit[] = [
   ...SHIPS,
   ...GROWN,
@@ -786,5 +819,6 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...HAZARDS,
   ...BLASTS,
   ...PLACES,
+  ...PASSAGES,
   HEADING,
 ];

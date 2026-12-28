@@ -54,6 +54,9 @@ shortcut of the installed app names a mode.
   the hull and the shots grow with it. If the formation gets away, a later one brings the
   core. A death does not take the level. A core past level 5 fills the shield and the
   Break. The guns are plain data in `src/world/arsenal.ts`.
+- **Passages**: from each stage the ship flies down into the next one, with no cut: past
+  the dead Seraph and into the ice, down the drain of the trench, through the pupil of
+  the eye. A passage takes four seconds (`src/render/passage.ts`), and any press skips it.
 - **Paths**: on the way down to the third stage the hull takes one of two paths, for the
   rest of the run. A run that starts there or later asks for it in its first second. Each
   path has its own body and its own gun (`src/world/paths.ts`):

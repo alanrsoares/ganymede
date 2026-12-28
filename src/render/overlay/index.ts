@@ -4,7 +4,7 @@
 
 import { prefersReducedMotion } from "~/drydock/env";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
-import { sceneView } from "~/render/scenery";
+import { type Passage, viewOf } from "~/render/passage";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type LightCycle, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
@@ -65,6 +65,8 @@ export interface OverlayFrame {
   showHp: boolean;
   /** Graphics-tier particle budget, 0..1. Defaults to the full frame. */
   detail?: number;
+  /** The way down that `world` is a picture of (passage.ts). */
+  passage?: Passage | null;
 }
 
 export interface Overlay {
@@ -206,7 +208,8 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
   const { push, reset, getCount } = createPusher(bufs.instances);
 
   return {
-    build: ({ cellPx, now, world, wreck = null, showHp, detail = 1 }) => {
+    build: ({ cellPx, now, world, passage, ...rest }) => {
+      const { wreck = null, showHp, detail = 1 } = rest;
       reset();
       // Cells are square on screen, so the two axes take the same scale. Every
       // draw helper names both: one value twice is the seam, not a coincidence.
@@ -259,7 +262,7 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
           world,
         ),
         centerPadCount,
-        scene: sceneView(world, cellPx),
+        scene: viewOf(world, cellPx, passage),
       };
     },
   };

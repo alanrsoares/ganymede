@@ -11,7 +11,8 @@ const DEPTH_SCALE = 0.0016;
 const CAM_DY = -32;
 
 // The frame uniforms as gpu.ts writes them: resolution + time + pad, the
-// view-projection, the camera, the place, then what the court and the trench show.
+// view-projection, the camera, the place, then what the court and the trench show
+// and how far the way down is.
 const frameUniforms = (camX: number, camY: number): Float32Array =>
   new Float32Array([
     SIZE,
@@ -22,6 +23,7 @@ const frameUniforms = (camX: number, camY: number): Float32Array =>
     camX,
     camY,
     ...[0, 0],
+    ...[0, 0, 0, 0],
     ...[0, 0, 0, 0],
     ...[0, 0, 0, 0],
     ...[0, 0, 0, 0],
@@ -76,7 +78,7 @@ const drawBackground = async (
   const device = gpu.device.gpu;
 
   const ub = device.createBuffer({
-    size: 144,
+    size: 160,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(ub, 0, frameUniforms(camX, camY));

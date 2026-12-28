@@ -9,6 +9,7 @@ import { acquireGpu } from "~/render/gpu-context";
 import { createLastingRenderer, type LastingRenderer } from "~/render/lasting";
 import { createOverlay, type Overlay } from "~/render/overlay";
 import { setSafeColours } from "~/render/palette";
+import { passageWorld } from "~/render/passage";
 import {
   createQualityStore,
   detectCaps,
@@ -46,6 +47,12 @@ import { createJuice, type Juice } from "~/runtime/juice";
 import { lostFlight } from "~/runtime/lastFlight";
 import { NO_MEMORY, remember } from "~/runtime/marks";
 import { sceneFor } from "~/runtime/music";
+import {
+  skipPassage,
+  startPassage,
+  stepPassage,
+  watchSkips,
+} from "~/runtime/passage";
 import { createRecorder, type Recorder } from "~/runtime/replay";
 import { clearedStage, closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
@@ -89,6 +96,7 @@ import {
   initWorld,
   type MatchConfig,
   type Msg,
+  nextStage,
   type StageScript,
   update,
   type World,
@@ -291,7 +299,8 @@ const mountScreens = (
   const pause = mountPauseMenu({
     onRestart: again,
     onQuit: quit,
-    keepsRun: () => rt.sim.world.run?.over === false,
+    keepsRun: () =>
+      rt.sim.world.run?.over === false || nextStage(rt.sim.world) !== null,
     onSaveRecording: () => saveRecording(rt),
     onCodex: () => codex.toggle(),
     onControls: rt.controls.open,
@@ -413,6 +422,7 @@ const wireGamepad = (
   session: Session,
   isPaused: () => boolean,
   pauseMatch: () => void,
+  skip: () => boolean,
 ) => {
   watchInputMode();
   return createGamepadPoller({
@@ -434,7 +444,7 @@ const wireGamepad = (
       notePad(id);
       session.wake();
     },
-    cover: rt.opening.takesPad,
+    cover: (pressed) => rt.opening.takesPad(pressed) || (pressed && skip()),
     // A flat battery must not cost a ship.
     onLost: () => {
       if (!padInUse()) return;
@@ -457,13 +467,17 @@ const hands = () =>
   inputMode.val === "keys" && isTouchPrimary() ? "touch" : inputMode.val;
 
 // Bank the run now; open its results once the last blast has played out. A run
-// that goes on has nothing to bank, and opens the way down.
+// that goes on has nothing to bank: it goes down, and the page opens there. The
+// next boss is built behind the page, which hides the frames that it costs.
 const closeAndShow = (c: LiveCtx) => (world: World) => {
   const { memory } = c.sim;
   const cleared = clearedStage(world, memory);
   if (cleared)
     return () =>
-      c.flow.wayDown.show(cleared, c.toasts.take(), trialOf(world, c.audio));
+      startPassage(c.loopState, c.sim.world, (next) => {
+        c.flow.wayDown.show(cleared, c.toasts.take(), trialOf(world, c.audio));
+        void c.curtain.prepare(next);
+      });
   const report = closeRun(world, c.flow.startedIn(), memory);
   clearRun();
   return () => {
@@ -481,6 +495,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
     return;
   }
   stepWait(c.loopState, dt);
+  if (stepPassage(c.loopState, dt)) return;
   syncControlModel(c.dispatch, c.sim.world, c.ui.directOn.val);
   stepDeploy(c.dispatch, dt, c.loopState);
   const reinforceRate =
@@ -516,33 +531,43 @@ const rumble = (pad: Pad, shake: number, felt: boolean) => {
     navigator.vibrate?.(Math.round(30 * shake));
 };
 
+/** The world, or its picture on the way down to the next stage. */
+const drawScene = (c: LiveCtx, now: number, beats: number) => {
+  const { sim, ui, loopState } = c;
+  const { passage } = loopState;
+  const title = isTitle(sim.world);
+  const shown = passage ? passageWorld(passage) : sim.world;
+  buildAndRender(
+    c.overlay,
+    c.renderer,
+    canvas,
+    shown,
+    now,
+    ui.hpOn.val && !ui.chromeHidden.val && !ui.epilogue.val && !passage,
+    c.flow.welcomeRef.current.camera,
+    c.quality.settings().detail,
+    panTo(title ? watchBoss(sim.world) : shown, loopState, beats),
+    title ? null : sim.memory.wreck,
+    passage,
+  );
+  document.body.toggleAttribute("data-passage", passage !== null);
+};
+
 const presentFrame = (
   c: LiveCtx,
   augmentOffer: AugmentOffer,
   gamepad: Pad,
   now: number,
 ) => {
-  const gfx = c.quality.settings();
   const title = isTitle(c.sim.world);
-  const shake = c.ui.shakeOn.val && !title ? gfx.shake : 0;
+  const shake = c.ui.shakeOn.val && !title ? c.quality.settings().shake : 0;
   // The pan and the shake ease once a frame. Under a limit of 30, one frame
   // does the work of two, or they would last twice as long.
   const beats = Math.max(1, c.quality.paceMs() / (1000 / 60));
   // First, so a wave cleared on this frame holds its offer back.
   const told = title ? hushed(c.sim.world) : c.sim.world;
   c.juice.frame(told, now, c.loopState.best);
-  buildAndRender(
-    c.overlay,
-    c.renderer,
-    canvas,
-    c.sim.world,
-    now,
-    c.ui.hpOn.val && !c.ui.chromeHidden.val && !c.ui.epilogue.val,
-    c.flow.welcomeRef.current.camera,
-    gfx.detail,
-    panTo(title ? watchBoss(c.sim.world) : c.sim.world, c.loopState, beats),
-    title ? null : c.sim.memory.wreck,
-  );
+  drawScene(c, now, beats);
   updateScreenShake(
     canvas,
     c.sim.world,
@@ -553,7 +578,7 @@ const presentFrame = (
     beats,
   );
   updateHud(c.ui, told, c.loopState.best, c.sim.memory);
-  const flown = c.ui.controlledShip.val;
+  const flown = c.loopState.passage ? null : c.ui.controlledShip.val;
   seeThrough(flown && fieldToScreen(c.renderer)(flown.x, flown.y));
   augmentOffer.sync(c.offerUp() ? (c.sim.world.run?.offer ?? null) : null);
   c.audio.setScene(sceneFor(c.sim.world, c.flow.looksAt()));
@@ -648,12 +673,14 @@ const startRuntime = (core: Core, welcome: Welcome): Session => {
       pauseMatch();
     },
   });
+  const skip = () => !isPaused() && skipPassage(rt.loopState);
+  watchSkips(skip);
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);
   // A finger or a mouse has no fire key, and the stick is gone by then.
   canvas.addEventListener("pointerdown", () => skipLine(ui, rt.loopState));
   const { augmentOffer, isPaused } = wireFreeze(rt, flow);
-  const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch);
+  const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch, skip);
   wireUiSound(audio, (cue) => {
     if (!padInUse() || !ui.vibrateOn.val) return;
     if (cue === "focus") gamepad.rumble(0, 0.15, 25);

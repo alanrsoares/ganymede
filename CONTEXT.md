@@ -30,6 +30,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
   become an arena, so the furniture is there too. The picture of it is in
   `render/overlay/halfway.ts`: a sign burns, a ring lights the four edges, which stay
   lit while they wrap, and each ship of the ambush comes out of a seal.
+- **Passage** (`render/passage.ts`, `runtime/passage.ts`): the four seconds from a stage
+  that is won to the page of the next one. It is only a picture: no tick runs, and its
+  last frame is the start of the next stage. The backdrop has an opening from the one
+  place into the other (`Sight` in `shaders/background.wgsl`).
 - **Weapon core**: the pickup that some formations of a stage leave. It raises the
   **weapon level** (1–5) of the run, which a death does not take. A run in the arena
   has none.

@@ -9,8 +9,10 @@ const FORMAT = "rgba8unorm";
 const DEPTH = "depth24plus";
 
 /** The open field, as gpu.ts writes it: resolution, time, view, the rest 0. */
-const UNIFORMS = new Float32Array(36);
+const UNIFORMS = new Float32Array(40);
 UNIFORMS.set([SIZE, SIZE, 0, 0, ...orthoPixels(SIZE, SIZE, 0.0016)]);
+
+const PLAY = { id: 2, progress: 1, passage: 0 };
 
 const attachment = (device: GPUDevice, format: GPUTextureFormat) =>
   device.createTexture({
@@ -37,10 +39,10 @@ const rig = async () => {
     () => share,
   );
 
-  const draw = async (next: number): Promise<Uint8Array> => {
+  const draw = async (next: number, scene = PLAY): Promise<Uint8Array> => {
     share = next;
     const encoder = device.createCommandEncoder();
-    backdrop.prepare(encoder, [SIZE, SIZE]);
+    backdrop.prepare(encoder, [SIZE, SIZE], scene);
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         { view: color.createView(), loadOp: "clear", storeOp: "store" },
@@ -81,13 +83,22 @@ const hasAdapter = await initNode().then(
   () => false,
 );
 
-describe.skipIf(!hasAdapter)("small backdrop", () => {
+describe.skipIf(!hasAdapter)("backdrop", () => {
   test("is the same picture, stretched, and lets go when the level rises", async () => {
     using made = await rig();
     const whole = await made.draw(1);
+    expect(new Set(whole).size).toBeGreaterThan(20); // a fault draws one colour
 
     // A wrong scale or offset moves the moon, and that is far more than 1.
     expect(meanDiff(whole, await made.draw(0.5))).toBeLessThan(1);
     expect(await made.draw(1)).toEqual(whole);
+  });
+
+  // The uniforms still say play here, so only the pipeline is another one.
+  test("is the same picture from the pipeline of the way down", async () => {
+    using made = await rig();
+    const down = { ...PLAY, passage: 0.5 };
+    for (const share of [1, 0.5])
+      expect(await made.draw(share, down)).toEqual(await made.draw(share));
   });
 });

@@ -101,7 +101,7 @@ const startLoop = async (
     if (still !== null) clock = still;
     else if (!paused) clock += t - last;
     last = t;
-    const { world, x, y } = exhibit.pose({
+    const { world, x, y, passage } = exhibit.pose({
       dial,
       now: clock,
       hit: t - hitAt < HIT_MS,
@@ -112,7 +112,13 @@ const startLoop = async (
       (x + pan[0] + 0.5) * cellPx - canvas.width / 2,
       (y + pan[1] + 0.5) * cellPx - canvas.height / 2,
     );
-    const frame = overlay.build({ cellPx, now: clock, world, showHp: false });
+    const frame = overlay.build({
+      cellPx,
+      now: clock,
+      world,
+      passage,
+      showHp: false,
+    });
     turnFrame(frame, turn);
     renderer.render(frame, clock / 1000, CAMERA_IDENTITY);
     raf = requestAnimationFrame(draw);

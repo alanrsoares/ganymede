@@ -19,7 +19,7 @@ export const PRESS_EVENTS = [
 ] as const;
 
 /** A reload or a switch to another window is not a press for the game. */
-const isOurs = (e: Press) =>
+export const isOurs = (e: Omit<Press, "type" | "isTrusted">) =>
   !(e.ctrlKey || e.metaKey || e.altKey) &&
   (e.code === "Escape" || canBindKey(e.code));
 
