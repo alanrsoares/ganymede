@@ -21,6 +21,7 @@ import {
   BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_MUZZLE,
+  BURST_ROCK,
   BURST_SHIELD,
   CORE_KIND,
   DEFAULT_GRID_H,
@@ -356,6 +357,7 @@ test("every blast is one drawing, gone before the sim drops it", () => {
     BURST_EMP,
     BURST_SHIELD,
     BURST_COUNTER,
+    BURST_ROCK,
   ]) {
     const burst = { id: 40, x: 0, y: 0, start: 1000, variant: 0, kind };
     const drawnAt = (now: number): number[] => {

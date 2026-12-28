@@ -242,6 +242,7 @@ export const SIGN = {
   edge: 7,
   ring: 8,
   elder: 9,
+  shade: 10, // behind a rock that stands in the light of the eye
 } as const;
 
 /** What `SHAPE.blast` draws; the numbers are those of `blast` in overlay.wgsl. */
@@ -259,5 +260,6 @@ export const BLAST = {
   splash: 9,
   snap: 10,
   slash: 11,
+  rubble: 12, // a rock that falls to dust
 } as const;
 export const BLAST_SEEDS = 32;

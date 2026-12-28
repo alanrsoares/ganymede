@@ -101,11 +101,15 @@ export const drawnIn = (world: Clock, ahead = 0): number => {
 
 /** The same for the ice, which goes ahead. Below 0 if the door draws it, and not
  * the middle of the window. */
-export const iceOf = (world: Clock): number => {
-  const at = doorAge(world) + ICE_LEAD;
-  const k = drawnIn(world, ICE_LEAD);
+export const iceOf = (world: Clock, ahead = 0): number => {
+  const at = doorAge(world) + ICE_LEAD + ahead;
+  const k = drawnIn(world, ICE_LEAD + ahead);
   return at >= 0 && at < DOOR_GENS ? -k : k;
 };
+
+/** How far the ice shuts the ways through a belt (belts.ts), 0..1. */
+export const iceShuts = (world: Clock, ahead = 0): number =>
+  Math.max(0, iceOf(world, ahead)) / DEPTH;
 
 /** Is the open water on its way in? */
 export const drawsIn = ({ age }: Clock): boolean =>

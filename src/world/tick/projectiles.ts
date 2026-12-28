@@ -1,6 +1,5 @@
 import { angleTo, normalize } from "~/engine/physics";
 import { nextRange } from "~/engine/rng";
-import { spawnShrapnel } from "~/world/factory";
 import { hasArenaFurniture } from "~/world/field";
 import { deltaX, deltaY, within, wrapX, wrapY } from "~/world/math";
 import {
@@ -23,7 +22,6 @@ import {
   type Asteroid,
   type Base,
   BURST_DETONATION,
-  BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_SHIELD,
   CENTER_PAD,
@@ -48,6 +46,7 @@ import {
 import type { HazardState } from "./hazard-collisions";
 import { arcFrom } from "./interactions/weapons";
 import type { MotionState } from "./motion";
+import { shatterRock } from "./rocks";
 
 export interface ProjectileState {
   removedBullets: Set<number>;
@@ -68,23 +67,6 @@ type Munition = {
   id: number;
   damage: number;
   owner: number;
-};
-
-/** Shatter a rock: boom, spill seed-rolled shrapnel (mutates ctx.seed/projId). */
-const shatterRock = (
-  ctx: TickCtx,
-  motion: MotionState,
-  r: Mutable<Asteroid>,
-): void => {
-  ctx.burstAt.push({
-    x: Math.floor(r.x),
-    y: Math.floor(r.y),
-    kind: BURST_EXPLOSION,
-  });
-  const [frags, s2, nid] = spawnShrapnel(ctx.seed, motion.projId, r);
-  ctx.seed = s2;
-  motion.projId = nid;
-  for (const f of frags) motion.shards.push(f);
 };
 
 type Bolt = MotionState["bullets"][number];

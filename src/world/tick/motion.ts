@@ -598,7 +598,7 @@ export const advanceMotion = (ctx: TickCtx): MotionState => {
   const rocks: Mutable<Asteroid>[] = world.asteroids.items.map((a) => ({
     ...advanceAsteroid(a, steps),
   }));
-  collideRocks(rocks);
+  collideRocks(rocks.filter((r) => !r.moored));
 
   const shipById = new Map(ctx.moved.map((s) => [s.id, s]));
   const pilot =

@@ -3,7 +3,14 @@
 
 import { clamp01 } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
-import { CORE_KIND, type World, XP_ORB_KIND } from "~/world";
+import {
+  type Asteroid,
+  CORE_KIND,
+  type Scenery,
+  type World,
+  XP_ORB_KIND,
+} from "~/world";
+import { finds, shaded } from "~/world/gaze";
 import { MINE_RADIUS, SHRAPNEL_LIFE } from "~/world/tuning";
 import { MAX_ROCKS, ROCK_LAYOUT } from "./frame";
 import type { PushFn } from "./push";
@@ -34,6 +41,26 @@ const rockGrown = ({ flip }: World): number => {
   return 1 - left * left;
 };
 
+/** What the rock of a belt is made of (`stuff` in rock.wgsl), and its colour. */
+interface RockStuff {
+  readonly stuff: number;
+  readonly rgb: readonly [number, number, number];
+}
+const GREY: RockStuff = { stuff: 0, rgb: [0.52, 0.53, 0.6] };
+const BELT_ROCK: Partial<Record<Scenery, RockStuff>> = {
+  boneyard: { stuff: 1, rgb: [0.62, 0.52, 0.41] }, // stone that has bones in it
+  trench: { stuff: 2, rgb: [0.5, 0.76, 0.86] }, // ice
+  womb: { stuff: 3, rgb: [0.66, 0.56, 0.52] }, // what the flesh has turned to stone
+};
+export const beltRock = (world: World): RockStuff =>
+  BELT_ROCK[world.config.run?.stage?.scenery ?? "court"] ?? GREY;
+
+/** How hot the light of the eye has made a rock, 0..1. It ends in dust. */
+const heatOf = ({ looks = [], asteroids }: World, r: Asteroid): number =>
+  looks
+    .filter((l) => finds(l, r.x, r.size) && !shaded(asteroids.items, r))
+    .reduce((hot, { t, warn }) => Math.max(hot, clamp01(t / warn) ** 2), 0);
+
 // Drifting asteroids are drawn by the 3D mesh pass (rockInstances), not the
 // sprite pass. Pack a per-rock transform: screen center, pixel radius, a
 // 3-axis tumble (rz reuses the sim spin; rx/ry animate off the clock), and a
@@ -47,21 +74,25 @@ export function drawRocks(
 ): number {
   let rockCount = 0;
   const grown = rockGrown(world);
+  const belt = beltRock(world);
   for (const rock of world.asteroids.items) {
     if (rockCount >= MAX_ROCKS) break;
     const frac = clamp01(rock.hp / Math.max(1, rock.maxHp));
     const o = rockCount * ROCK_LAYOUT.floats;
     const R = ROCK_LAYOUT.idx;
+    const { stuff, rgb } = rock.moored ? belt : GREY;
+    const tumble = rock.moored ? 0 : now; // a belt stands still
     rockInstances[o + R.cx] = (rock.x + 0.5) * cellPx;
     rockInstances[o + R.cy] = (rock.y + 0.5) * cellPy;
     rockInstances[o + R.radius] = rock.size * grown * cellPx;
-    rockInstances[o + R.rx] = now * 0.0006 + rock.id * 1.3;
-    rockInstances[o + R.ry] = now * 0.0009 + rock.id * 2.1;
+    rockInstances[o + R.rx] = tumble * 0.0006 + rock.id * 1.3;
+    rockInstances[o + R.ry] = tumble * 0.0009 + rock.id * 2.1;
     rockInstances[o + R.rz] = rock.spin; // sim tumble
-    rockInstances[o + R.r] = 0.52 + (1 - frac) * 0.28; // reddens when hurt
-    rockInstances[o + R.g] = 0.53 - (1 - frac) * 0.08;
-    rockInstances[o + R.b] = 0.6 - (1 - frac) * 0.18;
-    rockInstances[o + R.damage] = 1 - frac;
+    rockInstances[o + R.stuff] = stuff;
+    rockInstances[o + R.r] = rgb[0] + (1 - frac) * 0.28; // reddens when hurt
+    rockInstances[o + R.g] = rgb[1] - (1 - frac) * 0.08;
+    rockInstances[o + R.b] = rgb[2] - (1 - frac) * 0.18;
+    rockInstances[o + R.damage] = Math.max(1 - frac, heatOf(world, rock));
     rockCount++;
   }
   return rockCount;
@@ -124,6 +155,7 @@ export function drawShrapnel(
     rockInstances[o + R.rx] = now * 0.0012 + f.id * 1.7;
     rockInstances[o + R.ry] = now * 0.0016 + f.id * 2.5;
     rockInstances[o + R.rz] = f.spin;
+    rockInstances[o + R.stuff] = GREY.stuff;
 
     // Shrapnel is hot when born (glowing orange) and cools down to grey rock color
     const ageFrac = clamp01(f.life / SHRAPNEL_LIFE); // 1 fresh, 0 dying

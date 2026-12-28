@@ -49,6 +49,9 @@ shortcut of the installed app names a mode.
   short, and what waits there does not keep one shape. Score, lives, rank, weapon
   level and path carry from stage to stage. Pick any stage to start from: the ship
   starts with a gun and a rank that fit it. Stage runs keep their own best-run board.
+- **Belts of rock**: once in each of the first three stages rock lies across the way.
+  Shoot through it, or fly to a gap: there is always one. In the second stage the gaps
+  shut and open with the breath, and in the third a rock hides you from the eye, once.
 - **Weapon cores**: a formation with a green light carries a core and leaves it when all
   of its ships are shot down. Each core raises the weapon one level, from 1 up to 5, and
   the hull and the shots grow with it. If the formation gets away, a later one brings the

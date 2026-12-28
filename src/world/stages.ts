@@ -210,13 +210,14 @@ export const STAGE_ONE: StageScript = {
       emitter: "spread",
       drop: OVERCHARGE_KIND,
     },
-    wave(560, 170, ENEMY_LANCER, { count: 1, level: 1 }),
-    wave(560, 310, ENEMY_LANCER, { count: 1, level: 1, drop: HEAL_KIND }),
+    // They wait until the belt is low: over it, its rocks stop their shots.
+    wave(600, 170, ENEMY_LANCER, { count: 1, level: 1 }),
+    wave(600, 310, ENEMY_LANCER, { count: 1, level: 1, drop: HEAL_KIND }),
 
     // --- Act 1 Escalation: Sweeping lanes + aimed sniper bursts --------------
     base(640, 240, BONE_PICKET, "burst", SIGIL_KIND),
     {
-      at: 740,
+      at: 750,
       x: 240,
       shape: "vee",
       count: 4,
@@ -402,8 +403,10 @@ export const STAGE_ONE: StageScript = {
     ...ribs(1735, 170, 172),
     ...ribs(1805, 155, 90),
   ],
-  // The gate stands in the open. The star is between two ring gunships: it eats
-  // their shots, so it is cover, but it pulls.
+  // Three ways, so that the first belt only shows what one is.
+  belts: [{ at: 457, ways: [90, 240, 390], size: 11, rows: 2 }],
+  // The gate stands in the middle way of the belt. The star is between two ring
+  // gunships: it eats their shots, so it is cover, but it pulls.
   structures: [
     { at: 430, x: 240, kind: "gate" },
     { at: 1420, x: 240, kind: "star" },
@@ -495,13 +498,16 @@ export const STAGE_TWO: StageScript = {
   // Right after the halfway fight: a tall window must lose it before the Door.
   structures: [{ at: 1190, x: 240, kind: "gate" }],
   breath: 240,
+  // The ice shuts it as it comes, and opens it again above the pilot. `at` moves
+  // only by whole breaths, 125 cells.
+  belts: [{ at: 145, ways: [150, 330], size: 13, rows: 2, breathes: true }],
   landing: doorLanding(1700),
   entries: [
     // --- Act 1: Dive-snipers + pincer Wasps, then two breaths with few enemies
     wave(30, 140, ENEMY_LANCER),
     wave(35, 340, ENEMY_LANCER),
-    wave(150, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
-    wave(175, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(100, 40, ENEMY_WASP, { path: "pincer", count: 3 }),
+    wave(125, 440, ENEMY_WASP, { path: "pincer", count: 3 }),
     wave(300, 90, ENEMY_WASP, {
       path: "swoop-right",
       count: 3,
@@ -613,11 +619,14 @@ export const STAGE_THREE: StageScript = {
   // Before the first enemy, so the new body opens on an empty screen.
   choice: 12,
   // The first look is slow, before the first enemy and after the first memo. The
-  // second falls between the shots of the two Lotuses.
+  // second falls between the shots of the two Lotuses, and the third on the belt:
+  // a rock of it is cover, once.
   looks: [
     { at: 172, warn: 104 },
     { at: 985, warn: 62 },
+    { at: 1275, warn: 90 },
   ],
+  belts: [{ at: 1200, ways: [120, 300], size: 16, rows: 1 }],
   // The Blink: the window stops under the eye. Each look is faster, and the last
   // two come as a pair. The light of one is out before a pilot has to cross it to
   // leave the next, or a wall would be a trap.
@@ -676,8 +685,8 @@ export const STAGE_THREE: StageScript = {
       level: 2,
       emitter: "aimed-fan",
     }),
-    wave(1340, 370, ENEMY_CALLER, { calls: DARK_YOUNG, drop: OVERCHARGE_KIND }),
-    wave(1400, 240, ENEMY_CYCLONE),
+    wave(1400, 370, ENEMY_CALLER, { calls: DARK_YOUNG, drop: OVERCHARGE_KIND }),
+    wave(1425, 240, ENEMY_CYCLONE),
     wave(1500, 130, ENEMY_REAPER),
     wave(1540, 350, ENEMY_REAPER),
 

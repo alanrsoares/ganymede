@@ -4,7 +4,7 @@
 // The script says when it looks. The world keeps only where the pilot was then,
 // so what burns (tick/structures.ts) is what the picture shows.
 
-import type { Look, StageLook, World } from "./types";
+import type { Asteroid, Look, StageLook, World } from "./types";
 import { ARENA } from "./types";
 
 export const GAZE = {
@@ -24,6 +24,16 @@ export const isBurning = ({ t, warn }: Look): boolean =>
 /** Does the column of this look reach a ship of radius `r` at `x`? */
 export const finds = (look: Look, x: number, r: number): boolean =>
   Math.abs(x - look.x) < GAZE.half + r;
+
+/** Does a rock take the light of the eye before it comes to this place? The eye
+ * is above the window, so a rock that is not in it yet throws no shadow. */
+export const shaded = (
+  rocks: readonly Pick<Asteroid, "x" | "y" | "size">[],
+  { x, y }: { readonly x: number; readonly y: number },
+): boolean =>
+  rocks.some(
+    (r) => r.y < y && r.y > ARENA.y0 - r.size && Math.abs(r.x - x) < r.size,
+  );
 
 type Course = readonly [looks: readonly StageLook[] | undefined, clock: number];
 

@@ -16,7 +16,7 @@ import {
   BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_MUZZLE,
-  BURST_RITE,
+  BURST_ROCK,
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
@@ -51,7 +51,7 @@ test("a Break is heard over the bullets it cancels", () => {
   expect(count(all, "kill")).toBe(BATTLE.kill.most);
   expect(count(all, "ward")).toBe(BATTLE.ward.most);
   // No kind of burst is without a sound, from the first to the last.
-  for (let kind = BURST_EXPLOSION; kind <= BURST_RITE; kind++)
+  for (let kind = BURST_EXPLOSION; kind <= BURST_ROCK; kind++)
     expect(heard([burst(kind)])).toHaveLength(1);
 });
 

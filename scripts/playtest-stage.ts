@@ -36,7 +36,7 @@ import { DOOR, doorOf } from "~/world/breath";
 import { columnFill, type FloorSign, floorSigns } from "~/world/court";
 import { shotFor } from "~/world/enemies";
 import { isTarget } from "~/world/forts";
-import { finds, GAZE } from "~/world/gaze";
+import { finds, GAZE, shaded } from "~/world/gaze";
 import { standing } from "~/world/structures";
 import { tick } from "~/world/tick";
 import {
@@ -269,6 +269,17 @@ const readDoor = (kind: BotKind, w: World): Refuge | null => {
   };
 };
 
+/** The nearest of these columns, and of the one the pilot is in, that will do. */
+const nearestColumn = (
+  p: LightCycle,
+  columns: readonly number[],
+  r: number,
+  willDo: (x: number) => boolean,
+): number | undefined =>
+  [p.x, ...columns]
+    .filter((x) => x > ARENA.x0 + r && x < ARENA.x0 + ARENA.w - r && willDo(x))
+    .toSorted((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0];
+
 /** The nearest place out of the light of the eye. A casual one sees it later. */
 const readGaze = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
   const seen = (w.looks ?? []).filter(
@@ -280,14 +291,32 @@ const readGaze = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
     x - GAZE.half - r - 1,
     x + GAZE.half + r + 1,
   ]);
-  const free = [p.x, ...edges].filter(
-    (x) =>
-      x > ARENA.x0 + r &&
-      x < ARENA.x0 + ARENA.w - r &&
-      !seen.some((l) => finds(l, x, r)),
-  );
-  const x = free.toSorted((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0];
+  const rocks = w.asteroids.items;
+  const dark = (x: number) =>
+    !seen.some((l) => finds(l, x, r)) || shaded(rocks, { x, y: p.y });
+  const x = nearestColumn(p, [...edges, ...rocks.map((k) => k.x)], r, dark);
   return { x, until: w.age + 1 };
+};
+
+/** Cells ahead at which a bot starts to turn for a way through a belt. */
+const BELT_AT = { skilled: 150, casual: 90 };
+
+/** The nearest way through the belt ahead. Its shots open one too. */
+const readBelt = (kind: BotKind, w: World, p: LightCycle): Refuge | null => {
+  const far = BELT_AT[kind === "skilled" ? "skilled" : "casual"];
+  const rocks = w.asteroids.items.filter(
+    ({ moored, y, size }) => moored && y < p.y + size && y > p.y - far,
+  );
+  const r = hitRadius(p) + 2;
+  const open = (x: number) =>
+    !rocks.some((k) => Math.abs(k.x - x) < k.size + r);
+  if (open(p.x)) return null;
+  const edges = rocks.flatMap(({ x, size }) => [
+    x - size - r - 1,
+    x + size + r + 1,
+  ]);
+  const x = nearestColumn(p, edges, r, open);
+  return x === undefined ? null : { x, until: w.age + 1 };
 };
 
 /** What a bot sees of the court. */
@@ -313,6 +342,7 @@ const steerBot = (kind: BotKind, w: World, p: LightCycle) => {
     readDoor(kind, w) ??
     readGaze(kind, w, p) ??
     readStar(w, p) ??
+    readBelt(kind, w, p) ??
     readBones(kind, w, p) ??
     readCourt(kind, w, p);
   const preferredY = w.scrollY + ARENA.h * 0.78;

@@ -1,3 +1,4 @@
+import { beltStep } from "~/world/belts";
 import { syncField } from "~/world/field";
 import { flipSlice, flipStep } from "~/world/flip";
 import { gazeStep } from "~/world/gaze";
@@ -71,7 +72,7 @@ const tickOnce = (world: World, steps: number, now: number): World => {
   // stage feeds itself enemies the same way, having no bases to muster from —
   // from its authored script if it has one, from the trickle if it does not.
   const staged = stageStep(scrollStep(arcadeStep(next), steps), steps, now);
-  return gazeStep(world, staged, steps);
+  return gazeStep(world, beltStep(world, staged), steps);
 };
 
 /**

@@ -363,6 +363,19 @@ export interface StageBone {
   readonly tip: number;
 }
 
+/** A belt of rock across the aisle (belts.ts). */
+export interface StageBelt {
+  /** Cells of stage travelled when its lower edge comes on screen. */
+  readonly at: number;
+  /** The middle of each way through. */
+  readonly ways: readonly number[];
+  /** Radius of its rocks, and how many rows of them there are. */
+  readonly size: number;
+  readonly rows: number;
+  /** Its two ends move with the ice, so the breath shuts the ways. */
+  readonly breathes?: boolean;
+}
+
 /** The obelisks on one side fill with light, then send rows of shots across
  * their half of the aisle (court.ts). */
 export interface ColumnVolley {
@@ -412,6 +425,7 @@ export interface StageScript {
   readonly entries: readonly StageEntry[];
   readonly structures?: readonly StageStructure[];
   readonly bones?: readonly StageBone[];
+  readonly belts?: readonly StageBelt[];
   // Flip beats, also in ascending `at` order. A stage with none never leaves
   // the corridor.
   readonly flips?: readonly StageFlip[];
@@ -674,6 +688,7 @@ export const BURST_ARC = 6; // chain-lightning bolt drawn from (x,y)→(x2,y2)
 export const BURST_COUNTER = 7; // super-effective hit: bright spark on a counter-web pierce hit
 export const BURST_SIGN = 8; // the elder sign Break casts, as wide as its blast
 export const BURST_RITE = 9; // the seal of a caller flares: the rite ended, one way or the other
+export const BURST_ROCK = 10; // a rock falls to dust and does no harm (belts.ts)
 
 export interface Burst extends Entity {
   readonly x: number;
@@ -743,6 +758,9 @@ export interface Asteroid extends Entity {
   readonly portalCooldown: number; // gens before it can portal again
   readonly hp: number; // integrity; 0 shatters into shrapnel
   readonly maxHp: number;
+  /** Set on a rock of a belt (belts.ts): where it stands when the ways are open,
+   * and which way it moves to shut them. */
+  readonly moored?: { readonly x: number; readonly slide: number };
 }
 
 // Shrapnel fragment flung out when an asteroid shatters. Light + short-lived;

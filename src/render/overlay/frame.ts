@@ -34,7 +34,7 @@ export const ROCK_LAYOUT = instanceLayout([
   "rx",
   "ry",
   "rz",
-  "_b",
+  "stuff", // rock only: what it is made of (`beltRock` in hazards.ts)
   "r",
   "g",
   "b",

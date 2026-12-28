@@ -3,6 +3,7 @@
 // the light burns a pilot who comes too near.
 
 import { angleTo } from "~/engine/physics";
+import { drift } from "~/world/belts";
 import { DOOR, type Door, doorOf, drawsIn, waterOf } from "~/world/breath";
 import { inView } from "~/world/field";
 import { clampFieldX, within, wrapX } from "~/world/math";
@@ -99,6 +100,7 @@ export const resolveBreath = (
 ): void => {
   bossBreathes(ctx);
   if (ctx.steps <= 0) return;
+  for (const r of motion.rocks) r.x = drift(r, before, ctx.steps);
   const { controlledShipId } = ctx.world;
   const pilot = ctx.moved.find(
     (s) => s.id === controlledShipId && !ctx.removed.has(s.id),

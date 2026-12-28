@@ -1,6 +1,7 @@
 import { normalize } from "~/engine/physics";
 import type { Seed } from "~/engine/rng";
 import { nextFloat } from "~/engine/rng";
+import { hasArenaFurniture } from "~/world/field";
 import {
   deltaX,
   deltaY,
@@ -330,6 +331,7 @@ export const resolveFieldEffects = (
   const { removedMines } = interactions;
   const { removedRocks } = hazards;
 
-  hopAsteroidsThroughPortals(rocks, removedRocks);
+  if (hasArenaFurniture(ctx.world))
+    hopAsteroidsThroughPortals(rocks, removedRocks);
   detonateArmedMines(ctx, mines, removedMines);
 };

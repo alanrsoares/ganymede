@@ -14,6 +14,7 @@ import {
   BURST_EXPLOSION,
   BURST_IMPACT,
   BURST_MUZZLE,
+  BURST_ROCK,
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
@@ -41,8 +42,10 @@ import {
   update,
   type World,
 } from "~/world";
+import { beltStep, drift } from "~/world/belts";
 import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
 import { syncField } from "~/world/field";
+import { GAZE } from "~/world/gaze";
 import { growGear } from "~/world/gear";
 import { spawnShip } from "~/world/init";
 import { SCROLL_RATE } from "~/world/scroll";
@@ -598,6 +601,49 @@ const HAZARDS: readonly Exhibit[] = [
   },
 ];
 
+/** The belt of each stage as it goes down the window, from where it is all in
+ * sight: the breath shuts one, and the eye looks at one. */
+const BELTS: readonly Exhibit[] = STAGES.flatMap(
+  ({ belts = [], breath, length, looks = [], scenery }) =>
+    belts.map((belt): Exhibit => {
+      const stage = {
+        ...{ name: "", entries: [], belts: [belt] },
+        ...{ breath, length, scenery },
+      };
+      const config = { ...VOID.config, run: { ...ARCADE_RUN, stage } };
+      const at = (scrollY: number): World => ({ ...VOID, config, scrollY });
+      const next = looks.find((l) => l.at > belt.at);
+      return {
+        id: `belt-${scenery}`,
+        group: "Hazards",
+        name: `Belt, ${scenery}`,
+        span: DEFAULT_GRID_H,
+        dial: { label: "Cells flown", steps: 31 },
+        pose: (p) => {
+          const deep = 20 + 186 * p.dial;
+          const { asteroids } = beltStep(at(1 - belt.at), at(-belt.at));
+          const there = at(-belt.at - deep);
+          const items = asteroids.items.map((r) => ({
+            ...r,
+            x: drift(r, there, 0),
+            y: r.y - there.scrollY,
+          }));
+          const t = next ? (belt.at + deep - next.at) / SCROLL_RATE : 0;
+          const lit = next && t > 0 && t < next.warn + GAZE.burn;
+          return {
+            world: {
+              ...at(0),
+              asteroids: { ...asteroids, items },
+              ...(lit ? { looks: [{ x: 170, t, warn: next.warn }] } : {}),
+            },
+            x: 240,
+            y: DEFAULT_GRID_H / 2,
+          };
+        },
+      };
+    }),
+);
+
 const REST = 350; // ms of empty space between two plays of a blast
 const blast = (
   name: string,
@@ -632,6 +678,7 @@ const BLASTS: readonly Exhibit[] = [
   blast("Explosion", BURST_EXPLOSION, 40),
   blast("Ichor", BURST_EXPLOSION, 50, { gore: 6 }),
   blast("Detonation", BURST_DETONATION, 50),
+  blast("Rock", BURST_ROCK, 50, { reach: 22 }),
   blast("Muzzle", BURST_MUZZLE, 20),
   blast("Impact", BURST_IMPACT, 20),
   blast("Counter", BURST_COUNTER, 26),
@@ -817,6 +864,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...PICKUPS,
   ...SHOTS,
   ...HAZARDS,
+  ...BELTS,
   ...BLASTS,
   ...PLACES,
   ...PASSAGES,

@@ -23,6 +23,10 @@ superseded; that lineage has been removed. All live code lives under `src`.)
 - **Bolt** (`Bullet`): an auto-aimed weapon projectile. **Mine**: an L3+ dropped
   proximity charge. **Shrapnel** (`Projectile`): fragments from a shattered rock.
 - **Asteroid**: a drifting 3D hazard with hp; shatters into shrapnel.
+- **Belt** (`world/belts.ts`, `StageScript.belts`): rocks that lie across the aisle of
+  stages 1 to 3, with **ways** between them that the script names. Its rocks are moored:
+  they do not drift, they break on the pilot and on nobody else, and they fall to dust,
+  not to shrapnel.
 - **Pickup**: a power-up, an icon in a dark drop that three bone talons hold
   (heal / shield / speed). **Heal pad**, **Portal**, **Team base**: fixed field
   furniture of the arena. A corridor draws none of it, so there it touches nothing.

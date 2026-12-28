@@ -2,13 +2,14 @@
 // lights the elder gate). The bones stop every shot. The
 // star draws in every ship and bends every shot, the pilot's too. What crosses
 // its rim is gone, so a pilot can shelter behind it. The beams of the pulsar
-// burn every ship they sweep, whichever side it is on. The eye burns the pilot.
+// burn every ship they sweep, whichever side it is on. The eye burns the pilot,
+// or the rock that stands in its light.
 
 import { angleTo } from "~/engine/physics";
 import { bonesOn, stops } from "~/world/bones";
 import { inView } from "~/world/field";
 import { isMoored } from "~/world/forts";
-import { finds, isBurning } from "~/world/gaze";
+import { finds, isBurning, shaded } from "~/world/gaze";
 import {
   inBeam,
   STAR_CORE,
@@ -25,6 +26,7 @@ import {
 } from "~/world/types";
 import { hit, killShip, type TickCtx } from "./context";
 import type { MotionState } from "./motion";
+import { burnRocks } from "./rocks";
 
 // Cells per generation at the middle, less with distance. The slowest hull
 // flies at 0.51 (cruiseFor), so there is always a way out.
@@ -102,10 +104,10 @@ const breakOnBones = (ctx: TickCtx, { bullets }: MotionState): void => {
   }
 };
 
-const burnInGaze = (ctx: TickCtx): void => {
+const burnInGaze = (ctx: TickCtx, { rocks }: MotionState): void => {
   const { looks = [], controlledShipId } = ctx.world;
   const pilot = loose(ctx).find((s) => s.id === controlledShipId);
-  if (!pilot) return;
+  if (!pilot || shaded(rocks, pilot)) return;
   const r = hitRadius(pilot);
   if (looks.some((l) => isBurning(l) && finds(l, pilot.x, r)))
     burn(ctx, pilot, BEAM_COOLDOWN);
@@ -113,7 +115,8 @@ const burnInGaze = (ctx: TickCtx): void => {
 
 export const resolveStructures = (ctx: TickCtx, motion: MotionState): void => {
   breakOnBones(ctx, motion);
-  burnInGaze(ctx);
+  burnInGaze(ctx, motion);
+  burnRocks(ctx, motion);
   for (const at of standing(ctx.world)) {
     for (const s of loose(ctx)) touch(ctx, s, at);
     if (at.kind === "star")

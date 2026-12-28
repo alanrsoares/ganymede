@@ -1,5 +1,4 @@
 import { elastic, normalize, reflectOffDisc } from "~/engine/physics";
-import { spawnShrapnel } from "~/world/factory";
 import { hasArenaFurniture } from "~/world/field";
 import { deltaX, deltaY, within, wrapX, wrapY } from "~/world/math";
 import {
@@ -8,6 +7,7 @@ import {
   baseRamDamage,
   CENTER_PAD_RADIUS,
   HIT_COOLDOWN,
+  hitRadius,
   SHRAPNEL_RADIUS,
   shipRadius,
 } from "~/world/tuning";
@@ -15,7 +15,6 @@ import {
   ARENA,
   type Asteroid,
   type Base,
-  BURST_EXPLOSION,
   BURST_SHIELD,
   CENTER_PAD,
   type LightCycle,
@@ -34,6 +33,7 @@ import {
   type TickCtx,
 } from "./context";
 import type { MotionState } from "./motion";
+import { shatterRock } from "./rocks";
 
 export interface HazardState {
   removedRocks: Set<number>;
@@ -64,17 +64,27 @@ const ramBase = (
   });
 };
 
-/** Shatter a rock: mark it dead, boom, and spill seed-rolled shrapnel. */
-const shatterRock = (ctx: TickCtx, motion: MotionState, r: Rock): void => {
-  const [frags, s2, nid] = spawnShrapnel(ctx.seed, motion.projId, r);
-  ctx.seed = s2;
-  motion.projId = nid;
-  ctx.burstAt.push({
-    x: Math.floor(r.x),
-    y: Math.floor(r.y),
-    kind: BURST_EXPLOSION,
-  });
-  for (const f of frags) motion.shards.push(f);
+/** Long enough for a belt to scroll past, so all of its rows cost one hit. */
+const BELT_COOLDOWN = 5 * HIT_COOLDOWN;
+
+/** A rock of a belt breaks on the pilot. The ships of a stage fly over it. */
+const breakOnPilot = (
+  ctx: TickCtx,
+  motion: MotionState,
+  hazards: HazardState,
+  s: Ship,
+  r: Rock,
+): Step => {
+  if (s.id !== ctx.world.controlledShipId) return "next";
+  if (!within(s.x, s.y, r.x, r.y, r.size + hitRadius(s))) return "next";
+  hazards.removedRocks.add(r.id);
+  shatterRock(ctx, motion, r);
+  if (s.hitCooldown > 0) return "next";
+  hit(ctx, s, 1, "melee");
+  s.hitCooldown = BELT_COOLDOWN;
+  if (s.hp > 0) return "next";
+  killShip(ctx, s);
+  return "break";
 };
 
 /** Resolve one overlapping ship/rock pair; returns whether to break the inner loop. */
@@ -86,6 +96,7 @@ const shipVsRock = (
   r: Rock,
 ): Step => {
   if (hazards.removedRocks.has(r.id)) return "next";
+  if (r.moored) return breakOnPilot(ctx, motion, hazards, s, r);
   const nx = deltaX(s.x, r.x);
   const ny = deltaY(s.y, r.y);
   const rad = r.size + shipRadius(s.level);

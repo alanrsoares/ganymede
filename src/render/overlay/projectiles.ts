@@ -19,6 +19,7 @@ import {
   BURST_IMPACT,
   BURST_MUZZLE,
   BURST_RITE,
+  BURST_ROCK,
   BURST_SHIELD,
   BURST_SIGN,
   type Burst,
@@ -34,6 +35,7 @@ import {
   hitRadius,
 } from "~/world/tuning";
 import { WARD, wardSize } from "./field";
+import { beltRock } from "./hazards";
 import { drawPilotShot, pilotBlast } from "./pilot-shots";
 import type { PushFn, Rgba } from "./push";
 import { floorOf, pilotZoom, shownAlong } from "./ships";
@@ -133,7 +135,7 @@ const drawPilotFire = (
   const pitch = floorOf(world);
   for (const burst of world.bursts.items) {
     const it = pilot ? atNose(burst, pilot, pitch) : burst;
-    if (burst.look) drawBlast(push, it, cellPx, cellPy, now);
+    if (burst.look) drawBlast(push, it, cellPx, cellPy, now, world);
   }
   for (const b of world.bullets.items) {
     if (!b.look) continue;
@@ -340,6 +342,7 @@ const BLAST_LOOK: Readonly<Record<number, BlastLook>> = {
     life: 240,
     tint: [1, 0.82, 0.4, 1],
   },
+  [BURST_ROCK]: { ...FIRE, blast: BLAST.rubble },
 };
 /** A rock has no colour of its own to throw. */
 const STONE: Rgba = [0.5, 0.46, 0.42, 1];
@@ -350,6 +353,7 @@ function drawBlast(
   cellPx: number,
   cellPy: number,
   now: number,
+  world: World,
 ) {
   const usual = BLAST_LOOK[burst.kind] ?? FIRE;
   const look = burst.look
@@ -357,7 +361,8 @@ function drawBlast(
     : usual;
   const t = (now - burst.start) / look.life;
   if (t < 0 || t >= 1) return;
-  const [r, g, b] = burst.rgb ?? STONE;
+  const [r, g, b] =
+    burst.kind === BURST_ROCK ? beltRock(world).rgb : (burst.rgb ?? STONE);
   const reach = burst.reach ?? look.reach;
   push(
     (burst.x + 0.5) * cellPx,
@@ -608,6 +613,6 @@ export function drawBursts(
     if (burst.kind === BURST_ARC) drawArc(push, burst, cellPx, cellPy, now);
     else if (burst.gore !== undefined)
       drawGore(push, burst, burst.gore, cellPx, cellPy, now);
-    else drawBlast(push, burst, cellPx, cellPy, now);
+    else drawBlast(push, burst, cellPx, cellPy, now, world);
   }
 }

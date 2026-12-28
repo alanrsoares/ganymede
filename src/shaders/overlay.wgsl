@@ -395,6 +395,33 @@ fn slash(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(tint, vec3f(1.0), 0.4), (lit + exp(-max(d, 0.0) * 14.0) * 0.25) * (1.0 - t) * edge);
 }
 
+// A rock that falls to dust: lumps that roll out and stop, and the dust they
+// leave. It has no light of its own.
+fn rubble(p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
+    let grow = 1.0 - pow(1.0 - t, 2.5);
+    let grain = fbm2(p * 3.4 / (0.6 + 0.4 * grow) + seed * 2.3);
+    let cloud = smoothstep(0.18, 0.62, grain) * exp(-dot(p, p) * mix(9.0, 3.4, grow)) * pow(1.0 - t, 1.3);
+    var lump = 0.0;
+    var face = 0.0;
+    for (var i = 0; i < 11; i++) {
+        let f = f32(i);
+        let h = vec2f(hash21(vec2f(f, seed)), hash21(vec2f(seed, f + 3.1)));
+        let a = f * 2.4 + h.x * 1.6; // the golden angle, so they make no ring
+        let q = p - vec2f(sin(a), cos(a)) * (0.10 + 0.20 * h.x + (0.08 + 0.58 * h.y * h.y) * grow);
+        let size = mix(0.17, 0.05, h.y) * (1.0 - 0.6 * t) * (0.85 + 0.5 * grain);
+        // Straight cuts make a splinter of it, and not a ball.
+        let turn = a * 3.0 + t * (h.y - 0.5) * 7.0;
+        let e = vec2f(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
+        let d = max(max(abs(e.x) * 0.9 + e.y * 0.5, -e.y), abs(e.x * 0.6 - e.y * 0.8)) - size * 0.62;
+        let on = 1.0 - smoothstep(-px, px, d);
+        face = select(face, 0.62 + 0.42 * smoothstep(-0.05, 0.05, -q.x * 0.6 - q.y * 0.8), on > lump);
+        lump = max(lump, on);
+    }
+    lump *= 1.0 - smoothstep(0.45, 0.95, t);
+    let a = max(lump, cloud * 0.8);
+    return vec4f(tint * mix(0.45 + 0.75 * grain, face * (0.55 + 0.9 * grain), lump / max(a, 0.001)), a);
+}
+
 /** One blast: `kind` is BLAST in sprites.ts. */
 fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f {
     var lit: vec4f;
@@ -410,6 +437,7 @@ fn blast(kind: i32, p: vec2f, seed: f32, t: f32, tint: vec3f, px: f32) -> vec4f 
         case 9: { lit = splash(p, seed, t, tint, px); }
         case 10: { lit = snap(p, t, tint, px); }
         case 11: { lit = slash(p, seed, t, tint, px); }
+        case 12: { lit = rubble(p, seed, t, tint, px); }
         default: { lit = fireball(p, seed, t, tint, 0.0, px); }
     }
     // Nothing may still shine where the quad ends, or its border shows.
@@ -1528,6 +1556,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 7: { lit = openEdge(in.local, share, in.color.rgb, u.time); }
             case 8: { lit = openRing(in.local, in.color.rg, share * 1024.0, px); }
             case 9: { lit = floorFire(in.local, share, u.time, in.color.rgb, px); }
+            case 10: { lit = vec4f(in.color.rgb, mix(0.45, 0.88, share)); } // behind a rock
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }
         if lit.a < 0.004 { discard; }
