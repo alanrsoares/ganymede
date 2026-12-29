@@ -41,6 +41,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { breathAge } from "~/world/breath";
 import { tick } from "~/world/tick";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import { patchRun, runOf } from "./arcade-helpers";
@@ -72,7 +73,7 @@ test("a clear flies on with the run intact and the field fresh", () => {
   const next = update({ kind: "nextStage" }, cleared(STAGE_ONE));
   expect(next.config.run?.stage).toBe(STAGE_TWO);
   expect(next.winner).toBeNull();
-  expect(next.scrollY).toBe(0);
+  expect(next.scrollY).toBe(STAGE_TWO.cruise ?? 0);
   expect(next.score.cyan).toBe(4200);
   expect(runOf(next)).toMatchObject({
     over: false,
@@ -93,7 +94,8 @@ test("a clear flies on with the run intact and the field fresh", () => {
   expect(me.maxHp).toBeGreaterThan(bare.ships.items[0].maxHp);
   // The stage really flies: its script musters and no life is burned.
   let flown = next;
-  for (let i = 0; i < 200; i++) flown = tick(flown, 1, i * 16);
+  const cruiseGens = Math.ceil((STAGE_TWO.cruise ?? 0) / 0.4);
+  for (let i = 0; i < cruiseGens + 200; i++) flown = tick(flown, 1, i * 16);
   expect(flown.stageCursor).toBeGreaterThan(0);
   expect(runOf(flown).lives).toBe(2);
 });
@@ -451,4 +453,24 @@ test("a launch opens the stick toggle on the format's own control model", () => 
   expect(r.ui.directOn.val).toBe(true);
   startArcadeMatch(buildRunConfig("heavy", "normal", "arena"));
   expect(r.ui.directOn.val).toBe(false);
+});
+
+test("winning a retried stage keeps stage identity and advances to the next stage", () => {
+  const base = buildRunConfig("heavy", "normal", "stage", STAGE_ONE);
+  const retried = initArcadeWorld(5, {
+    ...base,
+    run: base.run && { ...base.run, skipCruise: true },
+  });
+  expect(retried.scrollY).toBe(0);
+  expect(breathAge(retried)).toBe(0);
+  const won: World = {
+    ...retried,
+    winner: "cyan",
+    run: retried.run && { ...retried.run, over: true },
+  };
+  expect(nextStage(won)).toBe(STAGE_TWO);
+  const next = update({ kind: "nextStage" }, won);
+  expect(next.config.run?.stage).toBe(STAGE_TWO);
+  expect(next.config.run?.skipCruise).toBeUndefined();
+  expect(next.scrollY).toBe(STAGE_TWO.cruise ?? 0);
 });

@@ -61,9 +61,19 @@ test("it knows the memos up to there, and who fell before", () => {
   expect(memory.wreck?.memo).toBe("trench-memo-4");
   expect(memory.memos).toEqual([
     "approach-memo-1",
+    "approach-memo-1b",
+    "approach-memo-1c",
+    "approach-memo-1d",
+    "approach-memo-1e",
+    "approach-memo-1f",
     "approach-memo-2",
     "approach-memo-3",
     "trench-memo-4",
+    "trench-memo-4b",
+    "trench-memo-4c",
+    "trench-memo-4d",
+    "trench-memo-4e",
+    "trench-memo-4f",
   ]);
   expect(having([], world).wreck).toBeNull();
   expect(() => having(["wrek"])).toThrow("no such mark: wrek");

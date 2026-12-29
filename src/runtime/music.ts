@@ -5,6 +5,7 @@
 // the one it plays and loads the next one shortly before it is due.
 import { sceneOf } from "~/render/scenery";
 import type { World } from "~/world";
+import { isCalm } from "~/world/scroll";
 
 const DIR = "assets/audio/music";
 
@@ -40,6 +41,7 @@ const LAST_PLACE = PLACES.length - 1;
 
 const sceneOfRun = (world: World): Scene => {
   if (world.flip) return "battle"; // act two is the all-range game
+  if (isCalm(world)) return "hush";
   const place = sceneOf(world).id;
   if (!world.boss) return PLACES[place];
   if (world.boss.dying !== undefined) return "hush";

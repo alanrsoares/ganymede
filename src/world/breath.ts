@@ -85,6 +85,13 @@ const calm = (since: number, gens: number): number => {
     : clamp01((since - gens) / FLIP_RESUME_GENS);
 };
 
+/** Breath clock in gens, shifted so cell 0 always starts at phase 0. */
+export const breathAge = (world: Clock): number => {
+  const run = world.config.run;
+  const cruise = run?.skipCruise ? 0 : (run?.stage?.cruise ?? 0);
+  return world.age - cruise / SCROLL_RATE;
+};
+
 /** How far in the water has drawn things, 0..DEPTH, `ahead` gens from now. */
 export const drawnIn = (world: Clock, ahead = 0): number => {
   const stage = stageOf(world);
@@ -96,7 +103,7 @@ export const drawnIn = (world: Clock, ahead = 0): number => {
   const woken = clamp01((flown - stage.breath) / WAKE);
   const { landing } = stage;
   const still = landing ? calm(at + LANDING_HALT_GENS, landing.gens) : 1;
-  return drawn(world.age + ahead) * woken * still;
+  return drawn(breathAge(world) + ahead) * woken * still;
 };
 
 /** The same for the ice, which goes ahead. Below 0 if the door draws it, and not
@@ -112,8 +119,10 @@ export const iceShuts = (world: Clock, ahead = 0): number =>
   Math.max(0, iceOf(world, ahead)) / DEPTH;
 
 /** Is the open water on its way in? */
-export const drawsIn = ({ age }: Clock): boolean =>
-  age % BREATH_GENS < BREATH_GENS / 2;
+export const drawsIn = (world: Clock): boolean => {
+  const t = breathAge(world);
+  return ((t % BREATH_GENS) + BREATH_GENS) % BREATH_GENS < BREATH_GENS / 2;
+};
 
 export interface Door {
   readonly x: number;

@@ -167,6 +167,7 @@ export function startNextStage(world: World): World {
   const nextCfg: RunConfig = {
     ...cfg,
     stage,
+    skipCruise: undefined,
     defeat: { kind: "lives", count: run.lives },
   };
   // A pickup under the clear banner still promotes the pilot, but the run has

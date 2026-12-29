@@ -2,7 +2,7 @@
 // ice comes down, he throws more or takes his next row, and his people come in
 // with him.
 
-import { BREATH_GENS } from "~/world/breath";
+import { BREATH_GENS, breathAge } from "~/world/breath";
 import { aimOf, entryOf, SWIM, THROW, takeRow } from "~/world/dagon";
 import { placeShip } from "~/world/factory";
 import { wrapY } from "~/world/math";
@@ -72,8 +72,8 @@ const swim = (
   pilot: LightCycle | undefined,
 ): void => {
   const { world, steps } = ctx;
-  const due = (at: number) =>
-    beats([world.age, world.age + steps], at, BREATH_GENS).length > 0;
+  const t = breathAge(world);
+  const due = (at: number) => beats([t, t + steps], at, BREATH_GENS).length > 0;
   if (ctx.boss && due(SWIM.set))
     ctx.boss = { ...ctx.boss, row: takeRow(world, body, pilot) };
   const row = ctx.boss?.row;

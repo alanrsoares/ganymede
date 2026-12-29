@@ -51,11 +51,11 @@ test.each([
     expect(firstLife(3, hull, window, 6)).toBe(6);
 });
 
-/** A stage 1 where nobody steers, after 90 seconds. */
+/** A stage 1 where nobody steers, after 155 seconds (including opening cruise). */
 const holdFire = (seed: number, hull: Archetype): World => {
   let w = initArcadeWorld(seed, buildRunConfig(hull, "normal", "stage"));
   const keys = { up: false, down: false, left: false, right: false };
-  for (let i = 0; i < 90 * GENS_PER_SEC && !runOf(w).over; i++) {
+  for (let i = 0; i < 155 * GENS_PER_SEC && !runOf(w).over; i++) {
     const offer = runOf(w).offer;
     if (offer) w = update({ kind: "pickAugment", id: offer[0] }, w);
     w = update({ kind: "controlKeys", ...keys, space: true, sx: 0, sy: 0 }, w);

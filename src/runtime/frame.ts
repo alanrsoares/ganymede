@@ -15,6 +15,7 @@ import {
   matchWinner,
   readBossHud,
   readCockpit,
+  readCruise,
   readObjective,
   readRunHud,
   readTeams,
@@ -475,6 +476,7 @@ const put = <T>(s: Signal<T>, next: T) => {
 export const updateHud = (ui: Ui, world: World, best: number, told: Told) => {
   const boss = readBossHud(world, told);
   put(ui.bossHud, boss);
+  put(ui.cruise, boss || ui.epilogue.val ? "" : readCruise(world, told));
   put(ui.objective, boss ? null : readObjective(world, told));
   put(ui.teams, readTeams(world));
   put(ui.run, readRunHud(world, best));

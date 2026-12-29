@@ -72,7 +72,7 @@ const pilot = (w: World) =>
 const lostAt = (x: number, window?: { w: number; h: number }): number => {
   const heart = STAGE_ONE.entries.filter((e) => e.fort?.name === "Ossuary");
   const only = { ...STAGE_ONE, entries: heart, flips: [], structures: [] };
-  let w = start({ ...only, choice: undefined }, window);
+  let w = start({ ...only, choice: undefined, cruise: undefined }, window);
   const deep = (window?.h ?? DEFAULT_GRID_H) * 0.78;
   w = { ...w, scrollY: -1580 };
   let lost = 0;
@@ -100,7 +100,7 @@ test.each([undefined, PHONE])(
 );
 
 test("ribs drift past the Seraph in its last form only", () => {
-  const w = start({ ...STAGE_ONE, bones: [] });
+  const w = start({ ...STAGE_ONE, bones: [], cruise: undefined });
   const body = pilot(w);
   if (!body) throw new Error("no pilot");
   const at = (phase: number, age: number, moult?: number) =>

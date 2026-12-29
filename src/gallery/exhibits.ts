@@ -732,7 +732,12 @@ const HEADING: Exhibit = {
     const turn = (stop(p.dial, HEADINGS) / HEADINGS) * 2 * Math.PI;
     const at = { archetype: "fighter" as const, level: 4 };
     const w = oneShip(TEAM.name, p, { ...at, angle: Math.PI - turn });
-    const stage = { ...STAGES[1], structures: [], bones: [] };
+    const stage = {
+      ...STAGES[1],
+      cruise: undefined,
+      structures: [],
+      bones: [],
+    };
     const [ship] = w.ships.items;
     const gear = growGear(ship, { weapon: 3, path: "maw" }, 1);
     const scrollY = -1700;
@@ -848,7 +853,13 @@ const flyMini = (
     at: 0,
     spawns: [],
   }));
-  const alone = { ...stage, entries, bones: [], flips: beats };
+  const alone = {
+    ...stage,
+    cruise: undefined,
+    entries,
+    bones: [],
+    flips: beats,
+  };
   const config = { ...VOID.config, run: { ...ARCADE_RUN, stage: alone } };
   let w: World = initArcadeWorld(1, config);
   const kept = moments.map((here, form) => {

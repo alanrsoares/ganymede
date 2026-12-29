@@ -143,6 +143,8 @@ test("each moment of a run has its scene", () => {
       "results",
     ),
   ).toBe("over");
+  expect(at(STAGE_TWO, { scrollY: 400 })).toBe("hush");
+  expect(at(STAGE_TWO, { scrollY: -1800 })).toBe("hush");
   expect(at(STAGE_TWO, { scroll: null })).toBe("stage-2");
   expect(at(STAGE_TWO, { flip: {} })).toBe("battle");
   expect(at(STAGE_TWO, { boss: {} })).toBe("boss");

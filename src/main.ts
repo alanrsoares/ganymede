@@ -217,11 +217,16 @@ const wireLaunches = (
   let replayLast: (() => void) | null = null;
   let launched: MatchConfig | null = null;
   const again = () => replayLast?.();
+  const withoutCruise = (config: MatchConfig): MatchConfig =>
+    config.run?.stage?.cruise
+      ? { ...config, run: { ...config.run, skipCruise: true } }
+      : config;
   const launch = (
     start: (config: MatchConfig) => void,
     config: MatchConfig,
   ) => {
-    replayLast = () => start(config);
+    // A retry drops straight into the fight instead of replaying a silent cruise.
+    replayLast = () => start(withoutCruise(config));
     launched = config;
     rt.ui.chromeHidden.val = false;
   };

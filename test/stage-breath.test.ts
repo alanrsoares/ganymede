@@ -46,6 +46,7 @@ const EMPTY: StageScript = {
   flips: [],
   structures: [],
   choice: undefined,
+  cruise: undefined,
 };
 const start = (stage: StageScript, window?: Window): World => {
   setGridBounds(DEFAULT_GRID_W, DEFAULT_GRID_H, window);
