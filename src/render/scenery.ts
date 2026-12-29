@@ -78,7 +78,7 @@ export const sceneOf = (world: World): Place => {
   if (!stage?.scenery) return { id: VOID, progress: 0 };
   return {
     id: SCENERY.indexOf(stage.scenery) + 1,
-    progress: Math.min(1, stageTravelled(world) / (stage.length ?? 1)),
+    progress: clamp01(stageTravelled(world) / (stage.length ?? 1)),
   };
 };
 

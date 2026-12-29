@@ -294,6 +294,8 @@ bun run hulls      # re-render docs/hulls/*.png from the 3D hull meshes (headles
 opens a window. They go to the title without the opening:
 `bun run look title --set=ganymede.opening:on --wait=0,1500,900` photographs it.
 
+See [`docs/design-loop.md`](docs/design-loop.md) for the hull, stage/balance, voice/audio, and concept-art design loops.
+
 ## Build & deploy
 
 ```bash

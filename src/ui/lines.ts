@@ -72,7 +72,7 @@ const line = (
 
 /** A memo of one pilot alone. The Door is behind the ship then, and its light is
  * out. The next base comes in with its guns still far away. */
-const alone = (hull: Archetype, text: string, at = 1710): Line => ({
+const alone = (hull: Archetype, text: string, at = 1730): Line => ({
   ...line(STAGE_TWO, "pilot", { at }, text),
   hull,
 });
@@ -366,27 +366,27 @@ export const LINES = {
   "trench-alone-scout-2": alone(
     "scout",
     "My hands do not shake when the throttle is open. Only in the quiet.",
-    1860,
+    1880,
   ),
   "trench-alone-fighter-2": alone(
     "fighter",
     "Nobody asked what I left down there. Nobody wants to know.",
-    1860,
+    1880,
   ),
   "trench-alone-heavy-2": alone(
     "heavy",
     "I have hauled dead iron for twenty years. This hull feels heavier.",
-    1860,
+    1880,
   ),
   "trench-alone-interceptor-2": alone(
     "interceptor",
     "Fourteen shots in a belt. Three ships ahead of me. None coming back.",
-    1860,
+    1880,
   ),
   "trench-boss": line(
     STAGE_TWO,
     "control",
-    { at: 2540 },
+    { at: 2560 },
     "It does not move. Break it.",
   ),
   "trench-dagon": line(

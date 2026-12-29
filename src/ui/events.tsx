@@ -115,7 +115,7 @@ export const CruiseLine = memo(function CruiseLine({
   const id = useSignal(line);
   if (!id) return null;
   return (
-    <p key={id} role="status" className="hud-cruise text-mint">
+    <p key={id} aria-hidden="true" className="hud-cruise text-mint">
       {shown(id)}
     </p>
   );

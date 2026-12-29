@@ -580,8 +580,8 @@ export const STAGE_TWO: StageScript = {
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
   cruise: 1240,
-  quiet: [1705, 2005],
-  length: 2620,
+  quiet: [1725, 2025],
+  length: 2640,
   kit: { weapon: 2, rank: 3 },
   // Somebody built it to keep the way shut, so it stands where the city starts.
   // Right after the halfway fight: a tall window must lose it before the Door.
@@ -634,13 +634,13 @@ export const STAGE_TWO: StageScript = {
     }),
 
     // --- Act 3 Finale: past the Door, a quiet drift, then into HYPERION-02 ---
-    base(2015, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
-    wave(2180, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(2265, 95, ENEMY_SEER),
-    wave(2305, 385, ENEMY_SEER),
-    wave(2385, 130, ENEMY_REAPER),
-    wave(2435, 350, ENEMY_REAPER),
-    wave(2520, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 2 }),
+    base(2035, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
+    wave(2200, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(2285, 95, ENEMY_SEER),
+    wave(2325, 385, ENEMY_SEER),
+    wave(2405, 130, ENEMY_REAPER),
+    wave(2455, 350, ENEMY_REAPER),
+    wave(2540, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 2 }),
   ],
   flips: [
     {
@@ -707,8 +707,8 @@ export const STAGE_THREE: StageScript = {
   cruise: 1240,
   length: 2310,
   kit: { weapon: 3, rank: 4 },
-  // Before the first enemy, so the new body opens on an empty screen.
-  choice: 12,
+  // Before the first enemy, so the new body opens at the start of the cruise.
+  choice: -1228,
   // The first look is slow, before the first enemy and after the first memo. The
   // second falls between the shots of the two Lotuses, and the third on the belt:
   // a rock of it is cover, once.
@@ -901,7 +901,7 @@ export const STAGE_FOUR: StageScript = {
   length: 2240,
   kit: { weapon: 4, rank: 4 },
   // For a run that starts here. A campaign has chosen on the stage before.
-  choice: 12,
+  choice: -1228,
   entries: [
     // --- The procession: ranks in step, both sides of the aisle --------------
     wave(120, 110, ENEMY_LANCER, { drop: CORE_KIND }),

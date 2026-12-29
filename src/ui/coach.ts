@@ -3,6 +3,7 @@
 import { type Kv, kv } from "~/drydock/env";
 import { keyBinds, padBinds } from "~/runtime/bindings";
 import { CORE_KIND, type World } from "~/world";
+import { isCalm } from "~/world/scroll";
 import {
   bindName,
   FUEL_ABILITIES,
@@ -163,8 +164,10 @@ const createTrack = (
   };
   return (world: World, hands: Hands): string => {
     const now = steps[step];
-    // A boss has lines of its own, and needs the eyes.
+    // A boss has lines of its own, and needs the eyes. Timed combat tips wait
+    // out an empty cruise so they are not burned before the first enemy arrives.
     if (!now || !world.run || world.run.over || world.boss) return "";
+    if (!now.doing && isCalm(world)) return "";
     cued ||= cue(world);
     if (!cued) return "";
     watch(now, world);

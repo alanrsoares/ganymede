@@ -8,7 +8,7 @@
 // read it.
 
 import { clamp01, lerp } from "~/engine/physics";
-import { BREATH_GENS, waterOf } from "./breath";
+import { BREATH_GENS, breathAge, waterOf } from "./breath";
 import { deltaX, wrapX } from "./math";
 import { SEEN } from "./tuning";
 import {
@@ -88,15 +88,18 @@ export const windUp = (age: number): number => {
 /** The row that he takes now, and the way that he will swim it: first away from
  * the pilot, so he comes in at the pilot's back. */
 export const takeRow = (
-  { age }: World,
+  world: World,
   body: Spot,
   pilot: Spot | undefined,
-): SwimRow => ({
-  out: age - (age % BREATH_GENS) + SWIM.out,
-  from: body.y,
-  y: fair(pilot?.y ?? body.y, SWIM.reach),
-  way: pilot && deltaX(body.x, pilot.x) > 0 ? -1 : 1,
-});
+): SwimRow => {
+  const phase = ((breathAge(world) % BREATH_GENS) + BREATH_GENS) % BREATH_GENS;
+  return {
+    out: world.age - phase + SWIM.out,
+    from: body.y,
+    y: fair(pilot?.y ?? body.y, SWIM.reach),
+    way: pilot && deltaX(body.x, pilot.x) > 0 ? -1 : 1,
+  };
+};
 
 /** The row that he has taken, and for how many gens he has been on his way.
  * Below 0 he only shows it. */
