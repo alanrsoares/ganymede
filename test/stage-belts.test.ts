@@ -52,6 +52,7 @@ const bare = (stage: StageScript): StageScript => ({
   structures: [],
   bones: [],
   choice: undefined,
+  cruise: undefined,
   looks: undefined,
   landing: undefined,
   boss: undefined,

@@ -534,6 +534,16 @@ body:has(.hud-banner) .hud-callout {
     opacity: 1;
   }
 }
+@keyframes cruise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 @keyframes pop-rise {
   0% {
     opacity: 0;
@@ -599,7 +609,27 @@ body:has(.hud-banner) .hud-callout {
     0 0 4px #04070a;
   animation: epilogue 5.4s ease-out forwards;
 }
-body:has([data-slot="dialog-content"]) .hud-epilogue {
+.hud-cruise {
+  position: fixed;
+  z-index: 20;
+  top: 26%;
+  inset-inline: 1.5rem;
+  max-width: 34ch;
+  margin-inline: auto;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  font-family: var(--font-mono);
+  font-size: clamp(1.125rem, min(3.2vw, 5vh), 1.875rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow:
+    0 0 18px #04070a,
+    0 0 4px #04070a;
+  animation: cruise-in 0.55s ease-out both;
+}
+body:has([data-slot="dialog-content"]) .hud-epilogue,
+body:has([data-slot="dialog-content"]) .hud-cruise {
   animation-play-state: paused;
 }
 /* The last words have the scene to themselves. */

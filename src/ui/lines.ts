@@ -72,8 +72,8 @@ const line = (
 
 /** A memo of one pilot alone. The Door is behind the ship then, and its light is
  * out. The next base comes in with its guns still far away. */
-const alone = (hull: Archetype, text: string): Line => ({
-  ...line(STAGE_TWO, "pilot", { at: 1730 }, text),
+const alone = (hull: Archetype, text: string, at = 1710): Line => ({
+  ...line(STAGE_TWO, "pilot", { at }, text),
   hull,
 });
 
@@ -81,24 +81,54 @@ const alone = (hull: Archetype, text: string): Line => ({
  * of the notes on its gates and its bases. A line that needs something stands
  * after the one that it takes the place of. */
 export const LINES = {
-  "approach-open": line(
-    STAGE_ONE,
-    "control",
-    { at: 0 },
-    "Go down. Break what you find.",
-  ),
   "approach-memo-1": line(
     STAGE_ONE,
     "pilot",
-    { at: 60 },
+    { at: -1170 },
     "Memo one. This is number four. One, two and three do not report.",
   ),
   "approach-memo-1-follows": line(
     STAGE_ONE,
     "pilot",
-    { at: 60 },
+    { at: -1170 },
     "Memo one. The others went down before me. They do not report.",
     "follows",
+  ),
+  "approach-memo-1b": line(
+    STAGE_ONE,
+    "pilot",
+    { at: -970 },
+    "The corridor is dark for fifty miles. Nothing on radar, only drift.",
+  ),
+  "approach-memo-1c": line(
+    STAGE_ONE,
+    "pilot",
+    { at: -770 },
+    "Whatever met the first three is still down here. Waiting.",
+  ),
+  "approach-memo-1d": line(
+    STAGE_ONE,
+    "pilot",
+    { at: -570 },
+    "Jupiter is behind my shoulder now. Only cold stars ahead of the glass.",
+  ),
+  "approach-memo-1e": line(
+    STAGE_ONE,
+    "pilot",
+    { at: -370 },
+    "My instruments say the channel is empty. They said that for number three.",
+  ),
+  "approach-memo-1f": line(
+    STAGE_ONE,
+    "pilot",
+    { at: -180 },
+    "Lights are coming up out of the dark. White shapes in the drift.",
+  ),
+  "approach-open": line(
+    STAGE_ONE,
+    "control",
+    { at: 0 },
+    "Go down. Break what you find.",
   ),
   "approach-bones": line(
     STAGE_ONE,
@@ -161,19 +191,19 @@ export const LINES = {
     "seraph",
     { form: 0 },
     // It takes its wings from its face as it says this (UNVEIL, horror-pose.ts).
-    "Be not afraid, child.",
+    "Open your eyes, four.",
   ),
   "approach-seraph-2": line(
     STAGE_ONE,
     "seraph",
     { form: 1 },
-    "The name was a mask. We were always watching.",
+    "We were never yours. We were only watching.",
   ),
   "approach-seraph-2-mercy": line(
     STAGE_ONE,
     "seraph",
     { form: 1 },
-    "The name was a mask. We saw you spare them.",
+    "We were never yours. We saw you spare them.",
     "mercy",
   ),
   "approach-seraph-3": line(
@@ -192,7 +222,7 @@ export const LINES = {
     STAGE_ONE,
     "control",
     { reply: "heard", from: 170, to: 330 },
-    "It lies. Break it.",
+    "Do not answer it. Break it.",
   ),
   "approach-seraph-again": line(
     STAGE_ONE,
@@ -231,17 +261,47 @@ export const LINES = {
     "Good. Go down.",
   ),
 
+  "trench-memo-4": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -1170 },
+    "Memo four. Control says one is open. I thought I killed it.",
+  ),
+  "trench-memo-4b": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -970 },
+    "The ice walls go down forever. My hull is ticking in the cold.",
+  ),
+  "trench-memo-4c": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -770 },
+    "Something down there is breathing. I can feel it through the stick.",
+  ),
+  "trench-memo-4d": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -570 },
+    "The trenches are too straight for ice. Someone cut them in the dark.",
+  ),
+  "trench-memo-4e": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -370 },
+    "Frost is crawling across the canopy. Even the thrusters sound muffled here.",
+  ),
+  "trench-memo-4f": line(
+    STAGE_TWO,
+    "pilot",
+    { at: -180 },
+    "The water ahead is moving on its own. Something is waking up.",
+  ),
   "trench-open": line(
     STAGE_TWO,
     "control",
     { at: 0 },
     "Do not listen to it. Go down.",
-  ),
-  "trench-memo-4": line(
-    STAGE_TWO,
-    "pilot",
-    { at: 55 },
-    "Memo four. Control says one is open. I thought I killed it.",
   ),
   "trench-dreamer-0": line(
     STAGE_TWO,
@@ -303,11 +363,31 @@ export const LINES = {
     "interceptor",
     "Memo, not for the log. I count everything. Nobody is counting me.",
   ),
+  "trench-alone-scout-2": alone(
+    "scout",
+    "My hands do not shake when the throttle is open. Only in the quiet.",
+    1860,
+  ),
+  "trench-alone-fighter-2": alone(
+    "fighter",
+    "Nobody asked what I left down there. Nobody wants to know.",
+    1860,
+  ),
+  "trench-alone-heavy-2": alone(
+    "heavy",
+    "I have hauled dead iron for twenty years. This hull feels heavier.",
+    1860,
+  ),
+  "trench-alone-interceptor-2": alone(
+    "interceptor",
+    "Fourteen shots in a belt. Three ships ahead of me. None coming back.",
+    1860,
+  ),
   "trench-boss": line(
     STAGE_TWO,
     "control",
-    { at: 2250 },
-    "It only sleeps. Break it.",
+    { at: 2540 },
+    "It does not move. Break it.",
   ),
   "trench-dagon": line(
     STAGE_TWO,
@@ -338,7 +418,7 @@ export const LINES = {
     STAGE_TWO,
     "dreamer",
     { form: 2 },
-    "I dream so that it will not wake.",
+    "If I stop, it remembers.",
   ),
   "trench-dreamer-4": line(
     STAGE_TWO,
@@ -353,14 +433,44 @@ export const LINES = {
     "Good. Two are open. You are growing well.",
   ),
 
-  "core-open": line(STAGE_THREE, "control", { at: 0 }, "One more."),
   // The pilot has just chosen a path, and has a new body.
   "core-memo-7": line(
     STAGE_THREE,
     "pilot",
-    { at: 50 },
+    { at: -1170 },
     "Memo seven. I cannot tell where I end and the ship starts.",
   ),
+  "core-memo-7b": line(
+    STAGE_THREE,
+    "pilot",
+    { at: -970 },
+    "The hull answers before I move my hand. The glass is warm.",
+  ),
+  "core-memo-7c": line(
+    STAGE_THREE,
+    "pilot",
+    { at: -770 },
+    "There is no stone left under the ice. Something is looking up.",
+  ),
+  "core-memo-7d": line(
+    STAGE_THREE,
+    "pilot",
+    { at: -570 },
+    "Two of them begged me to stop. Control did not even pause.",
+  ),
+  "core-memo-7e": line(
+    STAGE_THREE,
+    "pilot",
+    { at: -370 },
+    "The walls down here have no seams. They are smoother than metal.",
+  ),
+  "core-memo-7f": line(
+    STAGE_THREE,
+    "pilot",
+    { at: -180 },
+    "The dark ahead is opening. Like an eyelid turning toward the ship.",
+  ),
+  "core-open": line(STAGE_THREE, "control", { at: 0 }, "One more."),
   // The Elder's, in the pilot's voice and on the pilot's recorder.
   "core-memo-8": line(
     STAGE_THREE,
@@ -378,13 +488,13 @@ export const LINES = {
     STAGE_THREE,
     "control",
     { at: 1112 },
-    "They came to stop you. Do not ask why.",
+    "They are off-channel. Clear them.",
   ),
   "core-squadron-mercy": line(
     STAGE_THREE,
     "control",
     { at: 1112 },
-    "They came to stop you. Do not spare these.",
+    "Off-channel. Do not spare these.",
     "mercy",
   ),
   "core-memo-10": line(
@@ -409,19 +519,19 @@ export const LINES = {
     STAGE_THREE,
     "elder",
     { form: 0 },
-    "I have no voice. I took yours.",
+    "Do you hear yourself?",
   ),
   "core-elder-2": line(
     STAGE_THREE,
     "elder",
     { form: 1 },
-    "I am older than this moon. I know your name.",
+    "I was here before the ice froze.",
   ),
   "core-elder-3": line(
     STAGE_THREE,
     "elder",
     { form: 2 },
-    "I am not the master here. I am the lock.",
+    "Break me, and nothing holds it.",
   ),
   "core-elder-4": line(
     STAGE_THREE,
@@ -443,12 +553,43 @@ export const LINES = {
     "listened",
   ),
 
-  "court-open": line(
+  "court-cruise-1": line(
     STAGE_FOUR,
-    "control",
-    { at: 0 },
-    "The lock is open. Walk.",
+    "pilot",
+    { at: -1170 },
+    "Memo. The three are gone. The way down is wide open.",
   ),
+  "court-cruise-2": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: -970 },
+    "No ice, no bone, no wind. Only the columns and the dark.",
+  ),
+  "court-cruise-3": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: -770 },
+    "Control is still talking. I cannot remember when it last gave a reason.",
+  ),
+  "court-cruise-4": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: -570 },
+    "The stars are gone behind me. There is no sky left to climb.",
+  ),
+  "court-cruise-5": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: -370 },
+    "Every ship we sent came down this road. Not one turned back.",
+  ),
+  "court-cruise-6": line(
+    STAGE_FOUR,
+    "pilot",
+    { at: -180 },
+    "The pillars ahead are lit from within. Something is waiting at the end.",
+  ),
+  "court-open": line(STAGE_FOUR, "control", { at: 0 }, "It is open. Walk."),
   "court-memo-11": line(
     STAGE_FOUR,
     "pilot",
@@ -536,20 +677,20 @@ export const LINES = {
     STAGE_FOUR,
     "inside",
     { form: 1 },
-    "I have a thousand masks. That was the kind one.",
+    "You preferred the voice with static.",
   ),
   "court-mask-2-listened": line(
     STAGE_FOUR,
     "inside",
     { form: 1 },
-    "I have a thousand masks. You listened to them all.",
+    "You listened to every voice I wore.",
     "listened",
   ),
   "court-mask-3": line(
     STAGE_FOUR,
     "inside",
     { form: 2 },
-    "I was never on your radio.",
+    "There was never anyone in orbit.",
   ),
   "court-mask-4": line(
     STAGE_FOUR,
@@ -684,7 +825,7 @@ const UNTOLD: Told = { marks: {}, reply: null, follows: false, wreck: null };
 const flownFor = ({ config, landed, scrollY }: World, at: number): number =>
   landed !== undefined && at < (config.run?.stage?.landing?.at ?? 0)
     ? -1
-    : (Math.max(0, -scrollY) - at) / SCROLL_RATE;
+    : (-scrollY - at) / SCROLL_RATE;
 
 /** Gens since the voice came to this line of its answer. */
 const answeredFor = (

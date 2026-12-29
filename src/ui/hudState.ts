@@ -15,6 +15,7 @@ import { BREATH_GENS, breathIsNew, doorNears, doorOf } from "~/world/breath";
 import { isWarded } from "~/world/forts";
 import { isHunter } from "~/world/hunter";
 import { bossSpec } from "~/world/mini-boss";
+import { isCalm } from "~/world/scroll";
 import { formMarks } from "~/world/stage";
 import { isSpent, standing } from "~/world/structures";
 import {
@@ -25,7 +26,14 @@ import {
   NOVA_FUEL_COST,
 } from "~/world/tuning";
 import { ABILITIES, type AbilityState } from "./abilities";
-import { lineFor, shown, type Told, wreckSays } from "./lines";
+import {
+  isMemo,
+  type LineId,
+  lineFor,
+  shown,
+  type Told,
+  wreckSays,
+} from "./lines";
 
 export interface CockpitHud {
   readonly archetype: Archetype;
@@ -236,6 +244,15 @@ const lineNote = (world: World, told?: Told): string => {
   return line ? shown(line) : "";
 };
 
+/** Pilot monologue shown centered during an enemy-free calm cruise. */
+export const readCruise = (world: World, told?: Told): LineId | "" => {
+  if (!isCalm(world) || world.run?.over) return "";
+  const team = world.config.run?.playerTeam;
+  if (world.ships.items.some((s) => s.colorName !== team)) return "";
+  const line = lineFor(world, told);
+  return line && isMemo(line) ? line : "";
+};
+
 const stageObjective = (world: World, told?: Told): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
   if (!stage) return null;
@@ -245,7 +262,7 @@ const stageObjective = (world: World, told?: Told): ObjectiveHud | null => {
     note:
       fightNote(world) ||
       gazeNote(world) ||
-      lineNote(world, told) ||
+      (readCruise(world, told) ? "" : lineNote(world, told)) ||
       riteNote(world) ||
       fortNote(world) ||
       structureNote(world),

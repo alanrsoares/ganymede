@@ -13,6 +13,7 @@ import {
   type Callout,
   CalloutLine,
   CoachLine,
+  CruiseLine,
   EpilogueLine,
   FeatToast,
   SpokenLine,
@@ -50,6 +51,8 @@ const createUiSignals = () => ({
   banner: signal(""), // center win/draw banner ("" = hidden)
   /** The line of the ending on screen now. */
   epilogue: signal<LineId | "">(""),
+  /** Centered monologue line during an enemy-free cruise. */
+  cruise: signal<LineId | "">(""),
   /** The line that somebody says in flight. */
   spoken: signal<LineId | "">(""),
   cockpit: signal<CockpitHud | null>(null),
@@ -197,6 +200,7 @@ const Hud = ({
       {/* Before the callout, which hangs from it. */}
       <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
+      <CruiseLine line={s.cruise} />
       <EpilogueLine line={s.epilogue} />
       <SpokenLine line={s.spoken} />
       <FeatToast feat={s.feat} />

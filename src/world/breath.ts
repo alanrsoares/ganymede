@@ -96,7 +96,8 @@ export const drawnIn = (world: Clock, ahead = 0): number => {
   const woken = clamp01((flown - stage.breath) / WAKE);
   const { landing } = stage;
   const still = landing ? calm(at + LANDING_HALT_GENS, landing.gens) : 1;
-  return drawn(world.age + ahead) * woken * still;
+  const offset = (stage.cruise ?? 0) / SCROLL_RATE;
+  return drawn(world.age - offset + ahead) * woken * still;
 };
 
 /** The same for the ice, which goes ahead. Below 0 if the door draws it, and not
@@ -112,8 +113,10 @@ export const iceShuts = (world: Clock, ahead = 0): number =>
   Math.max(0, iceOf(world, ahead)) / DEPTH;
 
 /** Is the open water on its way in? */
-export const drawsIn = ({ age }: Clock): boolean =>
-  age % BREATH_GENS < BREATH_GENS / 2;
+export const drawsIn = (world: Clock): boolean => {
+  const t = world.age - (stageOf(world)?.cruise ?? 0) / SCROLL_RATE;
+  return ((t % BREATH_GENS) + BREATH_GENS) % BREATH_GENS < BREATH_GENS / 2;
+};
 
 export interface Door {
   readonly x: number;

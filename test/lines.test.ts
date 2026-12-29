@@ -11,7 +11,7 @@ import {
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
 import { buildRunConfig } from "~/ui/arcade-lobby";
-import { readBossHud, readObjective } from "~/ui/hudState";
+import { readBossHud, readCruise, readObjective } from "~/ui/hudState";
 import {
   clipOf,
   clipsOf,
@@ -112,8 +112,10 @@ const visit = (stage: StageScript): World[] => {
   const stop = stage.landing?.at ?? stage.length ?? 0;
   // One of the corridor comes at its cell, one of the halfway fight after it all.
   const mini = stage.entries.find((e) => e.mini)?.at ?? stop;
+  const cruise = stage.cruise ?? 0;
   const before = upTo(stop).filter((c) => c < mini);
   return [
+    ...upTo(cruise).map((c) => flown(world, c - cruise)),
     ...before.map((c) => flown(world, c)),
     ...(mini < stop ? visitMini(world) : []),
     ...upTo(stop)
@@ -151,7 +153,10 @@ const heard = (told: Told): LineId[] => {
     if (!line) continue;
     seen.add(line);
     const boss = readBossHud(world, told)?.says;
-    expect(boss ?? readObjective(world, told)?.note).toBe(shown(line));
+    const cruise = readCruise(world, told);
+    expect(
+      boss ?? (cruise ? shown(cruise) : readObjective(world, told)?.note),
+    ).toBe(shown(line));
   }
   return [...seen, ...ENDING];
 };
@@ -167,14 +172,17 @@ test("each line comes on in its turn, and the HUD shows what is said", () => {
     expect(heard(having(LINES[id].needs))).toContain(id);
 });
 
-test("each pilot has one memo alone, and the others neither hear nor load it", () => {
+test("each pilot has its own alone memos, and the others neither hear nor load them", () => {
   const alone = IDS.filter((id) => LINES[id].hull);
-  expect(alone.map((id) => LINES[id].hull)).toEqual([...ARCHETYPES]);
+  expect(alone.map((id) => LINES[id].hull)).toEqual([
+    ...ARCHETYPES,
+    ...ARCHETYPES,
+  ]);
   for (const hull of ARCHETYPES) {
     const run = buildRunConfig(hull, "normal", "stage", STAGE_TWO);
     const world = initArcadeWorld(5, run);
     const mine = alone.filter((id) => LINES[id].hull === hull);
-    const up = upTo(2300).map((c) => lineFor(flown(world, c)));
+    const up = upTo(2600).map((c) => lineFor(flown(world, c)));
     expect(alone.filter((id) => up.includes(id))).toEqual(mine);
     const clips = run.run ? clipsOf(run.run) : [];
     expect(clips.filter((c) => c.startsWith("trench-alone"))).toEqual(mine);

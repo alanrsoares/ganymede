@@ -121,6 +121,19 @@ export const scrollSpeed = (
     ? 0
     : SCROLL_RATE * scrollFactor(world.flip) * landingFactor(world);
 
+/** True during a stage's enemy-free approach cruise or mid-stage quiet stretch. */
+export const isCalm = (
+  world: Pick<World, "config" | "scrollY" | "boss" | "flip">,
+): boolean => {
+  const stage = world.config.run?.stage;
+  if (!stage || world.boss || world.flip) return false;
+  if (world.scrollY > 0) return true;
+  const quiet = stage.quiet;
+  if (!quiet) return false;
+  const flown = -world.scrollY;
+  return flown >= quiet[0] && flown < quiet[1];
+};
+
 /**
  * Advance the stage. A beat in its fight phase holds position, the phases
  * either side of it move at part rate, and anything that is not a scroll stage

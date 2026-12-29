@@ -39,6 +39,7 @@ const inOrder = <T extends { readonly at: number }>(items: readonly T[] = []) =>
 export const flown = (script: StageScript): readonly World[] => {
   const stage = {
     ...script,
+    cruise: undefined,
     entries: inOrder(script.entries),
     structures: inOrder(script.structures),
   };

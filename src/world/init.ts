@@ -191,6 +191,7 @@ const rollPilot = (
   config: MatchConfig,
   cfg: RunConfig,
   id: number,
+  scrollY = 0,
 ): [LightCycle, Seed] => {
   const [player, seed] = rollShip(
     seed0,
@@ -206,7 +207,7 @@ const rollPilot = (
     {
       ...player,
       invulnTime: SPAWN_INVULN_GENS, // spawn-in mercy window
-      ...pilotStart(config, cfg.playerTeam),
+      ...pilotStart(config, cfg.playerTeam, scrollY),
     },
     seed,
   ];
@@ -216,9 +217,10 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
   setOrbitPhase(0);
   const cfg = config.run;
   if (!cfg) throw new Error("initArcadeWorld: config.run is required");
-  syncField({ config, scrollY: 0, flip: null });
+  const scrollY = config.format === "scroll" ? (cfg.stage?.cruise ?? 0) : 0;
+  syncField({ config, scrollY, flip: null });
   const playerId = 1;
-  const [placed, s1] = rollPilot(seed0, config, cfg, playerId);
+  const [placed, s1] = rollPilot(seed0, config, cfg, playerId, scrollY);
   const cleanCorridor = config.format === "scroll" && cfg.stage !== undefined;
   const [rocks, s2] = cleanCorridor
     ? [[], s1]
@@ -247,7 +249,7 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
     winner: null,
     config,
     run: initArcadeRun(cfg, config.format),
-    scrollY: 0,
+    scrollY,
     flip: null,
     flipCursor: 0,
     stageCursor: 0,

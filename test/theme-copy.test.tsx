@@ -202,7 +202,9 @@ test("a stage opens on the radio order, then drops it", () => {
     7,
     buildRunConfig("fighter", "normal", "stage", stage),
   );
-  expect(readObjective(world)?.note).toBe(shown("approach-open"));
+  expect(readObjective({ ...world, scrollY: 0 })?.note).toBe(
+    shown("approach-open"),
+  );
   expect(readObjective({ ...world, scrollY: -500 })?.note).not.toContain(
     "CONTROL",
   );

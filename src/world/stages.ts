@@ -160,6 +160,7 @@ export const STAGE_ONE: StageScript = {
   name: "Approach",
   scenery: "boneyard",
   subtitle: "The first fleets died here. Their bones still drift.",
+  cruise: 1240,
   length: 2290,
   entries: [
     // --- Act 1: Opening popcorn chains (fast, readable sweep targets) --------
@@ -578,7 +579,9 @@ export const STAGE_TWO: StageScript = {
   name: "Orbital Trench",
   scenery: "trench",
   subtitle: "Cut into the ice by something with many hands.",
-  length: 2330,
+  cruise: 1240,
+  quiet: [1705, 2005],
+  length: 2620,
   kit: { weapon: 2, rank: 3 },
   // Somebody built it to keep the way shut, so it stands where the city starts.
   // Right after the halfway fight: a tall window must lose it before the Door.
@@ -630,14 +633,14 @@ export const STAGE_TWO: StageScript = {
       emitter: "aimed-fan",
     }),
 
-    // --- Act 3 Finale: past the Door, its guard, then into HYPERION-02 -------
-    base(1725, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
-    wave(1890, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
-    wave(1975, 95, ENEMY_SEER),
-    wave(2015, 385, ENEMY_SEER),
-    wave(2095, 130, ENEMY_REAPER),
-    wave(2145, 350, ENEMY_REAPER),
-    wave(2230, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 2 }),
+    // --- Act 3 Finale: past the Door, a quiet drift, then into HYPERION-02 ---
+    base(2015, 240, ANGLERLIGHT, "shotgun", SIGIL_KIND),
+    wave(2180, 240, ENEMY_CYCLONE, { drop: DRONE_KIND }),
+    wave(2265, 95, ENEMY_SEER),
+    wave(2305, 385, ENEMY_SEER),
+    wave(2385, 130, ENEMY_REAPER),
+    wave(2435, 350, ENEMY_REAPER),
+    wave(2520, 240, ENEMY_LANCER, { count: 3, shape: "vee", level: 2 }),
   ],
   flips: [
     {
@@ -701,6 +704,7 @@ export const STAGE_THREE: StageScript = {
   name: "Ganymede Core",
   scenery: "womb",
   subtitle: "There is no core. Only an eye, half asleep.",
+  cruise: 1240,
   length: 2310,
   kit: { weapon: 3, rank: 4 },
   // Before the first enemy, so the new body opens on an empty screen.
@@ -893,6 +897,7 @@ export const STAGE_FOUR: StageScript = {
   name: "The Black Court",
   scenery: "court",
   subtitle: "The lock is open. You were ordered to open it.",
+  cruise: 1240,
   length: 2240,
   kit: { weapon: 4, rank: 4 },
   // For a run that starts here. A campaign has chosen on the stage before.

@@ -79,7 +79,7 @@ const fly = (
     initArcadeWorld(5, buildRunConfig(hull, "normal", "stage", stage));
   syncField(world);
   const said: LineId[] = [];
-  for (let i = 0; i < 13000 && !until(world); i++) {
+  for (let i = 0; i < 18000 && !until(world); i++) {
     const [offer] = world.run?.offer ?? [];
     if (offer) world = update({ kind: "pickAugment", id: offer }, world);
     world = update(
@@ -410,11 +410,12 @@ test.each(CHANGES)(
 );
 
 test.each(ARCHETYPES)("a hurt %s that lets the water take it lives", (hull) => {
+  const stage = { ...STAGE_TWO, cruise: undefined };
   for (const x of [60, 150, 330, 420]) {
     let start: World | undefined;
     for (let at = 245; at < 440; at += 32) {
       const plan: Plan = () => [x, 200];
-      start = fly(STAGE_TWO, plan, cells(at), { hull, start }).world;
+      start = fly(stage, plan, cells(at), { hull, start }).world;
       const { marks, alive } = letGoOfAll(
         put(start, 0.5, [x, 200]),
         156,
@@ -496,9 +497,25 @@ test("the voice remembers in the same stage, and in the last one", () => {
   // The last of them is what the wreck says.
   expect(four.memory.memos).toEqual([
     "approach-memo-1",
+    "approach-memo-1b",
+    "approach-memo-1c",
+    "approach-memo-1d",
+    "approach-memo-1e",
+    "approach-memo-1f",
     "approach-memo-2",
     "trench-memo-4",
+    "trench-memo-4b",
+    "trench-memo-4c",
+    "trench-memo-4d",
+    "trench-memo-4e",
+    "trench-memo-4f",
     "trench-memo-5",
+    "court-cruise-1",
+    "court-cruise-2",
+    "court-cruise-3",
+    "court-cruise-4",
+    "court-cruise-5",
+    "court-cruise-6",
     "court-memo-11",
   ]);
   expect(remembered(four.memory.marks)).toEqual([

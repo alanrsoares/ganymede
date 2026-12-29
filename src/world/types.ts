@@ -498,6 +498,10 @@ export interface StageScript {
   readonly subtitle?: string;
   /** Distance (cells) past which clearing all remaining enemies wins the stage. */
   readonly length?: number;
+  /** Empty approach cells before cell 0, for a calm opening cruise. */
+  readonly cruise?: number;
+  /** Mid-stage calm stretch `[from, to)` in cells where music hushes. */
+  readonly quiet?: readonly [number, number];
   readonly entries: readonly StageEntry[];
   readonly structures?: readonly StageStructure[];
   readonly bones?: readonly StageBone[];

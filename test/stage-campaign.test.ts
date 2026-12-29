@@ -72,7 +72,7 @@ test("a clear flies on with the run intact and the field fresh", () => {
   const next = update({ kind: "nextStage" }, cleared(STAGE_ONE));
   expect(next.config.run?.stage).toBe(STAGE_TWO);
   expect(next.winner).toBeNull();
-  expect(next.scrollY).toBe(0);
+  expect(next.scrollY).toBe(STAGE_TWO.cruise ?? 0);
   expect(next.score.cyan).toBe(4200);
   expect(runOf(next)).toMatchObject({
     over: false,
@@ -93,7 +93,8 @@ test("a clear flies on with the run intact and the field fresh", () => {
   expect(me.maxHp).toBeGreaterThan(bare.ships.items[0].maxHp);
   // The stage really flies: its script musters and no life is burned.
   let flown = next;
-  for (let i = 0; i < 200; i++) flown = tick(flown, 1, i * 16);
+  const cruiseGens = Math.ceil((STAGE_TWO.cruise ?? 0) / 0.4);
+  for (let i = 0; i < cruiseGens + 200; i++) flown = tick(flown, 1, i * 16);
   expect(flown.stageCursor).toBeGreaterThan(0);
   expect(runOf(flown).lives).toBe(2);
 });
@@ -316,9 +317,9 @@ test("a path chosen on the way down opens no card, and the run replays", () => {
   r.go("reef");
   r.go("furnace"); // a second press, while the page fades
   expect(runOf(r.sim.world).path).toBeUndefined();
-  expect(r.fly(100)).toBe(0);
+  expect(r.fly(1600)).toBe(0);
   expect(runOf(r.sim.world).path).toBe("reef");
-  expect(r.sim.world.age).toBe(200); // and no step was lost
+  expect(r.sim.world.age).toBe(3200); // and no step was lost
   const text = r.recorder.recording(r.sim.world) ?? "";
   expect(text.match(/pickAugment/g)).toHaveLength(1);
   expect(playBack(text).same).toBe(true);
@@ -349,7 +350,7 @@ const reopened = (r: ReturnType<typeof runtime>) => {
 test("a run put away on the way down asks once, whenever that was", () => {
   // Before the choice, the card of the stage asks.
   const before = reopened(runtime(STAGE_TWO));
-  expect(before.fly(100)).toBeGreaterThan(0);
+  expect(before.fly(1600)).toBeGreaterThan(0);
   before.dispatch({ kind: "pickAugment", id: "furnace" });
   expect(reopened(before).fly(100)).toBe(0);
   // After it, and before the stage asked, the answer waits in the save.
@@ -358,12 +359,12 @@ test("a run put away on the way down asks once, whenever that was", () => {
   after.fly(2);
   const again = reopened(after);
   expect(runOf(again.sim.world).path).toBeUndefined();
-  expect(again.fly(100)).toBe(0);
+  expect(again.fly(1600)).toBe(0);
   expect(runOf(again.sim.world).path).toBe("reef");
   // A new run has chosen nothing.
   const stage = buildRunConfig("heavy", "normal", "stage", STAGE_THREE);
   starters(again).startArcadeMatch(stage);
-  expect(again.fly(100)).toBeGreaterThan(0);
+  expect(again.fly(1600)).toBeGreaterThan(0);
 });
 
 test("the results of a lost stage say where the pilot fell", () => {

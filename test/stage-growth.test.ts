@@ -165,7 +165,8 @@ test("every hull has two paths of its own", () => {
 });
 
 test("the third stage asks for a path once", () => {
-  const asked = run(launch(STAGE_THREE, "heavy"), 60);
+  const cruiseGens = Math.ceil((STAGE_THREE.cruise ?? 0) / 0.4);
+  const asked = run(launch(STAGE_THREE, "heavy"), cruiseGens + 60);
   expect(runOf(asked).offer).toEqual(pathsOf("heavy"));
   const chosen = update({ kind: "pickAugment", id: "reef" }, asked);
   expect(runOf(chosen)).toMatchObject({ path: "reef", offer: null });

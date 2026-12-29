@@ -107,6 +107,20 @@ export const EpilogueLine = memo(function EpilogueLine({
   );
 });
 
+export const CruiseLine = memo(function CruiseLine({
+  line,
+}: {
+  line: Signal<LineId | "">;
+}) {
+  const id = useSignal(line);
+  if (!id) return null;
+  return (
+    <p key={id} role="status" className="hud-cruise text-mint">
+      {shown(id)}
+    </p>
+  );
+});
+
 /** For a screen reader only. The panels at the top show the same words, but
  * among numbers that change all the time. */
 export const SpokenLine = memo(function SpokenLine({
