@@ -109,6 +109,8 @@ export interface RunConfig {
   readonly waves?: WaveConfig; // arcade only
   readonly daily?: number; // arcade only: the day whose waves these are
   readonly stage?: StageScript; // scroll only: the authored formation script
+  /** Skip the opening cruise (e.g. on a retry) while preserving stage identity. */
+  readonly skipCruise?: boolean;
 }
 
 // --- Authored stages (#30) ---------------------------------------------------

@@ -217,7 +217,10 @@ export function initArcadeWorld(seed0: Seed, config: MatchConfig): World {
   setOrbitPhase(0);
   const cfg = config.run;
   if (!cfg) throw new Error("initArcadeWorld: config.run is required");
-  const scrollY = config.format === "scroll" ? (cfg.stage?.cruise ?? 0) : 0;
+  const scrollY =
+    config.format === "scroll" && !cfg.skipCruise
+      ? (cfg.stage?.cruise ?? 0)
+      : 0;
   syncField({ config, scrollY, flip: null });
   const playerId = 1;
   const [placed, s1] = rollPilot(seed0, config, cfg, playerId, scrollY);

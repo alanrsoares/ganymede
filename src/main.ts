@@ -219,13 +219,7 @@ const wireLaunches = (
   const again = () => replayLast?.();
   const withoutCruise = (config: MatchConfig): MatchConfig =>
     config.run?.stage?.cruise
-      ? {
-          ...config,
-          run: {
-            ...config.run,
-            stage: { ...config.run.stage, cruise: undefined },
-          },
-        }
+      ? { ...config, run: { ...config.run, skipCruise: true } }
       : config;
   const launch = (
     start: (config: MatchConfig) => void,

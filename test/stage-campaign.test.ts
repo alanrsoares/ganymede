@@ -41,6 +41,7 @@ import {
   update,
   type World,
 } from "~/world";
+import { breathAge } from "~/world/breath";
 import { tick } from "~/world/tick";
 import { DEFAULT_CONFIG } from "~/world/tuning";
 import { patchRun, runOf } from "./arcade-helpers";
@@ -452,4 +453,24 @@ test("a launch opens the stick toggle on the format's own control model", () => 
   expect(r.ui.directOn.val).toBe(true);
   startArcadeMatch(buildRunConfig("heavy", "normal", "arena"));
   expect(r.ui.directOn.val).toBe(false);
+});
+
+test("winning a retried stage keeps stage identity and advances to the next stage", () => {
+  const base = buildRunConfig("heavy", "normal", "stage", STAGE_ONE);
+  const retried = initArcadeWorld(5, {
+    ...base,
+    run: base.run && { ...base.run, skipCruise: true },
+  });
+  expect(retried.scrollY).toBe(0);
+  expect(breathAge(retried)).toBe(0);
+  const won: World = {
+    ...retried,
+    winner: "cyan",
+    run: retried.run && { ...retried.run, over: true },
+  };
+  expect(nextStage(won)).toBe(STAGE_TWO);
+  const next = update({ kind: "nextStage" }, won);
+  expect(next.config.run?.stage).toBe(STAGE_TWO);
+  expect(next.config.run?.skipCruise).toBeUndefined();
+  expect(next.scrollY).toBe(STAGE_TWO.cruise ?? 0);
 });

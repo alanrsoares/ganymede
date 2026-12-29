@@ -86,8 +86,11 @@ const calm = (since: number, gens: number): number => {
 };
 
 /** Breath clock in gens, shifted so cell 0 always starts at phase 0. */
-export const breathAge = (world: Clock): number =>
-  world.age - (stageOf(world)?.cruise ?? 0) / SCROLL_RATE;
+export const breathAge = (world: Clock): number => {
+  const run = world.config.run;
+  const cruise = run?.skipCruise ? 0 : (run?.stage?.cruise ?? 0);
+  return world.age - cruise / SCROLL_RATE;
+};
 
 /** How far in the water has drawn things, 0..DEPTH, `ahead` gens from now. */
 export const drawnIn = (world: Clock, ahead = 0): number => {
