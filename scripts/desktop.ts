@@ -8,6 +8,8 @@ import { $ } from "bun";
 
 const APP = "desktop";
 const OUT = "dist/desktop";
+/** macOS knows the app by this, so it must not change after a release. */
+const BUNDLE_ID = "io.github.alanrsoares.ganymede";
 
 /** An .icns file: a header, then PNG pictures by size. "ic09" is 512 px. */
 const icns = (png: Uint8Array): Uint8Array => {
@@ -41,7 +43,7 @@ const pack = async (args: string[]) => {
   const art = (px: number) => Bun.file(`src/assets/app/icon-${px}.png`).bytes();
   await Bun.write(`${APP}/dist/icon.icns`, icns(await art(512)));
   await Bun.write(`${APP}/dist/icon.ico`, ico(await art(192), 192));
-  await $`bun x electron-packager . Ganymede --out=../${OUT} --overwrite --asar --icon=dist/icon ${args}`.cwd(
+  await $`bun x electron-packager . Ganymede --out=../${OUT} --overwrite --asar --icon=dist/icon --app-bundle-id=${BUNDLE_ID} ${args}`.cwd(
     APP,
   );
 };
