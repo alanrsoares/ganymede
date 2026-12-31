@@ -3,7 +3,12 @@
 import { expect, test } from "bun:test";
 import { createAccumulator } from "~/engine/loop";
 import { stageWindow } from "~/render/view";
-import { initLoopState, stepSimulation } from "~/runtime/frame";
+import {
+  initLoopState,
+  panTo,
+  stepSimulation,
+  updateScreenShake,
+} from "~/runtime/frame";
 import { update, type World } from "~/world";
 import { flyTo } from "../scripts/lib/moment";
 
@@ -24,4 +29,24 @@ const flown = (start: World, hz: number, most?: number) => {
 test("a frame limit does not change the run", () => {
   const start = flyTo("1:boss", stageWindow(390, 844)).world;
   expect(flown(start, 30, 1)).toEqual(flown(start, 60));
+});
+
+test.each([30, 120, 144])("the view eases as fast at %d Hz as at 60", (hz) => {
+  const { world } = flyTo("1:boss", stageWindow(390, 844));
+  const canvas = { style: {} } as HTMLCanvasElement;
+  const eased = (rate: number) => {
+    const state = initLoopState();
+    // The first look at a world takes its blasts and its boss as new.
+    updateScreenShake(canvas, world, 0, state, 1, undefined, 0);
+    Object.assign(state, { pan: 0, shake: 7, flash: 1 });
+    for (let i = 0; i < rate / 2; i++) {
+      panTo(world, state, 60 / rate);
+      updateScreenShake(canvas, world, 0, state, 1, undefined, 60 / rate);
+    }
+    return state;
+  };
+  const [now, then] = [eased(hz), eased(60)];
+  expect(then.pan).toBeGreaterThan(0);
+  for (const key of ["pan", "shake", "flash"] as const)
+    expect(now[key]).toBeCloseTo(then[key], 6);
 });

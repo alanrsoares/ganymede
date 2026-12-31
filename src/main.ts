@@ -573,13 +573,14 @@ const presentFrame = (
   c: LiveCtx,
   augmentOffer: AugmentOffer,
   gamepad: Pad,
+  dt: number,
   now: number,
 ) => {
   const title = isTitle(c.sim.world);
   const shake = c.ui.shakeOn.val && !title ? c.quality.settings().shake : 0;
-  // The pan and the shake ease once a frame. Under a limit of 30, one frame
-  // does the work of two, or they would last twice as long.
-  const beats = Math.max(1, c.quality.paceMs() / (1000 / 60));
+  // The pan and the shake ease by frames of a 60Hz screen. A faster screen draws
+  // more of them, and a limit fewer, so count the time that went by.
+  const beats = dt * 60;
   // First, so a wave cleared on this frame holds its offer back.
   const told = title ? hushed(c.sim.world) : c.sim.world;
   c.juice.frame(told, now, c.loopState.best);
@@ -724,7 +725,7 @@ const startRuntime = (core: Core, welcome: Welcome): Session => {
     wasPaused = paused;
     session.sync(flow.inMatch() && !paused);
     if (!paused) stepLive(live, dt, now);
-    presentFrame(live, augmentOffer, gamepad, now);
+    presentFrame(live, augmentOffer, gamepad, dt, now);
   }, core.quality.paceMs);
   loop.start();
   return session;
