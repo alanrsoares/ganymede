@@ -39,6 +39,18 @@ const ico = (png: Uint8Array, size: number): Uint8Array => {
   return out;
 };
 
+/** The packager breaks the seal of Electron, and macOS calls a downloaded app
+ * with a broken one damaged. This seal names nobody: macOS still warns. */
+const sign = async () => {
+  for (const name of new Bun.Glob("Ganymede-darwin-*/Ganymede.app").scanSync({
+    cwd: OUT,
+    onlyFiles: false,
+  })) {
+    await $`codesign --force --deep --sign - ${OUT}/${name}`;
+    await $`codesign --verify --deep --strict ${OUT}/${name}`;
+  }
+};
+
 const pack = async (args: string[]) => {
   const art = (px: number) => Bun.file(`src/assets/app/icon-${px}.png`).bytes();
   await Bun.write(`${APP}/dist/icon.icns`, icns(await art(512)));
@@ -46,6 +58,7 @@ const pack = async (args: string[]) => {
   await $`bun x electron-packager . Ganymede --out=../${OUT} --overwrite --asar --icon=dist/icon --app-bundle-id=${BUNDLE_ID} ${args}`.cwd(
     APP,
   );
+  if (process.platform === "darwin") await sign();
 };
 
 const [mode, ...args] = Bun.argv.slice(2);
