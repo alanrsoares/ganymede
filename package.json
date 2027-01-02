@@ -42,6 +42,7 @@
     "updates": "bun run scripts/updates.ts",
     "design": "bun run scripts/design.ts",
     "look": "bun run scripts/look.ts",
+    "concept": "bun run scripts/concept.ts",
     "replay": "bun run scripts/replay.ts",
     "pad": "bun run scripts/pad-walk.ts",
     "sweep": "bun run scripts/playtest-sweep.ts",
