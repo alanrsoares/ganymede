@@ -107,7 +107,7 @@ const drawnOf = (world: World, detail = 1, still = false) => {
     return { x, y, size, shape, layer, color };
   });
   const { floats, idx } = ROCK_LAYOUT;
-  const pad = f.centerPadInstances;
+  const pad = f.stationBodies.indexOf("center");
   const onFloor = marks.filter(
     (m) => m.shape === SHAPE.ward || m.shape === SHAPE.vortex,
   );
@@ -119,7 +119,7 @@ const drawnOf = (world: World, detail = 1, still = false) => {
       ),
     /** The size of each station by its place. */
     stations: Object.fromEntries([
-      ["pad", f.centerPadCount ? pad[idx.radius] : 0],
+      ["pad", pad < 0 ? 0 : f.stations[pad * floats + idx.radius]],
       ...onFloor.map((m) => [spots([m])[0], m.size]),
     ]) as Record<string, number>,
     /** The size of each hull but the pilot's own, largest first. */

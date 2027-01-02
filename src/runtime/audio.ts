@@ -196,6 +196,15 @@ export const CHIMES = {
     gain: 0.15,
     type: "triangle",
   },
+  // A dock closes on the hull: low, and at rest. Then it has no more to give.
+  docked: {
+    notes: [-12, -5],
+    gap: 0.07,
+    dur: 0.4,
+    gain: 0.3,
+    type: "triangle",
+  },
+  fed: { notes: [12, 19, 27], gap: 0.08, dur: 0.45, gain: 0.11, type: "sine" },
   feat: { notes: [7, 12, 19], gap: 0.12, dur: 0.8, gain: 0.12, type: "sine" },
   focus: { notes: [31], gap: 0, dur: 0.04, gain: 0.08, type: "sine" },
   confirm: {

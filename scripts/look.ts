@@ -12,6 +12,7 @@
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look title --set=ganymede.chapter-zero.v1:due --press=Arcade,"Start run" --wait=6000  # chapter 0
 //   bun run look title --press=Story,Start,2000,Skip  # a number waits, in ms
+//   bun run look title --press=Arcade,text=Arena,"Start run"  # what is no button
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look hound --panels                 # with the gallery's own panels
 //   bun run look hound --panels --keys=Meta+k   # and after these keys
@@ -55,7 +56,8 @@ const PAGES = 2; // more of them starve each other on one GPU
 const args = process.argv.slice(2);
 const flag = (name: string, fallback: string): string[] =>
   (
-    args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? fallback
+    args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ??
+    fallback
   ).split(",");
 const sizes = flag("size", "1280x800");
 const waits = flag("wait", "1300").map(Number);
@@ -66,6 +68,9 @@ const settings = flag("set", "")
   .filter(Boolean)
   .map((s) => [s.slice(0, s.indexOf(":")), s.slice(s.indexOf(":") + 1)]);
 const presses = flag("press", "").filter(Boolean);
+/** A button by its name, or any selector of belt-webdriver. */
+const targetOf = (press: string): string =>
+  press.includes("=") ? press : `role=button:${press}`;
 const keys = flag("keys", "").filter(Boolean);
 const panels = args.includes("--panels");
 const marks = flag("marks", "").filter(Boolean);
@@ -156,7 +161,7 @@ const look = async ({ url, name, at, tag }: Job) => {
   await show(page, url, name, inPlay);
   for (const press of presses)
     if (/^\d+$/.test(press)) await Bun.sleep(Number(press));
-    else await page.step("click", `role=button:${press}`);
+    else await page.step("click", targetOf(press));
   for (const key of keys) await page.step("press", key);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
   const label = path.replace(/[:/+]/g, "-").replace("!", "-lost");

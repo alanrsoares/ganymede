@@ -4,12 +4,14 @@
 
 import type { HurtPart } from "~/runtime/audio";
 import { readBossHud } from "~/ui/hudState";
+import { feedsOf } from "~/world/dock";
 import { isHunter } from "~/world/hunter";
 import { within } from "~/world/math";
 import type { PathId } from "~/world/paths";
 import { songOf, soundsAt } from "~/world/piper";
 import {
   BREAK_MAX_CHARGE,
+  centerPadPhase,
   chainMultiplier,
   FORT_CLEAR_BONUS,
   LOW_HULL,
@@ -58,6 +60,8 @@ export type Cue =
     }
   | { readonly kind: "hurt"; readonly part: HurtPart }
   | { readonly kind: "lowHull" | "ready" }
+  /** A dock has closed on the pilot, or has no more to give. */
+  | { readonly kind: "docked" | "fed" }
   | { readonly kind: "life" }
   | { readonly kind: "best" }
   | {
@@ -116,6 +120,20 @@ const hurtCues = (prev: World, next: World): Cue[] => {
   if (isLow(is) && !isLow(was)) cues.push({ kind: "lowHull" });
   return cues;
 };
+
+const dockCues = (prev: World, next: World): Cue[] => {
+  const [was, is] = [pilotOf(prev), pilotOf(next)];
+  if (!was || is?.id !== was.id || is.dock?.hold !== 1) return [];
+  const cues: Cue[] = was.dock?.hold === 1 ? [] : [{ kind: "docked" }];
+  // The center pad goes on to its next gift, and that is not the end of one.
+  const same = was.dock?.at === is.dock.at && !padTurned(prev, next);
+  if (same && feedsOf(prev, was).length > 0 && feedsOf(next, is).length === 0)
+    cues.push({ kind: "fed" });
+  return cues;
+};
+
+const padTurned = (prev: World, next: World): boolean =>
+  centerPadPhase(prev.age) !== centerPadPhase(next.age);
 
 const isReady = (run: RunState): boolean =>
   (run.breakCharge ?? 0) >= BREAK_MAX_CHARGE;
@@ -245,6 +263,7 @@ export const readCues = (prev: World, next: World, best: number): Cue[] => {
     ...chainCues(a, b),
     ...runCues(a, b),
     ...hurtCues(prev, next),
+    ...dockCues(prev, next),
     ...pickupCues(prev, next),
     ...calledCues(prev, next),
     ...haltCues(prev, next),

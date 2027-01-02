@@ -251,6 +251,7 @@ export const SIGN = {
   angle: 13,
   plain: 2, // more, for the scent and the angle on low graphics
   solid: 17, // the tesseract in the corner that the Hound comes out of
+  cord: 20, // feeds a docked ship: how far it has grown; black once it has no more to give
   song: 16, // the rings of the Piper; its colour carries numbers (`songRings`)
 } as const;
 

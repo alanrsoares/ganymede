@@ -248,10 +248,10 @@ export const drawHalfway = (
       if (k > 0)
         push(x, y, hx * k, hy * k, rot, shape, [r, g, b, a * k], layer);
     };
-    const counts = drawStations(rising, rows, cell, now, rest);
-    // The one body among them: a stage has no bases.
-    const { cx, cy, radius } = ROCK_LAYOUT.idx;
-    const pad = rows.centerPadInstances;
-    pad[radius] *= rise(pad[cx] / cell, pad[cy] / cell);
-    return counts;
+    const count = drawStations(rising, rows, cell, now, rest);
+    const { floats, idx } = ROCK_LAYOUT;
+    const { stations: d } = rows;
+    for (let o = 0; o < count * floats; o += floats)
+      d[o + idx.radius] *= rise(d[o + idx.cx] / cell, d[o + idx.cy] / cell);
+    return count;
   });

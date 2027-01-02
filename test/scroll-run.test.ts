@@ -66,7 +66,9 @@ test("the arena still spends fuel", () => {
   // there is somewhere to refill, the tank is still a resource.
   const w = runWorld("arcade");
   const before = pilot(w)?.fuel ?? 0;
-  expect(pilot(fly(w, 60))?.fuel).toBeLessThan(before);
+  // With the stick at rest the home base would hold the ship and fill it.
+  const flown = fly({ ...w, controlKeys: { ...w.controlKeys, up: true } }, 60);
+  expect(pilot(flown)?.fuel).toBeLessThan(before);
 });
 
 test("a respawn on a stage puts the pilot back in the live window", () => {

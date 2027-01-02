@@ -2,16 +2,19 @@
 // the rally beacon. Pure — reads world, animation is derived from `now`.
 
 import { clamp01, lerp } from "~/engine/physics";
+import type { StationBody } from "~/hull/stations";
 import { seen } from "~/render/palette";
 import { SHAPE } from "~/render/sprites";
 import {
   CENTER_PAD,
   HEAL_PADS,
+  type LightCycle,
   PORTALS,
   TEAM_BASES,
   teamByName,
   type World,
 } from "~/world";
+import { deltaX, deltaY, within } from "~/world/math";
 import {
   BASE_MAX_HP,
   BASE_RADIUS,
@@ -19,9 +22,13 @@ import {
   CENTER_PAD_PHASES,
   type CenterPadPhase,
   centerPadPhase,
+  HOME_RADIUS,
+  PORTAL_COOLDOWN,
+  PORTAL_HORIZON,
   WARD_REACH,
 } from "~/world/tuning";
-import { MAX_BASES, ROCK_LAYOUT } from "./frame";
+import type { DockId } from "~/world/types";
+import { MAX_STATIONS, ROCK_LAYOUT } from "./frame";
 import { PICKUP_RGB } from "./hazards";
 import type { PushFn, Rgba } from "./push";
 
@@ -61,32 +68,55 @@ const drawWard = (
     layer,
   );
 
-// One 3D structure: a small fixed tilt shows its depth, and it turns slowly.
-export function writeStation(
-  instances: Float32Array<ArrayBuffer>,
-  slot: number,
-  px: number,
-  py: number,
-  radius: number,
-  spin: number,
-  rgb: Rgb,
-  damage: number,
-  form = 0,
-): void {
-  const R = ROCK_LAYOUT.idx;
-  const o = slot * ROCK_LAYOUT.floats;
-  instances[o + R.cx] = px;
-  instances[o + R.cy] = py;
-  instances[o + R.radius] = radius;
-  instances[o + R.form] = form;
-  instances[o + R.rx] = 0.2;
-  instances[o + R.ry] = -0.12;
-  instances[o + R.rz] = spin;
-  instances[o + R.r] = rgb[0];
-  instances[o + R.g] = rgb[1];
-  instances[o + R.b] = rgb[2];
-  instances[o + R.damage] = damage;
+/** The structures of one frame: a row for each, and the body it wears. */
+export interface StationRows {
+  readonly stations: Float32Array<ArrayBuffer>;
+  readonly stationBodies: StationBody[];
 }
+
+export interface Station {
+  readonly body: StationBody;
+  /** In cells, as the radius of the thing in the world. */
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly spin: number;
+  readonly rgb: Rgb;
+  readonly damage?: number;
+  /** The center pad: which form it has (`padForm`). */
+  readonly form?: number;
+  /** 0 asleep, 1 as a ship comes near, 2 closed on one. */
+  readonly wake?: number;
+}
+
+/** Pack these after the first `from` rows. A small fixed tilt shows their depth.
+ * Returns how many rows there are now. */
+export const packStations = (
+  { stations: rows, stationBodies }: StationRows,
+  from: number,
+  cell: number,
+  list: readonly Station[],
+): number => {
+  const shown = list.slice(0, MAX_STATIONS - from);
+  const R = ROCK_LAYOUT.idx;
+  shown.forEach((s, i) => {
+    const o = (from + i) * ROCK_LAYOUT.floats;
+    stationBodies[from + i] = s.body;
+    rows[o + R.cx] = (s.x + 0.5) * cell;
+    rows[o + R.cy] = (s.y + 0.5) * cell;
+    rows[o + R.radius] = s.r * cell;
+    rows[o + R.form] = s.form ?? 0;
+    rows[o + R.rx] = 0.2;
+    rows[o + R.ry] = -0.12;
+    rows[o + R.rz] = s.spin;
+    rows[o + R.stuff] = s.wake ?? 0;
+    rows[o + R.r] = s.rgb[0];
+    rows[o + R.g] = s.rgb[1];
+    rows[o + R.b] = s.rgb[2];
+    rows[o + R.damage] = s.damage ?? 0;
+  });
+  return from + shown.length;
+};
 
 // 0..1; nothing stands where a base was razed or a team does not play.
 const baseHealth = (world: World, name: string): number =>
@@ -117,36 +147,89 @@ const drawBaseWards = (
   }
 };
 
-/** Pack the team bases. Their plates show their health (hull/stations.ts). */
-function drawBases(
-  baseInstances: Float32Array<ArrayBuffer>,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-  world: World,
-): number {
-  let count = 0;
-  for (const base of TEAM_BASES) {
+/** How near the nearest of these ships is: 0 at `far`, 1 at `close`. */
+const nearness = (
+  ships: readonly LightCycle[],
+  at: { readonly x: number; readonly y: number },
+  far: number,
+  close: number,
+): number =>
+  ships.reduce((most, s) => {
+    const d = Math.hypot(deltaX(s.x, at.x), deltaY(s.y, at.y));
+    return Math.max(most, clamp01((far - d) / (far - close)));
+  }, 0);
+
+/** How firmly the pilot is held there. */
+const holdAt = (world: World, at: DockId): number => {
+  const pilot = world.ships.items.find((s) => s.id === world.controlledShipId);
+  return pilot?.dock?.at === at ? pilot.dock.hold : 0;
+};
+
+/** The team bases. Their plates show their health, and their arms open only for
+ * their own ships (hull/stations.ts). */
+const basesOf = (world: World, now: number): readonly Station[] =>
+  TEAM_BASES.flatMap((base, i) => {
     const hp = baseHealth(world, base.name);
-    if (hp <= 0 || count >= MAX_BASES) continue;
-    writeStation(
-      baseInstances,
-      count,
-      (base.x + 0.5) * cellPx,
-      (base.y + 0.5) * cellPy,
-      BASE_RADIUS * cellPx,
-      now * 0.00025 + count,
-      seen(base.rgb),
-      1 - hp,
+    if (hp <= 0) return [];
+    const own = world.ships.items.filter((s) => s.colorName === base.name);
+    const held = own.some((s) => s.id === world.controlledShipId)
+      ? holdAt(world, "home")
+      : 0;
+    return [
+      {
+        body: "home" as const,
+        x: base.x,
+        y: base.y,
+        r: BASE_RADIUS,
+        spin: now * 0.00025 + i,
+        rgb: seen(base.rgb),
+        damage: 1 - hp,
+        wake: nearness(own, base, WARD_REACH * 1.3, HOME_RADIUS) + held,
+      },
+    ];
+  });
+
+const healPadsOf = (world: World, now: number): readonly Station[] =>
+  HEAL_PADS.map((pad, i) => ({
+    body: "heal",
+    x: pad.x,
+    y: pad.y,
+    r: pad.r,
+    spin: now * (i ? -0.00006 : 0.00006),
+    rgb: HEAL_RGB,
+    wake:
+      nearness(world.ships.items, pad, pad.r * 2.2, pad.r) +
+      holdAt(world, i ? "heal1" : "heal0"),
+  }));
+
+/** Gens for the stones of a portal to open again behind a ship. */
+const SNAP_GENS = 18;
+
+const portalsOf = (world: World, now: number): readonly Station[] =>
+  PORTALS.map((gate, i) => {
+    const close = world.ships.items.filter((s) =>
+      within(s.x, s.y, gate.x, gate.y, gate.r * PORTAL_HORIZON),
     );
-    count++;
-  }
-  return count;
-}
+    const snap = Math.max(
+      0,
+      ...close.map((s) => 1 - (PORTAL_COOLDOWN - s.portalCooldown) / SNAP_GENS),
+    );
+    return {
+      body: "portal",
+      x: gate.x,
+      y: gate.y,
+      r: gate.r,
+      spin: now * (i ? -0.00005 : 0.00005),
+      rgb: PORTAL_RGB,
+      wake:
+        nearness(close, gate, gate.r * PORTAL_HORIZON, gate.r) + clamp01(snap),
+    };
+  });
 
 // The light of the dream below, seen from far off: cold and thin, so that no
 // portal shines like a shot. The pair turns opposite ways (layer = spin sign).
-const PORTAL_LIGHT: Rgba = [0.36, 0.78, 0.62, 1];
+const PORTAL_RGB: Rgb = [0.36, 0.78, 0.62];
+const PORTAL_LIGHT: Rgba = [...PORTAL_RGB, 1];
 
 function drawPortals(push: PushFn, cellPx: number, cellPy: number): void {
   PORTALS.forEach((gate, i) => {
@@ -167,7 +250,7 @@ const HEAL_RGB: Rgb = PICKUP_RGB[0];
 
 // The resource the center pad gives now colours its light, the same as the
 // pickups, so a glance tells you what holding it is worth.
-const PHASE_COLOR: Record<CenterPadPhase, Rgb> = {
+export const PHASE_COLOR: Record<CenterPadPhase, Rgb> = {
   hp: HEAL_RGB,
   fuel: [1.0, 0.65, 0.1],
   shield: [0.4, 0.78, 1.0],
@@ -228,48 +311,40 @@ function drawWards(
   );
 }
 
-/** Pack the center pad: the star the arena turns round. */
-function drawCenterPad(
-  centerPadInstances: Float32Array<ArrayBuffer>,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-  world: World,
-): number {
-  writeStation(
-    centerPadInstances,
-    0,
-    (CENTER_PAD.x + 0.5) * cellPx,
-    (CENTER_PAD.y + 0.5) * cellPy,
-    CENTER_PAD.r * cellPx,
-    now * 0.0001 + padSpin(world.age),
-    padRgb(world.age),
-    0,
-    padForm(world.age),
-  );
-  return 1;
-}
+/** The center pad: the star the arena turns round. */
+const centerPadOf = (world: World, now: number): Station => ({
+  body: "center",
+  x: CENTER_PAD.x,
+  y: CENTER_PAD.y,
+  r: CENTER_PAD.r,
+  spin: now * 0.0001 + padSpin(world.age),
+  rgb: padRgb(world.age),
+  form: padForm(world.age),
+  wake:
+    nearness(world.ships.items, CENTER_PAD, CENTER_PAD.r * 2, CENTER_PAD.r) +
+    holdAt(world, "center"),
+});
 
-export interface StationRows {
-  readonly baseInstances: Float32Array<ArrayBuffer>;
-  readonly centerPadInstances: Float32Array<ArrayBuffer>;
-}
+/** Each body of the arena, as it stands now. */
+export const stationsOf = (world: World, now: number): readonly Station[] => [
+  ...basesOf(world, now),
+  centerPadOf(world, now),
+  ...healPadsOf(world, now),
+  ...portalsOf(world, now),
+];
 
 /** All that stands in an arena. The circles and the portals go to `push`: they
- * lie on the floor, under all else. */
+ * lie on the floor, under all else. Returns how many rows it packed. */
 export const drawStations = (
   push: PushFn,
-  { baseInstances, centerPadInstances }: StationRows,
+  rows: StationRows,
   cell: number,
   now: number,
   world: World,
-) => {
+): number => {
   drawWards(push, cell, cell, world);
   drawPortals(push, cell, cell);
-  return {
-    baseCount: drawBases(baseInstances, cell, cell, now, world),
-    centerPadCount: drawCenterPad(centerPadInstances, cell, cell, now, world),
-  };
+  return packStations(rows, 0, cell, stationsOf(world, now));
 };
 
 // Hostile-red reticle over the piloted ship's locked target: two counter-

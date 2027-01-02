@@ -149,6 +149,8 @@ export const CHIME_FOR: Partial<Record<Cue["kind"], ChimeId>> = {
   pickup: "pickup",
   ready: "ready",
   lowHull: "lowHull",
+  docked: "docked",
+  fed: "fed",
   life: "life",
   best: "best",
 };

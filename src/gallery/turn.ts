@@ -70,6 +70,5 @@ export const turnFrame = (frame: FrameInstances, turn: Turn): void => {
   turnShips(pilot, pilotClass ? 1 : 0, PILOT_LAYOUT, turn);
   turnShips(plumes, plumeCount, PLUME_LAYOUT, turn);
   turnRocks(frame.rockInstances, frame.rockCount, turn);
-  turnRocks(frame.baseInstances, frame.baseCount, turn);
-  turnRocks(frame.centerPadInstances, frame.centerPadCount, turn);
+  turnRocks(frame.stations, frame.stationCount, turn);
 };

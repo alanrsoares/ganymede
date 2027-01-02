@@ -1,3 +1,4 @@
+import { holdAtDock } from "~/world/dock";
 import { spawnDroneBolt } from "~/world/factory";
 import { hasArenaFurniture, hasBaseObjective } from "~/world/field";
 import { isMini } from "~/world/mini-boss";
@@ -66,6 +67,7 @@ const resolveFurniture = (
   if (!raid) return;
   finishAtCenterPad(ctx, s, steps);
   dockAtHomeBase(ctx, s, steps);
+  holdAtDock(ctx.world, ctx.baseHp, s, steps);
 };
 
 /** Escort drones auto-fire at the nearest enemy in range (bolts go through the

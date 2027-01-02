@@ -47,6 +47,7 @@ import {
 import { beltStep, drift } from "~/world/belts";
 import { RITE_ENTRY_GENS, RITE_GENS, RITE_LIGHTS } from "~/world/calls";
 import { fallen, lapOf, SWIM } from "~/world/dagon";
+import { dockSpot } from "~/world/dock";
 import { syncField } from "~/world/field";
 import { GAZE } from "~/world/gaze";
 import { growGear } from "~/world/gear";
@@ -67,6 +68,7 @@ import {
   MOULT_GENS,
   SHIELD_FLASH,
 } from "~/world/tuning";
+import type { DockId } from "~/world/types";
 import { spare, weave } from "./autopilot";
 
 export interface Pose {
@@ -299,7 +301,37 @@ const structure = (
   },
 });
 
+/** A worn ship in a dock, which closes on it. */
+const docked = (name: string, at: DockId, age = RING.age): Exhibit =>
+  structure(
+    name,
+    62,
+    () => dockSpot(at, { colorName: TEAM.name }) ?? CENTER_PAD,
+    (p) => {
+      setOrbitPhase(age);
+      const spot = dockSpot(at, { colorName: TEAM.name }) ?? CENTER_PAD;
+      // The star is solid, so a ship lies beside it.
+      const y = spot.y + (at === "center" ? CENTER_PAD.r * 0.72 : 0);
+      const w = spawnShip({ ...RING, age }, spot.x, y, TEAM.name, {
+        angle: Math.PI,
+        level: 3,
+      });
+      const [ship] = w.ships.items;
+      const worn = { hp: ship.maxHp / 2, fuel: ship.maxFuel / 2, shield: 0 };
+      const dock = p.dial > 0 ? { at, hold: p.dial } : undefined;
+      return {
+        ...w,
+        controlledShipId: ship.id,
+        ships: only({ ...ship, ...worn, dock }),
+      };
+    },
+    { label: "Hold", steps: 11 },
+  );
+
 const STRUCTURES: readonly Exhibit[] = [
+  docked("Docked at base", "home"),
+  docked("Docked at star", "center"),
+  docked("Docked at heal pad", "heal0"),
   structure(
     "Team base",
     62,

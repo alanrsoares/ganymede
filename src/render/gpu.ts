@@ -4,10 +4,10 @@
 import * as d from "typegpu/data";
 import { type Lazy, lazy } from "~/engine/lazy";
 import {
-  assembleShipMesh,
   makeHullMesh,
   makePilotMesh,
   makePlumeMesh,
+  makeStationMesh,
 } from "~/hull/bake";
 import {
   type HullTier,
@@ -18,8 +18,8 @@ import {
 import { type Gear, shownSpans } from "~/hull/gear";
 import { HULL_IDS, type HullId, isHorror, tiersOf } from "~/hull/ids";
 import { hullSilhouettePath } from "~/hull/silhouette";
-import { BASE_PARTS, PAD_PARTS } from "~/hull/stations";
 // WGSL lives in .wgsl files (real syntax highlighting) and is imported as text.
+import type { StationBody } from "~/hull/stations";
 import type { SceneView } from "~/render/scenery";
 import {
   baseWGSL,
@@ -33,7 +33,7 @@ import { type Backdrop, createBackdrop } from "./backdrop";
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
 import { createSignTexture, type SignTexture } from "./elder-sign";
 import type { GpuContext } from "./gpu-context";
-import { type Mesh, makeAsteroidMesh, makeSphereMesh } from "./mesh";
+import { type Mesh, makeAsteroidMesh, makeSphereMesh, type Span } from "./mesh";
 import {
   createMeshPass,
   type InstanceLayout,
@@ -42,13 +42,12 @@ import {
 import {
   FLOATS_PER_INSTANCE,
   type FrameInstances,
-  MAX_BASES,
-  MAX_CENTER_PADS,
   MAX_INSTANCES,
   MAX_MESH_SHIPS,
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
+  MAX_STATIONS,
   PILOT_LAYOUT,
   PLUME_LAYOUT,
   ROCK_LAYOUT,
@@ -212,12 +211,16 @@ const createSpritePipeline = (
   return { instanceBuffer, spritePipeline, spriteBindGroup };
 };
 
+interface StationPass {
+  readonly pass: MeshPass;
+  readonly spans: Readonly<Record<StationBody, Span>>;
+}
+
 interface MeshPasses {
   limbBuffer: GPUBuffer;
   rockPass: MeshPass;
   shieldPass: MeshPass;
-  basePass: MeshPass;
-  centerPadPass: MeshPass;
+  stations: StationPass;
   shipPasses: ShipPasses;
   pilotPasses: PilotPasses;
   plumePass: MeshPass;
@@ -250,6 +253,27 @@ const createHelperMeshPass = (
     resources,
   });
 
+/** Every station body in one mesh, and the span of each. */
+const createStationPass = (
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  ub: GPUBuffer,
+): StationPass => {
+  const mesh = makeStationMesh();
+  return {
+    spans: mesh.spans,
+    pass: createHelperMeshPass(
+      device,
+      format,
+      ub,
+      mesh,
+      baseWGSL,
+      ROCK_LAYOUT,
+      MAX_STATIONS,
+    ),
+  };
+};
+
 const createOpaquePasses = (
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -264,24 +288,7 @@ const createOpaquePasses = (
     ROCK_LAYOUT,
     MAX_ROCKS,
   ),
-  basePass: createHelperMeshPass(
-    device,
-    format,
-    ub,
-    assembleShipMesh(BASE_PARTS),
-    baseWGSL,
-    ROCK_LAYOUT,
-    MAX_BASES,
-  ),
-  centerPadPass: createHelperMeshPass(
-    device,
-    format,
-    ub,
-    assembleShipMesh(PAD_PARTS),
-    baseWGSL,
-    ROCK_LAYOUT,
-    MAX_CENTER_PADS,
-  ),
+  stations: createStationPass(device, format, ub),
 });
 
 const createShieldPass = (
@@ -496,8 +503,7 @@ interface ScenePassInput {
   spriteBindGroup: GPUBindGroup;
   instanceBuffer: GPUBuffer;
   shieldPass: MeshPass;
-  basePass: MeshPass;
-  centerPadPass: MeshPass;
+  stations: StationPass;
   shipPasses: ShipPasses;
   pilotPasses: PilotPasses;
   plumePass: MeshPass;
@@ -573,12 +579,10 @@ const encodeScenePass = (
 
   const lying = frame.rockCount - frame.aloft;
   input.rockPass.draw(pass, frame.rockInstances, lying);
-  input.basePass.draw(pass, frame.baseInstances, frame.baseCount);
-  input.centerPadPass.draw(
-    pass,
-    frame.centerPadInstances,
-    frame.centerPadCount,
-  );
+  frame.stationBodies.slice(0, frame.stationCount).forEach((body, i) => {
+    const { pass: draw, spans } = input.stations;
+    draw.draw(pass, frame.stations, 1, i, [spans[body]]);
+  });
 
   // The rest of the overlay (actors, HUD, base/pad glow) over the 3D passes.
   const { pilotSprites } = frame.ships;
@@ -608,8 +612,7 @@ interface RenderFnDeps {
   spritePipeline: GPURenderPipeline;
   spriteBindGroup: GPUBindGroup;
   shieldPass: MeshPass;
-  basePass: MeshPass;
-  centerPadPass: MeshPass;
+  stations: StationPass;
   shipPasses: ShipPasses;
   pilotPasses: PilotPasses;
   plumePass: MeshPass;

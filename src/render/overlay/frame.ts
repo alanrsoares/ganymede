@@ -7,6 +7,7 @@
 import type { ShipClass } from "~/hull/catalog";
 import { GEAR_CHANNELS, type Gear } from "~/hull/gear";
 import type { HullId } from "~/hull/ids";
+import type { StationBody } from "~/hull/stations";
 import { instanceLayout } from "~/render/mesh-pass";
 import type { SceneView } from "~/render/scenery";
 import type { Limbs } from "./limbs";
@@ -23,8 +24,7 @@ export const MAX_INSTANCES = 768;
 // WGSL @location structs must list fields in this same order. ---
 export const MAX_ROCKS = 128;
 export const MAX_SHIELDS = 16; // ship shields
-export const MAX_BASES = 8;
-export const MAX_CENTER_PADS = 2;
+export const MAX_STATIONS = 16;
 // prettier-ignore
 export const ROCK_LAYOUT = instanceLayout([
   "cx",
@@ -34,7 +34,9 @@ export const ROCK_LAYOUT = instanceLayout([
   "rx",
   "ry",
   "rz",
-  "stuff", // rock only: what it is made of (`beltRock` in hazards.ts)
+  // rock: what it is made of (`beltRock` in hazards.ts). Station: how far it is
+  // awake: 1 as a ship comes near, 2 once it has closed on one.
+  "stuff",
   "r",
   "g",
   "b",
@@ -156,10 +158,10 @@ export interface FrameInstances {
   aloft: number;
   shieldInstances: Float32Array<ArrayBuffer>;
   shieldCount: number;
-  baseInstances: Float32Array<ArrayBuffer>;
-  baseCount: number;
-  centerPadInstances: Float32Array<ArrayBuffer>;
-  centerPadCount: number;
+  stations: Float32Array<ArrayBuffer>;
+  /** The body of each of these rows. */
+  stationBodies: StationBody[];
+  stationCount: number;
   ships: ShipBuckets;
   scene: SceneView;
 }

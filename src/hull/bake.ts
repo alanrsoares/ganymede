@@ -22,6 +22,7 @@ import { type FormPart, formParts, type HullId, isHorror } from "./ids";
 import { type LimbRest, limbKey, limbsOf } from "./limbs";
 import type { GearPart, Wearer } from "./pilot/kit";
 import { plumage } from "./plumage";
+import { STATION_IDS, STATIONS, type StationBody } from "./stations";
 
 type Tri = [V3, V3, V3];
 
@@ -1012,4 +1013,24 @@ export const makePilotMesh = (
     return tris;
   });
   return { ...inHide(cls, assemble(baked, true)), entry: "vsPilot", spans };
+};
+
+/** Every station in one mesh, and the span of each. */
+export const makeStationMesh = (): Mesh & {
+  readonly spans: Readonly<Record<StationBody, Span>>;
+} => {
+  const bodies = STATION_IDS.map((id) => assembleShipMesh(STATIONS[id]));
+  const data = new Float32Array(
+    bodies.reduce((sum, { data }) => sum + data.length, 0),
+  );
+  const spans = {} as Record<StationBody, Span>;
+  let at = 0;
+  let first = 0;
+  bodies.forEach((mesh, i) => {
+    data.set(mesh.data, at);
+    spans[STATION_IDS[i]] = [first, mesh.vertexCount];
+    at += mesh.data.length;
+    first += mesh.vertexCount;
+  });
+  return { ...bodies[0], data, vertexCount: first, spans };
 };

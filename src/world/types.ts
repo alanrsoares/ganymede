@@ -631,6 +631,9 @@ export type Archetype = (typeof ARCHETYPES)[number];
 // energy/ordnance (bolts, missiles, mines, EMP). See ARCHETYPE_MODS + armorFor.
 export type DamageType = "melee" | "pierce";
 
+/** A place that takes hold of the pilot's ship (dock.ts). */
+export type DockId = "home" | "center" | "heal0" | "heal1";
+
 export interface LightCycle extends Entity {
   readonly x: number;
   readonly y: number;
@@ -663,6 +666,8 @@ export interface LightCycle extends Entity {
   readonly forceFieldTime: number; // gens of push+melee force-field aura left
   readonly boostTime: number; // gens of speed boost left (speed power-up)
   readonly portalCooldown: number; // gens before this ship can portal again
+  /** What has hold of it, and how firmly: 1 is a full hold. */
+  readonly dock?: { readonly at: DockId; readonly hold: number };
   readonly fireCooldown: number; // gens before this ship can fire its next bolt
   readonly burstCount: number; // shots already fired in the current burst salvo
   readonly fuel: number; // remaining tank; 0 = no thrust, no weapons (drifts)

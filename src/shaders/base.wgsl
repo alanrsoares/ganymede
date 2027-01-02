@@ -4,13 +4,13 @@
 
 struct VSIn {
     @location(0) inst_loc: vec4f,  // [cx, cy, radius(px), form (center pad)]
-    @location(1) inst_rot: vec4f,  // [rx, ry, rz, _] angles
+    @location(1) inst_rot: vec4f,  // [rx, ry, rz] angles; w: 0 asleep, 1 awake, 2 closed on a ship
     @location(2) inst_col: vec4f,  // [r, g, b, damage 0..1]
     @location(6) pos: vec3f,       // mesh vertex (fixed loc, see mesh-pass.ts)
     @location(7) nrm: vec3f,
     @location(8) vcol: vec3f,      // palette color; components > 1 = emissive
     @location(9) root: vec4f,      // [pivot x, pivot y, reach, _]
-    @location(10) play: vec4f,     // [phase, or 1 + when this plate breaks; swing; _; MORPHS]
+    @location(10) play: vec4f,     // [phase, or 1 + when this plate breaks; swing; how far it grips; MORPHS]
 }
 
 struct VSOut {
@@ -22,6 +22,7 @@ struct VSOut {
     @location(4) turned: vec3f, // localPos as it lies on the screen
     @location(5) hurt: f32,     // how near this plate is to breaking off
     @location(6) @interpolate(flat) form: vec4f, // [globes, eye, stone, how hard it is changing]
+    @location(7) @interpolate(flat) wake: vec2f, // [awake, closed], 0..1 each
 }
 
 // The center pad has one form per resource, in the order of CENTER_PAD_PHASES,
@@ -35,8 +36,14 @@ fn formOf(form: f32) -> vec4f {
     return w;
 }
 
+/** How far a clasp has turned, in shares of its grip: back to let a ship in, and
+ * forward over it. */
+fn claspTurn(wake: vec2f) -> f32 {
+    return mix(-0.5 * wake.x, 1.0, wake.y);
+}
+
 /** Where a part of the pad goes in each form. */
-fn morph(q: vec3f, in: VSIn, w: vec4f) -> vec3f {
+fn morph(q: vec3f, in: VSIn, w: vec4f, wake: vec2f) -> vec3f {
     if (in.vcol.r > 2.4) {
         // The orb is a cut octahedron, so it can fold flat into the stone.
         let r = length(q);
@@ -50,12 +57,16 @@ fn morph(q: vec3f, in: VSIn, w: vec4f) -> vec3f {
     if (in.play.w > 1.5) { // stones: seeds, sparks, then a wall of shards
         p = vec3f(in.root.xy + arm * dot(w.xyz, vec3f(0.7, 1.0, 2.5)), q.z);
     } else if (in.play.w > 0.5) { // tusks: open petals, a tight grip, a ring
-        let th = in.root.z * dot(w.xyz, vec3f(-0.62, 0.55, 0.0));
+        let th = in.root.z * (dot(w.xyz, vec3f(-0.62, 0.55, 0.0)) + 0.35 * claspTurn(wake));
         let c = cos(th); let s = sin(th);
         p = vec3f(in.root.xy + mat2x2f(c, -s, s, c) * arm, q.z);
     }
     let reach = dot(w.xyz, vec3f(0.86, 0.94, 1.0)) - 0.10 * w.w;
     return vec3f(p.xy * reach, p.z);
+}
+
+fn wakeOf(w: f32) -> vec2f {
+    return vec2f(smoothstep(0.0, 1.0, w), smoothstep(0.0, 1.0, w - 1.0));
 }
 
 const PLATES = 8.0; // BASE_PLATES in hull/stations.ts
@@ -67,9 +78,12 @@ fn vsRigged(in: VSIn) -> VSOut {
     var n = in.nrm;
     let arm = p.xy - in.root.xy;
     var hurt = 0.0;
+    let wake = wakeOf(in.inst_rot.w);
     if (in.play.y > 0.0) {
         // A claw flexes from its root, and clenches as the base is hurt.
-        let th = in.root.z * (in.play.y * sin(u.time * 1.3 + in.play.x) + 0.35 * damage);
+        let bends = select(in.root.z, 1.0, in.play.w > 2.5);
+        let th = in.root.z * (in.play.y * sin(u.time * 1.3 + in.play.x) + 0.35 * damage)
+               + bends * in.play.z * claspTurn(wake);
         let c = cos(th); let s = sin(th);
         let m = mat2x2f(c, -s, s, c);
         p = vec3f(in.root.xy + m * arm, p.z);
@@ -84,11 +98,14 @@ fn vsRigged(in: VSIn) -> VSOut {
     }
 
     let form = formOf(in.inst_loc.w);
-    if (in.inst_loc.w > 0.0) { p = morph(p, in, form); }
+    if (in.inst_loc.w > 0.0) { p = morph(p, in, form, wake); }
 
     let R = rotMat(in.inst_rot.xyz);
     let turned = R * p;
-    let world = vec3f(in.inst_loc.xy, 0.0) + turned * in.inst_loc.z;
+    var world = vec3f(in.inst_loc.xy, 0.0) + turned * in.inst_loc.z;
+    // All but the clasps go down under a ship that comes in to rest. Nothing rests
+    // on the star of the center pad.
+    if (in.play.w < 2.5 && in.inst_loc.w == 0.0) { world.z -= 1.2 * in.inst_loc.z * wake.x; }
     var clip = u.viewProj * vec4f(world, 1.0);
     clip.z = clamp(clip.z, 0.0, clip.w);
 
@@ -101,6 +118,7 @@ fn vsRigged(in: VSIn) -> VSOut {
     out.vcol = in.vcol;
     out.turned = turned;
     out.hurt = hurt;
+    out.wake = wake;
     return out;
 }
 
@@ -232,7 +250,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     if (in.vcol.b > 2.0) { return vec4f(eyeCore(in.turned.xy / 0.39, facing, tint, damage), 1.0); }
     let ember = vec3f(1.0, 0.36, 0.08);
     if (in.vcol.g > 2.0) { // a lamp, which goes out as its plate comes loose
-        let glow = mix(tint, vec3f(1.0), 0.45 * facing * facing) * 1.3;
+        // It burns up as a ship comes in, and beats while it holds one.
+        let beat = in.wake.y * 0.35 * sin(u.time * 7.0 + in.turned.x * 4.0);
+        let glow = mix(tint, vec3f(1.0), 0.45 * facing * facing) * (1.05 + 0.75 * in.wake.x + beat);
         return vec4f(mix(glow, ember * (0.4 + 0.6 * step(0.3, fract(u.time * 6.0))), in.hurt), 1.0);
     }
 

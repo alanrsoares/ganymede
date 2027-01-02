@@ -1690,6 +1690,29 @@ fn smokingAngle(p: vec2f, share: f32, t: f32, tint: vec3f, plain: bool) -> vec4f
     return vec4f(rgb, alpha * smoothstep(1.0, 0.85, r));
 }
 
+// A cord from a dock to the ship in it (render/overlay/dock.ts): a slack gut with
+// rings round it, and light that is swallowed along it in lumps. `p.y` runs from the
+// dock to the ship, and `grown` is how much of the way the cord has come.
+fn feedCord(p: vec2f, grown: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
+    let along = 0.5 * (p.y + 1.0);
+    let cells = vec2f(3.0, 3.0 * pixel.x / max(pixel.y, 0.0001));
+    let run = along * 2.0 * cells.y;
+    let slack = sin(along * 3.1416) * (0.9 * sin(run * 0.42 + t * 1.3) + 0.5 * sin(run * 0.9 - t * 2.1));
+    let flows = max(tint.r, max(tint.g, tint.b));
+    let lump = pow(0.5 + 0.5 * cos(run * 0.85 - t * 9.0), 6.0) * flows;
+    let wide = 0.55 + 0.28 * lump + 0.25 * smoothstep(0.12, 0.0, along);
+    let x = (p.x * cells.x - slack * 0.7) / wide;
+    let edge = pixel.x * cells.x / wide;
+    let skin = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, abs(x));
+    let tip = 1.0 - smoothstep(grown, grown + 0.03, along);
+    let round_ = sqrt(max(0.0, 1.0 - x * x));
+    let rings = 0.72 + 0.28 * cos(run * 5.0);
+    let gut = vec3f(0.20, 0.13, 0.17) * (0.35 + 0.9 * round_) * rings + vec3f(0.20) * pow(round_, 12.0);
+    let glow = tint * (0.25 + 1.5 * lump) * round_;
+    let halo = exp(-abs(x) * 1.5) * lump * 0.45;
+    return vec4f(mix(tint, gut + glow, skin), max(skin, halo) * tip);
+}
+
 // What the last boss puts on the steps (world/court.ts). `lit` runs 0..1 as it
 // comes. Light is safe, and a shadow is not. Kinds as in SIGN (sprites.ts).
 fn floorSign(kind: i32, p: vec2f, lit: f32, t: f32, tint: vec3f, pixel: vec2f) -> vec4f {
@@ -1855,6 +1878,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 12, 14: { lit = scentLine(in.local, share, u.time, in.color.rgb, pixel, kind == 14); }
             case 13, 15: { lit = smokingAngle(in.local, share, u.time, in.color.rgb, kind == 15); }
             case 17, 19: { lit = folded(in.local, share, u.time, in.color.rgb); }
+            case 20: { lit = feedCord(in.local, share, u.time, in.color.rgb, pixel); }
             case 16: { lit = songRings(in.local, share, in.color.rgb, pixel); }
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }

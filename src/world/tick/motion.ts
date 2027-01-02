@@ -1,5 +1,6 @@
 import { angleTo, easeAngle, elastic, lerp, normalize } from "~/engine/physics";
 import type { PilotMods } from "~/world/augments";
+import { isAtEase } from "~/world/dock";
 import { advanceAsteroid, advanceMissile } from "~/world/factory";
 import { hasBaseObjective, inView } from "~/world/field";
 import { isMoored, isWarded } from "~/world/forts";
@@ -243,6 +244,11 @@ const followsStagePath = (
     isUnder(s) ||
     isMini(world, s));
 
+/** Share of its speed that a ship loses each gen in a full hold. Without it the
+ * inertial model would never stop there. It grows with the hold, so a pilot who
+ * only coasts over a pad for a moment keeps their speed. */
+const DOCK_BRAKE = 0.2;
+
 const resolveVelocity = (
   s: LightCycle,
   world: World,
@@ -255,6 +261,10 @@ const resolveVelocity = (
   neighbors: readonly LightCycle[],
   carriers: readonly LightCycle[],
 ): Velocity => {
+  if (manual && s.dock && (empty || isAtEase(world.controlKeys))) {
+    const k = (1 - DOCK_BRAKE * s.dock.hold) ** steps;
+    return { vx: s.vx * k, vy: s.vy * k, hx: s.dx, hy: s.dy };
+  }
   if (manual && !empty && world.controlModel === "direct") {
     return directVelocity(s, world, cruise);
   }

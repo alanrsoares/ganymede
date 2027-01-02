@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { assembleShipMesh } from "~/hull/bake";
-import { BASE_PARTS, BASE_PLATES, PAD_PARTS } from "~/hull/stations";
+import { BASE_PLATES, STATIONS } from "~/hull/stations";
 import { padForm, phaseLeft } from "~/render/overlay/field";
 import { baseWGSL } from "~/shaders";
 import { CENTER_PAD_PHASE_GENS, CENTER_PAD_PHASES } from "~/world/tuning";
 
 test("every share of a base's health has its own plate", () => {
   // base.wgsl reads a phase of 1 or more, with no swing, as "breaks n-th".
-  const breaks = BASE_PARTS.flatMap(({ rig, color }) =>
+  const breaks = STATIONS.home.flatMap(({ rig, color }) =>
     rig && !rig.swing && color === "bone" ? [rig.phase] : [],
   );
   expect(breaks.sort()).toEqual(
@@ -17,7 +17,7 @@ test("every share of a base's health has its own plate", () => {
 });
 
 test("only the armor breaks off a base, never its eye or the pad's heart", () => {
-  for (const parts of [BASE_PARTS, PAD_PARTS]) {
+  for (const parts of Object.values(STATIONS)) {
     const { data, vertexCount } = assembleShipMesh(parts);
     const floats = data.length / vertexCount;
     const breaking = Array.from({ length: vertexCount }, (_, i) =>

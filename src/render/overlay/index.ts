@@ -4,29 +4,31 @@
 
 import { prefersReducedMotion } from "~/drydock/env";
 import { HULL_IDS, type HullId, tiersOf } from "~/hull/ids";
+import type { StationBody } from "~/hull/stations";
 import { type Passage, viewOf } from "~/render/passage";
 import { CLIP, clipLayer } from "~/render/sprites";
 import { hasArenaFurniture, type LightCycle, type World } from "~/world";
 import { BOSS_BURST_GENS } from "~/world/tuning";
 import { drawCourt } from "./court";
 import { drawDagon, packIce } from "./dagon";
+import { drawDock } from "./dock";
 import {
   drawLockReticle,
   drawRallyBeacon,
   drawStations,
+  packStations,
   type StationRows,
 } from "./field";
-import { drawFortFloors, drawForts } from "./forts";
+import { drawFortFloors, fortsOf } from "./forts";
 import {
   FLOATS_PER_INSTANCE,
   type FrameInstances,
-  MAX_BASES,
-  MAX_CENTER_PADS,
   MAX_INSTANCES,
   MAX_MESH_SHIPS,
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
+  MAX_STATIONS,
   PILOT_LAYOUT,
   PLUME_LAYOUT,
   ROCK_LAYOUT,
@@ -177,8 +179,8 @@ const createOverlayBuffers = () => ({
   instances: new Float32Array(MAX_INSTANCES * FLOATS_PER_INSTANCE),
   rockInstances: new Float32Array(MAX_ROCKS * ROCK_LAYOUT.floats),
   shieldInstances: new Float32Array(MAX_SHIELDS * SHIELD_LAYOUT.floats),
-  baseInstances: new Float32Array(MAX_BASES * ROCK_LAYOUT.floats),
-  centerPadInstances: new Float32Array(MAX_CENTER_PADS * ROCK_LAYOUT.floats),
+  stations: new Float32Array(MAX_STATIONS * ROCK_LAYOUT.floats),
+  stationBodies: [] as StationBody[],
   ships: createShipBuckets(),
 });
 
@@ -197,7 +199,7 @@ const drawArena = (
   if (flip) return drawHalfway(push, rows, cell, now, world, flip, look);
   return hasArenaFurniture(world)
     ? drawStations(push, rows, cell, now, world)
-    : { baseCount: 0, centerPadCount: 0 };
+    : 0;
 };
 
 const drawFloor = (
@@ -235,20 +237,17 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
 
       // The floor goes FIRST so it occupies the leading instances: the renderer
       // draws that slice before the 3D passes, letting objects fly over it.
-      const { baseCount, centerPadCount } = drawArena(
-        push,
-        bufs,
-        cellPx,
-        now,
-        world,
-        { still, ring: !still && detail >= FULL_DETAIL },
-      );
+      const standing = drawArena(push, bufs, cellPx, now, world, {
+        still,
+        ring: !still && detail >= FULL_DETAIL,
+      });
       drawFloor(push, cellPx, now, world, still, detail, shut);
       const portalCount = getCount();
 
       if (hasArenaFurniture(world)) {
         drawRallyBeacon(push, cellPx, cellPx, now, world);
         drawLockReticle(push, cellPx, cellPx, now, world);
+        drawDock(push, cellPx, now, world);
       }
       const { rockCount, aloft, shieldCount, topStart } = drawDynamicEntities(
         push,
@@ -273,15 +272,7 @@ export const createOverlay = (still = prefersReducedMotion()): Overlay => {
         rockCount,
         aloft,
         shieldCount,
-        baseCount: drawForts(
-          bufs.baseInstances,
-          baseCount,
-          cellPx,
-          cellPx,
-          now,
-          world,
-        ),
-        centerPadCount,
+        stationCount: packStations(bufs, standing, cellPx, fortsOf(world, now)),
         scene: viewOf(world, cellPx, passage),
       };
     },

@@ -278,10 +278,11 @@ function drawShipShadow(
   v: ShipVisual,
   cellPx: number,
   cellPy: number,
+  height = 1,
 ) {
   push(
-    v.scx + 2.0 * cellPx,
-    v.scy + 2.6 * cellPy,
+    v.scx + 2.0 * height * cellPx,
+    v.scy + 2.6 * height * cellPy,
     v.size * 0.95 * cellPx,
     v.size * 0.95 * Math.cos(v.pitch) * cellPy,
     0,
@@ -497,6 +498,9 @@ interface Around {
   readonly carriers: ReadonlySet<number>;
   readonly hatching: Hatching;
 }
+
+/** A docked hull sits low, and its shadow closes up under it. */
+const landedOf = ({ dock }: LightCycle): number => dock?.hold ?? 0;
 
 const zoomOf = (cycle: LightCycle, isControlled: boolean, around: Around) => {
   if (isControlled) return around.pilotZoom;
@@ -984,7 +988,8 @@ function drawShip(
   isControlled: boolean,
   around: Around,
 ): number {
-  const zoom = zoomOf(cycle, isControlled, around);
+  const landed = landedOf(cycle);
+  const zoom = zoomOf(cycle, isControlled, around) * (1 - 0.12 * landed);
   const v = computeShipVisual(cycle, cellPx, cellPy, now, zoom, around.floor);
   if (cycle.skin && !isBoss(cycle))
     drawHorrorHaze(
@@ -1003,6 +1008,7 @@ function drawShip(
         { ...v, scx: v.scx + aside * cellPx },
         cellPx,
         cellPy,
+        1 - 0.7 * landed,
       );
   drawWheels(push, cycle, v, cellPx, cellPy, around);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);

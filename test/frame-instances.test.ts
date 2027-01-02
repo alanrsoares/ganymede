@@ -10,13 +10,12 @@ import { createOverlay } from "~/render/overlay";
 import {
   FLOATS_PER_INSTANCE,
   type FrameInstances,
-  MAX_BASES,
-  MAX_CENTER_PADS,
   MAX_INSTANCES,
   MAX_MESH_SHIPS,
   MAX_PLUMES,
   MAX_ROCKS,
   MAX_SHIELDS,
+  MAX_STATIONS,
   PLUME_LAYOUT,
   ROCK_LAYOUT,
   SHIELD_LAYOUT,
@@ -51,10 +50,7 @@ test("buffers are sized by the caps and layouts", () => {
   expect(f.instances.length).toBe(MAX_INSTANCES * FLOATS_PER_INSTANCE);
   expect(f.rockInstances.length).toBe(MAX_ROCKS * ROCK_LAYOUT.floats);
   expect(f.shieldInstances.length).toBe(MAX_SHIELDS * SHIELD_LAYOUT.floats);
-  expect(f.baseInstances.length).toBe(MAX_BASES * ROCK_LAYOUT.floats);
-  expect(f.centerPadInstances.length).toBe(
-    MAX_CENTER_PADS * ROCK_LAYOUT.floats,
-  );
+  expect(f.stations.length).toBe(MAX_STATIONS * ROCK_LAYOUT.floats);
   for (const cls of SHIP_CLASSES) {
     expect(f.ships.instances[cls].length).toBe(HULL_TIERS.length);
     for (const tier of HULL_TIERS) {
@@ -74,9 +70,9 @@ test("counts stay within their caps and reflect the seeded field", () => {
   expect(f.rockCount).toBeGreaterThan(0);
   expect(f.rockCount).toBeLessThanOrEqual(MAX_ROCKS);
   expect(f.shieldCount).toBeLessThanOrEqual(MAX_SHIELDS);
-  expect(f.baseCount).toBeGreaterThan(0);
-  expect(f.baseCount).toBeLessThanOrEqual(MAX_BASES);
-  expect(f.centerPadCount).toBeLessThanOrEqual(MAX_CENTER_PADS);
+  expect(f.stationCount).toBeGreaterThan(0);
+  expect(f.stationCount).toBeLessThanOrEqual(MAX_STATIONS);
+  expect(f.stationBodies.length).toBe(f.stationCount);
   let hullCount = 0;
   for (const cls of SHIP_CLASSES) {
     for (const tier of HULL_TIERS) {
@@ -179,13 +175,12 @@ test("projection is deterministic: same seed + now → identical frame", () => {
   expect(b.portalCount).toBe(a.portalCount);
   expect(b.rockCount).toBe(a.rockCount);
   expect(b.shieldCount).toBe(a.shieldCount);
-  expect(b.baseCount).toBe(a.baseCount);
-  expect(b.centerPadCount).toBe(a.centerPadCount);
+  expect(b.stationCount).toBe(a.stationCount);
+  expect(b.stationBodies).toEqual(a.stationBodies);
   expect(b.instances).toEqual(a.instances);
   expect(b.rockInstances).toEqual(a.rockInstances);
   expect(b.shieldInstances).toEqual(a.shieldInstances);
-  expect(b.baseInstances).toEqual(a.baseInstances);
-  expect(b.centerPadInstances).toEqual(a.centerPadInstances);
+  expect(b.stations).toEqual(a.stations);
   expect(b.ships.counts).toEqual(a.ships.counts);
   expect(b.ships.plumeCount).toBe(a.ships.plumeCount);
   for (const cls of SHIP_CLASSES) {

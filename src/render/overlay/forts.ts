@@ -6,8 +6,7 @@ import { clamp01 } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
 import { hitRadius } from "~/world/tuning";
-import { writeStation } from "./field";
-import { MAX_BASES } from "./frame";
+import type { Station } from "./field";
 import type { PushFn } from "./push";
 
 const coresOf = (world: World): readonly LightCycle[] =>
@@ -48,29 +47,14 @@ export const drawFortFloors = (
   }
 };
 
-/** Pack each core after the `count` bases already there. Returns the total. */
-export const drawForts = (
-  baseInstances: Float32Array<ArrayBuffer>,
-  count: number,
-  cellPx: number,
-  cellPy: number,
-  now: number,
-  world: World,
-): number => {
-  let n = count;
-  for (const core of coresOf(world)) {
-    if (n >= MAX_BASES) break;
-    writeStation(
-      baseInstances,
-      n,
-      (core.x + 0.5) * cellPx,
-      (core.y + 0.5) * cellPy,
-      hitRadius(core) * cellPx,
-      now * -0.0003 + core.id,
-      core.color,
-      1 - clamp01(core.hp / core.maxHp),
-    );
-    n++;
-  }
-  return n;
-};
+/** The cores that stand on the floor now. */
+export const fortsOf = (world: World, now: number): readonly Station[] =>
+  coresOf(world).map((core) => ({
+    body: "keep",
+    x: core.x,
+    y: core.y,
+    r: hitRadius(core),
+    spin: now * -0.0003 + core.id,
+    rgb: core.color,
+    damage: 1 - clamp01(core.hp / core.maxHp),
+  }));
