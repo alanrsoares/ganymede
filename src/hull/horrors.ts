@@ -13,6 +13,7 @@ import type {
   PrimDef,
   RigDef,
 } from "./catalog";
+import { type Axis, grown, type Rules } from "./lsystem";
 
 const RAD = Math.PI / 180;
 const ORB: PrimDef = { kind: "orb" };
@@ -2397,55 +2398,162 @@ const SHOGGOTH: PartDef[] = [
   ),
 ];
 
-/** Dark Young: a trunk on three hooves, with a crown of ropes for branches. */
-const DARK_YOUNG: PartDef[] = [
-  orb([0, 0.02, 0], [0.74, 1.06, 0.62], "sinew"),
-  orb([0, -0.42, 0.04], [0.92, 0.54, 0.6], "carapace"),
-  ...[-34, 0, 34].flatMap((h, i) => {
-    const leg: Limb = {
-      at: [Math.sin(h * RAD) * 0.26, 0.36, -0.06],
-      heading: h,
-      curl: 0 - h * 0.2,
-      joints: 3,
-      length: 0.66,
-      width: 0.27,
-      barbs: 0,
-      color: "carapace",
-      swing: 0.12,
-      phase: i * 2.1,
-    };
-    const [x, y, z] = alongLimb(leg, 1);
+/** How a grammar is drawn: degrees in one turn, and how much shorter a step is on
+ * each twig than on what bears it. */
+interface Habit {
+  turn: number;
+  shrink: number;
+}
+
+/** A bough and all that branches off it, as `axis` says. Every twig rides the
+ * bough at the place where it leaves it, so the water never parts them. */
+const bough = (l: Limb, axis: Axis, { turn, shrink }: Habit): PartDef[] => {
+  const grow = (
+    from: Limb,
+    { steps, turn: bends, twigs }: Axis,
+    rig?: RigDef,
+  ): PartDef[] => {
+    const line = { ...from, curl: from.curl + (bends * turn) / from.joints };
+    const [stem] = limb(line);
+    const own = rig ?? (stem.rig as RigDef);
     return [
-      ...limb(leg),
-      carried(leg, 1, [x, y, z], [0.24, 0.2, 0.24], "bone"),
+      { ...stem, rig: own },
+      ...twigs.flatMap(({ at, axis: twig }, i) => {
+        const s = Math.min(at, 0.8); // the tip is too thin to bear one
+        const [x, y, z] = alongLimb(line, s);
+        const far = Math.hypot(x - l.at[0], y - l.at[1]);
+        // No two forks of a tree open equally wide.
+        const wide = 0.8 + ((i * 0.37 + far * 2.3) % 0.45);
+        const heading =
+          line.heading +
+          line.curl * line.joints * s ** 1.35 +
+          twig.lean * turn * wide;
+        const length = (line.length / steps) * twig.steps * shrink;
+        return grow(
+          {
+            ...line,
+            at: [x, y, z],
+            heading,
+            curl: 0,
+            length,
+            width: line.width * (1.05 - s * 0.75),
+          },
+          twig,
+          { ...own, length: rig ? Math.max(rig.length, far) : far / s },
+        );
+      }),
     ];
-  }),
-  ...[112, 134, 154, 180, 206, 226, 248].flatMap((h, i) =>
-    limb({
-      at: [Math.sin(h * RAD) * 0.34, -0.44 + Math.cos(h * RAD) * 0.1, 0.08],
-      heading: h,
-      curl: [-15, 13, -12, 14, 12, -13, 15][i],
-      joints: 7,
-      length: [1.4, 1.55, 1.3, 1.45, 1.35, 1.55, 1.4][i],
-      width: 0.2,
-      supple: true,
-      color: i % 2 ? "flesh" : "carapace",
-      tip: "bone",
-      swing: 0.42,
+  };
+  return grow(l, axis);
+};
+
+const BOUGH = {
+  joints: 8,
+  barbs: 0,
+  color: "hide",
+  tip: "bone",
+  swing: 0.24,
+} as const;
+
+/** A goat's leg: a heavy thigh, a shank that bends back at the hock, and two
+ * toes. */
+const goatLeg = (hip: Spot, knee: Spot, w: number): PartDef[] => {
+  const shank: Limb = {
+    at: knee,
+    heading: -34,
+    curl: 17,
+    joints: 4,
+    length: w * 1.75,
+    width: w * 0.74,
+    color: "hide",
+  };
+  const [x, y, z] = alongLimb(shank, 0.78);
+  const [low] = limb({ ...shank, barbs: 0 });
+  // No lag: a lag draws rings round a limb, and a striped leg is a stocking.
+  const rig: RigDef = {
+    ...armRig([hip, knee, [x, y, z]]),
+    swing: 0.06,
+    lag: 0,
+  };
+  const toe = (side: number): PartDef => ({
+    prim: SLAB(0.55, 0.5, 0.2),
+    scale: [w * 0.3, w * 0.5, w * 0.5],
+    rot: [0, 0, Math.PI + side * 0.12],
+    pos: [x + side * w * 0.15, y + w * 0.1, z + 0.02],
+    color: "bone",
+  });
+  return [
+    bone(hip, knee, w * 1.2, "hide"),
+    orb(knee, [w * 0.84, w * 0.84, w * 0.84], "hide"),
+    low,
+    toe(-1),
+    toe(1),
+  ].map((p) => ({
+    ...p,
+    rig,
+    mirror: true,
+  }));
+};
+
+/** Teeth down both sides of a mouth that is torn open from top to bottom. */
+const gash = (n: number, [x, y, z]: Spot, [rx, ry]: [number, number]) =>
+  Array.from({ length: n }, (_, i) => (2 * (i + 0.5)) / n - 1).flatMap((t, i) =>
+    [-1, 1].map((side) => {
+      const rim = rx * Math.sqrt(1 - t * t);
+      return tooth(
+        side * 90 + t * 24,
+        rim,
+        z,
+        rx * (i % 2 === (side > 0 ? 0 : 1) ? 1.25 : 0.8),
+        0.075,
+        0.3,
+        i * 0.5,
+        [x, y + t * ry],
+      );
     }),
-  ),
-  ...(
-    [
-      [0, 0.12, 0.22],
-      [-0.2, -0.36, 0.12],
-      [0.24, -0.32, 0.1],
-    ] as const
-  ).flatMap(([x, y, r], i) => [
-    throat(x, y, 0.32, r),
-    ...radial(9, 0, (h) => [
-      tooth(h, r, 0.36, r * 0.8, 0.08, 0.45, i * 1.7 + h * RAD, [x, y]),
-    ]),
-  ]),
+  );
+
+/** Degrees from one leaf to the next round a stem (phyllotaxis): no two of them
+ * ever stand in line, so each finds the widest gap that is left. */
+const GOLDEN = 137.508;
+/** Each bough parts low, and its twigs part again, into long whips. */
+const ROPES: Rules = { X: "F[+X][-X]F+F" };
+/** The same growth, seen in a mirror. */
+const ROPES_LEFT: Rules = { X: "F[-X][+X]F-F" };
+
+/** Dark Young: a dead tree that walks. Its boughs root low and twist into the
+ * trunk, it stands on goat's legs, and the trunk is torn open into a mouth. */
+const DARK_YOUNG: PartDef[] = [
+  ...goatLeg([0.06, 0.3, -0.2], [0.16, 0.5, -0.2], 0.25),
+  ...goatLeg([0.2, 0.24, -0.02], [0.42, 0.48, 0.04], 0.36),
+  // The trunk: a waist between the haunches and the fork.
+  orb([0, 0.26, 0], [0.8, 0.6, 0.52], "hide"),
+  orb([0, -0.1, -0.02], [0.56, 1.1, 0.48], "hide"),
+  // The crown. The low boughs are the oldest, so they are the longest and have
+  // forked once more.
+  ...Array.from({ length: 7 }, (_, i) => i / 6).flatMap((up, i) => {
+    const round = (i * GOLDEN + 262) * RAD;
+    const [side, front] = [Math.sin(round), Math.cos(round)];
+    return bough(
+      {
+        ...BOUGH,
+        at: [side * 0.27, 0.34 - up * 0.66, front * 0.16 - 0.04],
+        heading: 180 - side * (8 + up * 10),
+        curl: 0 - side * (13 - up * 8),
+        length: 1.45 - up * 0.45,
+        width: 0.3 - up * 0.08,
+      },
+      grown("X", side > 0 ? ROPES : ROPES_LEFT, i < 2 ? 3 : 2),
+      { turn: 34, shrink: 0.74 },
+    );
+  }),
+  // The mouth. What burns far down in it is the one light on the body.
+  orb([0, 0.02, 0.18], [0.44, 0.84, 0.3], "liver"),
+  {
+    ...throat(0, 0.02, 0.27, 0.34),
+    scale: [0.32, 0.7, 0.2],
+  },
+  ...gash(7, [0, 0.02, 0.38], [0.17, 0.36]),
 ];
 
 /** Byakhee: neither crow nor wasp. A beak, a thin waist and a hooked sting. */
@@ -3247,7 +3355,7 @@ export const HORRORS = {
   seer: dye(SEER, { flesh: "pallor" }),
   cantor: dye(CANTOR, { carapace: "hide" }),
   shoggoth: SHOGGOTH,
-  darkyoung: dye(DARK_YOUNG, { flesh: "hide", carapace: "hide" }),
+  darkyoung: DARK_YOUNG,
   byakhee: dye(BYAKHEE, { flesh: "hide", carapace: "liver" }),
   nightgaunt: dye(NIGHTGAUNT, { flesh: "slate", carapace: "slate" }),
   deepone: dye(DEEPONE, { slate: "kelp", carapace: "brine" }),
