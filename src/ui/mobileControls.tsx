@@ -13,7 +13,7 @@ import { applyDeadzone } from "~/runtime/gamepad";
 import { type Signal, useSignal } from "~/ui/signal";
 import type { LightCycle } from "~/world";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
-import { BreakIcon, FocusIcon, TargetIcon } from "./gameIcons";
+import { FocusIcon, SPECIAL_ICON, TargetIcon } from "./gameIcons";
 import type { CockpitHud, SpecialHud } from "./hudState";
 
 /** What the thumbs ask for; the stick part of World.controlKeys. */
@@ -110,6 +110,15 @@ const ABILITY_LOOK = {
   locked: "border-dashed border-white/15 bg-deep/45 text-frost/25",
 } satisfies Record<AbilityState, string>;
 
+/** A phone sends no click for a second finger while the first holds the stick, so
+ * a finger acts as it lands. A click with no pointer comes from a key. */
+export const onPress = (act: () => void) => ({
+  onPointerDown: act,
+  onClick: (e: { detail: number }) => {
+    if (e.detail === 0) act();
+  },
+});
+
 // One tap = one ability trigger (the sim gates cooldown/fuel itself). No target is
 // under 44 px, and none grows far with the text: a small phone has none to spare.
 const AbilityButton = ({
@@ -125,7 +134,7 @@ const AbilityButton = ({
     type="button"
     aria-disabled={state !== "ready"}
     className={`pointer-events-auto flex h-[min(2.75rem,48px)] w-full flex-col items-center justify-center gap-0.5 rounded-lg border [touch-action:manipulation] active:bg-signal/20 ${ABILITY_LOOK[state]}`}
-    onClick={() => onAction(ACTION_ID[ability.name])}
+    {...onPress(() => onAction(ACTION_ID[ability.name]))}
   >
     <ability.Icon className="size-5" />
     <span className="text-3xs leading-none tracking-tight">
@@ -195,7 +204,7 @@ const CycleButton = ({ onCycle }: { onCycle: (dir: 1 | -1) => void }) => (
     type="button"
     aria-label="Change target"
     className={`${BIG} border-[#ff6b6b]/45 bg-deep/70 text-[#ffb4b4] [touch-action:manipulation] active:bg-[#ff6b6b]/20`}
-    onClick={() => onCycle(1)}
+    {...onPress(() => onCycle(1))}
   >
     <TargetIcon className="size-5" />
     Target
@@ -209,21 +218,24 @@ const SpecialButton = ({
 }: {
   special: SpecialHud;
   onAction: (id: number) => void;
-}) => (
-  <button
-    type="button"
-    disabled={charge < 100}
-    className={`${BIG} border-gold/70 bg-deep/70 text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55`}
-    onClick={() => onAction(ACTION_ID.special)}
-  >
-    <span
-      className="absolute inset-0 origin-bottom bg-gold/30"
-      style={{ transform: `scaleY(${charge / 100})` }}
-    />
-    <BreakIcon className="relative size-5" />
-    <span className="relative">{name}</span>
-  </button>
-);
+}) => {
+  const Icon = SPECIAL_ICON[name];
+  return (
+    <button
+      type="button"
+      disabled={charge < 100}
+      className={`${BIG} border-gold/70 bg-deep/70 text-gold-ink [touch-action:manipulation] active:bg-gold/40 disabled:border-gold/30 disabled:text-gold-ink/55`}
+      {...onPress(() => onAction(ACTION_ID.special))}
+    >
+      <span
+        className="absolute inset-0 origin-bottom bg-gold/30"
+        style={{ transform: `scaleY(${charge / 100})` }}
+      />
+      <Icon className="relative size-6" />
+      <span className="relative">{name}</span>
+    </button>
+  );
+};
 
 const BigButtons = ({
   cockpit,

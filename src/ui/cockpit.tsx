@@ -7,7 +7,7 @@ import { hullSilhouettePath } from "~/hull/silhouette";
 import { MAX_WEAPON } from "~/world";
 import { LOW_HULL } from "~/world/tuning";
 import { ABILITIES, type Ability, type AbilityState } from "./abilities";
-import { BreakIcon } from "./gameIcons";
+import { SPECIAL_ICON } from "./gameIcons";
 import type { CockpitHud, SpecialHud } from "./hudState";
 import { useBindName } from "./padPrompts";
 import { type Signal, useSignal } from "./signal";
@@ -145,6 +145,7 @@ const Slot = ({
 const Special = ({ special }: { special: SpecialHud }) => {
   const key = useBindName("special");
   const ready = special.charge >= 100;
+  const Icon = SPECIAL_ICON[special.name];
   return (
     <div className="flex flex-col items-center gap-0.5">
       <HudMeter
@@ -156,7 +157,7 @@ const Special = ({ special }: { special: SpecialHud }) => {
           className="absolute inset-0 origin-bottom bg-gold/35 transition-transform duration-150"
           style={{ transform: `scaleY(${special.charge / 100})` }}
         />
-        <BreakIcon className="relative size-4.5" />
+        <Icon className="relative size-5" />
       </HudMeter>
       <span
         className={`text-3xs leading-tight whitespace-nowrap ${ready ? "font-bold text-gold" : "text-frost"}`}
