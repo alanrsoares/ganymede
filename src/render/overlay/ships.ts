@@ -1102,18 +1102,18 @@ const drawDeathLight = (
   );
 };
 
-const CRYSTAL_PAGE = 5; // `crystal` in overlay.wgsl
+/** Pages of their own: `crystal` and `sunken` in overlay.wgsl. */
+const OWN_PAGE: Partial<Record<string, number>> = { elder: 5, dreamer: 6 };
 
 /** How much of its page shows, and which one it is. The crawling chaos has none:
- * each of its masks brings its own light. The Elder has one of its own. */
+ * each of its masks brings its own light. */
 const pageOf = (world: World, phase: number, body: LightCycle) => {
   const mask = body.skin === "chaos" ? maskOf(world) : 0;
   return mask
     ? [Math.min(1, mask), 1 + Math.max(1, mask)]
     : [
         risen(body) * openOf(body.stagePath),
-        (body.skin === "elder" ? CRYSTAL_PAGE : 0) +
-          Math.min(0.95, phase * 0.24),
+        (OWN_PAGE[body.skin ?? ""] ?? 0) + Math.min(0.95, phase * 0.24),
       ];
 };
 

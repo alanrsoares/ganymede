@@ -978,6 +978,51 @@ fn crystal(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     return vec4f(col, paper.a * (0.72 + 0.22 * max(etch * worn, star)));
 }
 
+// The page of the Dreamer: the hyperbolic plane, tiled with sevens that meet in
+// threes. All of its triangles are one size there, and there is no room for them
+// here, so they crowd without end toward the rim. It drifts as the sleeper turns.
+fn sunken(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
+    let paper = oldPaper(p, anger);
+    let rim = 0.84;
+    var z = p / rim;
+    let out2 = dot(z, z);
+    if out2 > 0.995 { return vec4f(paper.rgb * 0.55, paper.a * 0.72); }
+    // A step of the plane: it takes the disc to itself.
+    let go = 0.42 * vec2f(cos(t * 0.11 + anger * 3.0), sin(t * 0.083));
+    let below = vec2f(1.0 + dot(go, z), go.x * z.y - go.y * z.x);
+    let over = z + go;
+    let b2 = dot(below, below);
+    z = vec2f(dot(over, below), over.y * below.x - over.x * below.y) / b2;
+    var grown = (1.0 - dot(go, go)) / b2; // how much larger a length is now
+    // Fold it into one triangle; `odd` counts the mirrors.
+    let c = vec2f(2.01224, 0.0); // the circle that holds one side of a seven
+    let r2 = 3.04911;
+    let wedge = 6.28319 / 7.0;
+    var odd = 0.0;
+    for (var i = 0; i < 12; i++) {
+        let a = atan2(z.y, z.x);
+        let turned = a - wedge * round(a / wedge);
+        odd += step(turned, 0.0);
+        z = length(z) * vec2f(cos(turned), abs(sin(turned)));
+        let d = z - c;
+        let d2 = dot(d, d);
+        if d2 >= r2 { break; }
+        z = c + d * r2 / d2;
+        grown *= r2 / d2;
+        odd += 1.0;
+    }
+    let side = (length(z - c) - sqrt(r2)) / grown * rim;
+    let w = max(px * 0.7, 0.0032);
+    let etch = 1.0 - smoothstep(w * 0.4, w * 1.6, abs(side));
+    // Past this a triangle is smaller than a pixel: one even tone.
+    let clear = smoothstep(1.0, 5.0, 0.25 / grown * rim / max(px, 0.0001));
+    let dark = mix(0.5, odd % 2.0, clear);
+    let worn = 0.35 + 0.65 * smoothstep(0.30, 0.55, fbm2(p * 9.0));
+    var col = paper.rgb * mix(1.14, 0.60, dark);
+    col = mix(col, vec3f(0.035, 0.016, 0.010), etch * clear * worn * 0.85);
+    return vec4f(col, paper.a * (0.74 + 0.20 * max(etch * clear * worn, 1.0 - dark)));
+}
+
 // The page a boss is drawn on: a star chart and a ring of letters etched into
 // old paper. It gives a black body an edge.
 fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
@@ -1489,6 +1534,21 @@ const SONG_FROM = 30.0;
 const SONG_WIDE = 30.0;
 const SONG_MOST = 14.0;
 const SONG_REACH = SONG_FROM + SONG_WIDE * SONG_MOST;
+// Sand on a plate that sounds runs to the lines that hold still: the figures of
+// Chladni, one for each of the three notes. x: how far the plate moves here, yz:
+// how fast that changes.
+fn plate(p: vec2f, note: f32) -> vec3f {
+    let nm = select(select(vec2f(17.3, 29.8), vec2f(14.1, 36.1), note > 0.5), vec2f(23.6, 33.0), note > 1.5);
+    let c = cos(p.xyxy * nm.xyyx);
+    let s = sin(p.xyxy * nm.xyyx) * nm.xyyx;
+    return vec3f(c.x * c.y - c.z * c.w, -s.x * c.y + s.z * c.w, -c.x * s.y + c.z * s.w);
+}
+fn sand(p: vec2f, note: f32, before: f32, since: f32, px: f32) -> f32 {
+    let f = mix(plate(p, before), plate(p, note), smoothstep(0.0, 1.0, since));
+    let off = abs(f.x) / max(length(f.yz), 2.5);
+    let grain = 0.45 + 0.55 * hash21(floor(p * SONG_REACH * 1.4));
+    return (1.0 - smoothstep(px * 0.5, px * 0.5 + 0.0085 * grain, off)) * grain;
+}
 fn songRings(p: vec2f, share: f32, which: vec3f, pixel: vec2f) -> vec4f {
     let still = share >= 0.5;
     let come = (share - select(0.0, 0.5, still)) * 2.0;
@@ -1502,6 +1562,9 @@ fn songRings(p: vec2f, share: f32, which: vec3f, pixel: vec2f) -> vec4f {
     let gold = vec3f(1.0, 0.72, 0.34);
     var rgb = gold;
     var a = 0.16 + 0.16 * side + 0.20 * kerb;
+    // Only where it is safe, so that the dark ring stays clean.
+    let drift = sand(p, which.x, which.y, select(which.z, 1.0, still), pixel.x + pixel.y);
+    a += 0.34 * drift * (1.0 - kerb);
     if abs(ring - which.x) < 0.5 {
         // Ink comes up from the middle of the ring, and it is full on the beat.
         let ink = smoothstep(1.0 - come - 0.15, 1.0 - come + 0.10, side);
@@ -1566,6 +1629,41 @@ fn scentLine(p: vec2f, share: f32, t: f32, tint: vec3f, pixel: vec2f, plain: boo
     let a = max(smoke.a, lum);
     let ends = smoothstep(1.5, 1.3, off) * smoothstep(0.0, 0.9, q.x + long);
     return vec4f((smoke.rgb * smoke.a + glow) / max(a, 0.001), a * ends);
+}
+
+// What the Hound folds itself out of: a tesseract that turns in two planes at
+// once, so it passes through itself. Only the light of its 32 edges, so that the
+// line under it shows. `share` as in `swimRow`: it opens as the smoke comes.
+fn folded(local: vec2f, share: f32, t: f32, tint: vec3f) -> vec4f {
+    let still = share >= 0.5;
+    let come = (share - select(0.0, 0.5, still)) * 2.0;
+    let clock = select(t, 0.0, still);
+    let p = local / (0.25 + 0.75 * come);
+    if dot(p, p) > 1.0 { return vec4f(0.0); }
+    let a = clock * 0.62 + 0.5;
+    let b = clock * 0.41 + 0.3;
+    var at: array<vec3f, 16>;
+    for (var i = 0u; i < 16u; i++) {
+        let v = vec4f(vec4u(i, i >> 1u, i >> 2u, i >> 3u) & vec4u(1u)) * 2.0 - 1.0;
+        let x = v.x * cos(a) - v.w * sin(a);
+        let w = v.x * sin(a) + v.w * cos(a);
+        let y = v.y * cos(b) - v.z * sin(b);
+        let z = v.y * sin(b) + v.z * cos(b);
+        let near = 1.0 / (2.6 - w); // the fourth way is depth as well
+        let q = vec3f(x * 0.86 + z * 0.5, y, z * 0.86 - x * 0.5) * near;
+        at[i] = vec3f(q.xy * 1.25 / (2.4 - q.z), near);
+    }
+    var lit = 0.0;
+    for (var i = 0u; i < 16u; i++) {
+        for (var k = 1u; k < 16u; k = k << 1u) {
+            if (i & k) != 0u { continue; }
+            let here = at[i];
+            let there = at[i | k];
+            lit = max(lit, exp(-sdSeg(p, here.xy, there.xy) * 26.0) * (here.z + there.z) * 0.95);
+        }
+    }
+    lit = clamp(lit, 0.0, 1.0);
+    return vec4f(mix(tint, vec3f(1.0), 0.5 * lit * lit), lit * (0.25 + 0.60 * come));
 }
 
 // A corner that the Hound comes out of, or an angle that it goes into. It opens
@@ -1756,6 +1854,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
             case 11: { lit = swimRow(in.local, share, u.time, in.color.rgb, pixel); }
             case 12, 14: { lit = scentLine(in.local, share, u.time, in.color.rgb, pixel, kind == 14); }
             case 13, 15: { lit = smokingAngle(in.local, share, u.time, in.color.rgb, kind == 15); }
+            case 17, 19: { lit = folded(in.local, share, u.time, in.color.rgb); }
             case 16: { lit = songRings(in.local, share, in.color.rgb, pixel); }
             default: { lit = floorSign(kind, in.local, share, u.time, in.color.rgb, pixel); }
         }
@@ -1804,7 +1903,9 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         return vec4f(lit.rgb, lit.a * in.color.a);
     } else if in.shape > 14.5 {
         if in.layer >= 5.0 {
-            let page = crystal(in.local, u.time, fract(in.layer), px);
+            var page: vec4f;
+            if in.layer >= 6.0 { page = sunken(in.local, u.time, fract(in.layer), px); }
+            else { page = crystal(in.local, u.time, fract(in.layer), px); }
             if page.a < 0.01 { discard; }
             return vec4f(page.rgb * in.color.rgb, page.a * in.color.a);
         }

@@ -13,6 +13,7 @@ const WET: Rgba = [0.42, 0.8, 1, 1];
 const LINE_ROOM = 1.5; // the smoke of a line spills over its edges
 const MOUTH = 110; // cells that the smoke of a corner reaches
 const CUT = 30; // and the angle at the other end
+const SOLID = { size: 34, off: 46 }; // what it folds out of, in cells
 const SHOWN_GENS = 12;
 
 type Spot = HoundRun["from"];
@@ -29,6 +30,15 @@ const inward = ({ x, y }: Spot, corner: boolean): number => {
   // The lower corners of a tall window stand on the thumbs, not on its edge.
   const dy = edgeOf(y, ARENA.y0, ARENA.h) || (corner ? -1 : 0);
   return Math.atan2(-dy, dx);
+};
+
+/** Where the solid turns: on the slant, a little way out of its corner. */
+const outOf = (corner: Spot): Spot => {
+  const turn = inward(corner, true);
+  return {
+    x: corner.x + Math.cos(turn) * SOLID.off,
+    y: corner.y - Math.sin(turn) * SOLID.off,
+  };
 };
 
 export const drawHound = (
@@ -70,6 +80,9 @@ export const drawHound = (
   ) =>
     lit > 0 &&
     sign(at, [reach, reach], inward(at, corner), WET, lit, SIGN.angle, come);
+  const solid = (from: Spot, lit: number, come: number) =>
+    lit > 0 &&
+    sign(outOf(from), [SOLID.size, SOLID.size], 0, WET, lit, SIGN.solid, come);
   /** What is left of its line, from where it is now. */
   const line = (run: HoundRun, lit: number, come: number) => {
     const at = age > run.out ? strideOf(run, age) : run.from;
@@ -86,5 +99,6 @@ export const drawHound = (
     if (run.out <= run.smoke) continue; // it was here when it split
     angle(run.from, MOUTH, true, left(run.out), come);
     if (age < run.home) line(run, up, come);
+    solid(run.from, left(run.out), come);
   }
 };
