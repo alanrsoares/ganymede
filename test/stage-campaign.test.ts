@@ -161,6 +161,8 @@ const runtime = (stage: StageScript) => {
   const ui = {
     banner: signal(""),
     epilogue: signal(""),
+    skip: signal(null),
+    light: signal(0),
     directOn: signal(false),
   } as unknown as Ui;
   const state = initLoopState();

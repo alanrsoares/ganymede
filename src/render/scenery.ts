@@ -1,6 +1,7 @@
 // Which place the backdrop draws, packed for background.wgsl's `scene` uniform.
 
 import { clamp01 } from "~/engine/physics";
+import { doorComes, isZero, ZERO_DOOR } from "~/story/zero";
 import { ARENA, type Scenery, type World } from "~/world";
 import { DOOR, doorOf, iceOf } from "~/world/breath";
 import { columnFill } from "~/world/court";
@@ -21,13 +22,17 @@ export const SCENERY: readonly Scenery[] = [
 /** A corridor with no place of its own: the gallery hangs its exhibits there. */
 const VOID = SCENERY.length + 1;
 
+/** The clean ice of chapter 0. */
+export const FIRST_ICE = VOID + 1;
+
 export interface Place {
   readonly id: number;
   /** 0..1 through the stage; the scenery changes as the pilot goes deeper. */
   readonly progress: number;
 }
 
-/** The house at the bottom of the trench, in world pixels and radians. */
+/** The house at the bottom of the trench, in world pixels and radians. In chapter
+ * 0 it is the door of light, and `open` is how far that has come. */
 export interface HouseView {
   /** The middle of its door. */
   readonly x: number;
@@ -76,9 +81,10 @@ export const sceneOf = (world: World): Place => {
   if (world.config.format !== "scroll") return { id: 0, progress: 0 };
   const stage = world.config.run?.stage;
   if (!stage?.scenery) return { id: VOID, progress: 0 };
+  const end = stage.length ?? stage.landing?.at ?? 1;
   return {
-    id: SCENERY.indexOf(stage.scenery) + 1,
-    progress: clamp01(stageTravelled(world) / (stage.length ?? 1)),
+    id: isZero(world) ? FIRST_ICE : SCENERY.indexOf(stage.scenery) + 1,
+    progress: clamp01(stageTravelled(world) / end),
   };
 };
 
@@ -125,12 +131,17 @@ const FAR_DOWN = 1.45;
 /** The house comes up from the deep, and it stands where the Door acts when the
  * window stops there. */
 export const houseOf = (world: World, cell: number): HouseView => {
+  const x = (SCROLL_FIELD_W / 2 + 0.5) * cell;
+  if (isZero(world)) {
+    const y = (world.scrollY + ZERO_DOOR.deep * ARENA.h + 0.5) * cell;
+    return { x, y, open: smooth(doorComes(world)), lane: 0, glare: 0 };
+  }
   const { landing } = world.config.run?.stage ?? {};
   const near = landing ? clamp01(stageTravelled(world) / landing.at) : 1;
   const deep = FAR_DOWN + (DOOR.deep - FAR_DOWN) * smooth(near);
   const door = doorOf(world);
   return {
-    x: (SCROLL_FIELD_W / 2 + 0.5) * cell,
+    x,
     y: (world.scrollY + deep * ARENA.h + 0.5) * cell,
     open: door?.open ?? 0,
     lane: door?.lane ?? 0,

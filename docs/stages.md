@@ -65,7 +65,30 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, there are 144 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises and the eleven lines of chapter 0, there are 251 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+
+### Chapter 0: First light
+
+The first ship that reached the ice. It comes once, before the first run into stage 1, and it takes about one minute. There are no enemies and nobody can lose: the pilot learns to steer round the ice and to shoot it. Escape, Start or the Skip button ends it. `src/story/zero.ts` has all of it, outside `src/world`, so it breaks no saved run.
+
+| When                   | Who        | Line                                                  |
+| ---------------------- | ---------- | ----------------------------------------------------- |
+| You arrive             | Home       | Valkyrie one, we hear you. What do you see?           |
+| After it               | The pilot  | Ice. Clean ice. And a light under it.                 |
+| Deeper                 | Home       | You are the first. Take your time.                    |
+| The light grows        | The pilot  | It is warm. It should not be warm.                    |
+| The radio dies         | Home       | Valkyrie one, say again. We are losing you.           |
+| After 3 silent seconds | CONTROL    | I hear you. Go down.                                  |
+| After it               | The pilot  | There you are. I thought I lost you.                  |
+| A door of light        | CONTROL    | There is a door. Break it.                            |
+| The door is broken     | See below  | Valkyrie one to home. There is light here. Send more. |
+| Dark wings close       | The Seraph | Be not afraid, child.                                 |
+| Black                  | CONTROL    | Number four. Go down.                                 |
+
+- The screen calls home `CONTROL:` too, so nothing shows that another voice took its place. Only the sound tells: home has a good radio, and the new voice has no radio at all.
+- CONTROL says "Valkyrie one to home" in the voice of the pilot. Nothing in the game may mark that line as false.
+- The last line is the first with static. CONTROL has learned what a radio sounds like.
+- The codex holds back VALKYRIE-01 until she comes as the first boss.
 
 ### Stage 1
 

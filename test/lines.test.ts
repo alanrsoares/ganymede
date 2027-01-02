@@ -52,9 +52,10 @@ const having = (needs: readonly Need[]): Told => ({
   marks: Object.fromEntries(needs.map((m) => [m, null])),
   follows: needs.includes("follows"),
 });
-/** What is said to each pilot, whatever they do. */
+/** What is said to each pilot, whatever they do. Chapter 0 has a test of its own. */
 const TOLD = IDS.filter((id) => {
-  const { when } = LINES[id];
+  const { stage, when } = LINES[id];
+  if (!STAGES.includes(stage)) return false;
   if (!isFor(id, "fighter")) return false;
   if (typeof when === "string") return when === "ending";
   return !("reply" in when);

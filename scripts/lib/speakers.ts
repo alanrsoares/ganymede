@@ -43,6 +43,24 @@ const radio: Air = (take, clip, seed) =>
     clip,
   );
 
+/** A good link: a wide band, a little air, and nothing that breaks. */
+const goodRadio: Air = (take, clip, seed) => {
+  const long = take.length / RATE + 0.5;
+  return ffmpeg(
+    take,
+    [
+      "[0]highpass=f=190:p=2,lowpass=f=5200:p=2,acompressor=threshold=0.15:ratio=2.5:attack=8:release=180,volume=1.4,adelay=180[voice]",
+      `anoisesrc=c=pink:a=0.012:d=${long}:r=${RATE}:seed=${seed % 65536},highpass=f=700,afade=t=in:d=0.08,afade=t=out:st=${long - 0.12}:d=0.12[air]`,
+      `[voice][air]amix=inputs=2:duration=longest:normalize=0,${LEVEL}`,
+    ].join(";"),
+    clip,
+  );
+};
+
+/** No link at all: closer than a radio can be. */
+const close: Air = (take, clip) =>
+  ffmpeg(take, `[0]highpass=f=70,apad=pad_dur=0.2,${LEVEL}`, clip);
+
 /** A small recorder in a cockpit: a button at each end, the hum of the ship, and
  * nothing that breaks. It is the one voice with nothing between. */
 const recorder: Air = (take, clip, seed) => {
@@ -118,6 +136,11 @@ const inTheHead =
 // - dreamer: "A very deep, slow, gentle old man who tells a child to sleep. Heavy,
 //   warm and tired, but every word is spoken clearly and carefully. Close to the
 //   ear."
+// - home: "A warm, kind woman in her fifties at a mission desk, with a low, soft
+//   alto voice. She smiles as she speaks. Calm, close and caring, each word clear."
+// - valkyrie: "A woman of about thirty, an explorer, who talks quietly in a
+//   cockpit. Clear, light, open voice, full of quiet wonder. Honest and calm, each
+//   word clear."
 // - dagon: "A deep, gravelly, ancient sea creature that speaks like a man. Very
 //   low, thick, bubbling voice from the bottom of the throat. Slow, heavy, cold
 //   and certain. Each word is clear."
@@ -125,6 +148,10 @@ const inTheHead =
 const control = {
   take: "control",
   says: "Go down. Break what you find. They were lost before you came. Do not stop for the bones.",
+};
+const home = {
+  take: "home",
+  says: "Valkyrie one, this is home. We hear you. Take your time, and tell us what you see.",
 };
 /** Each hull has its own pilot, who sounds as the hull flies. */
 const pilot = (hull: Archetype) => ({
@@ -137,6 +164,15 @@ const pilot = (hull: Archetype) => ({
 
 const VOICES: Record<Speaker, (hull: Archetype) => Voice> = {
   control: () => ({ ...control, air: radio }),
+  clear: () => ({ ...control, air: close }),
+  home: () => ({ ...home, air: goodRadio }),
+  fading: () => ({ ...home, air: radio }),
+  // CONTROL sends one line in this voice, so that one must sound like the rest.
+  valkyrie: () => ({
+    take: "valkyrie",
+    says: "Ice, and stars. The ship flies well. I can see all the way down. It is beautiful.",
+    air: goodRadio,
+  }),
   inside: () => ({
     ...control,
     air: inTheHead({ pitch: 0.97, shadows: [0.5, 0.99], swell: 0.35 }),

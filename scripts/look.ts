@@ -10,6 +10,7 @@
 //   bun run look title! maw-4/title!            # the title after a loss
 //   bun run look title --set=ganymede.opening:on --wait=0,1000,1000  # what comes before it
 //   bun run look title --press=Codex            # a screen, by its buttons
+//   bun run look title --set=ganymede.chapter-zero.v1:due --press=Arcade,"Start run" --wait=6000  # chapter 0
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look passage-2/0.45                 # the way down from stage 2, part way
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways

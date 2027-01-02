@@ -5,6 +5,7 @@
 // `bun run gen-voice` records the lines. They live outside src/world, since a
 // change there would make every saved run unreadable.
 import type { Deed, Memory, Need } from "~/runtime/marks";
+import { STAGE_ZERO } from "~/story/zero";
 import {
   type Archetype,
   bossForm,
@@ -22,7 +23,9 @@ import { MOULT_GENS } from "~/world/tuning";
 
 /** `inside` is CONTROL once the radio is known to be dead: a voice in the head,
  * as those of the locks are. `three` is on the recorder of the trial card
- * (trialCard.tsx), in the voice of the pilot who plays it. */
+ * (trialCard.tsx), in the voice of the pilot who plays it. Only chapter 0 has
+ * the last four: `home` and its radio as it dies, the first pilot, and CONTROL
+ * before it learned to wear static. */
 export type Speaker =
   | "control"
   | "pilot"
@@ -31,7 +34,11 @@ export type Speaker =
   | "elder"
   | "dagon"
   | "inside"
-  | "three";
+  | "three"
+  | "home"
+  | "fading"
+  | "valkyrie"
+  | "clear";
 
 type When =
   /** Cells of stage flown. */
@@ -48,6 +55,8 @@ type When =
   | { readonly reply: Deed; readonly from: number; readonly to: number }
   /** Over the held scene, after the last stage (`ENDING`). */
   | "ending"
+  /** In the light of the door of chapter 0 (`DOOR_WORDS`). */
+  | "door"
   /** Only when a press asks for it (trialCard.tsx). */
   | "asked";
 
@@ -81,6 +90,64 @@ const alone = (hull: Archetype, text: string, at = 1730): Line => ({
  * of the notes on its gates and its bases. A line that needs something stands
  * after the one that it takes the place of. */
 export const LINES = {
+  "zero-hear": line(
+    STAGE_ZERO,
+    "home",
+    { at: 45 },
+    "Valkyrie one, we hear you. What do you see?",
+  ),
+  "zero-ice": line(
+    STAGE_ZERO,
+    "valkyrie",
+    { at: 150 },
+    "Ice. Clean ice. And a light under it.",
+  ),
+  "zero-first": line(
+    STAGE_ZERO,
+    "home",
+    { at: 290 },
+    "You are the first. Take your time.",
+  ),
+  "zero-warm": line(
+    STAGE_ZERO,
+    "valkyrie",
+    { at: 430 },
+    "It is warm. It should not be warm.",
+  ),
+  "zero-losing": line(
+    STAGE_ZERO,
+    "fading",
+    { at: 560 },
+    "Valkyrie one, say again. We are losing you.",
+  ),
+  // Three seconds of silence, and then another voice has the radio.
+  "zero-answer": line(
+    STAGE_ZERO,
+    "clear",
+    { landed: 190 },
+    "I hear you. Go down.",
+  ),
+  "zero-there": line(
+    STAGE_ZERO,
+    "valkyrie",
+    { landed: 340 },
+    "There you are. I thought I lost you.",
+  ),
+  "zero-door": line(
+    STAGE_ZERO,
+    "clear",
+    { landed: 520 },
+    "There is a door. Break it.",
+  ),
+  // CONTROL says it, in the voice of the pilot. Nothing may give that away.
+  "zero-light": line(
+    STAGE_ZERO,
+    "valkyrie",
+    "door",
+    "Valkyrie one to home. There is light here. Send more.",
+  ),
+  "zero-seraph": line(STAGE_ZERO, "seraph", "door", "Be not afraid, child."),
+  "zero-order": line(STAGE_ZERO, "control", "door", "Number four. Go down."),
   "approach-memo-1": line(
     STAGE_ONE,
     "pilot",
@@ -739,6 +806,11 @@ export const ENDING: readonly LineId[] = ALL.filter(
   ([, l]) => l.when === "ending",
 ).map(([id]) => id);
 
+/** What is said once the door of chapter 0 is broken, one after the other. */
+export const DOOR_WORDS: readonly LineId[] = ALL.filter(
+  ([, l]) => l.when === "door",
+).map(([id]) => id);
+
 /** Each hull has its own pilot. The Elder and number three speak with that
  * pilot's voice. */
 export const isOwn = (id: LineId): boolean =>
@@ -768,11 +840,15 @@ const linesOf = ({ stage, playerArchetype }: RunConfig) =>
 export const clipsOf = (run: RunConfig): string[] =>
   linesOf(run).map(([id]) => clipOf(id, run.playerArchetype));
 
+/** They all have the same name on the screen, so that the text does not show when
+ * one takes the place of another. */
+const ON_RADIO: readonly Speaker[] = ["control", "home", "fading", "clear"];
+
 /** What the screen shows. Only the radio gives a name: a memo says what it is,
  * and a voice in the head does not say. */
 export const shown = (id: LineId): string => {
   const { by, text } = LINES[id];
-  return by === "control" ? `CONTROL: ${text}` : text;
+  return ON_RADIO.includes(by) ? `CONTROL: ${text}` : text;
 };
 
 /** Gens a line stays up for, unless another comes on: longer than any clip. */

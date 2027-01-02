@@ -54,13 +54,13 @@ export const skipPassage = (state: LoopState): boolean => {
 
 /** Each press on the page, but not a key that is still held. Call it before the
  * game listens, because Escape is a press too. */
-export const watchSkips = (skip: () => boolean): void => {
+export const watchSkips = (skip: (e: Event) => boolean): void => {
   const hear = (e: Event) => {
     if (e.type === "keydown") {
       const key = e as KeyboardEvent;
       if (key.repeat || !isOurs(key)) return;
     }
-    if (!skip()) return;
+    if (!skip(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

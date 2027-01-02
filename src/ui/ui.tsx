@@ -19,6 +19,7 @@ import {
   SpokenLine,
 } from "./events";
 import type { Feat } from "./feats";
+import { FirstLight, SkipButton } from "./firstLight";
 import { createHudPref } from "./hud";
 import type {
   BattleStart,
@@ -53,6 +54,10 @@ const createUiSignals = () => ({
   epilogue: signal<LineId | "">(""),
   /** Centered monologue line during an enemy-free cruise. */
   cruise: signal<LineId | "">(""),
+  /** Ends chapter 0 and goes on, while it plays. */
+  skip: signal<(() => void) | null>(null),
+  /** How far the light of its door fills the screen, 0..1. */
+  light: signal(0),
   /** The line that somebody says in flight. */
   spoken: signal<LineId | "">(""),
   cockpit: signal<CockpitHud | null>(null),
@@ -200,6 +205,8 @@ const Hud = ({
       {/* Before the callout, which hangs from it. */}
       <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
+      <FirstLight light={s.light} line={s.epilogue} />
+      <SkipButton skip={s.skip} />
       <CruiseLine line={s.cruise} />
       <EpilogueLine line={s.epilogue} />
       <SpokenLine line={s.spoken} />

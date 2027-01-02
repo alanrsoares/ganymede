@@ -23,9 +23,9 @@ import { type Audio, createAudio } from "~/runtime/audio";
 import { type Curtain, createCurtain } from "~/runtime/cast";
 import {
   buildAndRender,
+  clearScene,
   createResizeSync,
   createStarters,
-  endWait,
   givePath,
   goDown,
   handleArcadeEnd,
@@ -35,6 +35,7 @@ import {
   type Sim,
   skipLine,
   stepDeploy,
+  stepDoor,
   stepShut,
   stepSimulation,
   stepWait,
@@ -67,6 +68,7 @@ import {
   watchBoss,
 } from "~/runtime/title";
 import { wreckClip } from "~/runtime/wreck";
+import { isZero, unharmed, zeroIsDue } from "~/story/zero";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
 import { type AugmentOffer, mountAugmentOffer } from "~/ui/augmentOffer";
 import { createCoach } from "~/ui/coach";
@@ -226,7 +228,9 @@ const wireLaunches = (
     config: MatchConfig,
   ) => {
     // A retry drops straight into the fight instead of replaying a silent cruise.
-    replayLast = () => start(withoutCruise(config));
+    // In chapter 0 that fight is still to come.
+    replayLast = () =>
+      start(isZero(rt.sim.world) ? config : withoutCruise(config));
     launched = config;
     rt.ui.chromeHidden.val = false;
   };
@@ -235,6 +239,15 @@ const wireLaunches = (
       launch(start, config);
       start(config);
     };
+  /** The first run into stage 1 comes after chapter 0. */
+  const startRun = (config: MatchConfig) => {
+    const go = () => {
+      rt.audio.hush();
+      starters.startArcadeMatch(config);
+    };
+    if (zeroIsDue(config)) starters.startZero(go);
+    else starters.startArcadeMatch(config);
+  };
   const resumeRun = () => {
     const saved = loadRun();
     if (!saved) return quit();
@@ -243,16 +256,17 @@ const wireLaunches = (
   };
   const keepRun = () => {
     const { world, memory } = rt.sim;
-    if (launched && !isTitle(world)) saveRun({ world, launched, memory });
+    if (launched && !isTitle(world) && !isZero(world))
+      saveRun({ world, launched, memory });
   };
   const startedIn = () => launched?.run?.stage;
   /** The same pilot again, but down from this stage. */
   const goFrom = (stage: StageScript) => {
     if (!launched?.run) return;
     const run = { ...launched.run, stage };
-    remember(starters.startArcadeMatch)({ ...launched, run });
+    remember(startRun)({ ...launched, run });
   };
-  return { again, remember, resumeRun, keepRun, startedIn, goFrom };
+  return { again, remember, startRun, resumeRun, keepRun, startedIn, goFrom };
 };
 
 /** Hand the player the file of this run. scripts/replay.ts flies it again. */
@@ -276,14 +290,14 @@ const mountScreens = (
   starters: ReturnType<typeof createStarters>,
   quit: () => void,
 ) => {
-  const { again, remember, goFrom, ...launches } = wireLaunches(
+  const { again, remember, startRun, goFrom, ...launches } = wireLaunches(
     rt,
     starters,
     quit,
   );
   const dialogOpts = { startHidden: true, onClose: quit };
   const setup = mountSetup(remember(starters.startMatch), dialogOpts);
-  const lobby = mountArcadeLobby(remember(starters.startArcadeMatch), {
+  const lobby = mountArcadeLobby(remember(startRun), {
     ...dialogOpts,
     onCodex: (hull) => codex.showPilot(hull),
   });
@@ -306,7 +320,8 @@ const mountScreens = (
     onRestart: again,
     onQuit: quit,
     keepsRun: () =>
-      rt.sim.world.run?.over === false || nextStage(rt.sim.world) !== null,
+      !isZero(rt.sim.world) &&
+      (rt.sim.world.run?.over === false || nextStage(rt.sim.world) !== null),
     onSaveRecording: () => saveRecording(rt),
     onCodex: () => codex.toggle(),
     onControls: rt.controls.open,
@@ -337,9 +352,7 @@ const showTitle = ({ sim, ui, loopState, recorder }: Runtime) => {
   recorder.stop();
   sim.world = titleWorld(Date.now(), lostFlight());
   sim.simRate = TITLE_TEMPO;
-  endWait(loopState);
-  ui.banner.val = "";
-  ui.epilogue.val = "";
+  clearScene(ui, loopState);
 };
 
 // Pre-game surfaces and their lifecycle: welcome splash → mode dialog →
@@ -428,7 +441,7 @@ const wireGamepad = (
   session: Session,
   isPaused: () => boolean,
   pauseMatch: () => void,
-  skip: () => boolean,
+  { skip, skipZero }: ReturnType<typeof wireSkips>,
 ) => {
   watchInputMode();
   return createGamepadPoller({
@@ -440,7 +453,12 @@ const wireGamepad = (
       rt.offerUp,
     ),
     isPaused,
-    pause: flow.pause,
+    pause: {
+      ...flow.pause,
+      open: () => {
+        if (!skipZero()) flow.pause.open();
+      },
+    },
     codex: { isOpen: () => flow.codex.isOpen() || rt.controls.isOpen() },
     onToggleDirect: () => {
       rt.ui.directOn.val = !rt.ui.directOn.val;
@@ -502,6 +520,20 @@ const stepEnd = ({ loopState, audio }: LiveCtx, dt: number) => {
   if (stepShut(loopState, dt)) audio.chime("gate");
 };
 
+const stepZero = ({ sim, ui, loopState, audio }: LiveCtx, dt: number) => {
+  sim.world = unharmed(sim.world);
+  if (stepDoor(sim.world, ui, loopState, dt)) audio.chime("gate");
+};
+
+/** What ends chapter 0, a run or a match. */
+const stepResult = (c: LiveCtx, dt: number) => {
+  const { world } = c.sim;
+  if (isZero(world)) stepZero(c, dt);
+  else if (world.run)
+    handleArcadeEnd(world, c.ui, c.loopState, closeAndShow(c));
+  else handleMatchEnd(world, c.ui, c.loopState, c.flow.setup);
+};
+
 const stepLive = (c: LiveCtx, dt: number, now: number) => {
   adaptQuality(c.quality, c.governor, dt);
   if (isTitle(c.sim.world)) {
@@ -530,9 +562,7 @@ const stepLive = (c: LiveCtx, dt: number, now: number) => {
   // On a phone a feat takes the place of the hint, which waits for it.
   c.ui.hint.val =
     hands() === "touch" && c.ui.feat.val ? "" : c.coach(c.sim.world, hands());
-  if (c.sim.world.run)
-    handleArcadeEnd(c.sim.world, c.ui, c.loopState, closeAndShow(c));
-  else handleMatchEnd(c.sim.world, c.ui, c.loopState, c.flow.setup);
+  stepResult(c, dt);
 };
 
 type Pad = { rumble: (s: number, w: number, ms: number) => void };
@@ -675,6 +705,19 @@ const createRuntime = (core: Core): Runtime => {
   };
 };
 
+const wireSkips = ({ loopState, ui }: Runtime, isPaused: () => boolean) => {
+  const skip = () => !isPaused() && skipPassage(loopState);
+  /** Start and Escape pause a run, but they end chapter 0. */
+  const skipZero = () => {
+    const go = isPaused() ? null : ui.skip.val;
+    go?.();
+    return go !== null;
+  };
+  watchSkips(skip);
+  watchSkips((e) => (e as KeyboardEvent).key === "Escape" && skipZero());
+  return { skip, skipZero };
+};
+
 const startRuntime = (core: Core, welcome: Welcome): Session => {
   const { sim, ui, audio } = core;
   const rt = createRuntime(core);
@@ -690,14 +733,13 @@ const startRuntime = (core: Core, welcome: Welcome): Session => {
       pauseMatch();
     },
   });
-  const skip = () => !isPaused() && skipPassage(rt.loopState);
-  watchSkips(skip);
+  const skips = wireSkips(rt, () => isPaused());
   const flow = wirePreGame(rt, session, welcome);
   wireTouchControls(rt.dispatch, ui);
   // A finger or a mouse has no fire key, and the stick is gone by then.
   canvas.addEventListener("pointerdown", () => skipLine(ui, rt.loopState));
   const { augmentOffer, isPaused } = wireFreeze(rt, flow);
-  const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch, skip);
+  const gamepad = wireGamepad(rt, flow, session, isPaused, pauseMatch, skips);
   wireUiSound(audio, (cue) => {
     if (!padInUse() || !ui.vibrateOn.val) return;
     if (cue === "focus") gamepad.rumble(0, 0.15, 25);

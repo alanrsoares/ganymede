@@ -57,10 +57,11 @@ interface Step {
 export const call = <A, R>(fn: (arg: A) => R, arg?: A): string =>
   `(${fn})(${JSON.stringify(arg)})`;
 
-/** Source that takes the opening away: the title comes at once. It must run ahead
- * of the page's own scripts. A blank page has no storage. */
+/** Source that takes the opening away: the title comes at once, and a first run
+ * comes without chapter 0. It must run ahead of the page's own scripts. A blank
+ * page has no storage. */
 export const NO_OPENING =
-  'try { localStorage.setItem("ganymede.opening", "off") } catch {}';
+  'try { localStorage.setItem("ganymede.opening", "off"); localStorage.setItem("ganymede.chapter-zero.v1", "seen") } catch {}';
 
 /** A page without a window hears a real controller too, and the one who holds it
  * plays something else. scripts/pad-walk.ts puts in a pad of its own. */

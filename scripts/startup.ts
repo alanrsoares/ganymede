@@ -45,6 +45,10 @@ await cdp.send("Network.emulateNetworkConditions", {
 });
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
 await page.addInitScript(() => {
+  // It times stage 1, which chapter 0 would come before.
+  try {
+    localStorage.setItem("ganymede.chapter-zero.v1", "seen");
+  } catch {}
   const long: [number, number][] = [];
   Object.assign(window, { long });
   new PerformanceObserver((list) => {

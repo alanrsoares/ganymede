@@ -47,7 +47,7 @@ struct Uniforms {
 // soft, or it turns into a stair.
 override STEP: f32 = 1.0;
 
-// 1 draws the way down too. Its code alone would slow play, so render/backdrop.ts
+// 1 draws the way down too, and the ice of chapter 0. Its code alone would slow play, so render/backdrop.ts
 // has a pipeline of its own for it.
 override PASSES: bool = false;
 
@@ -369,6 +369,19 @@ fn towers(q: vec2f, wide: f32, tall: f32, seed: f32) -> vec3f {
   return vec3f(0.0);
 }
 
+// The elder sign on a door: a star with bent arms, and an eye in the middle.
+// `c` is from its middle, y up.
+fn sealOn(c: vec2f) -> f32 {
+  let r = length(c);
+  let turn = 6.28318 / 5.0;
+  let a = abs(fract((atan2(c.x, c.y) + r * 3.2) / turn + 0.5) - 0.5) * turn;
+  let edge = dot(vec2f(cos(a), sin(a)) * r - vec2f(0.082, 0.0), normalize(vec2f(0.36, 0.63)));
+  let lid = abs(length(vec2f(c.x, abs(c.y) + 0.016)) - 0.0272);
+  return smoothstep(0.0060, 0.0020, abs(edge)) + 0.35 * exp(-abs(edge) * 80.0)
+    + smoothstep(0.0032, 0.0008, lid) * step(abs(c.x), 0.022)
+    + smoothstep(1.0, 0.6, length(c * vec2f(260.0, 95.0)));
+}
+
 // The house where he lies dreaming: two pylons, a lintel, and a door with a
 // star on it. The door parts as `open` goes to 1. rgb = stone, a = coverage.
 fn gate(q: vec2f, open: f32) -> vec4f {
@@ -390,15 +403,7 @@ fn gate(q: vec2f, open: f32) -> vec4f {
     let within = vec3f(0.070, 0.330, 0.190) * breath * (0.35 + 0.65 * exp(-x * 14.0)) * (1.0 - 0.94 * dry);
     let leaf = x - 0.075 * open;
     let c = vec2f(q.x - sign(q.x) * 0.075 * open, q.y - 0.225);
-    let r = length(c);
-    // The elder sign: a star with bent arms, and an eye in the middle.
-    let turn = 6.28318 / 5.0;
-    let a = abs(fract((atan2(c.x, c.y) + r * 3.2) / turn + 0.5) - 0.5) * turn;
-    let edge = dot(vec2f(cos(a), sin(a)) * r - vec2f(0.082, 0.0), normalize(vec2f(0.36, 0.63)));
-    let lid = abs(length(vec2f(c.x, abs(c.y) + 0.016)) - 0.0272);
-    let seal = smoothstep(0.0060, 0.0020, abs(edge)) + 0.35 * exp(-abs(edge) * 80.0)
-      + smoothstep(0.0032, 0.0008, lid) * step(abs(c.x), 0.022)
-      + smoothstep(1.0, 0.6, length(c * vec2f(260.0, 95.0)));
+    let seal = sealOn(c);
     var door = vec3f(0.010, 0.024, 0.027) * (0.6 + 0.9 * worn) * (0.7 + 0.3 * smoothstep(0.0, 0.10, fract(q.y * 7.5)));
     door += vec3f(0.230, 0.140, 0.036) * seal * (1.0 - 0.8 * open);
     door += within * 0.9 * exp(-leaf * 60.0) * (0.25 + open);
@@ -500,6 +505,39 @@ fn canyon(auv: vec2f, par: vec2f, aspect: f32, progress: f32, doorAt: f32) -> ve
   col = city(col, q, max(u.door.z, smoothstep(0.86, 1.0, progress)));
   behind *= (1.0 - b.a) * (1.0 - a.a);
   return mix(mix(col, mid, b.a), a.rgb, a.a);
+}
+
+// Chapter 0: the ice before anything lay in it. A warm light is under it. It
+// grows, and in the end it is a door.
+fn firstIce(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
+  let door = u.door.xy / u.resolution.y - par;
+  let p = auv - door;
+  let warm = vec3f(1.0, 0.76, 0.46);
+  let breath = 0.92 + 0.08 * sin(u.time * 0.8);
+  let near = breath * exp(-length(p * vec2f(0.85, 1.0)) * mix(5.0, 1.9, progress));
+  let light = (0.16 + 0.80 * progress * progress) * near;
+  let room = min(1.0, aspect / 1.35);
+  let a = cliff(auv, aspect, par.y * PAR_SCENE_NEAR + 11.0, 0.15 * room, 0.0);
+  let b = cliff(auv, aspect, par.y * 0.27 + 5.0, 0.25 * room, 0.3);
+  // Clear ice lets the light through, most where it is thin.
+  let lit = vec3f(0.55, 0.50, 0.42) * light;
+  var col = sky(auv, par, airOf(0.0)) + warm * light
+    + vec3f(0.10, 0.20, 0.34) * progress * progress * near * near;
+  col = mix(col, b.rgb * 1.5 + vec3f(0.012, 0.030, 0.042) + lit * 0.8, b.a);
+  let ice = 0.55 * floes(auv + par * 0.55, 11.0) + floes(auv + par * PAR_STAR_NEAR, 6.5);
+  col += ice * (vec3f(0.060, 0.110, 0.130) + lit);
+  let open = u.door.z;
+  if (open > 0.0) {
+    let out = max(abs(p.x) - 0.086, abs(p.y) - 0.125);
+    let leaf = smoothstep(0.003, -0.003, out);
+    let gap = smoothstep(0.004, 0.001, abs(p.x));
+    col += warm * open * 0.55 * exp(-max(out, 0.0) * 16.0) * (1.0 - leaf);
+    // The sign is cut into the light.
+    let cut = min(0.8 * sealOn(vec2f(p.x, -p.y) * 1.05), 1.0) * (1.0 - gap);
+    let slab = vec3f(1.0, 0.86, 0.62) * (0.80 + 0.25 * exp(-abs(p.x) * 22.0)) + 0.3 * gap;
+    col = mix(col, mix(slab, vec3f(0.36, 0.15, 0.04), cut), leaf * open);
+  }
+  return mix(col, a.rgb * 1.4 + lit * 0.5, a.a);
 }
 
 // Where the pupil is, from the middle of the eye. It searches, slowly, and never
@@ -1138,6 +1176,7 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   else if (s.place == 3.0) { col = womb(s.auv, s.par, aspect, s.progress); }
   else if (s.place == 4.0) { col = court(s.auv, s.par, aspect, s.progress, u.mask); }
   else if (s.place == 1.0) { col = boneyard(s.auv, s.par, aspect, s.progress); }
+  else if (PASSES && s.place == 6.0) { col = firstIce(s.auv, s.par, aspect, s.progress); }
   else if (s.place == 0.0) { col = orbit(s.auv, s.par, aspect); }
   else if (s.place != NOWHERE) { col = sky(s.auv, s.par, airOf(0.0)); }
   if (PASSES) {

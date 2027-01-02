@@ -103,7 +103,7 @@ async function* takesOf(text: string, voice: Voice, name: string) {
 async function* triesOf({ id, hull, name }: Clip, file: string) {
   const { by, text } = LINES[id];
   const voice = voiceOf(by, hull);
-  const links = by === "control" ? LINKS : 1;
+  const links = by === "control" || by === "fading" ? LINKS : 1;
   for await (const take of takesOf(text, voice, name))
     for (let link = 0; link < links; link++) {
       await voice.air(take, file, Bun.hash.crc32(`${name}/${link}`));

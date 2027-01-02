@@ -51,12 +51,12 @@ export const metPaths = (storage: Kv = kv): boolean =>
 
 const MET_KEY = "ganymede.met.v1";
 
-/** Keeps which mini-bosses the pilot has met. Call it each frame: it writes one
+/** Keeps which bosses the pilot has met. Call it each frame: it writes one
  * only once. */
 export const createMetLog = (storage: Kv = kv) => {
   const met = new Set(keptIds(MET_KEY, storage));
-  return ({ boss }: World): void => {
-    const skin = boss?.mini?.skin;
+  return ({ boss, config }: World): void => {
+    const skin = boss && (boss.mini ?? config.run?.stage?.boss)?.skin;
     if (!skin || met.has(skin)) return;
     met.add(skin);
     keepIds(MET_KEY, met, storage);
@@ -71,9 +71,12 @@ const PEOPLE_OF: Partial<Record<HorrorId, HorrorId>> = {
 };
 
 /** What the codex shows. It holds back the commander, the mini-bosses and their
- * people until the pilot has met them. */
+ * people until the pilot has met them. The first boss waits too, or its name
+ * would say what becomes of the pilot of chapter 0. */
 export const metCreature = (id: HorrorId, storage: Kv = kv): boolean => {
   if (id === "chaos") return metControl(storage);
+  if (id === "seraph")
+    return stageReached(storage) > 1 || keptIds(MET_KEY, storage).has(id);
   const lord = PEOPLE_OF[id] ?? id;
   return !LESSER_LORDS.includes(lord) || keptIds(MET_KEY, storage).has(lord);
 };

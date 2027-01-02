@@ -2,7 +2,7 @@
 // a low level draws it with fewer pixels and stretches it over the scene.
 
 import { backgroundWGSL } from "~/shaders";
-import type { SceneView } from "./scenery";
+import { FIRST_ICE, type SceneView } from "./scenery";
 
 /** Ten bits, so that the stretched dark gradients keep their steps. */
 const SMALL_FORMAT: GPUTextureFormat = "rgb10a2unorm";
@@ -88,7 +88,7 @@ const paintOf = (gpu: Gpu, share: number, format: GPUTextureFormat): Paint =>
 
 const LAST_PLACE = 4; // nothing comes after it
 
-/** What draws the way down. It compiles in the second half of a stage, so that
+/** What draws the way down, and chapter 0. It compiles in the second half of a stage, so that
  * it is there when the stage is won. A run can also begin right at the end: then
  * a late frame is better than the wrong place. */
 const createWays = (gpu: Gpu) => {
@@ -110,7 +110,7 @@ const createWays = (gpu: Gpu) => {
     { id, progress, passage }: Pick<SceneView, "id" | "progress" | "passage">,
   ): Paint | null => {
     if (id > 0 && id < LAST_PLACE && progress > 0.5) foresee(share);
-    if (passage <= 0) return null;
+    if (passage <= 0 && id !== FIRST_ICE) return null;
     const way =
       ways.get(share) ??
       paintWith(gpu, device.createRenderPipeline(planAt(share)));

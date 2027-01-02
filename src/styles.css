@@ -193,6 +193,7 @@ body {
   --edge-right: max(0.75rem, env(safe-area-inset-right));
 }
 .hud-menu,
+.hud-skip,
 .hud-score,
 .hud-objective,
 .hud-boss,
@@ -220,6 +221,13 @@ body[data-passage]
   top: var(--edge-top);
   right: var(--edge-right);
   min-width: 8rem;
+}
+/* Only chapter 0 has it, and it has no score. */
+.hud-skip {
+  z-index: 45;
+  top: var(--edge-top);
+  right: var(--edge-right);
+  min-height: 2.75rem;
 }
 .hud-objective,
 .hud-boss {
@@ -628,9 +636,93 @@ body:has(.hud-banner) .hud-callout {
     0 0 4px #04070a;
   animation: cruise-in 0.55s ease-out both;
 }
+/* Chapter 0 (ui/firstLight.tsx). The light grows out of the door, then it is all
+   there is, then wings close in it. */
+.first-light {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 25%,
+    rgb(255 250 238 / calc(0.25 + 0.75 * var(--lit))) calc(var(--lit) * 30vmax),
+    transparent calc(8vmax + var(--lit) * 75vmax)
+  );
+}
+.first-light::before,
+.first-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s ease-out;
+}
+.first-light::before {
+  background: #fffaee;
+}
+.first-light::after {
+  background: #020406;
+}
+.first-light:not([data-scene="door"])::before,
+.first-light[data-scene="dark"]::after {
+  opacity: 1;
+}
+.first-wing {
+  position: absolute;
+  inset-block: -6%;
+  left: 0;
+  width: 62%;
+  height: 112%;
+  fill: #0a0d12;
+  stroke: #2b3138;
+  stroke-width: 1px;
+  translate: -105%;
+  transition: translate 4.6s cubic-bezier(0.1, 0.75, 0.3, 1);
+  path {
+    vector-effect: non-scaling-stroke;
+  }
+}
+.first-wing-right {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+  translate: 105%;
+}
+.first-light:is([data-scene="wings"], [data-scene="dark"]) .first-wing {
+  translate: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .first-wing {
+    translate: 0;
+    opacity: 0;
+    transition: opacity 0.7s;
+  }
+  .first-light:is([data-scene="wings"], [data-scene="dark"]) .first-wing {
+    opacity: 1;
+  }
+}
 body:has([data-slot="dialog-content"]) .hud-epilogue,
 body:has([data-slot="dialog-content"]) .hud-cruise {
   animation-play-state: paused;
+}
+/* The words of chapter 0 stand under its door, and the last of them look like those
+   before. Their colour turns with the light behind them. */
+body:has(.hud-skip) :is(.hud-cruise, .hud-epilogue) {
+  top: 47%;
+}
+body:has(.hud-skip) .hud-epilogue {
+  max-width: 34ch;
+  font-size: clamp(1.125rem, min(3.2vw, 5vh), 1.875rem);
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: none;
+  mix-blend-mode: difference;
+}
+body:has(.first-light:not([data-scene="door"]))
+  :is(.hud-menu, .hud-cockpit, .hud-coach, .hud-pops, [data-mobile-controls]) {
+  visibility: hidden;
 }
 /* The last words have the scene to themselves. */
 body:has(.hud-epilogue) :is(.hud-objective, .hud-boss) {

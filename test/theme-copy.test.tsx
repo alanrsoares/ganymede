@@ -125,6 +125,16 @@ test("a mini-boss has no record before it comes", () => {
   expect(metCreature("hound", storage)).toBe(false);
 });
 
+test("the first pilot has no record before the first boss comes", () => {
+  const storage = memory();
+  const watch = createMetLog(storage);
+  const config = { run: { stage: STAGES[0] } };
+  watch({ config } as unknown as World);
+  expect(metCreature("seraph", storage)).toBe(false);
+  watch({ config, boss: {} } as unknown as World);
+  expect(metCreature("seraph", storage)).toBe(true);
+});
+
 test("the lobby asks who goes down, and says where the last one fell", () => {
   const words = () => {
     const lobby = <Pilots plan={keptPlan(memory())} change={() => {}} />;

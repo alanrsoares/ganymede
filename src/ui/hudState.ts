@@ -1,6 +1,7 @@
 // What the HUD says about the world, as plain values. The loop reads these each
 // frame and writes only the ones that changed, so a still HUD costs no render.
 
+import { isZero } from "~/story/zero";
 import { rgbCss } from "~/ui/shipStats";
 import {
   type Archetype,
@@ -157,7 +158,7 @@ const chainWindow = (run: RunState): number =>
 
 export const readRunHud = (world: World, best: number): RunHud | null => {
   const run = world.run;
-  if (!run || run.over) return null;
+  if (!run || run.over || isZero(world)) return null;
   const chain = run.chain ?? 0;
   return {
     score: world.score[world.config.run?.playerTeam ?? ""] ?? 0,
@@ -244,18 +245,19 @@ const lineNote = (world: World, told?: Told): string => {
   return line ? shown(line) : "";
 };
 
-/** Pilot monologue shown centered during an enemy-free calm cruise. */
+/** Pilot monologue shown centered during an enemy-free calm cruise. In chapter 0
+ * each line is. */
 export const readCruise = (world: World, told?: Told): LineId | "" => {
   if (!isCalm(world) || world.run?.over) return "";
   const team = world.config.run?.playerTeam;
   if (world.ships.items.some((s) => s.colorName !== team)) return "";
   const line = lineFor(world, told);
-  return line && isMemo(line) ? line : "";
+  return line && (isMemo(line) || isZero(world)) ? line : "";
 };
 
 const stageObjective = (world: World, told?: Told): ObjectiveHud | null => {
   const stage = world.config.run?.stage;
-  if (!stage) return null;
+  if (!stage || isZero(world)) return null;
   const flown = Math.max(0, -world.scrollY);
   return {
     title: stage.name,

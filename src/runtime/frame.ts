@@ -10,6 +10,8 @@ import { HORNS_MEET } from "~/render/overlay/structures";
 import { inSeenColours } from "~/render/palette";
 import type { Passage } from "~/render/passage";
 import { fieldViewport } from "~/render/view";
+import { keepZero, STAGE_ZERO, touchesDoor } from "~/story/zero";
+import { buildRunConfig } from "~/ui/arcade-lobby";
 import { bestScore } from "~/ui/highscores";
 import {
   matchWinner,
@@ -20,7 +22,7 @@ import {
   readRunHud,
   readTeams,
 } from "~/ui/hudState";
-import { ENDING, type LineId, type Told } from "~/ui/lines";
+import { DOOR_WORDS, ENDING, type LineId, type Told } from "~/ui/lines";
 import type { Setup } from "~/ui/setup";
 import type { Signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
@@ -255,8 +257,26 @@ const ENDING_KEY = "ganymede-ending-seen";
 /** A press brings the next of the last words, for a pilot who has heard them
  * all before. */
 export const skipLine = (ui: Ui, state: LoopState): void => {
-  if (ui.epilogue.val && state.wait && kv.getItem(ENDING_KEY))
-    state.wait.ms = 0;
+  const last = ENDING.some((id) => id === ui.epilogue.val);
+  if (last && state.wait && kv.getItem(ENDING_KEY)) state.wait.ms = 0;
+};
+
+/** The door of chapter 0 breaks after this long under fire. */
+const DOOR_MS = 2200;
+
+/** The fire on the door lets its light out, and the light has the last words.
+ * True on the step that it breaks. */
+export const stepDoor = (
+  world: World,
+  ui: Ui,
+  state: LoopState,
+  dt: number,
+): boolean => {
+  if (ui.light.val >= 1 || !touchesDoor(world)) return false;
+  ui.light.val = Math.min(1, ui.light.val + (dt * 1000) / DOOR_MS);
+  if (ui.light.val < 1) return false;
+  sayThen(DOOR_WORDS, ui, state, () => ui.skip.val?.());
+  return true;
 };
 
 // Run end: the pilot burned their last life or cleared the stage. `close` banks
@@ -505,6 +525,15 @@ export const createResizeSync = (
 
 const RESUME_SLOW_MS = 1800;
 
+/** Takes what a run has put over the scene away. */
+export const clearScene = (ui: Ui, state: LoopState): void => {
+  ui.banner.val = "";
+  ui.epilogue.val = "";
+  ui.skip.val = null;
+  ui.light.val = 0;
+  endWait(state);
+};
+
 // The match launchers, sharing the runtime's mutable Sim + loop state. They
 // swap in a world and reset the per-match rates; autobattle musters its
 // fleet in staggered (stepDeploy), arcade spawns the controlled pilot outright.
@@ -516,12 +545,10 @@ export const createStarters = (
 ) => {
   const reset = (cfg: MatchConfig) => {
     sim.simRate = cfg.tempo;
-    ui.banner.val = "";
-    ui.epilogue.val = "";
     // The HUD toggle overwrites the world's model every frame, so it has to
     // open on the one this format starts with (see syncControlModel).
     ui.directOn.val = sim.world.controlModel === "direct";
-    endWait(loopState);
+    clearScene(ui, loopState);
     loopState.best = bestScore(sim.world);
   };
   const startMatch = (cfg: MatchConfig) => {
@@ -557,5 +584,19 @@ export const createStarters = (
     loopState.slowUntil = performance.now() + RESUME_SLOW_MS;
     loopState.slowRate = 0.25;
   };
-  return { startMatch, startArcadeMatch, resumeRun };
+  /** Chapter 0, and then `goOn`. No run: nothing of it is recorded or kept. */
+  const startZero = (goOn: () => void) => {
+    recorder.stop();
+    const cfg = buildRunConfig("fighter", "normal", "stage", STAGE_ZERO);
+    sim.world = initArcadeWorld(Date.now(), cfg);
+    sim.memory = NO_MEMORY;
+    sim.reinforceRate = 0;
+    reset(cfg);
+    loopState.deployRemaining = 0;
+    ui.skip.val = () => {
+      keepZero();
+      goOn();
+    };
+  };
+  return { startMatch, startArcadeMatch, startZero, resumeRun };
 };

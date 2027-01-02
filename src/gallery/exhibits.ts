@@ -4,6 +4,7 @@
 import type { HullTier } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS, LESSER_LORDS } from "~/hull/horrors";
 import { type Passage, passageWorld } from "~/render/passage";
+import { STAGE_ZERO } from "~/story/zero";
 import {
   ARCHETYPES,
   BOLT_SPIT,
@@ -51,7 +52,7 @@ import { growGear } from "~/world/gear";
 import { spawnShip } from "~/world/init";
 import { thrownBy, windUp } from "~/world/migo";
 import { songOf } from "~/world/piper";
-import { SCROLL_RATE } from "~/world/scroll";
+import { SCROLL_FIELD_W, SCROLL_RATE } from "~/world/scroll";
 import { formMarks, stageStep } from "~/world/stage";
 import { PULSAR_SPIN, STRUCTURE_REACH } from "~/world/structures";
 import { tick } from "~/world/tick";
@@ -718,6 +719,25 @@ const PLACES: readonly Exhibit[] = STAGES.map((stage) => ({
   },
 }));
 
+/** Chapter 0, from its first ice to its door. */
+const FIRST: Exhibit = {
+  id: "place-first",
+  group: "Places",
+  name: "First light",
+  span: 0,
+  dial: { label: "Depth", steps: 101 },
+  pose: (p) => {
+    const world: World = {
+      ...VOID,
+      config: { ...VOID.config, run: { ...ARCADE_RUN, stage: STAGE_ZERO } },
+      scrollY: -p.dial * (STAGE_ZERO.landing?.at ?? 0),
+      landed: p.dial === 1 ? 1000 : undefined,
+    };
+    const [x, y] = [SCROLL_FIELD_W / 2, world.scrollY + DEFAULT_GRID_H / 2];
+    return { world, x, y };
+  },
+};
+
 const HEADINGS = 8;
 
 /** The pilot's hull over the city of stage 2, turned once round. A floor that
@@ -1002,6 +1022,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...HAZARDS,
   ...BELTS,
   ...BLASTS,
+  FIRST,
   ...PLACES,
   ...PASSAGES,
   HEADING,
