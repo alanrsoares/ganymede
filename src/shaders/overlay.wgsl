@@ -944,17 +944,47 @@ fn healPad(p: vec2f, t: f32, tint: vec3f, px: f32) -> vec4f {
     return vec4f(mix(mix(col, gum, rim), bone, knuckle), max(body * mix(0.88, 0.95, rim), knuckle));
 }
 
-// The page a boss is drawn on: old paper lit from behind, with a star chart
-// and a ring of letters etched into it. It gives a black body an edge.
-fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
+// Old paper lit from behind, torn at its edge.
+fn oldPaper(p: vec2f, anger: f32) -> vec4f {
     let r = length(p);
     let a = atan2(p.y, p.x);
     let grain = fbm2(p * 5.0 + 3.0);
     let torn = r + (fbm2(vec2f(a * 2.0, 4.0) + p * 2.0) - 0.5) * 0.34;
     let page = 1.0 - smoothstep(0.42, 0.96, torn);
     let warm = mix(vec3f(0.34, 0.185, 0.072), vec3f(0.86, 0.62, 0.33), exp(-r * r * 5.0));
-    var col = mix(warm, vec3f(0.52, 0.12, 0.05), anger * 0.35) * (0.62 + 0.70 * grain);
+    return vec4f(mix(warm, vec3f(0.52, 0.12, 0.05), anger * 0.35) * (0.62 + 0.70 * grain), page);
+}
 
+// The page of the Elder: a quasicrystal, five sets of lines that cross. It has an
+// order of five, which no crystal can have, and it never repeats. The lines move
+// in step, so stars open and close while the one in the middle holds still.
+fn crystal(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
+    let paper = oldPaper(p, anger);
+    let k = 27.0;
+    var q = 0.0;
+    var line = 1.0;
+    for (var i = 0; i < 5; i++) {
+        let a = f32(i) * 1.25664 + 1.5708;
+        let x = dot(p, vec2f(cos(a), sin(a))) * k + t * 0.16 + anger * 2.0;
+        q += cos(x);
+        line = min(line, abs(fract(x / 6.28319) - 0.5) * 6.28319 / k);
+    }
+    let w = max(px * 0.7, 0.0032);
+    let etch = 1.0 - smoothstep(w * 0.4, w * 1.6, line);
+    let worn = 0.35 + 0.65 * smoothstep(0.30, 0.55, fbm2(p * 9.0));
+    let star = smoothstep(1.2, 4.2, q);
+    var col = paper.rgb * (0.78 + 1.0 * star);
+    col = mix(col, vec3f(0.035, 0.016, 0.010), etch * worn * 0.85);
+    return vec4f(col, paper.a * (0.72 + 0.22 * max(etch * worn, star)));
+}
+
+// The page a boss is drawn on: a star chart and a ring of letters etched into
+// old paper. It gives a black body an edge.
+fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let paper = oldPaper(p, anger);
+    var col = paper.rgb;
     let w = max(px * 0.7, 0.0032);
     var d = min(min(abs(r - 0.40), abs(r - 0.415)), min(abs(r - 0.60), abs(r - 0.775)));
     d = min(d, abs(r - 0.80));
@@ -980,7 +1010,7 @@ fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     let etch = 1.0 - smoothstep(w * 0.4, w * 1.5, d);
     let worn = 0.35 + 0.65 * smoothstep(0.30, 0.55, fbm2(p * 9.0));
     col = mix(col, vec3f(0.035, 0.016, 0.010), etch * worn * 0.85);
-    return vec4f(col, page * (0.72 + 0.22 * etch * worn));
+    return vec4f(col, paper.a * (0.72 + 0.22 * etch * worn));
 }
 
 // Noise round a circle: `x` counts `n` cells to the turn and meets itself.
@@ -1773,6 +1803,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
         if lit.a < 0.004 { discard; }
         return vec4f(lit.rgb, lit.a * in.color.a);
     } else if in.shape > 14.5 {
+        if in.layer >= 5.0 {
+            let page = crystal(in.local, u.time, fract(in.layer), px);
+            if page.a < 0.01 { discard; }
+            return vec4f(page.rgb * in.color.rgb, page.a * in.color.a);
+        }
         if in.layer >= 2.0 {
             let lit = halo(in.local, u.time, in.layer - 1.0);
             return vec4f(lit.rgb * in.color.rgb, lit.a * in.color.a);

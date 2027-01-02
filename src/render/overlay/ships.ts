@@ -1102,13 +1102,19 @@ const drawDeathLight = (
   );
 };
 
+const CRYSTAL_PAGE = 5; // `crystal` in overlay.wgsl
+
 /** How much of its page shows, and which one it is. The crawling chaos has none:
- * each of its masks brings its own light. */
+ * each of its masks brings its own light. The Elder has one of its own. */
 const pageOf = (world: World, phase: number, body: LightCycle) => {
   const mask = body.skin === "chaos" ? maskOf(world) : 0;
   return mask
     ? [Math.min(1, mask), 1 + Math.max(1, mask)]
-    : [risen(body) * openOf(body.stagePath), Math.min(0.95, phase * 0.24)];
+    : [
+        risen(body) * openOf(body.stagePath),
+        (body.skin === "elder" ? CRYSTAL_PAGE : 0) +
+          Math.min(0.95, phase * 0.24),
+      ];
 };
 
 /** The boss, or each of its pack: none of the three is the real one. */
