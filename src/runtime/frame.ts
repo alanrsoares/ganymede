@@ -10,6 +10,7 @@ import { HORNS_MEET } from "~/render/overlay/structures";
 import { inSeenColours } from "~/render/palette";
 import type { Passage } from "~/render/passage";
 import { fieldViewport } from "~/render/view";
+import { chapterOn } from "~/story/relay";
 import { keepZero, STAGE_ZERO, touchesDoor } from "~/story/zero";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { bestScore } from "~/ui/highscores";
@@ -22,7 +23,13 @@ import {
   readRunHud,
   readTeams,
 } from "~/ui/hudState";
-import { DOOR_WORDS, ENDING, type LineId, type Told } from "~/ui/lines";
+import {
+  DOOR_WORDS,
+  endingOf,
+  type LineId,
+  lastOf,
+  type Told,
+} from "~/ui/lines";
 import type { Setup } from "~/ui/setup";
 import type { Signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
@@ -42,7 +49,7 @@ import {
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
 import { updateGridDimensions } from "./input";
 import { lastFlight } from "./lastFlight";
-import { type Memory, memoryAfter, NO_MEMORY } from "./marks";
+import { type Memory, memoryAfter, memoryOf, NO_MEMORY } from "./marks";
 import type { Crossing } from "./passage";
 import type { Recorder } from "./replay";
 import type { SavedRun } from "./savedRun";
@@ -222,7 +229,7 @@ const RESULTS_DELAY_MS = 1500;
 export const EPILOGUE_LINE_MS = 5400;
 
 /** "I am staying." */
-const STAYS: LineId = "end-3";
+const STAYS: readonly LineId[] = ["end-3", "relay-end-3"];
 /** Its horns meet as the clip says so. */
 const SHUT_MS = 4400;
 
@@ -243,7 +250,7 @@ const sayThen = (
 ): void => {
   const [line, ...rest] = lines;
   ui.epilogue.val = line ?? "";
-  if (line === STAYS) state.shut = 0;
+  if (line && STAYS.includes(line)) state.shut = 0;
   if (line === undefined) goOn();
   else
     state.wait = {
@@ -252,13 +259,15 @@ const sayThen = (
     };
 };
 
-const ENDING_KEY = "ganymede-ending-seen";
+/** Each mode has an ending of its own. */
+const endingKey = (story: boolean) =>
+  story ? "ganymede-relay-ending-seen" : "ganymede-ending-seen";
 
 /** A press brings the next of the last words, for a pilot who has heard them
  * all before. */
-export const skipLine = (ui: Ui, state: LoopState): void => {
-  const last = ENDING.some((id) => id === ui.epilogue.val);
-  if (last && state.wait && kv.getItem(ENDING_KEY)) state.wait.ms = 0;
+export const skipLine = (ui: Ui, state: LoopState, story = false): void => {
+  const last = endingOf(story).some((id) => id === ui.epilogue.val);
+  if (last && state.wait && kv.getItem(endingKey(story))) state.wait.ms = 0;
 };
 
 /** The door of chapter 0 breaks after this long under fire. */
@@ -288,6 +297,7 @@ export const handleArcadeEnd = (
   ui: Ui,
   state: LoopState,
   close: (world: World) => () => void,
+  story = false,
 ) => {
   if (!world.run?.over || state.resetScheduled) return;
   state.resetScheduled = true;
@@ -295,11 +305,13 @@ export const handleArcadeEnd = (
   state.wait = {
     ms: RESULTS_DELAY_MS,
     run: () => {
+      const last = story && world.winner && lastOf(world.config.run?.stage);
       if (world.winner && !nextStage(world))
-        sayThen(ENDING, ui, state, () => {
-          kv.setItem(ENDING_KEY, "1");
+        sayThen(endingOf(story), ui, state, () => {
+          kv.setItem(endingKey(story), "1");
           show();
         });
+      else if (last) sayThen([last], ui, state, show);
       else show();
     },
   };
@@ -571,12 +583,16 @@ export const createStarters = (
     loopState.deployRemaining = 0;
     loopState.deployTimer = 0;
   };
-  const startArcadeMatch = (cfg: MatchConfig) => {
-    const seed = cfg.run?.daily ?? Date.now();
+  const startArcadeMatch = (
+    cfg: MatchConfig,
     // Nobody fell in the arena or in the daily run: they have no stage.
-    const memory = cfg.run?.stage ? memoryAfter(lastFlight()) : NO_MEMORY;
+    memory = cfg.run?.stage ? memoryAfter(lastFlight()) : NO_MEMORY,
+  ) => {
+    const seed = cfg.run?.daily ?? Date.now();
     fly({ world: initArcadeWorld(seed, cfg), launched: cfg, memory });
   };
+  const startChapter = (cfg: MatchConfig) =>
+    startArcadeMatch(cfg, memoryOf(chapterOn(cfg.run?.stage)));
   /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
   const resumeRun = (run: SavedRun) => {
     fly(run);
@@ -598,5 +614,7 @@ export const createStarters = (
       goOn();
     };
   };
-  return { startMatch, startArcadeMatch, startZero, resumeRun };
+  return {
+    ...{ startMatch, startArcadeMatch, startChapter, startZero, resumeRun },
+  };
 };

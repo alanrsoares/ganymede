@@ -33,7 +33,7 @@ const MINT = "#e6fbf1";
 const MONO = "ui-monospace,'SF Mono',Menlo,monospace";
 
 // The entry path the player chose on the title screen.
-export type WelcomeMode = "arcade" | "autobattle" | "resume";
+export type WelcomeMode = "arcade" | "story" | "autobattle" | "resume";
 
 export interface Welcome {
   // Mutated in place each frame; the render loop reads it to feed the
@@ -233,7 +233,7 @@ const AppOfferLine = () => {
   );
 };
 
-// Two entry paths side by side: Arcade (primary) and Autobattle. A saved run
+// The ways in, side by side: Arcade (primary), Story and Autobattle. A saved run
 // goes before both.
 const CtaRow = ({
   onBegin,
@@ -267,6 +267,7 @@ const CtaRow = ({
     >
       Arcade
     </CtaButton>
+    <CtaButton onClick={() => onBegin("story")}>Story</CtaButton>
     <CtaButton onClick={() => onBegin("autobattle")}>Autobattle</CtaButton>
   </div>
 );
@@ -378,7 +379,7 @@ interface SplashProps {
 const savedLine = ({ config, run, score }: World): string => {
   const at = config.run?.stage?.name ?? `Wave ${run?.waves?.wave ?? 1}`;
   const points = score[config.run?.playerTeam ?? ""] ?? 0;
-  return `Saved run: ${at}, ${points.toLocaleString()} points. A new arcade run replaces it.`;
+  return `Saved run: ${at}, ${points.toLocaleString()} points. A new arcade or story run replaces it.`;
 };
 
 // The modes and what each one is, at the bottom edge.
@@ -391,7 +392,7 @@ const BottomGroup = ({
 }) => (
   <div className="splash-bottom">
     <Label
-      text="Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
+      text="Story: four pilots go down, one after the other. Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
       style={{
         maxWidth: "34rem",
         textWrap: "balance",

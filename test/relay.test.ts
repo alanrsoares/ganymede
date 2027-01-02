@@ -1,0 +1,139 @@
+// The story mode: one pilot for each stage, and a recorder that goes from hand
+// to hand.
+
+import { expect, test } from "bun:test";
+import { chapterStart } from "~/runtime/chapter";
+import { lastFlight } from "~/runtime/lastFlight";
+import { memoryOf, NO_MEMORY, remember } from "~/runtime/marks";
+import { clearedStage, closeRun } from "~/runtime/report";
+import { CHAPTERS, chapterRun, reach, reached } from "~/story/relay";
+import { endingOf, type LineId, lineFor, wreckSays } from "~/ui/lines";
+import { initArcadeWorld, STAGES, type World } from "~/world";
+
+const store = () => {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+  } as unknown as Storage;
+};
+
+/** All that is said in the cruise of a chapter, in its order, to a pilot who
+ * stays in the corner and never flies close to the ship. */
+const cruiseOf = (chapter: number): LineId[] => {
+  const said: LineId[] = [];
+  let world: World = initArcadeWorld(1, chapterRun(chapter));
+  let memory = memoryOf(chapter);
+  for (let y = -world.scrollY; y < 20; y += 2) {
+    const next = { ...world, scrollY: -y, age: world.age + 5 };
+    memory = remember(memory, world, next);
+    world = next;
+    const line = lineFor(world, memory) ?? wreckSays(world, memory);
+    if (line && !said.includes(line)) said.push(line);
+  }
+  return said;
+};
+
+test("each pilot takes the recorder, then speaks, then hears the offer", () => {
+  const order = [
+    ["approach-memo-1", "relay-heavy-recorder", "relay-heavy-open"],
+    [
+      "core-memo-7",
+      "relay-heavy-recorder",
+      "relay-interceptor-recorder",
+      "relay-interceptor-open",
+    ],
+    [
+      "court-cruise-1",
+      "relay-interceptor-recorder",
+      "relay-scout-lock",
+      "relay-scout-recorder",
+      "relay-scout-open",
+    ],
+  ];
+  for (const [i, want] of order.entries()) {
+    const said = cruiseOf(i + 1);
+    expect(said.filter((id) => (want as string[]).includes(id))).toEqual(
+      want as LineId[],
+    );
+    expect(said.slice(0, want.length - 1)).toEqual(
+      want.slice(0, -1) as LineId[],
+    );
+  }
+});
+
+test("the first pilot finds nobody, and is sent for the wing", () => {
+  expect(memoryOf(0).wreck).toBeNull();
+  expect(cruiseOf(0).at(-1)).toBe("relay-fighter-open");
+});
+
+test("the stage mode keeps its own words", () => {
+  const world = initArcadeWorld(1, chapterRun(1));
+  const at = (cells: number) =>
+    lineFor({ ...world, scrollY: -cells }, NO_MEMORY);
+  expect(at(-1160)).toBe("trench-memo-4");
+  expect(at(5)).toBe("trench-open");
+  expect(endingOf(false)).toEqual([
+    "end-1",
+    "end-2",
+    "end-3",
+    "end-4",
+    "end-5",
+  ]);
+  expect(endingOf(true)).toEqual([
+    "end-1",
+    "relay-end-2",
+    "relay-end-3",
+    "relay-end-4",
+    "relay-end-home",
+    "relay-end-5",
+  ]);
+});
+
+test("the page after a lock says who stays and who goes down", () => {
+  for (const [i, { hull }] of CHAPTERS.slice(0, -1).entries()) {
+    const world = initArcadeWorld(1, chapterRun(i));
+    const team = world.config.run?.playerTeam ?? "";
+    const cleared = clearedStage(
+      {
+        ...world,
+        winner: team,
+        run: world.run && { ...world.run, over: true },
+      },
+      memoryOf(i),
+    );
+    expect(cleared?.next).toBe(STAGES[i + 1]);
+    expect(cleared?.relay).toEqual({ stays: hull, next: CHAPTERS[i + 1].hull });
+    expect(cleared?.said).toBe(`relay-${hull}-last` as LineId);
+  }
+});
+
+test("a pilot who falls flies again, and leaves no wreck to the stage mode", () => {
+  const { left, story } = closeRun(
+    initArcadeWorld(1, chapterRun(1)),
+    STAGES[1],
+    { ...memoryOf(1), memos: ["trench-open"] },
+  );
+  expect(left?.memos).toEqual([]);
+  expect(story).toContain("try again");
+  expect(lastFlight()?.hull).not.toBe(CHAPTERS[1].hull);
+});
+
+test("the next chapter is kept with its own pilot and the recorder", () => {
+  const live = initArcadeWorld(1, chapterRun(0));
+  const { world, memory } = chapterStart(STAGES[1], live);
+  expect(world.config.run?.playerArchetype).toBe("heavy");
+  expect(memory?.story).toBe(true);
+  expect(memory?.wreck?.memo).toBe("approach-memo-1");
+});
+
+test("a chapter stays open, and an earlier one closes none", () => {
+  const kept = store();
+  expect(reached(kept)).toBe(0);
+  reach(2, kept);
+  reach(1, kept);
+  expect(reached(kept)).toBe(2);
+  reach(9, kept);
+  kept.setItem("ganymede.relay.v1", "nonsense");
+  expect(reached(kept)).toBe(0);
+});

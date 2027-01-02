@@ -1,9 +1,11 @@
 // What the results screen says about a finished run.
 import type { Gear } from "~/hull/gear";
+import { CHAPTERS, chapterOn } from "~/story/relay";
 import { bestScore, recordScore, runScore } from "~/ui/highscores";
 import { percent } from "~/ui/hudState";
-import { type LineId, lineFor, type Told } from "~/ui/lines";
+import { endingOf, type LineId, lastOf, lineFor, type Told } from "~/ui/lines";
 import {
+  type Archetype,
   nextStage,
   type PathId,
   pathsOf,
@@ -28,7 +30,10 @@ export interface WhatIsLeft {
   readonly fell: readonly string[];
   /** What the pilot did, by the marks of the run. */
   readonly remembers: readonly string[];
-  /** The memos that the wreck may say. Empty after a win, which leaves none. */
+  /** The order that ends the story. */
+  readonly lastWord: LineId;
+  /** The memos that the wreck may say. Empty after a win and in the story mode,
+   * which leave none. */
   readonly memos: readonly LineId[];
   /** Set when the pilot fell in a later stage than the run began in. */
   readonly goOn?: { readonly from: StageScript; readonly start: StageScript };
@@ -59,6 +64,8 @@ export interface ClearedStage {
   readonly paths: readonly PathId[];
   readonly grade: string;
   readonly score: number;
+  /** In the story: who stays here, and who goes down next. */
+  readonly relay?: { readonly stays: Archetype; readonly next: Archetype };
 }
 
 const scoreOf = ({ score, config }: World): number =>
@@ -78,16 +85,27 @@ export const clearedStage = (
   told?: Told,
 ): ClearedStage | null => {
   const next = nextStage(world);
-  return (
-    next && {
-      next,
-      locks: STAGES.indexOf(next),
+  if (!next) return null;
+  const cleared = {
+    next,
+    locks: STAGES.indexOf(next),
+    grade: stageRank(world),
+    score: scoreOf(world),
+  };
+  if (!told?.story)
+    return {
+      ...cleared,
       said: lineFor(world, told),
       paths: pathsAhead(world, next),
-      grade: stageRank(world),
-      score: scoreOf(world),
-    }
-  );
+    };
+  const at = chapterOn(next);
+  return {
+    ...cleared,
+    said: lastOf(world.config.run?.stage),
+    // Another pilot goes down, so the stage itself asks that one for a path.
+    paths: [],
+    relay: { stays: CHAPTERS[at - 1].hull, next: CHAPTERS[at].hull },
+  };
 };
 
 /** A stage in the middle of a sentence. */
@@ -111,7 +129,7 @@ const count = (n: number, one: string): string =>
 const leftOf = (
   world: World,
   start: StageScript | undefined,
-  { marks, memos }: Memory,
+  { marks, memos, story }: Memory,
 ): WhatIsLeft | undefined => {
   const flight = lastFlightOf(world, memos.at(-1));
   if (!flight) return undefined;
@@ -123,7 +141,8 @@ const leftOf = (
     gear: gearOf(flight),
     fell: fellIn(world, from),
     remembers: remembered(marks),
-    memos: won ? [] : memos,
+    lastWord: endingOf(story).slice(-1)[0],
+    memos: won || story ? [] : memos,
     goOn: later && !won ? { from, start } : undefined,
     tally: [
       count(kills, "kill"),
@@ -164,11 +183,12 @@ export const closeRun = (
   const best = bestScore(world);
   const result = runScore(world);
   if (result) recordScore(result.board, result.entry);
-  if (left) keepFlight(left.flight);
+  // The pilots of the story are not the one that the next stage run finds.
+  if (left && !memory.story) keepFlight(left.flight);
   const score = scoreOf(world);
   return {
     title: won ? "Number four stays" : "The dark has you",
-    story: storyOf(won, left !== undefined),
+    story: storyOf(won, left !== undefined && !memory.story),
     score,
     best,
     // A first run beats nobody, and a run with no kill is not one to boast of.

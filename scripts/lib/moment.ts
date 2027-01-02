@@ -3,9 +3,16 @@
 import type { Kv } from "~/drydock/env";
 import { spare, weave } from "~/gallery/autopilot";
 import { keepFlight, lastFlightOf } from "~/runtime/lastFlight";
-import { MARKS, type Memory, memoryAfter, NO_MEMORY } from "~/runtime/marks";
+import {
+  MARKS,
+  type Memory,
+  memoryAfter,
+  memoryOf,
+  NO_MEMORY,
+} from "~/runtime/marks";
 import type { Recording } from "~/runtime/replay";
 import { type SavedRun, saveRun, unpackRun } from "~/runtime/savedRun";
+import { chapterOn } from "~/story/relay";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { isFor, isMemo, LINES, type LineId } from "~/ui/lines";
 import {
@@ -35,7 +42,7 @@ const BOSS_IN: Record<string, number> = {
 };
 
 /** `<stage>:<moment>`, where a moment is a number of ticks, `<n>c` (cells of the
- * stage flown, as its script and its lines count them), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `comes` (the boss's first tick), `boss`,
+ * stage flown, as its script and its lines count them, below 0 in the cruise before it), `choice` (of a path), `halt`, `fight`, `landed` (the window stops for the orders), `comes` (the boss's first tick), `boss`,
  * `boss@<share of its hit points>`, `mini` and `mini@<share>` (the mini-boss of the
  * halfway fight), `look` (the eye of stage 3 looks), `look@<share>`
  * (it looks in the fight with the boss) or `clear`, the boss's last breath. `+90`
@@ -43,7 +50,7 @@ const BOSS_IN: Record<string, number> = {
  * the last time, in a run that began in stage 1.
  * Before it can stand who flies, as `<hull or path>-<level of the gun>/`. */
 const MOMENT =
-  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+c?|choice|halt|fight|landed|comes|clear|(?:boss|mini|look)(@[\d.]+)?)(\+\d+)?!?$/;
+  /^(?:([a-z]+)-([1-5])\/)?[1-4]:(\d+|-?\d+c|choice|halt|fight|landed|comes|clear|(?:boss|mini|look)(@[\d.]+)?)(\+\d+)?!?$/;
 
 export const isMoment = (name: string): boolean => {
   const found = MOMENT.exec(name);
@@ -166,7 +173,8 @@ const memosTo = ({ config, scrollY }: World): LineId[] => {
   return (Object.keys(LINES) as LineId[]).filter((id) => {
     const { stage, when, needs } = LINES[id];
     if (!isMemo(id) || !isFor(id, run.playerArchetype)) return false;
-    if (needs.length || typeof when === "string") return false;
+    const asks = needs.some((n) => n !== "dream");
+    if (asks || typeof when === "string") return false;
     const past = here - STAGES.indexOf(stage);
     return past > 0 || (past === 0 && "at" in when && when.at < -scrollY);
   });
@@ -181,14 +189,17 @@ const LAST = {
   memo: "trench-memo-4",
 } as const;
 
-/** What a run remembers that had these marks before the moment. `wreck` is no
- * mark: with it the run comes after a lost one. */
+/** What a run remembers that had these marks before the moment. `wreck` and
+ * `story` are no marks: the run comes after a lost one, or is a chapter. */
 export const having = (marks: readonly string[], world?: World): Memory => {
-  const own = marks.filter((m) => m !== "wreck");
+  const own = marks.filter((m) => m !== "wreck" && m !== "story");
   const lost = own.filter((m) => !(m in MARKS));
   if (lost.length) throw new Error(`no such mark: ${lost}`);
   return {
     ...(marks.includes("wreck") ? memoryAfter(LAST) : NO_MEMORY),
+    ...(marks.includes("story") && world
+      ? memoryOf(chapterOn(world.config.run?.stage))
+      : {}),
     marks: Object.fromEntries(own.map((m) => [m, null])),
     memos: world ? memosTo(world) : [],
   };

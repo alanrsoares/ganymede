@@ -10,14 +10,17 @@ import {
 } from "~/runtime/marks";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
+import { RELAY_COMES, RELAY_PLAYS } from "~/runtime/wreck";
+import { CHAPTERS } from "~/story/relay";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { readBossHud, readCruise, readObjective } from "~/ui/hudState";
 import {
   clipOf,
   clipsOf,
-  ENDING,
+  endingOf,
   givesWay,
   isFor,
+  isIn,
   LINES,
   type LineId,
   lasts,
@@ -52,8 +55,11 @@ const having = (needs: readonly Need[]): Told => ({
   marks: Object.fromEntries(needs.map((m) => [m, null])),
   follows: needs.includes("follows"),
 });
+const needsOf = (id: LineId): readonly Need[] => LINES[id].needs;
+/** Those of the stage mode. The story mode has a test of its own (relay). */
+const DREAMT = IDS.filter((id) => !needsOf(id).includes("story"));
 /** What is said to each pilot, whatever they do. Chapter 0 has a test of its own. */
-const TOLD = IDS.filter((id) => {
+const TOLD = DREAMT.filter((id) => {
   const { stage, when } = LINES[id];
   if (!STAGES.includes(stage)) return false;
   if (!isFor(id, "fighter")) return false;
@@ -159,22 +165,22 @@ const heard = (told: Told): LineId[] => {
       boss ?? (cruise ? shown(cruise) : readObjective(world, told)?.note),
     ).toBe(shown(line));
   }
-  return [...seen, ...ENDING];
+  return [...seen, ...endingOf(false)];
 };
 
 test("each line comes on in its turn, and the HUD shows what is said", () => {
-  const needy = (id?: LineId) => !!id && LINES[id].needs.length > 0;
+  const needy = (id?: LineId) => !!id && needsOf(id).some((n) => n !== "dream");
   expect(heard(having([]))).toEqual(TOLD.filter((id) => !needy(id)));
   // With all of it, a line gives its place to the one after it that needs some.
   expect(heard(having([...MARK_IDS, "follows"]))).toEqual(
     TOLD.filter((_, i) => !needy(TOLD[i + 1])),
   );
-  for (const id of IDS.filter(needy))
+  for (const id of DREAMT.filter(needy))
     expect(heard(having(LINES[id].needs))).toContain(id);
 });
 
 test("each pilot has its own alone memos, and the others neither hear nor load them", () => {
-  const alone = IDS.filter((id) => LINES[id].hull);
+  const alone = DREAMT.filter((id) => LINES[id].hull);
   expect(alone.map((id) => LINES[id].hull)).toEqual([
     ...ARCHETYPES,
     ...ARCHETYPES,
@@ -332,8 +338,8 @@ const longest = (id: LineId): number =>
 const CELLS = 52 * SCROLL_RATE; // a second
 
 /** The lines of the walk through a stage, and the cells that each one takes. */
-const walked = (stage: StageScript) =>
-  IDS.flatMap((id) => {
+const walked = (stage: StageScript, story: boolean) =>
+  IDS.filter((id) => isIn(id, story)).flatMap((id) => {
     const { when, by, stage: of } = LINES[id];
     if (of !== stage || typeof when === "string" || !("at" in when)) return [];
     return [{ id, by, at: when.at, end: when.at + longest(id) * CELLS }];
@@ -355,8 +361,10 @@ test("a boss has said its last words when the stage clears", () => {
 });
 
 test("no line is said over the next, and nothing comes in during a long memo", () => {
-  for (const stage of STAGES) {
-    const lines = walked(stage);
+  const walks = STAGES.flatMap((stage) =>
+    [false, true].map((story) => ({ stage, lines: walked(stage, story) })),
+  );
+  for (const { stage, lines } of walks) {
     for (const { id, by, at, end } of lines) {
       // Those of one moment take the place of each other.
       const next = lines.find((l) => l.at > at);
@@ -369,6 +377,15 @@ test("no line is said over the next, and nothing comes in during a long memo", (
       const long = LINES[id].text.split(" ").length > 10;
       if (by === "pilot" && long) expect(comes, id).toEqual([]);
     }
+  }
+});
+
+test("the old recorder has ended before the new pilot is spoken to", () => {
+  for (const { stage, recorder } of CHAPTERS) {
+    if (!recorder) continue;
+    const first = walked(stage, true).filter((l) => l.at > RELAY_COMES);
+    const end = RELAY_COMES + RELAY_PLAYS + longest(recorder) * CELLS;
+    expect(first[0].at, recorder).toBeGreaterThan(end);
   }
 });
 

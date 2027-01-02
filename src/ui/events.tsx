@@ -1,9 +1,10 @@
 // What the HUD announces: the big line of a wave or a chain, a feat earned, and
 // the first-flight hints. Each shows one thing at a time.
 import { HudPanel } from "@ganymede/ui/components/hud";
+import tw from "@styled-cva/react";
 import { memo } from "react";
 import type { Feat } from "./feats";
-import { type LineId, shown } from "./lines";
+import { LINES, type LineId, shown } from "./lines";
 import { type Signal, useSignal } from "./signal";
 
 export interface Callout {
@@ -93,6 +94,10 @@ export const CalloutLine = memo(function CalloutLine({
   );
 });
 
+const LastWord = tw.p("hud-epilogue", {
+  variants: { $from: { home: "text-gold", below: "text-mint" } },
+});
+
 export const EpilogueLine = memo(function EpilogueLine({
   line,
 }: {
@@ -101,9 +106,13 @@ export const EpilogueLine = memo(function EpilogueLine({
   const id = useSignal(line);
   if (!id) return null;
   return (
-    <p key={id} role="status" className="hud-epilogue text-mint">
+    <LastWord
+      key={id}
+      role="status"
+      $from={LINES[id].by === "home" ? "home" : "below"}
+    >
       {shown(id)}
-    </p>
+    </LastWord>
   );
 });
 

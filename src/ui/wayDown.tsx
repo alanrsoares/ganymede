@@ -13,7 +13,9 @@ import {
   DialogScroll,
   DialogTitle,
 } from "@ganymede/ui/components/dialog";
+import tw from "@styled-cva/react";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { hullSilhouettePath } from "~/hull/silhouette";
 import type { ClearedStage } from "~/runtime/report";
 import { isPath, type PathId, STAGE_FOUR } from "~/world";
 import {
@@ -94,8 +96,33 @@ const Eye = ({ locks, tight }: { locks: number; tight: boolean }) => {
   );
 };
 
+const Hand = tw.p("grid justify-items-center gap-1", {
+  variants: { $goes: { true: "text-signal", false: "text-frost/40" } },
+});
+
+/** The ship that stops here, with its light out, and the one that goes on. */
+const Relay = ({ stays, next }: NonNullable<ClearedStage["relay"]>) => (
+  <div className="flex items-center justify-center gap-6 text-sm">
+    {[stays, next].map((hull) => (
+      <Hand key={hull} $goes={hull === next}>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="size-12 fill-current short:size-8"
+        >
+          <path d={hullSilhouettePath(hull)} />
+        </svg>
+        <span className="text-frost">
+          The <span className="capitalize">{hull}</span>{" "}
+          {hull === next ? "goes down" : "stays"}
+        </span>
+      </Hand>
+    ))}
+  </div>
+);
+
 const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
-  const { next, locks, said, paths, grade, score } = cleared;
+  const { next, locks, said, paths, grade, score, relay } = cleared;
   return (
     <DialogScroll
       data-pad-scroll
@@ -103,12 +130,15 @@ const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
     >
       <Eye locks={locks} tight={paths.length > 0 || trial !== null} />
       {said && <p className="text-base text-mint">{shown(said)}</p>}
+      {relay && <Relay {...relay} />}
       <div className="grid gap-1">
         <DialogTitle className="text-2xl leading-tight short:text-xl">
           {next.name}
         </DialogTitle>
         <DialogDescription className="text-sm">
-          {next.subtitle}
+          {relay && next === STAGE_FOUR
+            ? "The lock is open. They were ordered to open it."
+            : next.subtitle}
         </DialogDescription>
       </div>
       <div className="grid gap-1">

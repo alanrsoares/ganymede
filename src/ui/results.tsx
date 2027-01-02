@@ -17,7 +17,7 @@ import {
 import { ElderSign } from "./elderSign";
 import type { Feat } from "./feats";
 import { HullPicture } from "./hullForm";
-import { clipOf, ENDING, type LineId, shown as spoken } from "./lines";
+import { clipOf, type LineId, shown as spoken } from "./lines";
 import { type Signal, signal, useSignal } from "./signal";
 
 export interface Results {
@@ -293,9 +293,7 @@ const ResultsView = ({
       </div>
       {/* The last word of the story is an order, and the press below obeys it. */}
       {left?.flight.won && (
-        <p className="text-center text-sm">
-          {spoken(ENDING[ENDING.length - 1])}
-        </p>
+        <p className="text-center text-sm">{spoken(left.lastWord)}</p>
       )}
     </DialogShell>
   );

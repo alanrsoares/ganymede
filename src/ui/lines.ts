@@ -53,8 +53,10 @@ type When =
   | { readonly dying: number }
   /** From when to when it is up, in gens since a voice began to answer this. */
   | { readonly reply: Deed; readonly from: number; readonly to: number }
-  /** Over the held scene, after the last stage (`ENDING`). */
+  /** Over the held scene, after the last stage (`endingOf`). */
   | "ending"
+  /** Over the cleared stage of a chapter: its pilot stays there (`lastOf`). */
+  | "last"
   /** In the light of the door of chapter 0 (`DOOR_WORDS`). */
   | "door"
   /** Only when a press asks for it (trialCard.tsx). */
@@ -69,6 +71,8 @@ export interface Line {
   readonly needs: readonly Need[];
   /** The one pilot who says it. The others are silent then. */
   readonly hull?: Archetype;
+  /** Whose voice it is, if not that of the pilot who hears it. */
+  readonly voice?: Archetype;
 }
 
 const line = (
@@ -85,6 +89,14 @@ const alone = (hull: Archetype, text: string, at = 1730): Line => ({
   ...line(STAGE_TWO, "pilot", { at }, text),
   hull,
 });
+
+/** A line of the pilot of a chapter (src/story/relay.ts). */
+const told = (
+  hull: Archetype,
+  stage: StageScript,
+  when: When,
+  text: string,
+): Line => ({ ...line(stage, "pilot", when, text, "story"), hull });
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
  * of the notes on its gates and its bases. A line that needs something stands
@@ -196,6 +208,13 @@ export const LINES = {
     "control",
     { at: 0 },
     "Go down. Break what you find.",
+  ),
+  "relay-fighter-open": line(
+    STAGE_ONE,
+    "control",
+    { at: 0 },
+    "Your wing is down there. Go and get them.",
+    "story",
   ),
   "approach-bones": line(
     STAGE_ONE,
@@ -309,6 +328,12 @@ export const LINES = {
     { dying: 280 },
     "Good. One is open. Go down.",
   ),
+  "relay-fighter-last": told(
+    "fighter",
+    STAGE_ONE,
+    "last",
+    "My wing is here. I did not know them.",
+  ),
   "approach-recorder": line(
     STAGE_ONE,
     "three",
@@ -333,18 +358,27 @@ export const LINES = {
     "pilot",
     { at: -1170 },
     "Memo four. Control says one is open. I thought I killed it.",
+    "dream",
   ),
   "trench-memo-4b": line(
     STAGE_TWO,
     "pilot",
     { at: -970 },
     "The ice walls go down forever. My hull is ticking in the cold.",
+    "dream",
   ),
   "trench-memo-4c": line(
     STAGE_TWO,
     "pilot",
     { at: -770 },
     "Something down there is breathing. I can feel it through the stick.",
+    "dream",
+  ),
+  "relay-heavy-recorder": told(
+    "heavy",
+    STAGE_TWO,
+    { at: -740 },
+    "Memo four. This recorder says number four. So do my orders.",
   ),
   "trench-memo-4d": line(
     STAGE_TWO,
@@ -369,6 +403,13 @@ export const LINES = {
     "control",
     { at: 0 },
     "Do not listen to it. Go down.",
+  ),
+  "relay-heavy-open": line(
+    STAGE_TWO,
+    "control",
+    { at: 0 },
+    "Hyperion two is alive. Go down.",
+    "story",
   ),
   "trench-dreamer-0": line(
     STAGE_TWO,
@@ -499,6 +540,12 @@ export const LINES = {
     { dying: 280 },
     "Good. Two are open. You are growing well.",
   ),
+  "relay-heavy-last": told(
+    "heavy",
+    STAGE_TWO,
+    "last",
+    "I kept the seat. Nobody is coming home.",
+  ),
 
   // The pilot has just chosen a path, and has a new body.
   "core-memo-7": line(
@@ -512,12 +559,20 @@ export const LINES = {
     "pilot",
     { at: -970 },
     "The hull answers before I move my hand. The glass is warm.",
+    "dream",
   ),
   "core-memo-7c": line(
     STAGE_THREE,
     "pilot",
     { at: -770 },
     "There is no stone left under the ice. Something is looking up.",
+    "dream",
+  ),
+  "relay-interceptor-recorder": told(
+    "interceptor",
+    STAGE_THREE,
+    { at: -740 },
+    "I am number four. So were the last two.",
   ),
   "core-memo-7d": line(
     STAGE_THREE,
@@ -538,6 +593,13 @@ export const LINES = {
     "The dark ahead is opening. Like an eyelid turning toward the ship.",
   ),
   "core-open": line(STAGE_THREE, "control", { at: 0 }, "One more."),
+  "relay-interceptor-open": line(
+    STAGE_THREE,
+    "control",
+    { at: 0 },
+    "Number three is down there. Find it.",
+    "story",
+  ),
   // The Elder's, in the pilot's voice and on the pilot's recorder.
   "core-memo-8": line(
     STAGE_THREE,
@@ -619,6 +681,12 @@ export const LINES = {
     "Good. It is open. Follow the singing. Come in.",
     "listened",
   ),
+  "relay-interceptor-last": told(
+    "interceptor",
+    STAGE_THREE,
+    "last",
+    "It got away. I am one short.",
+  ),
 
   "court-cruise-1": line(
     STAGE_FOUR,
@@ -631,12 +699,32 @@ export const LINES = {
     "pilot",
     { at: -970 },
     "No ice, no bone, no wind. Only the columns and the dark.",
+    "dream",
   ),
   "court-cruise-3": line(
     STAGE_FOUR,
     "pilot",
     { at: -770 },
     "Control is still talking. I cannot remember when it last gave a reason.",
+    "dream",
+  ),
+  // The Elder said it to the Interceptor, whose recorder has it.
+  "relay-scout-lock": {
+    ...line(
+      STAGE_FOUR,
+      "elder",
+      { at: -860 },
+      "I am not the master here. I am the lock.",
+      "story",
+    ),
+    hull: "scout",
+    voice: "interceptor",
+  },
+  "relay-scout-recorder": told(
+    "scout",
+    STAGE_FOUR,
+    { at: -740 },
+    "They were all number four.",
   ),
   "court-cruise-4": line(
     STAGE_FOUR,
@@ -657,6 +745,13 @@ export const LINES = {
     "The pillars ahead are lit from within. Something is waiting at the end.",
   ),
   "court-open": line(STAGE_FOUR, "control", { at: 0 }, "It is open. Walk."),
+  "relay-scout-open": line(
+    STAGE_FOUR,
+    "inside",
+    { at: 0 },
+    "The way out is down. Walk.",
+    "story",
+  ),
   "court-memo-11": line(
     STAGE_FOUR,
     "pilot",
@@ -740,6 +835,13 @@ export const LINES = {
     "bones",
     "mercy",
   ),
+  "relay-scout-mask": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 0 },
+    "They did everything I asked.",
+    "story",
+  ),
   "court-mask-2": line(
     STAGE_FOUR,
     "inside",
@@ -777,24 +879,60 @@ export const LINES = {
     "pilot",
     "ending",
     "I broke them because a voice told me to.",
+    "dream",
+  ),
+  "relay-end-2": told(
+    "scout",
+    STAGE_FOUR,
+    "ending",
+    "We broke them because a voice told us to.",
   ),
   "end-3": line(
     STAGE_FOUR,
     "pilot",
     "ending",
     "Somebody has to hold it shut. I am staying.",
+    "dream",
+  ),
+  "relay-end-3": told(
+    "scout",
+    STAGE_FOUR,
+    "ending",
+    "Somebody has to hold it shut. I am afraid. I am staying.",
   ),
   "end-4": line(
     STAGE_FOUR,
     "pilot",
     "ending",
     "Number five, if you hear this, do not come down.",
+    "dream",
+  ),
+  "relay-end-4": told(
+    "scout",
+    STAGE_FOUR,
+    "ending",
+    "If you are number four, do not come down.",
+  ),
+  "relay-end-home": line(
+    STAGE_FOUR,
+    "home",
+    "ending",
+    "We hear you. What do you see?",
+    "story",
   ),
   "end-5": line(
     STAGE_FOUR,
     "control",
     "ending",
     "Number five. Go down. Break what you find.",
+    "dream",
+  ),
+  "relay-end-5": line(
+    STAGE_FOUR,
+    "control",
+    "ending",
+    "Number four. Go down. Break what you find.",
+    "story",
   ),
 } satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
@@ -805,6 +943,21 @@ const ALL = Object.entries(LINES) as [LineId, Line][];
 export const ENDING: readonly LineId[] = ALL.filter(
   ([, l]) => l.when === "ending",
 ).map(([id]) => id);
+
+/** Is it a line of the story mode, of the stage mode, or of both? */
+export const isIn = (id: LineId, story: boolean): boolean => {
+  const { needs }: Line = LINES[id];
+  return !needs.includes(story ? "dream" : "story");
+};
+
+/** The last words of this run. */
+export const endingOf = (story: boolean): readonly LineId[] =>
+  ENDING.filter((id) => isIn(id, story));
+
+/** The last words of the pilot of a chapter. */
+export const lastOf = (stage?: StageScript): LineId | null =>
+  ALL.find(([, l]) => l.when === "last" && l.stage.name === stage?.name)?.[0] ??
+  null;
 
 /** What is said once the door of chapter 0 is broken, one after the other. */
 export const DOOR_WORDS: readonly LineId[] = ALL.filter(
@@ -893,8 +1046,17 @@ export const spokenFor = (world: World, form: number): number =>
   inForm(world, form) - CRY_GENS;
 
 /** What the lines must know of the run (src/runtime/marks.ts). */
-export type Told = Pick<Memory, "marks" | "reply" | "follows" | "wreck">;
-const UNTOLD: Told = { marks: {}, reply: null, follows: false, wreck: null };
+export type Told = Pick<
+  Memory,
+  "marks" | "reply" | "follows" | "wreck" | "story"
+>;
+const UNTOLD: Told = {
+  marks: {},
+  reply: null,
+  follows: false,
+  wreck: null,
+  story: false,
+};
 
 /** Gens since the window came to this cell. The cells stand still while it does,
  * so what was up as it stopped would come back after the orders. */
@@ -958,14 +1120,24 @@ const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
 /** The line that somebody says now, to a run that remembers this. */
 export const lineFor = (
   world: World,
-  { marks, reply, follows }: Told = UNTOLD,
+  { marks, reply, follows, story }: Told = UNTOLD,
 ): LineId | null => {
   const { run } = world.config;
   if (!run?.stage || isLost(world)) return null;
-  const up = linesOf(run).filter(([, l]) => isUp(world, l, reply));
-  const plain = up.findLast(([, l]) => l.needs.length === 0)?.[0];
+  const up = linesOf(run).filter(
+    ([id, l]) => isIn(id, story) && isUp(world, l, reply),
+  );
+  // In the story its own line always wins over what the marks would change.
+  const own = up.findLast(([, l]) => l.needs.includes("story"))?.[0];
+  if (own) return own;
+  const plain = up.findLast(([, l]) =>
+    l.needs.every((n) => n === "dream"),
+  )?.[0];
   const counts = (need: Need) =>
-    need === "follows" ? follows : need in marks && marks[need] !== plain;
+    need === "dream" ||
+    (need === "follows"
+      ? follows
+      : need !== "story" && need in marks && marks[need] !== plain);
   return up.findLast(([, l]) => l.needs.every(counts))?.[0] ?? null;
 };
 

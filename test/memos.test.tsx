@@ -8,7 +8,14 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Kv, kv } from "~/drydock/env";
 import { BARE, HullPicture } from "~/ui/hullForm";
-import { clipOf, ENDING, isFor, isMemo, LINES, type LineId } from "~/ui/lines";
+import {
+  clipOf,
+  endingOf,
+  isFor,
+  isMemo,
+  LINES,
+  type LineId,
+} from "~/ui/lines";
 import { createMemoLog, recorderOf } from "~/ui/memos";
 import { PilotMemos } from "~/ui/pilotMemos";
 import { ARCHETYPES, type Archetype, PATHS } from "~/world";
@@ -50,11 +57,13 @@ test("memo one stands once, with its number if that was heard", () => {
 });
 
 test("the last memos wait for the end of the ending", () => {
-  const last = ENDING.filter(isMemo);
   const page = (...ids: LineId[]) =>
     recorderOf("scout", after("scout", ...ids));
-  expect(page(...last.slice(0, -1)).memos).toEqual([]);
-  expect(page(...last).memos).toEqual(last);
+  for (const story of [false, true]) {
+    const last = endingOf(story).filter(isMemo);
+    expect(page(...last.slice(0, -1)).memos).toEqual([]);
+    expect(page(...last).memos).toEqual(last);
+  }
 });
 
 test("a pilot who left all of them has none of the Elder or of another", () => {

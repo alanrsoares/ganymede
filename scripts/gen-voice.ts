@@ -11,7 +11,15 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename } from "node:path";
 import { $ } from "bun";
-import { clipOf, isFor, isOwn, LINES, type LineId, lasts } from "~/ui/lines";
+import {
+  clipOf,
+  isFor,
+  isOwn,
+  LINES,
+  type Line,
+  type LineId,
+  lasts,
+} from "~/ui/lines";
 import { ARCHETYPES } from "~/world";
 import { RATE } from "./lib/radio";
 import { farFrom, heardAs, sayings, secondsOf, voiceOf } from "./lib/speakers";
@@ -101,8 +109,8 @@ async function* takesOf(text: string, voice: Voice, name: string) {
 
 /** Make the clip in `file` in one way after another, and say what is heard. */
 async function* triesOf({ id, hull, name }: Clip, file: string) {
-  const { by, text } = LINES[id];
-  const voice = voiceOf(by, hull);
+  const { by, text, voice: whose = hull }: Line = LINES[id];
+  const voice = voiceOf(by, whose);
   const links = by === "control" || by === "fading" ? LINKS : 1;
   for await (const take of takesOf(text, voice, name))
     for (let link = 0; link < links; link++) {

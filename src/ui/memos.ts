@@ -4,7 +4,7 @@
 
 import { type Kv, keepIds, keptIds, kv } from "~/drydock/env";
 import type { Archetype } from "~/world";
-import { clipOf, ENDING, isFor, isMemo, LINES, type LineId } from "./lines";
+import { clipOf, endingOf, isFor, isMemo, LINES, type LineId } from "./lines";
 
 const KEY = "ganymede.memos.v1";
 
@@ -25,7 +25,7 @@ export const createMemoLog = (storage: Kv = kv) => {
 
 /** The Elder recorded it, so no pilot left it. */
 const NOT_THEIRS: LineId = "core-memo-8";
-const LAST_MEMO = ENDING.findLast(isMemo);
+const ENDINGS = [endingOf(false), endingOf(true)];
 
 /** What the player has of one pilot, in the order of the story, and if there is
  * more to hear. */
@@ -47,8 +47,12 @@ export const recorderOf = (
           : "approach-memo-1"),
   );
   // Half an ending would give the rest of it away.
+  const whole = ENDINGS.filter((lines) => has(lines.findLast(isMemo)));
   const memos = all.filter(
-    (id) => has(id) && (LINES[id].when !== "ending" || has(LAST_MEMO)),
+    (id) =>
+      has(id) &&
+      (LINES[id].when !== "ending" ||
+        whole.some((lines) => lines.includes(id))),
   );
   return { memos, more: memos.length < all.length };
 };

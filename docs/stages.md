@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises and the eleven lines of chapter 0, there are 251 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 17 of the relay, there are 268 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Chapter 0: First light
 
@@ -169,6 +169,24 @@ Behind the Door each pilot records one memo that the other three do not have:
 | The ending, 3            | Pilot                 | Somebody has to hold it shut. I am staying.                        |
 | The ending, 4            | Pilot                 | Number five, if you hear this, do not come down.                   |
 | The ending, 5            | CONTROL, on the radio | Number five. Go down. Break what you find.                         |
+
+### The relay (story mode)
+
+"Story" on the title flies chapter 0 and then the four stages, each with its own pilot. `src/story/relay.ts` holds the order, and a chapter stays open once it is reached. The stage mode keeps its own lines: a line with the need `story` is only for the relay, and one with `dream` is only for the stage mode.
+
+- A pilot who breaks the lock stays there. The last words come over the scene and on "The way down", which also shows who goes down next.
+- In the cruise of the next chapter the old ship drifts by. Close to it the recorder plays, or at the latest 190 cells after the ship comes.
+- A pilot who falls flies the same chapter again. The relay leaves no wreck for the stage mode.
+- Last words that depend on a choice wait for the choices.
+
+| Chapter | Pilot       | The recorder                                                     | The new pilot                             | The last words                          |
+| ------- | ----------- | ---------------------------------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| 1       | Fighter     | None                                                             | Your wing is down there. Go and get them. | My wing is here. I did not know them.   |
+| 2       | Heavy       | Memo one. This is number four. One, two and three do not report. | Hyperion two is alive. Go down.           | I kept the seat. Nobody is coming home. |
+| 3       | Interceptor | Memo four. This recorder says number four. So do my orders.      | Number three is down there. Find it.      | It got away. I am one short.            |
+| 4       | Scout       | I am number four. So were the last two.                          | The way out is down. Walk.                | The ending                              |
+
+In chapter 4 the lock speaks before the pilot, in the voice of the Interceptor: "I am not the master here. I am the lock." The ending of the relay is `endingOf(true)` in `src/ui/lines.ts`. Home answers once in it, in a warmer colour.
 
 ### Lines for a pilot with a mark
 

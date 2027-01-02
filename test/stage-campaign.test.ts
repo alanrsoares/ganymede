@@ -20,7 +20,7 @@ import { clearedStage, closeRun } from "~/runtime/report";
 import { loadRun, type SavedRun, saveRun } from "~/runtime/savedRun";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { runScore } from "~/ui/highscores";
-import { ENDING } from "~/ui/lines";
+import { endingOf } from "~/ui/lines";
 import { signal } from "~/ui/signal";
 import type { Ui } from "~/ui/ui";
 import {
@@ -216,8 +216,8 @@ test("a cleared stage waits for a press, and the last one speaks first", () => {
   expect(last.ui.epilogue.val).toBe(""); // the last blast plays out first
   const said: string[] = [];
   last.ui.epilogue.subscribe(() => said.push(last.ui.epilogue.val));
-  last.pass(EPILOGUE_LINE_MS * ENDING.length - 1000);
-  expect(said).toEqual([...ENDING]);
+  last.pass(EPILOGUE_LINE_MS * endingOf(false).length - 1000);
+  expect(said).toEqual([...endingOf(false)]);
   expect(last.resultsShown()).toBe(0);
   last.pass(1100);
   expect(last.ui.epilogue.val).toBe("");
@@ -242,14 +242,14 @@ test("a press brings the next of the last words, once they were all heard", () =
   expect(first.ui.epilogue.val).toBe("");
   first.pass(1500);
   press(first);
-  expect(first.ui.epilogue.val).toBe(ENDING[0]);
-  first.pass(EPILOGUE_LINE_MS * ENDING.length);
+  expect(first.ui.epilogue.val).toBe(endingOf(false)[0]);
+  first.pass(EPILOGUE_LINE_MS * endingOf(false).length);
   expect(first.resultsShown()).toBe(1);
 
   const again = runtime(STAGE_FOUR);
   again.end();
   again.pass(1600);
-  for (const line of ENDING) {
+  for (const line of endingOf(false)) {
     expect(again.ui.epilogue.val).toBe(line);
     // The gate shuts from "I am staying." on, whoever hurries.
     expect(again.state.shut).toBe(line < "end-3" ? null : 0);
@@ -262,7 +262,7 @@ test("a restart under the last words ends them", () => {
   const r = runtime(STAGE_FOUR);
   r.end();
   r.pass(2000);
-  expect(r.ui.epilogue.val).toBe(ENDING[0]);
+  expect(r.ui.epilogue.val).toBe(endingOf(false)[0]);
   starters(r).startArcadeMatch(
     buildRunConfig("heavy", "normal", "stage", STAGE_ONE),
   );

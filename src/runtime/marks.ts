@@ -2,6 +2,7 @@
 // menu, and it changes words only (src/ui/lines.ts). It lives outside the sim,
 // so no saved or recorded run depends on it.
 
+import { CHAPTERS } from "~/story/relay";
 import {
   givesWay,
   isMemo,
@@ -37,8 +38,9 @@ export const MARKS = {
 export type Mark = keyof typeof MARKS;
 const ALL = Object.keys(MARKS) as Mark[];
 
-/** What a line can ask for: a mark, or that another pilot flew before this one. */
-export type Need = Mark | "follows";
+/** What a line can ask for: a mark, that another pilot flew before this one, or
+ * the mode. The stage mode is how the moon dreams the story. */
+export type Need = Mark | "follows" | "story" | "dream";
 
 /** The marks that a run has, each with the line that was up when it came. That
  * line keeps its words: the mark counts from the next one on. */
@@ -76,6 +78,8 @@ export interface Memory {
   readonly wreck: Wreck | null;
   /** The path that was chosen on the way down. The next stage asks for it. */
   readonly path: PathId | null;
+  /** Is this run a chapter of the story mode (src/story/relay.ts)? */
+  readonly story: boolean;
 }
 
 const NO_DRIFT = { gens: 0, cells: 0 };
@@ -91,6 +95,7 @@ export const NO_MEMORY: Memory = {
   follows: false,
   wreck: null,
   path: null,
+  story: false,
 };
 
 /** What a new run knows of the one before it. After a win there is no wreck. */
@@ -107,6 +112,24 @@ export const memoryAfter = (last: LastFlight | null): Memory => ({
         }
       : null,
 });
+
+/** A chapter starts with no marks, and with the ship of the pilot before. */
+export const memoryOf = (chapter: number): Memory => {
+  const before = CHAPTERS[chapter - 1];
+  return {
+    ...NO_MEMORY,
+    story: true,
+    wreck: before
+      ? {
+          hull: before.hull,
+          level: before.stage.kit?.rank ?? 2,
+          memo: CHAPTERS[chapter].recorder,
+          at: null,
+          relay: true,
+        }
+      : null,
+  };
+};
 
 /** Two seconds behind a bone. */
 const STOP_GENS = 104;
@@ -316,6 +339,7 @@ export const remember = (
     ...{ marks, stop, song, orders, held, drift, reply },
     follows: memory.follows,
     path: memory.path,
+    story: memory.story,
     memos: memosOf(memory.memos, lineFor(world, memory)),
     wreck: wreckAfter(memory.wreck, world, pilot, quiet),
   };

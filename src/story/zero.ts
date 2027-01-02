@@ -64,14 +64,15 @@ export const unharmed = (world: World): World =>
 
 const KEY = "ganymede.chapter-zero.v1";
 
+export const zeroIsSeen = (storage: Kv = kv): boolean =>
+  storage.getItem(KEY) === "seen";
+
 /** Does chapter 0 come before this run? */
 export const zeroIsDue = (
   { run }: Pick<MatchConfig, "run">,
   storage: Kv = kv,
 ): boolean =>
-  run?.stage === STAGE_ONE &&
-  !run.skipCruise &&
-  storage.getItem(KEY) !== "seen";
+  run?.stage === STAGE_ONE && !run.skipCruise && !zeroIsSeen(storage);
 
 /** A full or closed storage shows it again, and that is all. */
 export const keepZero = (storage: Kv = kv): void => {

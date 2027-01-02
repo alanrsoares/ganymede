@@ -317,7 +317,7 @@ so runs are fully deterministic and testable.
 | Path                  | Responsibility                                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory                                    |
-| `src/story/`          | Chapter 0, which comes once before stage 1. It is not in the sim, so it breaks no saved run                        |
+| `src/story/`          | Chapter 0, before stage 1, and the relay of the story mode. Not in the sim, so neither breaks a saved run          |
 | `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation                                         |
 | `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                                                            |
 | `src/gallery/`        | Viewer for every asset: run `bun run dev`, then open `/gallery`. Drag turns, Shift+drag moves, double-click resets |
