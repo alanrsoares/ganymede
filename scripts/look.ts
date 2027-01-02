@@ -11,6 +11,7 @@
 //   bun run look title --set=ganymede.opening:on --wait=0,1000,1000  # what comes before it
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look title --set=ganymede.chapter-zero.v1:due --press=Arcade,"Start run" --wait=6000  # chapter 0
+//   bun run look title --press=Story,Start,2000,Skip  # a number waits, in ms
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
 //   bun run look hound --panels                 # with the gallery's own panels
 //   bun run look hound --panels --keys=Meta+k   # and after these keys
@@ -153,8 +154,9 @@ const look = async ({ url, name, at, tag }: Job) => {
     call(store, [...settings, ...kept]),
   );
   await show(page, url, name, inPlay);
-  for (const button of presses)
-    await page.step("click", `role=button:${button}`);
+  for (const press of presses)
+    if (/^\d+$/.test(press)) await Bun.sleep(Number(press));
+    else await page.step("click", `role=button:${press}`);
   for (const key of keys) await page.step("press", key);
   const path = name.endsWith(".json") ? basename(name, ".json") : name;
   const label = path.replace(/[:/+]/g, "-").replace("!", "-lost");
