@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { init as initNode } from "vgpu/node";
 import { createBackdrop } from "~/render/backdrop";
+import { createSignTexture } from "~/render/elder-sign";
 import { orthoPixels } from "~/render/view";
 
 const SIZE = 256;
@@ -36,6 +37,7 @@ const rig = async () => {
     device,
     { format: FORMAT, depth: DEPTH },
     uniforms,
+    { view: createSignTexture(device), sampler: device.createSampler() },
     () => share,
   );
 

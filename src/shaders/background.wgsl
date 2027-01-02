@@ -41,6 +41,8 @@ struct Uniforms {
     onward: f32,
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(2) var smooth_: sampler;
+@group(0) @binding(3) var sign_: texture_2d<f32>;
 
 // Pixels of the scene to each pixel that is drawn: above 1 at a level that
 // draws the backdrop small (render/backdrop.ts). An edge is then one drawn pixel
@@ -369,21 +371,16 @@ fn towers(q: vec2f, wide: f32, tall: f32, seed: f32) -> vec3f {
   return vec3f(0.0);
 }
 
-// The elder sign on a door: a star with bent arms, and an eye in the middle.
-// `c` is from its middle, y up.
-fn sealOn(c: vec2f) -> f32 {
-  let r = length(c);
-  let turn = 6.28318 / 5.0;
-  let a = abs(fract((atan2(c.x, c.y) + r * 3.2) / turn + 0.5) - 0.5) * turn;
-  let edge = dot(vec2f(cos(a), sin(a)) * r - vec2f(0.082, 0.0), normalize(vec2f(0.36, 0.63)));
-  let lid = abs(length(vec2f(c.x, abs(c.y) + 0.016)) - 0.0272);
-  return smoothstep(0.0060, 0.0020, abs(edge)) + 0.35 * exp(-abs(edge) * 80.0)
-    + smoothstep(0.0032, 0.0008, lid) * step(abs(c.x), 0.022)
-    + smoothstep(1.0, 0.6, length(c * vec2f(260.0, 95.0)));
+// The elder sign on a door (render/elder-sign.ts), with its glow. `c` is from its
+// flame, y up, and `reach` is from there to its farthest point.
+fn sealOn(c: vec2f, reach: f32) -> f32 {
+  let uv = vec2f(c.x, -c.y) / reach * 0.5 + 0.5;
+  let ink = (0.25 - 0.31 * textureSampleLevel(sign_, smooth_, uv, 0.0).r) * reach;
+  return smoothstep(0.0012, -0.0012, ink) + 0.35 * exp(-max(ink, 0.0) * 80.0);
 }
 
-// The house where he lies dreaming: two pylons, a lintel, and a door with a
-// star on it. The door parts as `open` goes to 1. rgb = stone, a = coverage.
+// The house where he lies dreaming: two pylons, a lintel, and a door with the
+// elder sign on it. The door parts as `open` goes to 1. rgb = stone, a = coverage.
 fn gate(q: vec2f, open: f32) -> vec4f {
   let x = abs(q.x);
   let wall = 0.215 - 0.10 * q.y;
@@ -403,7 +400,7 @@ fn gate(q: vec2f, open: f32) -> vec4f {
     let within = vec3f(0.070, 0.330, 0.190) * breath * (0.35 + 0.65 * exp(-x * 14.0)) * (1.0 - 0.94 * dry);
     let leaf = x - 0.075 * open;
     let c = vec2f(q.x - sign(q.x) * 0.075 * open, q.y - 0.225);
-    let seal = sealOn(c);
+    let seal = sealOn(c, 0.118);
     var door = vec3f(0.010, 0.024, 0.027) * (0.6 + 0.9 * worn) * (0.7 + 0.3 * smoothstep(0.0, 0.10, fract(q.y * 7.5)));
     door += vec3f(0.230, 0.140, 0.036) * seal * (1.0 - 0.8 * open);
     door += within * 0.9 * exp(-leaf * 60.0) * (0.25 + open);
@@ -533,7 +530,7 @@ fn firstIce(auv: vec2f, par: vec2f, aspect: f32, progress: f32) -> vec3f {
     let gap = smoothstep(0.004, 0.001, abs(p.x));
     col += warm * open * 0.55 * exp(-max(out, 0.0) * 16.0) * (1.0 - leaf);
     // The sign is cut into the light.
-    let cut = min(0.8 * sealOn(vec2f(p.x, -p.y) * 1.05), 1.0) * (1.0 - gap);
+    let cut = min(0.8 * sealOn(vec2f(p.x, -p.y), 0.098), 1.0);
     let slab = vec3f(1.0, 0.86, 0.62) * (0.80 + 0.25 * exp(-abs(p.x) * 22.0)) + 0.3 * gap;
     col = mix(col, mix(slab, vec3f(0.36, 0.15, 0.04), cut), leaf * open);
   }
@@ -1194,7 +1191,6 @@ fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
 }
 
 @group(0) @binding(1) var small: texture_2d<f32>;
-@group(0) @binding(2) var smooth_: sampler;
 
 @fragment
 fn fs_stretch(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {

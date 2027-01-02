@@ -2,6 +2,7 @@
 // a low level draws it with fewer pixels and stretches it over the scene.
 
 import { backgroundWGSL } from "~/shaders";
+import type { SignTexture } from "./elder-sign";
 import { FIRST_ICE, type SceneView } from "./scenery";
 
 /** Ten bits, so that the stretched dark gradients keep their steps. */
@@ -30,6 +31,8 @@ const put = (pass: GPURenderPassEncoder, { pipeline, group }: Paint) => {
 };
 
 interface Gpu {
+  /** For the doors. */
+  readonly sign: SignTexture;
   readonly device: GPUDevice;
   readonly module: GPUShaderModule;
   readonly uniforms: GPUBuffer;
@@ -70,13 +73,17 @@ const planOf = (
 });
 
 const paintWith = (
-  { device, uniforms }: Gpu,
+  { device, uniforms, sign }: Gpu,
   pipeline: GPURenderPipeline,
 ): Paint => ({
   pipeline,
   group: device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniforms } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniforms } },
+      { binding: 2, resource: sign.sampler },
+      { binding: 3, resource: sign.view },
+    ],
   }),
 });
 
@@ -88,8 +95,8 @@ const paintOf = (gpu: Gpu, share: number, format: GPUTextureFormat): Paint =>
 
 const LAST_PLACE = 4; // nothing comes after it
 
-/** What draws the way down, and chapter 0. It compiles in the second half of a stage, so that
- * it is there when the stage is won. A run can also begin right at the end: then
+/** What draws the way down, and chapter 0. It compiles in the second half of a
+ * stage, so that it is there when the stage is won. A run can also begin right at the end: then
  * a late frame is better than the wrong place. */
 const createWays = (gpu: Gpu) => {
   const { device } = gpu;
@@ -181,10 +188,11 @@ export const createBackdrop = (
   device: GPUDevice,
   scene: Gpu["scene"],
   uniforms: GPUBuffer,
+  sign: SignTexture,
   share: () => number,
 ): Backdrop => {
   const module = device.createShaderModule({ code: backgroundWGSL });
-  const gpu = { device, module, uniforms, scene };
+  const gpu = { device, module, uniforms, sign, scene };
   const whole = paintOf(gpu, 1, scene.format);
   const kits = new Map<number, Kit>();
   let small: Small | null = null;

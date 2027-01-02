@@ -31,7 +31,7 @@ import {
 } from "~/shaders";
 import { type Backdrop, createBackdrop } from "./backdrop";
 import { type BloomPassManager, createBloomPassManager } from "./bloom-pass";
-import { createSignTexture } from "./elder-sign";
+import { createSignTexture, type SignTexture } from "./elder-sign";
 import type { GpuContext } from "./gpu-context";
 import { type Mesh, makeAsteroidMesh, makeSphereMesh } from "./mesh";
 import {
@@ -137,11 +137,6 @@ export interface Renderer {
   view(): ViewProj;
   /** Stop listening for quality changes. The device frees the rest. */
   dispose(): void;
-}
-
-interface SignTexture {
-  readonly view: GPUTextureView;
-  readonly sampler: GPUSampler;
 }
 
 interface SpritePipeline {
@@ -735,13 +730,14 @@ export const createRenderer = (
   const uniformBuffer = createFrameUniforms(root);
 
   const settings = () => quality.settings();
+  const sign = { view: createSignTexture(device), sampler };
   const backdrop = createBackdrop(
     device,
     { format, depth: DEPTH_FORMAT },
     uniformBuffer,
+    sign,
     () => settings().backdrop,
   );
-  const sign = { view: createSignTexture(device), sampler };
   const { instanceBuffer, spritePipeline, spriteBindGroup } =
     createSpritePipeline(
       device,

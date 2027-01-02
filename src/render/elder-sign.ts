@@ -54,6 +54,11 @@ const FIELD_OUT = 0.25;
 const FIELD_SPAN = 0.31;
 const FIELD_SIZE = 256;
 
+export interface SignTexture {
+  readonly view: GPUTextureView;
+  readonly sampler: GPUSampler;
+}
+
 /** The distance field as a texture, so one read draws the edge and its glow. */
 export const createSignTexture = (device: GPUDevice): GPUTextureView => {
   const data = new Uint8Array(FIELD_SIZE * FIELD_SIZE).map((_, i) => {

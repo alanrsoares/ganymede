@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { init as initNode } from "vgpu/node";
+import { createSignTexture } from "~/render/elder-sign";
 import { orthoPixels } from "~/render/view";
 import { backgroundWGSL } from "~/shaders";
 
@@ -40,7 +41,11 @@ const backdropPipeline = (device: GPUDevice, uniforms: GPUBuffer) => {
   });
   const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniforms } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniforms } },
+      { binding: 2, resource: device.createSampler() },
+      { binding: 3, resource: createSignTexture(device) },
+    ],
   });
   return { pipeline, bindGroup };
 };
