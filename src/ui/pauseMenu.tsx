@@ -146,7 +146,7 @@ const PauseView = ({
           {open && keepsRun() ? "Save and quit" : "Quit to title"}
         </Button>
         <Button $variant="outline" $size="lg" onClick={leaveTo(onRestart)}>
-          {open && keepsRun() ? "Restart run" : "Restart match"}
+          {open && keepsRun() ? "Restart run" : "Restart"}
         </Button>
       </div>
       <MenuSection title="Sound">
