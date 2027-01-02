@@ -3,6 +3,7 @@
 // grows a card or a power-up in its own way lists its own parts for it instead.
 
 import {
+  alongHorn,
   HEX,
   horn,
   ORB,
@@ -10,8 +11,10 @@ import {
   part,
   RECIPES,
   type ShipClass,
+  type V3,
 } from "../catalog";
 import type { GearChannel } from "../gear";
+import type { Axis } from "../lsystem";
 
 export interface Growth {
   readonly channel: GearChannel;
@@ -27,6 +30,9 @@ export type GearPart = PartDef & {
   readonly gear?: Growth;
   /** Unset, every form of the hull wears it. */
   readonly worn?: readonly Wearer[];
+  /** What a twig bends with: the root of its beam, and how far along the beam
+   * it leaves (0..1). Without it, a part turns about its own root. */
+  readonly rides?: { readonly root: V3; readonly from: number };
 };
 
 /** Where a class carries its gear, ship-local. */
@@ -80,6 +86,53 @@ export const recipe = (
       : [p];
     return keep[i] ? worn(keep[i], parts) : parts;
   });
+
+/** A horn that branches as `axis` says. It comes at weapon level `level`, and
+ * each fork deeper comes one level later. All of it bends about the one root, so
+ * that it holds together when a power-up moves it. */
+export const branching = (
+  root: V3,
+  heading: number,
+  shape: V3,
+  axis: Axis,
+  level: number,
+): GearPart[] => {
+  const grow = (
+    at: V3,
+    way: number,
+    [length, width, curl]: V3,
+    { twigs, steps }: Axis,
+    depth: number,
+    from: number,
+  ): GearPart[] => {
+    const beam: GearPart = {
+      ...horn(at, way, [length, width, curl], "bone", {
+        ...PAIR,
+        tip: "gleam",
+      }),
+      ...(depth ? { rides: { root, from } } : {}),
+    };
+    return [
+      // A path is chosen at level 2, so what comes by then is always there.
+      ...(level + depth > 2 ? weapon(level + depth, [beam]) : [beam]),
+      ...twigs.flatMap(({ at: s, axis: twig }) =>
+        grow(
+          alongHorn(at, way, [length, width, curl], s),
+          way + curl * s ** 1.35 + twig.lean * 50,
+          [
+            (length / steps) * twig.steps * 0.72,
+            width * (1 - s * 0.45),
+            -curl * 0.3, // a tine bends back to stand beside its beam
+          ],
+          twig,
+          depth + 1,
+          from + (1 - from) * s,
+        ),
+      ),
+    ];
+  };
+  return grow(root, heading, shape, axis, 0, 0);
+};
 
 export const guns = ({ size: s, gun, nose }: Mounts): GearPart[] => [
   // Spread: a barrel each side per stack, splayed the way the fan fires.

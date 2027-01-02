@@ -244,6 +244,23 @@ export const horn = (
     { rot: [0, 0, 0 - heading], ...extra },
   );
 
+/** Point at `s` (0 root .. 1 tip) of such a horn: hull/bake.ts `tube`. */
+export const alongHorn = (
+  [x, y, z]: V3,
+  heading: number,
+  [length, , curl]: V3,
+  s: number,
+): V3 => {
+  const steps = 24;
+  let [px, py] = [x, y];
+  for (let i = 0; i < steps; i++) {
+    const a = deg(heading + curl * ((s * (i + 0.5)) / steps) ** 1.35);
+    px += (Math.sin(a) * length * s) / steps;
+    py += (Math.cos(a) * length * s) / steps;
+  }
+  return [px, py, z];
+};
+
 const L3: Extra = { mirror: true, minLevel: 3 };
 const L5: Extra = { mirror: true, minLevel: 5 };
 

@@ -643,10 +643,10 @@ const ANY_FORM: readonly Wearer[] = ["stock", "a", "b"];
 
 /** The 8 floats ship.wgsl `vsPilot` reads: see GearIn there. A horn turns about
  * its root; anything else swells from its middle. */
-const gearRow: RowOf<GearPart> = (def, mx, _v, reach, centre) => [
-  def.pos[0] * mx,
-  centre[1],
-  reach ?? 0,
+const gearRow: RowOf<GearPart> = (def, mx, _v, reach = 0) => [
+  (def.rides?.root ?? def.pos)[0] * mx,
+  (def.rides?.root ?? def.pos)[1],
+  reach + (1 - reach) * (def.rides?.from ?? 0),
   def.gear ? GEAR_CHANNELS.indexOf(def.gear.channel) + 1 : 0,
   def.gear?.from ?? 0,
   def.gear?.to ?? 1,

@@ -184,3 +184,15 @@ test("a shield, a muster and an escort show on the hull while they last", () => 
   const lost = growGear({ ...s, gear: held }, {}, 30);
   expect([lost.muster, lost.drones]).toEqual([0, 0]);
 });
+
+test("a tine of The Storm comes one gun after its beam, and bends with it", () => {
+  const gun = (p: (typeof parts)[number]) => p.gear?.to ?? 2;
+  const parts = pilotParts("fighter").filter((p) => p.worn?.join() === "b");
+  const tines = parts.filter((p) => p.rides);
+  expect(new Set(tines.map(gun))).toEqual(new Set([3, 4, 5]));
+  for (const tine of tines) {
+    const beam = parts.find((p) => !p.rides && p.pos === tine.rides?.root);
+    expect(beam && gun(beam)).toBe(gun(tine) - 1);
+    expect(tine.rides?.from).toBeGreaterThan(0);
+  }
+});

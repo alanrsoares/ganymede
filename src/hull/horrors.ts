@@ -12,7 +12,9 @@ import type {
   PartDef,
   PrimDef,
   RigDef,
+  V3,
 } from "./catalog";
+import { alongHorn } from "./catalog";
 import { type Axis, grown, type Rules } from "./lsystem";
 
 const RAD = Math.PI / 180;
@@ -989,14 +991,8 @@ const SERAPH: PartDef[] = [
 
 /** Point at `s` (0 root .. 1 tip) of a limb at rest: hull/bake.ts `tube`. */
 const alongLimb = (l: Limb, s: number): readonly [number, number, number] => {
-  const steps = 24;
-  let [x, y] = l.at;
-  for (let i = 0; i < steps; i++) {
-    const t = (s * (i + 0.5)) / steps;
-    const a = (l.heading + l.curl * l.joints * t ** 1.35) * RAD;
-    x += (Math.sin(a) * l.length * 1.08 * s) / steps;
-    y += (Math.cos(a) * l.length * 1.08 * s) / steps;
-  }
+  const shape: V3 = [l.length * 1.08, l.width, l.curl * l.joints];
+  const [x, y] = alongHorn([...l.at], l.heading, shape, s);
   return [x, y, l.at[2] + (l.lift ?? 0) * l.joints * s];
 };
 

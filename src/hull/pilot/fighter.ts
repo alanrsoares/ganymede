@@ -3,7 +3,9 @@
 // them, or The Storm, a slim skull under antlers with lightning strung across.
 
 import { HEX, horn, ORB, type PartDef, part, type V3 } from "../catalog";
+import { grown } from "../lsystem";
 import {
+  branching,
   frame,
   type GearPart,
   guns,
@@ -54,16 +56,11 @@ const web = (y: number, long: number): PartDef =>
     flat: 0.12,
   });
 
-/** An antler of The Storm. All its beams leave the skull as one and part on the
- * way, so that it still holds together when a power-up bends it. */
-const antler = (
-  at: V3,
-  heading: number,
-  beams: readonly V3[],
-): readonly PartDef[] =>
-  beams.map((shape) =>
-    horn(at, heading, shape, "bone", { ...PAIR, tip: "gleam" }),
-  );
+/** An antler of The Storm: a beam that rises, with tines on its upper side.
+ * `level` is the gun that brings it, and the next gun forks it. */
+const TINES = { X: "F[-X]F[-X]F" };
+const antler = (at: V3, heading: number, shape: V3, level: number) =>
+  branching(at, heading, shape, grown("X", TINES, 2), level);
 
 /** What the body does with each power-up it holds. */
 const buffs: readonly GearPart[] = [
@@ -179,25 +176,15 @@ export const FIGHTER: readonly GearPart[] = [
     ],
   ),
 
-  // The Storm: antlers, one more beam at each stage, and a charge between them.
+  // The Storm: antlers. Each gun brings one more and forks the last one, and
+  // the last hangs a charge between them.
   ...worn(
     ["b"],
     [
-      ...antler([0.1, 0.56, 0.08], 50, [
-        [1.35, 0.3, -88],
-        [1.05, 0.26, -14],
-      ]),
-      ...weapon(
-        3,
-        antler([0.1, 0.34, 0.05], 78, [
-          [1.6, 0.3, -96],
-          [1.35, 0.26, -44],
-          [1.05, 0.22, 10],
-        ]),
-      ),
-      ...weapon(4, antler([0.12, 0.62, 0.11], 26, [[1.4, 0.34, -50]])),
+      ...antler([0.1, 0.56, 0.08], 58, [1.6, 0.3, -66], 2),
+      ...antler([0.1, 0.34, 0.05], 92, [1.75, 0.3, -62], 3),
+      ...antler([0.12, 0.62, 0.11], 46, [1.45, 0.32, -14], 4),
       ...weapon(5, [
-        ...antler([0.12, 0.62, 0.11], 26, [[1.3, 0.26, 8]]),
         // The charge, and the two threads that hold it.
         part(ORB, [0, 1.44, 0.11], [0.26, 0.26, 0.26], "gleam"),
         horn([0, 1.44, 0.11], 42, [0.34, 0.13, 0], "gleam", PAIR),
