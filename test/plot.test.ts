@@ -1,9 +1,7 @@
-// The story holds together on every route (scripts/lib/plot.ts). A failure here
+// The story holds together on every route (src/story/plot.ts). A failure here
 // names the lines to read again. It does not know if they still make sense.
 import { expect, test } from "bun:test";
 import { MARKS, type Mark } from "~/runtime/marks";
-import { LINES, type LineId } from "~/ui/lines";
-import { ARCHETYPES } from "~/world";
 import {
   LINKS,
   looseEnds,
@@ -12,7 +10,9 @@ import {
   strayQuotes,
   walk,
   wornLinks,
-} from "../scripts/lib/plot";
+} from "~/story/plot";
+import { LINES, type LineId } from "~/ui/lines";
+import { ARCHETYPES } from "~/world";
 
 const ALL = Object.keys(MARKS) as Mark[];
 /** Every set of marks: one bit for each. */

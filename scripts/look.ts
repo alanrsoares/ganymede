@@ -12,6 +12,7 @@
 //   bun run look title --press=Codex            # a screen, by its buttons
 //   bun run look title --set=ganymede.chapter-zero.v1:due --press=Arcade,"Start run" --wait=6000  # chapter 0
 //   bun run look elder/0.5 team-base            # exhibits of /gallery
+//   bun run look lore/control/stage/3           # the map of the lore
 //   bun run look passage-2/0.45                 # the way down from stage 2, part way
 //   bun run look 1:boss --size=390x844,844x390  # a phone, both ways
 //   bun run look 1:600 --wait=1300,3000         # ms of play before a picture
@@ -30,6 +31,7 @@ import { mkdir } from "node:fs/promises";
 import { basename } from "node:path";
 import { EXHIBITS } from "~/gallery/exhibits";
 import { FLIGHTS } from "~/gallery/flights";
+import { isLore } from "~/gallery/lore";
 import { stageWindow } from "~/render/view";
 import type { StageWindow } from "~/world";
 import { BELT, call, openPage, type Page, serve } from "./lib/browser";
@@ -65,8 +67,10 @@ const marks = flag("marks", "").filter(Boolean);
 having(marks); // a wrong name stops the tool here
 const names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) throw new Error("name a moment or an exhibit");
+const isMap = (name: string): boolean => isLore(`#${name}`);
 const known = (name: string): boolean =>
   name === "title" ||
+  isMap(name) ||
   isDream(name) ||
   name.endsWith(".json") ||
   isMoment(name) ||
@@ -99,7 +103,11 @@ const untilFlown = () =>
 const show = async (page: Page, url: string, name: string, inPlay: boolean) => {
   const inGame = name === "title" || isDream(name) || inPlay;
   await page.step("goto", inGame ? url : `${url}/gallery#${name}`);
-  await page.step("wait-for", "canvas[data-drawn]");
+  await page.step(
+    "wait-for",
+    isMap(name) ? "[data-lore]" : "canvas[data-drawn]",
+  );
+  if (isMap(name)) return;
   // The title screen takes the run from the storage.
   if (inPlay) {
     await page.step("click", "role=button:Resume");

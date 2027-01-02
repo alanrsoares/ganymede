@@ -1,8 +1,9 @@
-// The gallery: every asset of the game, one at a time, in the game's renderer.
+// The gallery: every asset of the game, one at a time, in the game's renderer,
+// and the map of its lore.
 
 import { Button } from "@ganymede/ui/components/button";
 import { Slider } from "@ganymede/ui/components/slider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CAMERA_IDENTITY,
@@ -15,6 +16,7 @@ import { createQualityStore } from "~/render/quality";
 import { setOrbitPhase } from "~/world";
 import { EXHIBITS, type Exhibit } from "./exhibits";
 import { FLIGHTS } from "./flights";
+import { isLore, Lore } from "./lore";
 import { Timeline } from "./timeline";
 import { type Turn, turnFrame } from "./turn";
 
@@ -129,30 +131,38 @@ const startLoop = async (
 
 const GROUPS = [...new Set(ALL.map((e) => e.group))];
 
-const List = ({
+const Entry = ({
+  id,
+  name,
   active,
-  onPick,
 }: {
-  active: Exhibit;
-  onPick: (e: Exhibit) => void;
+  id: string;
+  name: string;
+  active: string;
 }) => (
+  <a
+    href={`#${id}`}
+    aria-current={id === active}
+    className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
+  >
+    {name}
+  </a>
+);
+
+const List = ({ active }: { active: string }) => (
   <nav
     aria-label="Assets"
     className="max-h-40 w-full shrink-0 overflow-y-auto bg-card p-3 sm:max-h-none sm:w-52"
   >
+    <section className="mb-4">
+      <h2 className="mb-1 px-2 text-xs text-muted-foreground">Story</h2>
+      <Entry id="lore" name="Lore" active={active} />
+    </section>
     {GROUPS.map((group) => (
       <section key={group} className="mb-4">
         <h2 className="mb-1 px-2 text-xs text-muted-foreground">{group}</h2>
         {ALL.filter((e) => e.group === group).map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-current={e === active}
-            onClick={() => onPick(e)}
-            className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
-          >
-            {e.name}
-          </button>
+          <Entry key={e.id} id={e.id} name={e.name} active={active} />
         ))}
       </section>
     ))}
@@ -205,7 +215,7 @@ const Controls = ({
   );
 };
 
-const App = () => {
+const Assets = () => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
   const [state, setState] = useState<View>(() => ({
@@ -233,13 +243,8 @@ const App = () => {
   const { exhibit, zoom } = state;
   const flight = FLIGHTS.find((f) => f === exhibit);
   return (
-    <div className="flex h-full w-full flex-col sm:flex-row">
-      <List
-        active={exhibit}
-        onPick={(e) => {
-          location.hash = e.id;
-        }}
-      />
+    <>
+      <List active={exhibit.id} />
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1">
           <canvas
@@ -275,6 +280,27 @@ const App = () => {
           <Timeline key={flight.id} flight={flight} start={state.dial} />
         )}
       </main>
+    </>
+  );
+};
+
+const watchHash = (changed: () => void) => {
+  addEventListener("hashchange", changed);
+  return () => removeEventListener("hashchange", changed);
+};
+
+const App = () => {
+  const hash = useSyncExternalStore(watchHash, () => location.hash);
+  return (
+    <div className="flex h-full w-full flex-col sm:flex-row">
+      {isLore(hash) ? (
+        <>
+          <List active="lore" />
+          <Lore hash={hash} />
+        </>
+      ) : (
+        <Assets />
+      )}
     </div>
   );
 };

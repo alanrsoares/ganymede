@@ -103,7 +103,7 @@ const told = (
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
  * of the notes on its gates and its bases. A line that needs something stands
  * after the one that it takes the place of. What a line recalls of an earlier
- * one is bound in scripts/lib/plot.ts: `bun run plot` prints the whole script. */
+ * one is bound in src/story/plot.ts: `bun run plot` prints the whole script. */
 export const LINES = {
   "zero-hear": line(
     STAGE_ZERO,

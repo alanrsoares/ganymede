@@ -6,6 +6,7 @@ import { chapterStart } from "~/runtime/chapter";
 import { lastFlight } from "~/runtime/lastFlight";
 import { memoryOf, NO_MEMORY, remember } from "~/runtime/marks";
 import { clearedStage, closeRun } from "~/runtime/report";
+import { walk } from "~/story/plot";
 import { CHAPTERS, chapterRun, reach, reached } from "~/story/relay";
 import {
   clipOf,
@@ -16,7 +17,6 @@ import {
   wreckSays,
 } from "~/ui/lines";
 import { initArcadeWorld, STAGES, type World } from "~/world";
-import { walk } from "../scripts/lib/plot";
 
 const store = () => {
   const kept = new Map<string, string>();

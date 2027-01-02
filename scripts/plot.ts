@@ -1,5 +1,5 @@
 // Print the story as one run hears it, and what each line leans on
-// (lib/plot.ts). Words pick the route, in any order:
+// (src/story/plot.ts). Words pick the route, in any order:
 //
 //   bun run plot                         # the stage mode, in the fighter
 //   bun run plot story                   # the relay: each chapter has its pilot
@@ -9,7 +9,6 @@
 // It ends with 1 if a line leans on what nobody said, or if docs/stages.md
 // quotes what nobody says.
 import { MARKS, type Mark } from "~/runtime/marks";
-import { ARCHETYPES } from "~/world";
 import {
   linksOf,
   looseEnds,
@@ -17,7 +16,8 @@ import {
   strayQuotes,
   walk,
   wornLinks,
-} from "./lib/plot";
+} from "~/story/plot";
+import { ARCHETYPES } from "~/world";
 
 const words = process.argv.slice(2);
 const marks = Object.keys(MARKS) as Mark[];
