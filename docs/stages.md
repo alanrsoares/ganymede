@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 18 of the relay, there are 269 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 18 of the relay, there are 269 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes. `bun run plot` prints them all as one pilot hears them, and a test checks that the tables below quote the game.
 
 ### Chapter 0: First light
 
@@ -118,7 +118,7 @@ The first ship that reached the ice. It comes once, before the first run into st
 | After the first base  | Pilot   | Memo five. I hear singing. The radio is off.                |
 | A moment later        | CONTROL | Nobody is singing. Go down.                                 |
 | After the fight       | Pilot   | Memo six. I never told Control about the singing.           |
-| The Door is past      | Pilot   | A memo of this pilot alone, below.                          |
+| The Door is past      | Pilot   | A memo of this pilot alone, below                           |
 | Before the boss       | CONTROL | It only sleeps. Break it.                                   |
 | The boss comes        | Dreamer | Hush, little one. You will wake it.                         |
 | Second form           | Dreamer | We wrote it in the ice. Do not wake it.                     |

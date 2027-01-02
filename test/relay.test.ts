@@ -16,6 +16,7 @@ import {
   wreckSays,
 } from "~/ui/lines";
 import { initArcadeWorld, STAGES, type World } from "~/world";
+import { walk } from "../scripts/lib/plot";
 
 const store = () => {
   const kept = new Map<string, string>();
@@ -68,6 +69,18 @@ test("each pilot takes the recorder, then speaks, then hears the offer", () => {
     expect(said.slice(0, want.length - 1)).toEqual(
       want.slice(0, -1) as LineId[],
     );
+  }
+});
+
+test("the printed script has the order of the game", () => {
+  const route = { story: true, marks: [], follows: false } as const;
+  const said = walk({ ...route, hull: "fighter" });
+  for (const [i, { stage }] of CHAPTERS.entries()) {
+    const cruise = cruiseOf(i);
+    const script = said.filter(
+      (l) => l.stage === stage.name && l.by !== "page",
+    );
+    expect(script.slice(0, cruise.length).map((l) => l.id)).toEqual(cruise);
   }
 });
 

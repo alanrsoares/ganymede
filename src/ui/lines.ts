@@ -102,7 +102,8 @@ const told = (
 
 /** Each line of a stage comes after those above it. Those of stage 1 are clear
  * of the notes on its gates and its bases. A line that needs something stands
- * after the one that it takes the place of. */
+ * after the one that it takes the place of. What a line recalls of an earlier
+ * one is bound in scripts/lib/plot.ts: `bun run plot` prints the whole script. */
 export const LINES = {
   "zero-hear": line(
     STAGE_ZERO,
@@ -1181,28 +1182,34 @@ const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
   return gens >= 0 && (gens < most || most === Infinity);
 };
 
-/** The line that somebody says now, to a run that remembers this. */
-export const lineFor = (
-  world: World,
-  { marks, reply, follows, story }: Told = UNTOLD,
+/** Of the lines of one moment, the one that a run with this memory hears. */
+export const pick = (
+  up: readonly LineId[],
+  { marks, follows, story }: Told,
 ): LineId | null => {
-  const { run } = world.config;
-  if (!run?.stage || isLost(world)) return null;
-  const up = linesOf(run).filter(
-    ([id, l]) => isIn(id, story) && isUp(world, l, reply),
-  );
+  const last = (fits: (needs: readonly Need[]) => boolean) =>
+    up.findLast((id) => isIn(id, story) && fits(LINES[id].needs));
   // In the story its own line always wins over what the marks would change.
-  const own = up.findLast(([, l]) => l.needs.includes("story"))?.[0];
+  const own = last((needs) => needs.includes("story"));
   if (own) return own;
-  const plain = up.findLast(([, l]) =>
-    l.needs.every((n) => n === "dream"),
-  )?.[0];
+  const plain = last((needs) => needs.every((n) => n === "dream"));
   const counts = (need: Need) =>
     need === "dream" ||
     (need === "follows"
       ? follows
       : need !== "story" && need in marks && marks[need] !== plain);
-  return up.findLast(([, l]) => l.needs.every(counts))?.[0] ?? null;
+  return last((needs) => needs.every(counts)) ?? null;
+};
+
+/** The line that somebody says now, to a run that remembers this. */
+export const lineFor = (world: World, told: Told = UNTOLD): LineId | null => {
+  const { run } = world.config;
+  if (!run?.stage || isLost(world)) return null;
+  const up = linesOf(run).filter(([, l]) => isUp(world, l, told.reply));
+  return pick(
+    up.map(([id]) => id),
+    told,
+  );
 };
 
 /** The memo that comes from the wreck now (src/runtime/wreck.ts). It is not said
