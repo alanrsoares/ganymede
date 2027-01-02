@@ -83,7 +83,7 @@ export interface Station {
   readonly spin: number;
   readonly rgb: Rgb;
   readonly damage?: number;
-  /** The center pad: which form it has (`padForm`). */
+  /** The center pad: which form it has (`padForm`). -1: a ship rests on it. */
   readonly form?: number;
   /** 0 asleep, 1 as a ship comes near, 2 closed on one. */
   readonly wake?: number;
@@ -184,6 +184,7 @@ const basesOf = (world: World, now: number): readonly Station[] =>
         spin: now * 0.00025 + i,
         rgb: seen(base.rgb),
         damage: 1 - hp,
+        form: -1,
         wake: nearness(own, base, WARD_REACH * 1.3, HOME_RADIUS) + held,
       },
     ];
@@ -197,6 +198,7 @@ const healPadsOf = (world: World, now: number): readonly Station[] =>
     r: pad.r,
     spin: now * (i ? -0.00006 : 0.00006),
     rgb: HEAL_RGB,
+    form: -1,
     wake:
       nearness(world.ships.items, pad, pad.r * 2.2, pad.r) +
       holdAt(world, i ? "heal1" : "heal0"),

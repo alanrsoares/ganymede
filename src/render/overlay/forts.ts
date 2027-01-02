@@ -5,6 +5,7 @@
 import { clamp01 } from "~/engine/physics";
 import { SHAPE } from "~/render/sprites";
 import type { LightCycle, World } from "~/world";
+import { isWarded } from "~/world/forts";
 import { hitRadius } from "~/world/tuning";
 import type { Station } from "./field";
 import type { PushFn } from "./push";
@@ -47,14 +48,27 @@ export const drawFortFloors = (
   }
 };
 
-/** The cores that stand on the floor now. */
+/** The cores that stand on the floor now. One opens as its ward falls, and closes
+ * up again as it is hurt. */
 export const fortsOf = (world: World, now: number): readonly Station[] =>
-  coresOf(world).map((core) => ({
-    body: "keep",
-    x: core.x,
-    y: core.y,
-    r: hitRadius(core),
-    spin: now * -0.0003 + core.id,
-    rgb: core.color,
-    damage: 1 - clamp01(core.hp / core.maxHp),
-  }));
+  coresOf(world).flatMap((core) => {
+    if (!core.fort) return [];
+    const damage = 1 - clamp01(core.hp / core.maxHp);
+    // A hand that turned right round would not read as one.
+    const spin =
+      core.fort === "hand"
+        ? 0.12 * Math.sin(now * 0.0007)
+        : now * -0.0003 + core.id;
+    return [
+      {
+        body: core.fort,
+        x: core.x,
+        y: core.y,
+        r: hitRadius(core),
+        spin,
+        rgb: core.color,
+        damage,
+        wake: isWarded(core) ? 0 : 1 + damage,
+      },
+    ];
+  });

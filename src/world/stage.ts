@@ -200,6 +200,7 @@ const buildFort = (
     ...part({}, firstId + guns.length, 0),
     skin: undefined,
     bodyRadius: fort.radius,
+    fort: fort.body,
     hp: fort.hp,
     maxHp: fort.hp,
     shield: 0,

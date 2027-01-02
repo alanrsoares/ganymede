@@ -103,9 +103,8 @@ fn vsRigged(in: VSIn) -> VSOut {
     let R = rotMat(in.inst_rot.xyz);
     let turned = R * p;
     var world = vec3f(in.inst_loc.xy, 0.0) + turned * in.inst_loc.z;
-    // All but the clasps go down under a ship that comes in to rest. Nothing rests
-    // on the star of the center pad.
-    if (in.play.w < 2.5 && in.inst_loc.w == 0.0) { world.z -= 1.2 * in.inst_loc.z * wake.x; }
+    // All but the clasps go down under a ship that comes in to rest.
+    if (in.play.w < 2.5 && in.inst_loc.w < 0.0) { world.z -= 1.2 * in.inst_loc.z * wake.x; }
     var clip = u.viewProj * vec4f(world, 1.0);
     clip.z = clamp(clip.z, 0.0, clip.w);
 

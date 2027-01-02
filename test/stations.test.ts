@@ -1,19 +1,38 @@
 import { expect, test } from "bun:test";
 import { assembleShipMesh } from "~/hull/bake";
-import { BASE_PLATES, STATIONS } from "~/hull/stations";
+import type { PartDef } from "~/hull/catalog";
+import { FORTS, type FortBody } from "~/hull/forts";
+import { BASE_PLATES } from "~/hull/ring";
+import { STATIONS } from "~/hull/stations";
 import { padForm, phaseLeft } from "~/render/overlay/field";
 import { baseWGSL } from "~/shaders";
+import { STAGES } from "~/world";
 import { CENTER_PAD_PHASE_GENS, CENTER_PAD_PHASES } from "~/world/tuning";
+
+const FORT_BODIES = Object.keys(FORTS) as FortBody[];
 
 test("every share of a base's health has its own plate", () => {
   // base.wgsl reads a phase of 1 or more, with no swing, as "breaks n-th".
-  const breaks = STATIONS.home.flatMap(({ rig, color }) =>
-    rig && !rig.swing && color === "bone" ? [rig.phase] : [],
-  );
-  expect(breaks.sort()).toEqual(
-    Array.from({ length: BASE_PLATES }, (_, i) => i + 1),
-  );
+  for (const body of ["home", ...FORT_BODIES] as const) {
+    const breaks = STATIONS[body].flatMap(({ rig }: PartDef) =>
+      rig && !rig.swing && rig.phase >= 1 ? [rig.phase] : [],
+    );
+    expect([...new Set(breaks)].sort(), body).toEqual(
+      Array.from({ length: BASE_PLATES }, (_, i) => i + 1),
+    );
+  }
   expect(baseWGSL).toContain(`const PLATES = ${BASE_PLATES}.0;`);
+});
+
+test("every enemy base has a body of its own, with one eye in the middle", () => {
+  const bodies = STAGES.flatMap((s) => s.entries).flatMap((e) =>
+    e.fort ? [e.fort.body] : [],
+  );
+  expect(new Set(bodies).size).toBe(bodies.length);
+  for (const body of bodies)
+    expect(
+      FORTS[body].filter((p: PartDef) => p.color === "eye").map((p) => p.pos),
+    ).toEqual([[0, 0, 0.1]]);
 });
 
 test("only the armor breaks off a base, never its eye or the pad's heart", () => {

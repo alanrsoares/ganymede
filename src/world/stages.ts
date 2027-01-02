@@ -56,6 +56,7 @@ import {
 
 const BONE_PICKET: FortSpec = {
   name: "Bone Picket",
+  body: "picket",
   hp: 12,
   radius: 13,
   guns: [
@@ -66,6 +67,7 @@ const BONE_PICKET: FortSpec = {
 
 const OSSUARY: FortSpec = {
   name: "Ossuary",
+  body: "ossuary",
   hp: 16,
   radius: 14,
   guns: [
@@ -77,6 +79,7 @@ const OSSUARY: FortSpec = {
 
 const COLD_HAND: FortSpec = {
   name: "The Cold Hand",
+  body: "hand",
   hp: 16,
   radius: 14,
   guns: [
@@ -88,6 +91,7 @@ const COLD_HAND: FortSpec = {
 
 const ANGLERLIGHT: FortSpec = {
   name: "Anglerlight",
+  body: "angler",
   hp: 18,
   radius: 14,
   guns: [
@@ -99,6 +103,7 @@ const ANGLERLIGHT: FortSpec = {
 
 const BROOD_ALTAR: FortSpec = {
   name: "Brood Altar",
+  body: "altar",
   hp: 15,
   radius: 15,
   guns: [
@@ -110,6 +115,7 @@ const BROOD_ALTAR: FortSpec = {
 
 const UMBILICAL: FortSpec = {
   name: "The Umbilical",
+  body: "cords",
   hp: 22,
   radius: 16,
   guns: [

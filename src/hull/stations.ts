@@ -1,68 +1,14 @@
-// The structures of the arena and the enemy bases of the stages, in the same part
-// grammar as the hulls. base.wgsl shades and moves them.
+// The structures of the arena, in the same part grammar as the hulls. base.wgsl
+// shades and moves them, and the enemy bases of forts.ts too.
 //
 // Conventions: seen from above, +Z toward the viewer. One unit is the radius the
 // world gives the thing (BASE_RADIUS, CENTER_PAD.r, the `r` of a pad).
 // `eye` marks a base's living core and `ichor` the star; both are drawn by the
 // shader. `acid` marks a lamp, which takes the instance colour.
 
-import { HEX, horn, ORB, type PartDef, part, type RigDef } from "./catalog";
-
-const TURN = Math.PI * 2;
-
-/** `n` copies of a group of parts, spread round the middle. `at` gets the
- * angle clockwise from up, in degrees, and a point maker for that angle. */
-const around = (
-  n: number,
-  make: (
-    deg: number,
-    on: (r: number, z: number, off?: number) => [number, number, number],
-    i: number,
-  ) => PartDef[],
-): PartDef[] =>
-  Array.from({ length: n }, (_, i) => {
-    const deg = (i * 360) / n;
-    const on = (r: number, z: number, off = 0): [number, number, number] => {
-      const a = (i / n + off / 360) * TURN;
-      return [Math.sin(a) * r, Math.cos(a) * r, z];
-    };
-    return make(deg, on, i);
-  }).flat();
-
-/** How many armour plates a base wears. Each is one share of its health. */
-export const BASE_PLATES = 8;
-/** The order they break off in: never two neighbours in a row. */
-const BREAKS = [0, 3, 6, 1, 4, 7, 2, 5];
-
-/** base.wgsl reads this from `lag`. The first three say how the center pad's forms
- * move a part. A `hinge` turns as one piece by `grip`, and does not bend. */
-const MORPHS = { still: 0, tusk: 1, stone: 2, hinge: 3 } as const;
-
-const rig = (
-  pivot: readonly [number, number, number],
-  phase: number,
-  swing = 0,
-  morph: keyof typeof MORPHS = "still",
-  grip = 0,
-): RigDef => ({
-  kind: "limb",
-  pivot: [pivot[0], pivot[1]],
-  length: 1,
-  phase,
-  swing,
-  grip,
-  lag: MORPHS[morph],
-});
-
-/** A part that opens as a ship comes near and closes on one that is held: it
- * turns back by half of `grip`, in radians, and then forward by all of it. */
-const clasp = (
-  def: PartDef,
-  root: readonly [number, number, number],
-  grip: number,
-  phase: number,
-  swing = 0.03,
-): PartDef => ({ ...def, rig: rig(root, phase, swing, "hinge", grip) });
+import { HEX, horn, ORB, type PartDef, part } from "./catalog";
+import { FORTS } from "./forts";
+import { around, BASE_PLATES, BREAKS, clasp, rig } from "./ring";
 
 /** A fortress grown round one eye: a hooked claw at each quarter, and a ring of
  * bone plates that break off one by one as the base loses integrity. */
@@ -232,7 +178,7 @@ export const STATIONS = {
   center: PAD_PARTS,
   heal: HEAL_PARTS,
   portal: PORTAL_PARTS,
-  keep: KEEP,
+  ...FORTS,
 } as const satisfies Record<string, readonly PartDef[]>;
 export type StationBody = keyof typeof STATIONS;
 export const STATION_IDS = Object.keys(STATIONS) as readonly StationBody[];

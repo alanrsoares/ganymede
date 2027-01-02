@@ -5,6 +5,7 @@
 import type { Entity, EntityList } from "~/engine/entities";
 import type { Seed } from "~/engine/rng";
 import type { HullTier } from "~/hull/catalog";
+import type { FortBody } from "~/hull/forts";
 import type { Gear } from "~/hull/gear";
 import type { HorrorId } from "~/hull/horrors";
 import type { Arm, ShotTraits } from "~/world/arsenal";
@@ -246,6 +247,7 @@ export interface FortGun {
 
 export interface FortSpec {
   readonly name: string;
+  readonly body: FortBody;
   readonly hp: number;
   /** Hit radius of the core, in cells. */
   readonly radius: number;
@@ -702,6 +704,8 @@ export interface LightCycle extends Entity {
   /** The core of a base: ids of the guns still holding its ward up. Empty once
    * it lies open; unset on every other ship. */
   readonly guards?: readonly number[];
+  /** What the core of a base looks like. */
+  readonly fort?: FortBody;
   /** It holds a rite open, and this is what comes at the end of it. */
   readonly calls?: Called;
   /** The name of a thing that somebody called here. */

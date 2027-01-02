@@ -35,6 +35,7 @@ const SCRIPT: StageScript = {
       240,
       {
         name: "Fort",
+        body: "picket",
         hp: 12,
         radius: 13,
         guns: [
