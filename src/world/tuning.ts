@@ -886,6 +886,10 @@ export const MISSILE_LIFE = 90; // gens before it fizzles
 export const MISSILE_RADIUS = 4; // hit radius vs a ship (plus its own radius)
 export const MISSILE_DAMAGE = 2;
 export const MISSILE_RANGE = 120; // lock-on distance
+/** A pilot's missile locks on as far as it can fly: nearly the whole screen. */
+export const PILOT_MISSILE_RANGE = MISSILE_SPEED * MISSILE_LIFE;
+/** A stage run starts at this rank, so every hull has missiles from the start. */
+export const PILOT_MISSILE_LEVEL = 2;
 export const MISSILE_MIN_LEVEL = 3; // T3: interceptor spikes at veteran, not ace
 export const MISSILE_FIRE_CHANCE = 0.02; // per-gen odds while a target is locked
 
@@ -904,6 +908,9 @@ export const minesFor = (a: Archetype, level: number): number =>
   ARCHETYPE_MODS[a].mines ? minesForLevel(level) : 0;
 export const carriesMissiles = (a: Archetype): boolean =>
   ARCHETYPE_MODS[a].missiles;
+/** Whether a pilot can fire missiles by hand from this hull. */
+export const pilotHasMissiles = (a: Archetype, level: number): boolean =>
+  carriesMissiles(a) || level >= PILOT_MISSILE_LEVEL;
 export const isCarrier = (a: Archetype): boolean => ARCHETYPE_MODS[a].fuelShare;
 export const isRecon = (a: Archetype): boolean => ARCHETYPE_MODS[a].recon;
 // Reach over which a scout broadcasts its raid progress to same-team allies.

@@ -281,7 +281,8 @@ export function drawLockReticle(
   now: number,
   world: World,
 ) {
-  if (world.lockedTargetId == null) return;
+  const { ax, ay } = world.controlKeys;
+  if (world.lockedTargetId == null || ax || ay) return;
   const t = world.ships.items.find((s) => s.id === world.lockedTargetId);
   if (!t) return;
   const px = (t.x + 0.5) * cellPx;

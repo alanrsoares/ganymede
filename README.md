@@ -156,6 +156,7 @@ in `src/ui` are in rem.
 | Gamepad (Xbox / PlayStation)   | Action                                  |
 | ------------------------------ | --------------------------------------- |
 | Left stick / D-pad             | Steer; move in menus                    |
+| Right stick                    | Aim the gun by hand; scroll in menus    |
 | `RT` or `A` / `R2` or `✕`      | Fire; `A` / `✕` selects in menus        |
 | `LB` hold / `L1` hold          | Focus: slow, tight fire (stages)        |
 | `LB` `RB` / `L1` `R1`          | Change target (arena); change codex tab |

@@ -2,7 +2,7 @@
 // slots, the touch buttons and the prompts.
 import type { AbilityName } from "~/runtime/bindings";
 import type { LightCycle } from "~/world";
-import { ABILITY_FUEL, carriesMissiles } from "~/world/tuning";
+import { ABILITY_FUEL, pilotHasMissiles } from "~/world/tuning";
 import {
   BoostIcon,
   CloakIcon,
@@ -37,7 +37,7 @@ export const ABILITIES: readonly Ability[] = [
     label: "Missile",
     Icon: MissileIcon,
     state: (s) =>
-      s.level >= 3 || carriesMissiles(s.archetype)
+      pilotHasMissiles(s.archetype, s.level)
         ? fuelled(s, ABILITY_FUEL.missile)
         : "locked",
   },

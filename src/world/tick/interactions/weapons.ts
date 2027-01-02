@@ -411,9 +411,18 @@ const assistAim = (ctx: TickCtx, s: Mutable<LightCycle>, aim: Aim): Aim => {
   return { x: s.x + nx * 100, y: s.y + ny * 100 };
 };
 
-// Final aim for a piloted shot: the steering-input direction, with Easy/Normal
-// arcade forgiving small misses toward nearby enemies.
+/** Easy and Normal forgive small misses toward nearby enemies. */
+const forgive = (ctx: TickCtx, s: Mutable<LightCycle>, aim: Aim): Aim => {
+  const diff = ctx.world.config.run?.difficulty;
+  return diff === "easy" || diff === "normal" ? assistAim(ctx, s, aim) : aim;
+};
+
+// Final aim for a piloted shot: by hand, at the lock, or along the steering.
 const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
+  // The right stick beats the lock: the pilot points the gun by hand.
+  const { ax = 0, ay = 0 } = ctx.world.controlKeys;
+  if (ax || ay)
+    return forgive(ctx, s, { x: s.x + ax * 100, y: s.y + ay * 100 });
   // Hard lock: fire tracks the locked enemy's current position, fully decoupled
   // from steering, so the pilot can dodge while staying on target.
   const lockId = ctx.world.lockedTargetId;
@@ -435,8 +444,7 @@ const pilotAim = (ctx: TickCtx, s: Mutable<LightCycle>): Aim => {
   const aim = corridorDirect
     ? { x: s.x, y: s.y - 100 }
     : manualAim(s, ctx.world.controlKeys);
-  const diff = ctx.world.config.run?.difficulty;
-  return diff === "easy" || diff === "normal" ? assistAim(ctx, s, aim) : aim;
+  return forgive(ctx, s, aim);
 };
 
 const projectedAim = (s: Mutable<LightCycle>, angle: number): Aim => ({

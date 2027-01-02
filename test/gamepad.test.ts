@@ -317,6 +317,17 @@ test("rumble forwards clamped dual-rumble params to vibrationActuator", () => {
   ]);
 });
 
+test("the right stick points the gun, and lets go of it at rest", () => {
+  const h = makeHarness();
+  h.state.pad = makePad({ axes: [0, 0, 1, 0] });
+  h.poller.poll();
+  expect(h.msgs.at(-1)).toMatchObject({ sx: 0, sy: 0, ax: 1, ay: 0 });
+  h.state.pad = makePad();
+  h.poller.poll();
+  expect(h.msgs).toHaveLength(2);
+  expect(h.msgs.at(-1)).not.toHaveProperty("ax");
+});
+
 test("switching controlled ship re-emits held drive, but neutral pad stays silent", () => {
   const h = makeHarness();
   h.state.pad = makePad({ axes: [1, 0], buttons: { [BTN.RT]: 1 } });

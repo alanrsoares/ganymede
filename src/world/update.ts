@@ -2,7 +2,7 @@ import { assertNever } from "@onrails/pattern";
 import { nextInt } from "~/engine/rng";
 import { goesDark, joinedBy, lastLight } from "~/world/adrift";
 import { bakeCaps, pilotMods } from "~/world/augments";
-import { deltaX, deltaY, wrapX, wrapY } from "~/world/math";
+import { deltaX, deltaY, inField, wrapX, wrapY } from "~/world/math";
 import {
   hurtShip,
   rollShip,
@@ -24,7 +24,6 @@ import {
   BREAK_RADIUS,
   BULLET_CANCEL_ORB_LIFE,
   BULLET_CANCEL_ORB_SPEED,
-  carriesMissiles,
   diesOnStage,
   fireCooldownFor,
   goreOf,
@@ -39,6 +38,8 @@ import {
   NOVA_RADIUS,
   NOVA_RADIUS_STEP,
   OVERCHARGE_MULT,
+  PILOT_MISSILE_RANGE,
+  pilotHasMissiles,
   SCORE_KILL,
   shieldForLevel,
   shipRadius,
@@ -269,9 +270,10 @@ function findNearestMissileTarget(
   ships: readonly LightCycle[],
 ): LightCycle | null {
   let bestTgt: LightCycle | null = null;
-  let bestD2 = 120 * 120; // 120 is MISSILE_RANGE
+  let bestD2 = PILOT_MISSILE_RANGE ** 2;
   for (const other of ships) {
     if (other.id === s.id || other.colorName === s.colorName) continue;
+    if (!inField(other.x, other.y, 0)) continue;
     const dx = other.x - s.x;
     const dy = other.y - s.y;
     const d2 = dx * dx + dy * dy;
@@ -291,8 +293,8 @@ function handleMissile(
   missileId: number,
   ships: readonly LightCycle[],
 ): number {
-  const carries = carriesMissiles(s.archetype) || s.level >= 3;
-  if (!carries || s.fuel <= ABILITY_FUEL.missile) return missileId;
+  if (!pilotHasMissiles(s.archetype, s.level) || s.fuel <= ABILITY_FUEL.missile)
+    return missileId;
   const bestTgt = findNearestMissileTarget(s, ships);
   if (bestTgt) {
     const launch = s.level >= MAX_LEVEL ? spawnEmpMissile : spawnMissile;
@@ -682,6 +684,7 @@ const setControlKeys = (
     ...(msg.sx !== undefined || msg.sy !== undefined
       ? { sx: msg.sx ?? 0, sy: msg.sy ?? 0 }
       : {}),
+    ...(msg.ax || msg.ay ? { ax: msg.ax ?? 0, ay: msg.ay ?? 0 } : {}),
   },
 });
 

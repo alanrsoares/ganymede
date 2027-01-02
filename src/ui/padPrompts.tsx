@@ -285,6 +285,7 @@ export const padGuide = (family: PadFamily, binds: PadBinds): GuideRow[] => {
   const n = (a: PadAction) => bindName(family, binds, a);
   return [
     { keys: "Left stick / D-pad", action: "Steer" },
+    { keys: "Right stick", action: "Aim by hand" },
     { keys: `${n("fire")} / ${n("fire2")}`, action: "Fire" },
     {
       keys: `${n("focus")} (hold)`,

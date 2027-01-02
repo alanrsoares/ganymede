@@ -174,6 +174,9 @@ const defaultGetGamepads = (): readonly (GamepadLike | null)[] =>
 interface DriveState {
   sx: number;
   sy: number;
+  /** The right stick points the gun. */
+  ax: number;
+  ay: number;
   space: boolean;
   focus: boolean;
 }
@@ -195,13 +198,27 @@ interface PollerState {
 /** The two that select and go back. */
 const MENU_BUTTONS: readonly number[] = [BTN.A, BTN.B];
 
-const ZERO_DRIVE: DriveState = { sx: 0, sy: 0, space: false, focus: false };
+const readAim = (pad: GamepadLike) =>
+  applyDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
+
+const ZERO_DRIVE: DriveState = {
+  sx: 0,
+  sy: 0,
+  ax: 0,
+  ay: 0,
+  space: false,
+  focus: false,
+};
 
 const driveEquals = (a: DriveState, b: DriveState): boolean =>
-  a.sx === b.sx && a.sy === b.sy && a.space === b.space && a.focus === b.focus;
+  a.sx === b.sx &&
+  a.sy === b.sy &&
+  a.ax === b.ax &&
+  a.ay === b.ay &&
+  a.space === b.space &&
+  a.focus === b.focus;
 
-const isZeroDrive = (d: DriveState): boolean =>
-  d.sx === 0 && d.sy === 0 && !d.space && !d.focus;
+const isZeroDrive = (d: DriveState): boolean => driveEquals(d, ZERO_DRIVE);
 
 const isRising = (
   buttons: readonly GamepadButtonLike[],
@@ -249,6 +266,7 @@ const emitDrive = (
     ...(next.focus ? { focus: true } : {}),
     sx: next.sx,
     sy: next.sy,
+    ...(next.ax || next.ay ? { ax: next.ax, ay: next.ay } : {}),
   });
 };
 
@@ -318,12 +336,17 @@ const pollPilot = (
     state.prevDrive = { ...ZERO_DRIVE };
   }
   const [sx, sy] = readStick(pad);
+  const [ax, ay] = readAim(pad);
   const bound = readBinds(pad, heldBefore(state, pad));
   const { binds, down } = bound;
   const space = [binds.fire, binds.fire2].some(
     (b) => down(b) && !(state.latched && MENU_BUTTONS.includes(b % ALT)),
   );
-  emitDrive(state, { sx, sy, space, focus: down(binds.focus) }, opts.dispatch);
+  emitDrive(
+    state,
+    { sx, sy, ax, ay, space, focus: down(binds.focus) },
+    opts.dispatch,
+  );
   dispatchPilotButtons(bound, opts.dispatch);
   // A run has one pilot and one ship; only autobattle lets go of the stick.
   if (!world.run && bound.pressed(binds.release))
@@ -363,7 +386,7 @@ const readMenu = (
   const pressed = (idx: number) => isRising(pad.buttons, prev, idx);
   return {
     stick: readStick(pad),
-    scroll: applyDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0)[1],
+    scroll: readAim(pad)[1],
     confirm: pressed(confirmButton(family)),
     back: pressed(backButton(family)),
     start,

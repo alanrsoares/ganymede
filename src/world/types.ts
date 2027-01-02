@@ -1153,6 +1153,9 @@ export interface World {
     // gamepads get 360° heading and proportional speed/thrust.
     readonly sx?: number;
     readonly sy?: number;
+    /** Where the right stick points the gun; unset = the gun aims by itself. */
+    readonly ax?: number;
+    readonly ay?: number;
   };
 }
 
@@ -1174,6 +1177,9 @@ export type Msg =
       readonly focus?: boolean;
       readonly sx?: number;
       readonly sy?: number;
+      /** Where the right stick points the gun; unset = the gun aims by itself. */
+      readonly ax?: number;
+      readonly ay?: number;
     }
   | { readonly kind: "controlModel"; readonly model: ControlModel }
   | { readonly kind: "action"; readonly actionId: number }
