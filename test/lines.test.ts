@@ -7,6 +7,7 @@ import {
   type Mark,
   type Need,
   NO_MEMORY,
+  remember,
 } from "~/runtime/marks";
 import { readCues } from "~/runtime/rewards";
 import { createVoice } from "~/runtime/voice";
@@ -305,6 +306,25 @@ test("only the boss speaks while it lives, and once in each form", () => {
   expect(by(last, { form: 2, ...path(900) })).toBeNull();
 });
 
+test("the words of a form stay up when its first phase falls fast", () => {
+  const end = flown(two, 2300);
+  // The age of the stage goes on, and that of the phase starts again.
+  const at = (age: number, phase: number, since: number): World => ({
+    ...fight(end, phase, path(since)),
+    age: 9000 + age,
+  });
+  const fast = [at(0, 0, 0), at(100, 0, 100), at(101, 1, 0), at(300, 1, 199)];
+  let memory = NO_MEMORY;
+  const said = fast.map((world, i) => {
+    memory = i ? remember(memory, fast[i - 1], world) : memory;
+    return lineFor(world, memory);
+  });
+  const words = "trench-dreamer-1";
+  expect(said).toEqual([null, words, words, words]);
+  const late = at(100 + UP_GENS, 1, UP_GENS);
+  expect(lineFor(late, remember(memory, fast[3], late))).toBeNull();
+});
+
 test("the last order waits for the burst, and stays over a cleared stage", () => {
   const end = flown(one, 2290);
   const over = (winner: string): World => ({
@@ -331,11 +351,18 @@ test("the files, the lines and the bosses agree", () => {
   expect(STAGES.map((s) => String(s.boss?.skin))).toEqual([...CRIES]);
 });
 
+/** Each clip is read once: on a busy machine the disk alone took seconds. */
+const clipSeconds = new Map<string, number>();
+const secondsIn = (clip: string): number => {
+  const known = clipSeconds.get(clip);
+  if (known !== undefined) return known;
+  const seconds = secondsOf(`${VOICE}/${clip}.ogg`);
+  clipSeconds.set(clip, seconds);
+  return seconds;
+};
 /** Seconds of the clip of a line, for the slowest pilot. */
 const longest = (id: LineId): number =>
-  Math.max(
-    ...ARCHETYPES.map((hull) => secondsOf(`${VOICE}/${clipOf(id, hull)}.ogg`)),
-  );
+  Math.max(...ARCHETYPES.map((hull) => secondsIn(clipOf(id, hull))));
 const CELLS = 52 * SCROLL_RATE; // a second
 
 /** The lines of the walk through a stage, and the cells that each one takes. */

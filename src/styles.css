@@ -703,6 +703,20 @@ body:has(.hud-banner) .hud-callout {
 .first-light:is([data-scene="wings"], [data-scene="dark"]) .first-wing {
   translate: 0;
 }
+.first-dawn {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  background: #020406;
+  animation: dawn 1.8s ease-in forwards;
+}
+@keyframes dawn {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .first-wing {
     translate: 0;

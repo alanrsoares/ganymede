@@ -19,7 +19,7 @@ import {
   SpokenLine,
 } from "./events";
 import type { Feat } from "./feats";
-import { FirstLight, SkipButton } from "./firstLight";
+import { Dawn, FirstLight, SkipButton } from "./firstLight";
 import { createHudPref } from "./hud";
 import type {
   BattleStart,
@@ -206,6 +206,7 @@ const Hud = ({
       <Banner banner={s.banner} />
       <CalloutLine callout={s.callout} />
       <FirstLight light={s.light} line={s.epilogue} />
+      <Dawn skip={s.skip} />
       <SkipButton skip={s.skip} />
       <CruiseLine line={s.cruise} />
       <EpilogueLine line={s.epilogue} />

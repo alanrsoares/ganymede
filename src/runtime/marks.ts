@@ -80,6 +80,8 @@ export interface Memory {
   readonly path: PathId | null;
   /** Is this run a chapter of the story mode (src/story/relay.ts)? */
   readonly story: boolean;
+  /** The age of the stage at which the boss came to the words of its form. */
+  readonly wordsAt: number | null;
 }
 
 const NO_DRIFT = { gens: 0, cells: 0 };
@@ -96,6 +98,7 @@ export const NO_MEMORY: Memory = {
   wreck: null,
   path: null,
   story: false,
+  wordsAt: null,
 };
 
 /** What a new run knows of the one before it. After a win there is no wreck. */
@@ -219,6 +222,13 @@ const isMercy = ({ adrift }: World): boolean =>
 const formOf = ({ boss, ships }: World): number =>
   ships.items.find((s) => s.id === boss?.shipId)?.form ?? 0;
 
+/** A later phase of the same form starts the clock of the boss again, so the age
+ * from the first one stays. */
+const wordsAtOf = (was: Memory["wordsAt"], world: World): number | null => {
+  const spoken = spokenFor(world, formOf(world));
+  return spoken === Infinity ? was : world.age - spoken;
+};
+
 /** Has the Seraph changed, and does it speak and not fire yet? The other bosses
  * have no answer to a pilot who holds fire. */
 const isAsking = (world: World): boolean => {
@@ -325,18 +335,20 @@ export const remember = (
     obeyed: orders === TRUE_ORDERS,
   };
   const fresh = ALL.filter((m) => earned[m] && !(m in memory.marks));
+  const wordsAt = wordsAtOf(memory.wordsAt ?? null, world);
+  const up = lineFor(world, { ...NO_MEMORY, wordsAt });
   const marks = {
     ...memory.marks,
-    ...Object.fromEntries(fresh.map((m) => [m, lineFor(world)])),
+    ...Object.fromEntries(fresh.map((m) => [m, up])),
   };
   const deed = deedOf(memory, held, fresh) ?? memory.reply;
   const reply = replyOf(deed, world, memory);
-  const told = { ...memory, marks, reply };
+  const told = { ...memory, marks, reply, wordsAt };
   // An answer that is over stays in memory. The eye's note hides every other.
   const quiet = () =>
     !lineFor(world, told) && !world.looks && isQuiet(world, MEMO_CELLS);
   return {
-    ...{ marks, stop, song, orders, held, drift, reply },
+    ...{ marks, stop, song, orders, held, drift, reply, wordsAt },
     follows: memory.follows,
     path: memory.path,
     story: memory.story,

@@ -174,7 +174,7 @@ Behind the Door each pilot records one memo that the other three do not have:
 
 "Story" on the title flies chapter 0 and then the four stages, each with its own pilot. `src/story/relay.ts` holds the order, and a chapter stays open once it is reached. The stage mode keeps its own lines: a line with the need `story` is only for the relay, and one with `dream` is only for the stage mode.
 
-- A pilot who breaks the lock stays there. The light of the ship goes out with the last words, and nobody flies down. "The way down" says that this pilot is grown over, shows who goes down next, and asks that pilot for a path where the next stage has one. CONTROL then gives the order of chapter 0 again: "Number four. Go down."
+- A pilot who breaks the lock stays there. The light of the ship goes out with the last words, and nobody flies down. "The way down" says that this pilot is grown over, shows who goes down next, and asks that pilot for a path where the next stage has one. Chapters 3 and 4 open with this page from the Story menu too, and after "Save and quit". CONTROL then gives the order of chapter 0 again: "Number four. Go down."
 - The cruise of a chapter is 499 cells shorter than that of the stage mode. That is four breaths, so the water of stage 2 keeps its time. A line can have a cell of its own in the story (`inStory` in `src/ui/lines.ts`).
 - In the cruise of the next chapter the old ship drifts by. Close to it the recorder plays, or at the latest 120 cells after the ship comes. The screen marks its words with "RECORDER:".
 - A pilot who falls flies the same chapter again, without the cruise. After the ending, "Fly again" flies the whole chapter. The relay leaves no wreck for the stage mode.

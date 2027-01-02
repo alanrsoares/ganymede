@@ -2,10 +2,15 @@
 // to hand.
 
 import { expect, test } from "bun:test";
-import { chapterStart, chapterWorld } from "~/runtime/chapter";
+import {
+  asksPath,
+  chapterStart,
+  chapterToAsk,
+  chapterWorld,
+} from "~/runtime/chapter";
 import { lastFlight } from "~/runtime/lastFlight";
 import { memoryOf, NO_MEMORY, remember } from "~/runtime/marks";
-import { clearedStage, closeRun } from "~/runtime/report";
+import { clearedStage, closeRun, handOver } from "~/runtime/report";
 import { walk } from "~/story/plot";
 import { CHAPTERS, chapterRun, reach, reached } from "~/story/relay";
 import {
@@ -154,6 +159,23 @@ test("the page after a lock says who stays and who goes down", () => {
     // The page asks the pilot who goes down, before the recorder plays.
     const asks = STAGES[i + 1].choice !== undefined;
     expect(cleared?.paths).toEqual(asks ? pathsOf(CHAPTERS[i + 1].hull) : []);
+  }
+});
+
+test("no chapter opens on the card: the page before it asks for the path", () => {
+  const asked = CHAPTERS.map((_, i) => i).filter(asksPath);
+  expect(asked).toEqual([2, 3]);
+  const live = initArcadeWorld(1, chapterRun(0));
+  for (const [i, { hull, stage }] of CHAPTERS.entries()) {
+    const kept = chapterStart(stage, live);
+    expect(chapterToAsk(kept)).toBe(asksPath(i) ? i : null);
+    if (!asksPath(i)) continue;
+    expect(handOver(i)).toMatchObject({ next: stage, paths: pathsOf(hull) });
+    const [path] = pathsOf(hull);
+    const memory = { ...memoryOf(i), path };
+    expect(chapterToAsk({ ...kept, memory })).toBeNull();
+    // The stage mode flies to the place where the stage asks.
+    expect(chapterToAsk({ ...kept, memory: NO_MEMORY })).toBeNull();
   }
 });
 

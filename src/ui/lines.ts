@@ -1146,14 +1146,15 @@ const inMini = ({ boss, ships }: World, form: number): number => {
   return age + (form > 0 ? MOULT_GENS : TIDE_GENS);
 };
 
-/** Gens since the boss began its words in this form, below 0 before it does. */
+/** Gens since the boss began its words in this form, below 0 before it does.
+ * Infinity in a later phase of the form, which only the memory can date. */
 export const spokenFor = (world: World, form: number): number =>
   inForm(world, form) - CRY_GENS;
 
 /** What the lines must know of the run (src/runtime/marks.ts). */
 export type Told = Pick<
   Memory,
-  "marks" | "reply" | "follows" | "wreck" | "story"
+  "marks" | "reply" | "follows" | "wreck" | "story" | "wordsAt"
 >;
 const UNTOLD: Told = {
   marks: {},
@@ -1161,6 +1162,7 @@ const UNTOLD: Told = {
   follows: false,
   wreck: null,
   story: false,
+  wordsAt: null,
 };
 
 /** Gens since the window came to this cell. The cells stand still while it does,
@@ -1187,16 +1189,26 @@ export const cellIn = (
   return (story ? inStory : undefined) ?? when.at;
 };
 
+/** As `spokenFor`, but in a later phase of the form it asks the memory. */
+const saidFor = (
+  world: World,
+  form: number,
+  wordsAt: Told["wordsAt"],
+): number => {
+  const spoken = spokenFor(world, form);
+  return spoken === Infinity && wordsAt !== null ? world.age - wordsAt : spoken;
+};
+
 /** Gens since this line came on, below 0 before it does. */
 const since = (
   world: World,
   line: Line,
-  { reply, story }: Pick<Told, "reply" | "story">,
+  { reply, story, wordsAt }: Pick<Told, "reply" | "story" | "wordsAt">,
 ): number => {
   const { when } = line;
   if (typeof when === "string") return -1;
   if ("dying" in when) return dyingFor(world) - when.dying;
-  if ("form" in when) return spokenFor(world, when.form);
+  if ("form" in when) return saidFor(world, when.form, wordsAt);
   if ("mini" in when) return inMini(world, when.mini);
   if ("reply" in when) return answeredFor(world, when, reply);
   if (world.boss) return -1;

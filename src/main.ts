@@ -21,7 +21,7 @@ import { createGovernor, type Governor } from "~/render/quality-governor";
 import { fieldViewport, worldToScreen } from "~/render/view";
 import { type Audio, createAudio } from "~/runtime/audio";
 import { type Curtain, createCurtain } from "~/runtime/cast";
-import { chapterStart } from "~/runtime/chapter";
+import { asksPath, chapterStart, chapterToAsk } from "~/runtime/chapter";
 import {
   buildAndRender,
   clearScene,
@@ -58,7 +58,12 @@ import {
   watchSkips,
 } from "~/runtime/passage";
 import { createRecorder, type Recorder } from "~/runtime/replay";
-import { type ClearedStage, clearedStage, closeRun } from "~/runtime/report";
+import {
+  type ClearedStage,
+  clearedStage,
+  closeRun,
+  handOver,
+} from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
 import {
@@ -220,6 +225,7 @@ const wireLaunches = (
   rt: Runtime,
   starters: ReturnType<typeof createStarters>,
   quit: () => void,
+  askPath: (chapter: number) => void,
 ) => {
   // Replays the last launch (same starter + config) for Restart and Fly again;
   // both starters reinit sim.world, so a replay is a true restart.
@@ -261,8 +267,13 @@ const wireLaunches = (
   const resumeRun = () => {
     const saved = loadRun();
     if (!saved) return quit();
+    const chapter = chapterToAsk(saved);
+    if (chapter !== null) return askPath(chapter);
+    const { story, path } = saved.memory ?? {};
     launch(
-      saved.memory?.story ? starters.startChapter : starters.startArcadeMatch,
+      story
+        ? (config) => starters.startChapter(config, path)
+        : starters.startArcadeMatch,
       saved.launched,
     );
     starters.resumeRun(saved);
@@ -289,6 +300,7 @@ const wireStory = (
   starters: ReturnType<typeof createStarters>,
   remember: ReturnType<typeof wireLaunches>["remember"],
   quit: () => void,
+  askPath: (chapter: number) => void,
 ) => {
   /** With `first`, chapter 0 comes before it. */
   const startChapter = (
@@ -306,12 +318,17 @@ const wireStory = (
     if (first) starters.startZero(go);
     else go();
   };
-  const goOn = (path?: PathId) => {
-    const next = nextStage(sim.world);
-    if (sim.memory.story && next) startChapter(chapterOn(next), false, path);
+  const goOn = ({ relay, next }: ClearedStage, path?: PathId) => {
+    if (relay) startChapter(chapterOn(next), false, path);
     else goDown(sim, loopState, dispatch, path);
   };
-  const story = mountStoryMode({ onChapter: startChapter, onClose: quit });
+  const story = mountStoryMode({
+    onChapter: (chapter, first) =>
+      !first && asksPath(chapter)
+        ? askPath(chapter)
+        : startChapter(chapter, first),
+    onClose: quit,
+  });
   return { story, goOn };
 };
 
@@ -350,6 +367,16 @@ const mountPause = (
     chromeHidden: rt.ui.chromeHidden,
   });
 
+/** The page between two pilots: no feats, one recorder and no number three. */
+const showRelay = (
+  wayDown: WayDown,
+  audio: Runtime["audio"],
+  cleared: ClearedStage,
+) => {
+  wayDown.show(cleared, [], null);
+  audio.recall(NEXT_ORDER);
+};
+
 // Every full-screen surface of the game. `quit` leads back to the title from
 // all of them.
 const mountScreens = (
@@ -358,10 +385,13 @@ const mountScreens = (
   starters: ReturnType<typeof createStarters>,
   quit: () => void,
 ) => {
+  const askPath = (chapter: number) =>
+    showRelay(wayDown, rt.audio, handOver(chapter));
   const { again, remember, startRun, goFrom, ...launches } = wireLaunches(
     rt,
     starters,
     quit,
+    askPath,
   );
   const dialogOpts = { startHidden: true, onClose: quit };
   const setup = mountSetup(remember(starters.startMatch), dialogOpts);
@@ -369,7 +399,7 @@ const mountScreens = (
     ...dialogOpts,
     onCodex: (hull) => codex.showPilot(hull),
   });
-  const { story, goOn } = wireStory(rt, starters, remember, quit);
+  const { story, goOn } = wireStory(rt, starters, remember, quit, askPath);
   const results = mountResults({
     onAgain: again,
     onFrom: goFrom,
@@ -378,8 +408,8 @@ const mountScreens = (
     audio: rt.audio,
   });
   const wayDown = mountWayDown({
-    onGo: (path) => {
-      goOn(path);
+    onGo: (from, path) => {
+      goOn(from, path);
       // Now, not at the next pause: the curtain can hide that one.
       launches.keepRun();
     },
@@ -459,7 +489,12 @@ const wirePreGame = (
     welcomeRef,
     inMatch,
     looksAt: () =>
-      inMatch() ? "match" : results.isOpen() ? "results" : "menu",
+      // The page before a chapter can open over the title.
+      inMatch() && !isTitle(sim.world)
+        ? "match"
+        : results.isOpen()
+          ? "results"
+          : "menu",
   };
 };
 
@@ -550,13 +585,6 @@ interface LiveCtx extends Runtime {
 const hands = () =>
   inputMode.val === "keys" && isTouchPrimary() ? "touch" : inputMode.val;
 
-/** The page between two pilots: no feats, one recorder and no number three. */
-const openRelay = ({ flow, toasts, audio }: LiveCtx, cleared: ClearedStage) => {
-  toasts.take();
-  flow.wayDown.show(cleared, [], null);
-  audio.recall(NEXT_ORDER);
-};
-
 // Bank the run now; open its results once the last blast has played out. A run
 // that goes on has nothing to bank: it goes down, and the page opens there. The
 // next boss is built behind the page, which hides the frames that it costs.
@@ -569,13 +597,9 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
       // The page keeps the run too, but a phone can end the app before it.
       c.flow.keepRun();
       const open = (next: World) => {
-        if (memory.story) openRelay(c, cleared);
-        else
-          c.flow.wayDown.show(
-            cleared,
-            c.toasts.take(),
-            trialOf(world, c.audio),
-          );
+        const feats = c.toasts.take();
+        if (memory.story) showRelay(c.flow.wayDown, c.audio, cleared);
+        else c.flow.wayDown.show(cleared, feats, trialOf(world, c.audio));
         void c.curtain.prepare(next);
       };
       // The pilot of a chapter stays, so nobody flies down.

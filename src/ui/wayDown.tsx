@@ -51,7 +51,7 @@ export interface WayDown {
 
 export interface WayDownOpts {
   /** With the path, where the page asked for one. */
-  onGo: (path?: PathId) => void;
+  onGo: (from: ClearedStage, path?: PathId) => void;
   onLeave: () => void;
 }
 
@@ -147,18 +147,21 @@ const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
             : next.subtitle}
         </DialogDescription>
       </div>
-      <div className={relay ? "hidden" : "grid gap-1"}>
-        <p className="text-muted-foreground tabular-nums">
-          <span className="max-sm:hidden">Stage clear · </span>
-          Grade <b className="text-gold">{grade}</b> · {score.toLocaleString()}
-        </p>
-        {feats.length > 0 && (
-          <p className="text-gold">
-            {feats.length > 1 ? "Feats" : "Feat"}:{" "}
-            {feats.map((f) => f.name).join(", ")}
+      {!relay && (
+        <div className="grid gap-1">
+          <p className="text-muted-foreground tabular-nums">
+            <span className="max-sm:hidden">Stage clear · </span>
+            Grade <b className="text-gold">{grade}</b> ·{" "}
+            {score.toLocaleString()}
           </p>
-        )}
-      </div>
+          {feats.length > 0 && (
+            <p className="text-gold">
+              {feats.length > 1 ? "Feats" : "Feat"}:{" "}
+              {feats.map((f) => f.name).join(", ")}
+            </p>
+          )}
+        </div>
+      )}
     </DialogScroll>
   );
 };
@@ -169,7 +172,11 @@ export const WaysOut = ({
   card,
   onGo,
   onLeave,
-}: WayDownOpts & Pick<Page, "cleared"> & { card?: ReactNode }) => {
+}: Pick<WayDownOpts, "onLeave"> &
+  Pick<Page, "cleared"> & {
+    onGo: (path?: PathId) => void;
+    card?: ReactNode;
+  }) => {
   const asked = useId();
   const asks = paths.length > 0;
   const leave = (
@@ -263,7 +270,7 @@ const Panel = ({
               />
             )
           }
-          onGo={(path) => press(() => onGo(path))}
+          onGo={(path) => press(() => onGo(page.cleared, path))}
           onLeave={() => press(onLeave)}
         />
       </DialogFooter>
@@ -286,6 +293,8 @@ const View = ({
           key={page.since}
           page={page}
           leaveTo={(next) => {
+            // The page still fades: a second press must not start it again.
+            if (!store.isOpen()) return;
             store.close();
             page.trial?.end();
             next();

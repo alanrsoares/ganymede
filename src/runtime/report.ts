@@ -81,6 +81,24 @@ const pathsAhead = (
     ? pathsOf(config.run.playerArchetype)
     : [];
 
+/** The page before a chapter. It has no grade and no score to show. */
+export const handOver = (
+  chapter: number,
+  said: LineId | null = null,
+): ClearedStage & Required<Pick<ClearedStage, "relay">> => {
+  const { hull, stage } = CHAPTERS[chapter];
+  return {
+    next: stage,
+    locks: chapter,
+    said,
+    // Another pilot goes down, so the page asks that one.
+    paths: stage.choice === undefined ? [] : pathsOf(hull),
+    grade: "",
+    score: 0,
+    relay: { stays: CHAPTERS[chapter - 1].hull, next: hull },
+  };
+};
+
 /** Null when the run is lost, or has no stage left. */
 export const clearedStage = (
   world: World,
@@ -88,25 +106,15 @@ export const clearedStage = (
 ): ClearedStage | null => {
   const next = nextStage(world);
   if (!next) return null;
-  const cleared = {
+  if (told?.story)
+    return handOver(chapterOn(next), lastOf(world.config.run?.stage, told));
+  return {
     next,
     locks: STAGES.indexOf(next),
+    said: lineFor(world, told),
+    paths: pathsAhead(world, next),
     grade: stageRank(world),
     score: scoreOf(world),
-  };
-  if (!told?.story)
-    return {
-      ...cleared,
-      said: lineFor(world, told),
-      paths: pathsAhead(world, next),
-    };
-  const at = chapterOn(next);
-  return {
-    ...cleared,
-    said: lastOf(world.config.run?.stage, told),
-    // Another pilot goes down, so the page asks that one.
-    paths: next.choice === undefined ? [] : pathsOf(CHAPTERS[at].hull),
-    relay: { stays: CHAPTERS[at - 1].hull, next: CHAPTERS[at].hull },
   };
 };
 

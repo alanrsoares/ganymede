@@ -2,7 +2,7 @@
 // close in it, and then nothing. It lies under the HUD, whose lines go over it.
 
 import { HudButton } from "@ganymede/ui/components/hud";
-import { type CSSProperties, memo } from "react";
+import { type CSSProperties, memo, useEffect, useState } from "react";
 import { BTN } from "~/runtime/gamepad";
 import { DOOR_WORDS, type LineId } from "./lines";
 import { isTouchPrimary } from "./mobileControls";
@@ -63,6 +63,23 @@ export const FirstLight = memo(function FirstLight({
       <Wing side="right" />
     </div>
   );
+});
+
+/** Chapter 0 ends in the dark, and what comes after it comes up out of it. Only
+ * chapter 0 can be skipped, so the end of that is its end. */
+export const Dawn = memo(function Dawn({
+  skip,
+}: {
+  skip: Signal<(() => void) | null>;
+}) {
+  const inZero = useSignal(skip) !== null;
+  const [met, setMet] = useState(false);
+  useEffect(() => {
+    if (inZero) setMet(true);
+  }, [inZero]);
+  return met && !inZero ? (
+    <div aria-hidden="true" className="first-dawn" />
+  ) : null;
 });
 
 export const SkipButton = memo(function SkipButton({
