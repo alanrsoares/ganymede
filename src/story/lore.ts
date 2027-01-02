@@ -200,7 +200,9 @@ export const RELATIONS: readonly Relation[] = [
   is("home", "sent", "valkyrie", {
     "zero-hear": "Valkyrie one, we hear you.",
   }),
-  is("home", "hears, at the end,", "scout", { "relay-end-home": "We hear you." }),
+  is("home", "hears, at the end,", "scout", {
+    "relay-end-home": "We hear you.",
+  }),
   is("control", "answers as number one to", "home", {
     "zero-light": "Valkyrie one to home.",
     "relay-scout-mask-2": "I have a thousand masks.",
