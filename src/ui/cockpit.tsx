@@ -188,7 +188,7 @@ export const Cockpit = memo(function Cockpit({
       )}
       <HudPanel className="hud-cockpit pointer-events-none">
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-1 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-3">
             {c.lives !== null && <Lives c={c} lives={c.lives} />}
             {c.gun !== null && <Gun level={c.gun} />}
           </div>

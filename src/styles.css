@@ -339,12 +339,23 @@ body:has([role="dialog"]:not([data-pad-root])) .hud-settings {
 /* Thumbs own the bottom corners, unless a pad is in use. */
 @media (hover: none) and (pointer: coarse) {
   body:not([data-input="pad"]) {
+    .hud-score {
+      min-width: 6.5rem;
+    }
+    /* Six digits fit beside the cockpit, however large the text is. */
+    .hud-score > p:first-child {
+      font-size: clamp(1.125rem, calc(100vw - 21rem), 1.5rem);
+    }
     .hud-cockpit {
       top: var(--edge-top);
       bottom: auto;
       left: calc(var(--edge-left) + 3.25rem);
       translate: none;
-      width: min(11rem, calc(100vw - 13.5rem));
+      /* With large text it takes a little of the score's room, for the gun. */
+      width: min(
+        11rem,
+        max(calc(100vw - 13.5rem), min(6.75rem, calc(100vw - 12rem)))
+      );
       flex-direction: column;
       flex-wrap: nowrap;
       align-items: stretch;
