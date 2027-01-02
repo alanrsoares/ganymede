@@ -211,7 +211,7 @@ Built on 2026-12-27. The last stage run leaves something for the next one:
 
 ### The trial card
 
-Built on 2026-12-28, as a trial. The player tries it, and then it stays or goes. After the first boss, a card stands above "Go down" on the way down: "The recorder of number three is in its chest."
+Built on 2026-12-28, as a trial. On 2026-12-29 it was decided that it stays: it costs the player nothing, and it names number three long before the voice does. After the first boss, a card stands above "Go down" on the way down: "The recorder of number three is in its chest."
 
 | Answer   | Voice                              | Line                                         |
 | -------- | ---------------------------------- | -------------------------------------------- |
@@ -222,7 +222,7 @@ Built on 2026-12-28, as a trial. The player tries it, and then it stays or goes.
 - It changes words only: no score, no gear, no mark and no later stage. "Go down" leaves it without an answer.
 - It comes each time that the first boss falls, also in a run that was put away and flown on.
 - The codex does not keep the recorder of number three, because no pilot of the player recorded it.
-- The card is in `src/ui/trialCard.tsx`, and its lines are in `src/ui/lines.ts`. To drop it, revert the commit that added the card.
+- The card is in `src/ui/trialCard.tsx`, and its lines are in `src/ui/lines.ts`.
 
 Two pictures of stage 4 have no words, and both are only drawn. On the last steps one night-gaunt flies the other way, past the pilot and out (`src/render/fleeing.ts`). On "I am staying." the two horns of an elder gate shut round the ship, and the sign burns with the ship in it (`drawShutGate` in `src/render/overlay/structures.ts`).
 

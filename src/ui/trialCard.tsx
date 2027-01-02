@@ -1,6 +1,6 @@
-// A trial, to keep or to drop: the recorder of number three, in the chest of the
+// A small trial of the pilot: the recorder of number three, in the chest of the
 // first boss. The card stands on the way down. It changes words only, and "Go
-// down" leaves it. To drop it, revert its commit.
+// down" leaves it.
 
 import { Button } from "@ganymede/ui/components/button";
 import type { Audio } from "~/runtime/audio";
