@@ -317,6 +317,35 @@ function drawHorrorHaze(
   );
 }
 
+/** Mirror: `wheelFire` in overlay.wgsl, which draws in half-lengths of the hull. */
+const WHEEL_REACH = 1.6;
+
+/** The fire on the wheels of the Seraph. It catches as the last form opens, and
+ * goes out as the body comes apart. */
+function drawWheels(
+  push: PushFn,
+  cycle: LightCycle,
+  v: ShipVisual,
+  cellPx: number,
+  cellPy: number,
+  { corpse, rend }: Around,
+) {
+  if (cycle.skin !== "seraph" || cycle.form !== 2) return;
+  const caught =
+    cycle.moult === undefined ? 1 : clamp01((cycle.moult / MOULT_GENS) * 2 - 1);
+  const gone = cycle === corpse ? clamp01(rend / REND_BURST) : 0;
+  const reach = v.size * WHEEL_REACH;
+  push(
+    v.scx,
+    v.scy,
+    reach * cellPx,
+    reach * Math.cos(v.pitch) * cellPy,
+    0,
+    SHAPE.wheel,
+    [1, 1, 1, caught * (1 - gone)],
+  );
+}
+
 const EXHAUST_SPEED = 2.5; // cells per generation, for how far a wake drifts
 
 /** The exhaust keeps the ship's old course, so a slide bends the wake away. */
@@ -975,6 +1004,7 @@ function drawShip(
         cellPx,
         cellPy,
       );
+  drawWheels(push, cycle, v, cellPx, cellPy, around);
   packShipPlumes(ships, cycle, v, cellPx, isControlled);
   drawShipDistressSmoke(push, cycle, v, cellPx, cellPy, now);
   const nextShieldCount = drawShipShield(

@@ -876,6 +876,25 @@ const NIGHTGAUNT: PartDef[] = [
 // A part's minLevel is the form that grows it, its maxLevel the last that keeps
 // it. In play +Y hangs toward the pilot, so a sheet shows them upside down.
 
+/** A thin ring of light, `r` out from (0, cy). */
+const lightRing = (
+  r: number,
+  bars: number,
+  width: number,
+  color: PaletteKey,
+  at: { cy: number; z: number } & Extra,
+): PartDef[] =>
+  radial(bars, 0, (h) => [
+    spoke(
+      SLAB(1, 1),
+      [(r * Math.PI * 2.1) / bars, width, 0.05],
+      h,
+      r,
+      color,
+      at,
+    ),
+  ]);
+
 /** Seraph: a shroud of feathers, then six ragged wings round a lidless eye,
  * then a burning wheel. */
 const SERAPH: PartDef[] = [
@@ -933,60 +952,14 @@ const SERAPH: PartDef[] = [
     ] as const
   ).flatMap(([x, y, z]) => eye(x, y, z, 0.15, { mirror: true, minLevel: 3 })),
   // Last form, as Ezekiel saw it: a wheel in a wheel, and their rims are full of
-  // eyes.
-  ...radial(10, 18, (h) => [
-    ...limb({
-      at: [Math.sin(h * RAD) * 0.76, 0.02 + Math.cos(h * RAD) * 0.76, -0.24],
-      heading: h + 90,
-      curl: 18,
-      joints: 2,
-      length: 0.56,
-      width: 0.08,
-      color: "ichor",
+  // eyes. These are only the rims: render/overlay/ships.ts sets them on fire.
+  ...lightRing(0.76, 36, 0.045, "ichor", { cy: 0.02, z: -0.24, minLevel: 5 }),
+  ...lightRing(1.05, 48, 0.06, "ichor", { cy: 0.02, z: -0.22, minLevel: 5 }),
+  ...radial(10, 18, (h) =>
+    eye(Math.sin(h * RAD) * 0.92, 0.02 + Math.cos(h * RAD) * 0.92, -0.2, 0.13, {
       minLevel: 5,
-    }).map(({ rig, ...arc }) => arc),
-    ...eye(
-      Math.sin(h * RAD) * 0.92,
-      0.02 + Math.cos(h * RAD) * 0.92,
-      -0.2,
-      0.13,
-      {
-        minLevel: 5,
-      },
-    ),
-  ]),
-  // The outer wheel is of fire, and the flames are uneven along its rim.
-  ...radial(10, 0, (h, i) => {
-    const at = [
-      Math.sin(h * RAD) * 1.05,
-      0.02 + Math.cos(h * RAD) * 1.05,
-      -0.22,
-    ] as const;
-    const fire = { color: "ichor", minLevel: 5 } as const;
-    return [
-      ...limb({
-        ...fire,
-        at,
-        heading: h + 90,
-        curl: 18,
-        joints: 2,
-        length: 0.8,
-        width: 0.12,
-        // Rigid, or the wheel breaks up when the body clenches.
-      }).map(({ rig, ...arc }) => arc),
-      ...limb({
-        ...fire,
-        at,
-        heading: h + 34,
-        curl: 11,
-        joints: 3,
-        length: 0.42 + ((i * 7) % 5) * 0.07,
-        width: 0.13,
-        swing: 0.24,
-        phase: i * 0.57,
-      }),
-    ];
-  }),
+    }),
+  ),
   // Two tall wings rise over it, and the rest catch fire.
   ...angelWing({
     at: [-0.1, -0.34, -0.12],
@@ -1225,25 +1198,6 @@ const lantern = (): PartDef[] => {
     ),
   ];
 };
-
-/** A thin ring of light, `r` out from (0, cy). */
-const lightRing = (
-  r: number,
-  bars: number,
-  width: number,
-  color: PaletteKey,
-  at: { cy: number; z: number },
-): PartDef[] =>
-  radial(bars, 0, (h) => [
-    spoke(
-      SLAB(1, 1),
-      [(r * Math.PI * 2.1) / bars, width, 0.05],
-      h,
-      r,
-      color,
-      at,
-    ),
-  ]);
 
 const HALO = { cy: 0.6, z: 0.16, r: 1.02 } as const;
 

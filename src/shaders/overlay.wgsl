@@ -983,6 +983,44 @@ fn sigil(p: vec2f, t: f32, anger: f32, px: f32) -> vec4f {
     return vec4f(col, page * (0.72 + 0.22 * etch * worn));
 }
 
+// Noise round a circle: `x` counts `n` cells to the turn and meets itself.
+fn roundNoise(x: f32, y: f32, n: f32) -> f32 {
+    let i = vec2f(floor(x), floor(y));
+    let f = vec2f(x, y) - i;
+    let w = f * f * (3.0 - 2.0 * f);
+    let a = i.x - n * floor(i.x / n);
+    let b = (a + 1.0) % n;
+    return mix(mix(hash21(vec2f(a, i.y)), hash21(vec2f(b, i.y)), w.x),
+        mix(hash21(vec2f(a, i.y + 1.0)), hash21(vec2f(b, i.y + 1.0)), w.x), w.y);
+}
+
+// Heat of one burning rim of radius `rim`. Its flames stand `tall`, lean back
+// from the way it turns, and tear off at their ends.
+fn rimFire(r: f32, turn: f32, rim: f32, tall: f32, n: f32, way: f32, t: f32) -> f32 {
+    let h = (r - rim) / tall;
+    let up = max(h, 0.0);
+    let x = turn + way * (0.055 * up - 0.045 * t);
+    let x1 = x - floor(x);
+    let lick = 0.62 * roundNoise(x1 * n, h * 1.5 - t * 1.7, n)
+        + 0.38 * roundNoise(x1 * n * 2.0, h * 3.2 - t * 3.0, n * 2.0);
+    return clamp(1.75 * lick + 0.02 - 1.05 * up - 6.0 * max(-h, 0.0), 0.0, 1.0);
+}
+
+// The wheels of the Seraph: one in the other, and they turn against each other.
+// The middle stays clear, so that the eye and its shots are not lost in them.
+fn wheelFire(p: vec2f, t: f32) -> vec4f {
+    let q = p * 1.76; // half-lengths of the hull: WHEEL_REACH in ships.ts, times the 1.1 of `vs`
+    let r = length(q);
+    let turn = atan2(q.x, q.y) / 6.2832 + 0.5;
+    let outer = rimFire(r, turn, 1.05, 0.56, 38.0, 1.0, t);
+    let inner = rimFire(r, turn, 0.76, 0.24, 30.0, -1.0, t + 9.0);
+    let heat = max(outer, inner * 0.85);
+    let glow = 0.16 * exp(-abs(r - 0.95) * 4.5);
+    let edge = 1.0 - smoothstep(0.90, 1.0, length(p));
+    let lit = smoothstep(0.16, 0.50, heat);
+    return vec4f(mix(vec3f(0.85, 0.30, 0.06), burning(heat * 0.74, 0.0), lit), max(lit * 0.9, glow) * edge);
+}
+
 // The light behind the crawling chaos, by its mask: 1 the rays of a sun, 2 smoke
 // over embers, 3 a howl that runs outward. It has no edge, so it never reads as
 // a disc, and it is thin in the middle, where the shots start.
@@ -1668,7 +1706,11 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     // Which way the light comes from, in the frame of the quad.
     let light = normalize(-0.74 * dpdx(in.local) - 0.67 * dpdy(in.local));
 
-    if in.shape > 25.5 {
+    if in.shape > 26.5 {
+        let fire = wheelFire(in.local, u.time);
+        if fire.a < 0.01 { discard; }
+        return vec4f(fire.rgb, fire.a * in.color.a);
+    } else if in.shape > 25.5 {
         let rib = ribBone(in.local, in.color, in.layer, light, px);
         if rib.a < 0.004 { discard; }
         return rib;
