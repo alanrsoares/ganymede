@@ -3,6 +3,7 @@
 // always the key that works.
 
 import { type PrimDef, SHIP_CLASSES } from "~/hull/catalog";
+import { chordOf, here, keyCaps } from "~/ui/chords";
 import { AXIS_VIEWS, type AxisView, HOME, viewLabel } from "./camera";
 import { startTransform } from "./modal";
 import { PRIM_KINDS, primLabel } from "./ops";
@@ -379,69 +380,15 @@ export const setTool = (tool: Tool): void => setView({ tool });
 
 // --- chords -------------------------------------------------------------------
 
-const isMac =
-  typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+const byChord = new Map(
+  COMMANDS.flatMap((c) =>
+    (c.keys ?? []).map((chord) => [here(chord), c] as const),
+  ),
+);
 
-type KeyPress = Pick<
-  KeyboardEvent,
-  "key" | "code" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey"
->;
-
-const NAMED: Record<string, string> = { " ": "space" };
-
-const keyName = ({ key, code, altKey }: KeyPress): string => {
-  if (code.startsWith("Numpad") && code !== "NumpadEnter")
-    return `num${code.slice(6).toLowerCase()}`;
-  // Alt types a symbol on a Mac, so read the key itself.
-  const plain = altKey ? /^(?:Key|Digit)(.)$/.exec(code)?.[1] : undefined;
-  return (plain ?? NAMED[key] ?? key).toLowerCase();
-};
-
-/** "mod+shift+z": mod is Cmd on a Mac and Ctrl elsewhere. */
-export const chordOf = (e: KeyPress, mac = isMac): string => {
-  const mod = mac ? e.metaKey : e.ctrlKey;
-  const name = keyName(e);
-  // A symbol such as "?" already says that Shift was down.
-  const shift = e.shiftKey && !/^[^a-z0-9]$/.test(name);
-  return [
-    mod && "mod",
-    mac && e.ctrlKey && "ctrl",
-    e.altKey && "alt",
-    shift && "shift",
-    name,
-  ]
-    .filter(Boolean)
-    .join("+");
-};
-
-const chordKeys = (mac: boolean): Map<string, Command> =>
-  new Map(
-    COMMANDS.flatMap((c) =>
-      (c.keys ?? []).map(
-        (chord) => [mac ? chord : chord.replace("ctrl+", "mod+"), c] as const,
-      ),
-    ),
-  );
-const byChord = chordKeys(isMac);
-
-export const commandFor = (e: KeyPress): Command | undefined =>
-  byChord.get(chordOf(e));
-
-const SYMBOLS: Record<string, string> = {
-  space: "Space",
-  escape: "Esc",
-  delete: "Del",
-  backspace: "⌫",
-  home: "Home",
-  shift: "⇧",
-  mod: isMac ? "⌘" : "Ctrl",
-  ctrl: isMac ? "⌃" : "Ctrl",
-  alt: isMac ? "⌥" : "Alt",
-};
-
-/** The keys of a chord, as they are printed on the keyboard. */
-export const keyCaps = (chord: string): string[] =>
-  chord.split("+").map((k) => SYMBOLS[k] ?? k.toUpperCase());
+export const commandFor = (
+  e: Parameters<typeof chordOf>[0],
+): Command | undefined => byChord.get(chordOf(e));
 
 /** The keys to show next to a command. */
 export const shortcutOf = ({ keys }: Command): string | undefined =>

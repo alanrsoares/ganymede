@@ -314,16 +314,16 @@ The simulation is a pure, seeded, Elm-style state machine. `update(msg, world)`
 returns a new immutable `World`; it never calls `Date.now()` or `Math.random()`,
 so runs are fully deterministic and testable.
 
-| Path                  | Responsibility                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory                                    |
-| `src/story/`          | Chapter 0, before stage 1, and the relay of the story mode. Not in the sim, so neither breaks a saved run          |
-| `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation                                         |
-| `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                                                            |
-| `src/gallery/`        | Viewer for every asset: run `bun run dev`, then open `/gallery`. Drag turns, Shift+drag moves, double-click resets |
-| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                                                           |
-| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)                                          |
-| `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                            |
+| Path                  | Responsibility                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `src/world/`          | The sim: `update`, per-system tick phases (`tick/*`), steering, tuning, factory                                  |
+| `src/story/`          | Chapter 0, before stage 1, and the relay of the story mode. Not in the sim, so neither breaks a saved run        |
+| `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation                                       |
+| `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                                                          |
+| `src/gallery/`        | Viewer for every asset: run `bun run dev`, then open `/gallery`. ⌘K or Ctrl+K finds anything, `?` lists the keys |
+| `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                                                         |
+| `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)                                        |
+| `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                          |
 
 `/gallery#lore` is a map of the lore: who and what there is, and the lines that tell it.
 The gallery is also [on the site](https://alanrsoares.github.io/ganymede/gallery). It tells the

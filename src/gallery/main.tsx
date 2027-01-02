@@ -3,7 +3,15 @@
 
 import { Button } from "@ganymede/ui/components/button";
 import { Slider } from "@ganymede/ui/components/slider";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   CAMERA_IDENTITY,
@@ -13,16 +21,30 @@ import {
 import { acquireGpu } from "~/render/gpu-context";
 import { createOverlay } from "~/render/overlay";
 import { createQualityStore } from "~/render/quality";
+import { chordOf, isTaken } from "~/ui/chords";
 import { setOrbitPhase } from "~/world";
-import { EXHIBITS, type Exhibit } from "./exhibits";
+import { Bar, KeySheet, Keys, List, Palette } from "./browse";
+import {
+  type Acts,
+  ALL,
+  type Command,
+  commandsFor,
+  groupFrom,
+  matching,
+  PLACES,
+  type Place,
+  stepFrom,
+} from "./commands";
+import type { Exhibit } from "./exhibits";
 import { FLIGHTS } from "./flights";
-import { isLore, Lore } from "./lore";
-import { Timeline } from "./timeline";
+import { chapterOn, isLore, Lore } from "./lore";
+import { seekTo, Timeline } from "./timeline";
 import { type Turn, turnFrame } from "./turn";
 
-const ALL: readonly Exhibit[] = [...EXHIBITS, ...FLIGHTS];
 const HIT_MS = 260;
-const ZOOM = { min: 0.25, max: 6 } as const;
+const ZOOM = { min: 0.25, max: 6, step: 1.15 } as const;
+/** The share of a stage that one key press flies over. */
+const SEEK = 0.02;
 
 interface View {
   exhibit: Exhibit;
@@ -55,6 +77,15 @@ const fromHash = () => {
     paused: still !== null,
   };
 };
+
+/** The same place, with its dial at `dial`. */
+const dialHash = ({ exhibit, still }: View, dial: number): string =>
+  [`#${exhibit.id}`, Number(dial.toFixed(4)), still ?? []].flat().join("/");
+
+/** The last stop of its dial, counted from 0. */
+const lastStop = ({ dial }: Exhibit): number => (dial?.steps ?? 2) - 1;
+
+const flightOf = (exhibit: Exhibit) => FLIGHTS.find((f) => f === exhibit);
 
 /** Canvas pixels per world cell. */
 const cellSize = (canvas: HTMLCanvasElement, { exhibit, zoom }: View): number =>
@@ -129,60 +160,28 @@ const startLoop = async (
   return () => cancelAnimationFrame(raf);
 };
 
-const GROUPS = [...new Set(ALL.map((e) => e.group))];
-
-const Entry = ({
-  id,
-  name,
-  active,
-}: {
-  id: string;
-  name: string;
-  active: string;
-}) => (
-  <a
-    href={`#${id}`}
-    aria-current={id === active}
-    className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
-  >
-    {name}
-  </a>
-);
-
-const List = ({ active }: { active: string }) => (
-  <nav
-    aria-label="Assets"
-    className="max-h-40 w-full shrink-0 overflow-y-auto bg-card p-3 sm:max-h-none sm:w-52"
-  >
-    <section className="mb-4">
-      <h2 className="mb-1 px-2 text-xs text-muted-foreground">Story</h2>
-      <Entry id="lore" name="Lore" active={active} />
-    </section>
-    {GROUPS.map((group) => (
-      <section key={group} className="mb-4">
-        <h2 className="mb-1 px-2 text-xs text-muted-foreground">{group}</h2>
-        {ALL.filter((e) => e.group === group).map((e) => (
-          <Entry key={e.id} id={e.id} name={e.name} active={active} />
-        ))}
-      </section>
-    ))}
-  </nav>
-);
+const zoomed = (zoom: number): number =>
+  Math.min(ZOOM.max, Math.max(ZOOM.min, zoom));
 
 const Controls = ({
   state: { exhibit, dial, zoom, paused },
   set,
+  acts,
 }: {
   state: View;
   set: (patch: Partial<View>) => void;
+  acts: Acts;
 }) => {
-  const last = (exhibit.dial?.steps ?? 2) - 1;
+  const last = lastStop(exhibit);
   return (
     <section
       aria-label="Controls"
-      className="absolute right-3 bottom-3 flex w-64 flex-col gap-3 rounded-lg bg-card p-3"
+      className="absolute right-3 bottom-3 flex w-80 flex-col gap-3 rounded-lg bg-card p-3 max-sm:static max-sm:w-full max-sm:rounded-none"
     >
-      <h1 className="text-sm font-bold">{exhibit.name}</h1>
+      <header className="max-sm:hidden">
+        <p className="text-2xs text-muted-foreground">{exhibit.group}</p>
+        <h1 className="text-sm font-bold">{exhibit.name}</h1>
+      </header>
       {exhibit.dial && (
         <Slider
           label={exhibit.dial.label}
@@ -204,28 +203,34 @@ const Controls = ({
         onValueChange={(v) => set({ zoom: v })}
       />
       <div className="flex gap-2">
-        <Button onClick={() => set({ paused: !paused, still: null })}>
-          {paused ? "Play" : "Pause"}
+        <Button $variant="outline" $size="sm" onClick={acts.play}>
+          {paused ? "Play" : "Pause"} <Keys chord="space" />
         </Button>
         {exhibit.hittable && (
-          <Button onClick={() => set({ hitAt: performance.now() })}>Hit</Button>
+          <Button $variant="outline" $size="sm" onClick={acts.hit}>
+            Hit <Keys chord="h" />
+          </Button>
         )}
+        <Button $variant="outline" $size="sm" onClick={acts.reset}>
+          Reset <Keys chord="0" />
+        </Button>
       </div>
     </section>
   );
 };
 
-const Assets = () => {
+interface Desk {
+  state: View;
+  setState: Dispatch<SetStateAction<View>>;
+  set: (patch: Partial<View>) => void;
+  acts: Acts;
+}
+
+const Assets = ({ state, setState, set, acts }: Desk) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
-  const [state, setState] = useState<View>(() => ({
-    ...fromHash(),
-    ...UNMOVED,
-    hitAt: Number.NEGATIVE_INFINITY,
-  }));
   const view = useRef(state);
   view.current = state;
-  const set = (patch: Partial<View>) => setState((s) => ({ ...s, ...patch }));
 
   useEffect(() => {
     if (!canvas.current) return;
@@ -234,18 +239,10 @@ const Assets = () => {
     return () => void loop.then((stop) => stop()).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const onHash = () => setState((s) => ({ ...s, ...fromHash(), ...UNMOVED }));
-    addEventListener("hashchange", onHash);
-    return () => removeEventListener("hashchange", onHash);
-  }, []);
-
-  const { exhibit, zoom } = state;
-  const flight = FLIGHTS.find((f) => f === exhibit);
+  const flight = flightOf(state.exhibit);
   return (
-    <>
-      <List active={exhibit.id} />
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1">
           <canvas
             ref={canvas}
@@ -259,14 +256,12 @@ const Assets = () => {
               if (el.hasPointerCapture(e.pointerId))
                 setState((s) => dragged(el, s, dx, dy, shiftKey));
             }}
-            onDoubleClick={() => set(UNMOVED)}
-            onWheel={(e) =>
-              set({
-                zoom: Math.min(
-                  ZOOM.max,
-                  Math.max(ZOOM.min, zoom * Math.exp(-e.deltaY * 0.002)),
-                ),
-              })
+            onDoubleClick={acts.reset}
+            onWheel={({ deltaY }) =>
+              setState((s) => ({
+                ...s,
+                zoom: zoomed(s.zoom * Math.exp(-deltaY * 0.002)),
+              }))
             }
           />
           {error && (
@@ -274,14 +269,105 @@ const Assets = () => {
               {error}
             </p>
           )}
-          <Controls state={state} set={set} />
         </div>
-        {flight && (
-          <Timeline key={flight.id} flight={flight} start={state.dial} />
-        )}
-      </main>
-    </>
+        <Controls state={state} set={set} acts={acts} />
+      </div>
+      {flight && (
+        <Timeline key={flight.id} flight={flight} start={state.dial} />
+      )}
+    </main>
   );
+};
+
+/** What is open, and how to change it. */
+const useView = () => {
+  const [state, setState] = useState<View>(() => ({
+    ...fromHash(),
+    ...UNMOVED,
+    hitAt: Number.NEGATIVE_INFINITY,
+  }));
+  useEffect(() => {
+    const onHash = () => setState((s) => ({ ...s, ...fromHash(), ...UNMOVED }));
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
+  const set = (patch: Partial<View>) => {
+    setState((s) => ({ ...s, ...patch }));
+    // A copied link, or a reload, opens at the same stop.
+    if (patch.dial !== undefined)
+      history.replaceState(null, "", dialHash(state, patch.dial));
+  };
+  return { state, setState, set };
+};
+
+const stepDial = ({ state, set }: Pick<Desk, "state" | "set">, by: 1 | -1) => {
+  const { exhibit, dial } = state;
+  const flight = flightOf(exhibit);
+  if (flight) seekTo(flight, flight.share() + by * SEEK);
+  else {
+    const last = lastStop(exhibit);
+    const to = Math.round(dial * last) + by;
+    set({ dial: Math.min(last, Math.max(0, to)) / last });
+  }
+};
+
+type Sheet = "palette" | "keys" | null;
+
+const useDesk = (active: string) => {
+  const { state, setState, set } = useView();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => matching(query), [query]);
+  const field = useRef<HTMLInputElement>(null);
+  // A step leaves no entry behind, so Back goes to the last place picked.
+  const walk = (to: Place | undefined) => to && location.replace(`#${to.id}`);
+  const find = () => setSheet((s) => (s === "palette" ? null : "palette"));
+  const acts: Acts = {
+    go(id) {
+      setQuery("");
+      location.hash = id;
+    },
+    step: (by) => walk(stepFrom(shown, active, by)),
+    stepGroup: (by) => walk(groupFrom(shown, active, by)),
+    stepDial: (by) =>
+      active === "lore"
+        ? location.replace(chapterOn(location.hash, by))
+        : stepDial({ state, set }, by),
+    stepZoom: (by) =>
+      setState((s) => ({ ...s, zoom: zoomed(s.zoom * ZOOM.step ** by) })),
+    play: () => set({ paused: !state.paused, still: null }),
+    hit: () => set({ hitAt: performance.now() }),
+    reset: () => set(UNMOVED),
+    find,
+    // A phone shows no list.
+    filter: () =>
+      field.current?.checkVisibility() ? field.current.focus() : find(),
+    help: () => setSheet("keys"),
+  };
+  const filter = { field, query, set: setQuery };
+  return { state, setState, set, acts, sheet, setSheet, shown, filter };
+};
+
+/** One listener for all the keys. An element that used the key has said so. */
+const useKeys = (commands: readonly Command[]) => {
+  const latest = useRef(commands);
+  latest.current = commands;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const chord = chordOf(e);
+      const command = latest.current.find((c) => c.keys?.includes(chord));
+      if (!command || e.defaultPrevented || isTaken(e, command.always)) return;
+      e.preventDefault();
+      if (!command.off && (command.repeats || !e.repeat)) command.run();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+};
+
+const dialOf = (lore: boolean, exhibit: Exhibit): string | undefined => {
+  if (lore) return "Known after";
+  return flightOf(exhibit) ? "Way flown" : exhibit.dial?.label;
 };
 
 const watchHash = (changed: () => void) => {
@@ -291,16 +377,38 @@ const watchHash = (changed: () => void) => {
 
 const App = () => {
   const hash = useSyncExternalStore(watchHash, () => location.hash);
+  const lore = isLore(hash);
+  // The state follows the hash one event later, so the hash names the place.
+  const active = lore ? "lore" : fromHash().exhibit.id;
+  const desk = useDesk(active);
+  const { state, acts, sheet, setSheet, shown, filter } = desk;
+  const { exhibit, paused } = state;
+  const commands = commandsFor(
+    {
+      lore,
+      dial: dialOf(lore, exhibit),
+      hittable: !lore && !!exhibit.hittable,
+      paused,
+    },
+    acts,
+  );
+  useKeys(commands);
+  const place = PLACES.find((p) => p.id === active);
+  useEffect(() => {
+    document.title = `${place?.name} · ${place?.group} — Ganymede gallery`;
+  }, [place]);
+  const dialog = (name: Sheet) => ({
+    open: sheet === name,
+    onOpenChange: (open: boolean) => setSheet(open ? name : null),
+    commands,
+  });
   return (
-    <div className="flex h-full w-full flex-col sm:flex-row">
-      {isLore(hash) ? (
-        <>
-          <List active="lore" />
-          <Lore hash={hash} />
-        </>
-      ) : (
-        <Assets />
-      )}
+    <div className="flex h-full w-full phone:flex-col">
+      <List active={active} shown={shown} filter={filter} acts={acts} />
+      <Bar place={place} acts={acts} />
+      {lore ? <Lore hash={hash} /> : <Assets {...desk} />}
+      <Palette {...dialog("palette")} go={acts.go} />
+      <KeySheet {...dialog("keys")} />
     </div>
   );
 };

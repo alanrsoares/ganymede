@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import tw from "@styled-cva/react";
 import type { ReactNode } from "react";
+import { hasWords } from "../lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "./dialog";
 
 const Input = tw(Autocomplete.Input)`
@@ -11,7 +12,7 @@ const List = tw(Autocomplete.List)`
 `;
 const Item = tw(Autocomplete.Item)`
   flex h-8 cursor-default items-center gap-3 rounded-md px-3 text-xs outline-none select-none
-  data-highlighted:bg-primary data-highlighted:text-primary-foreground
+  pointer-coarse:h-11 data-highlighted:bg-primary data-highlighted:text-primary-foreground
 `;
 
 export interface CommandDialogProps<T> {
@@ -51,6 +52,7 @@ export const CommandDialog = <T extends { id: string }>({
         autoHighlight="always"
         items={items}
         itemToStringValue={itemText}
+        filter={(item: T, query) => hasWords(itemText(item), query)}
       >
         <Input aria-label={label} placeholder={placeholder} />
         <Autocomplete.Empty className="px-4 text-xs text-muted-foreground not-empty:border-t not-empty:py-4">

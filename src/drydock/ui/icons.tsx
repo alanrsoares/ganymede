@@ -36,6 +36,3 @@ export const CodeIcon = icon(
 );
 export const PlayIcon = icon(<path d="M5 3l8 5-8 5z" />);
 export const PauseIcon = icon(<path d="M5.5 3.5v9M10.5 3.5v9" />);
-export const SearchIcon = icon(
-  <path d="M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.3 10.3L14 14" />,
-);

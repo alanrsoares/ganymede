@@ -223,6 +223,14 @@ const Footer = ({
   );
 };
 
+/** Go to a share of the stage. The page loads again after a write, and the hash
+ * brings it back here. */
+export const seekTo = (flight: Flight, share: number) => {
+  const to = Math.min(1, Math.max(0, share));
+  flight.seek(to);
+  history.replaceState(null, "", `#${flight.id}/${to.toFixed(3)}`);
+};
+
 /** The pointer's place on the rail, as shares of its two sides. */
 const placeOf = (e: PointerEvent, rail: HTMLElement | null) => {
   const box = rail?.getBoundingClientRect() ?? new DOMRect(0, 0, 1, 1);
@@ -242,12 +250,7 @@ export const Timeline = ({
 }) => {
   const length = flight.source.length ?? 1;
   const rail = useRef<HTMLDivElement>(null);
-  const go = (share: number) => {
-    const to = Math.min(1, Math.max(0, share));
-    flight.seek(to);
-    // The page loads again after a write, and comes back here.
-    history.replaceState(null, "", `#${flight.id}/${to.toFixed(3)}`);
-  };
+  const go = (share: number) => seekTo(flight, share);
   const edits = useEdits(flight, go);
   const { script, picked } = edits;
   useEffect(() => flight.seek(start), [flight, start]);

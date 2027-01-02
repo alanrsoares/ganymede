@@ -5,6 +5,7 @@ import type { HullTier } from "~/hull/catalog";
 import { GREAT_HORRORS, HORROR_IDS, LESSER_LORDS } from "~/hull/horrors";
 import { type Passage, passageWorld } from "~/render/passage";
 import { STAGE_ZERO } from "~/story/zero";
+import { CREATURES as CODEX } from "~/ui/creatures";
 import {
   ARCHETYPES,
   BOLT_SPIT,
@@ -251,7 +252,8 @@ const CREATURES: readonly Exhibit[] = HORROR_IDS.map((skin) => {
   return {
     id: skin,
     group: great ? "Great horrors" : "Creatures",
-    name: title(skin),
+    // The codex gives the four bosses only their callsigns.
+    name: great && !lesser ? title(skin) : CODEX[skin].name,
     span: great ? 210 : 30,
     hittable: true,
     ...(great ? { dial: { label: "Form", steps: forms } } : {}),

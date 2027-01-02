@@ -2,6 +2,7 @@
 // hull.
 
 import { Button } from "@ganymede/ui/components/button";
+import { SearchIcon } from "@ganymede/ui/components/icons";
 import {
   Menu,
   Menubar,
@@ -26,7 +27,6 @@ import {
 import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { CommandItem } from "./commands";
-import { SearchIcon } from "./icons";
 
 /** Command ids by menu. A null draws a line. */
 const MENUS: Record<string, readonly (string | null)[]> = {

@@ -28,3 +28,7 @@ export const SkipIcon = icon(<path d="M4 3.5v9L10.5 8zM12.5 3.5v9" />);
 export const SlidersIcon = icon(
   <path d="M4 2v5M4 11v3M8 2v2M8 8v6M12 2v7M12 13v1M2.5 9h3M6.5 6h3M10.5 11h3" />,
 );
+
+export const SearchIcon = icon(
+  <path d="M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.3 10.3L14 14" />,
+);

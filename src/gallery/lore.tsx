@@ -59,6 +59,13 @@ export const viewOf = (hash: string): View => {
 export const hashOf = ({ picked, mode, chapter }: View): string =>
   `#lore/${picked ?? ""}/${mode}/${chapter}`;
 
+/** The hash with one chapter more or less known. */
+export const chapterOn = (hash: string, by: number): string => {
+  const view = viewOf(hash);
+  const chapter = Math.min(LAST, Math.max(0, view.chapter + by));
+  return hashOf({ ...view, chapter });
+};
+
 const KIND: Record<Thing["kind"], { tint: string; name: string }> = {
   power: { tint: "#ffb83f", name: "Power" },
   lock: { tint: "#c9a6ff", name: "Lock" },

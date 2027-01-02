@@ -8,7 +8,7 @@ import {
   viewLabel,
   zoomAt,
 } from "~/drydock/camera";
-import { COMMANDS, chordOf, keyCaps } from "~/drydock/commands";
+import { COMMANDS } from "~/drydock/commands";
 import { mulV } from "~/drydock/mat3";
 import {
   confirmTransform,
@@ -29,6 +29,7 @@ import {
   undo,
   undoLabel,
 } from "~/drydock/store";
+import { chordOf, keyCaps } from "~/ui/chords";
 
 const press = (e: Partial<KeyboardEvent>) => ({
   key: "",
@@ -64,6 +65,8 @@ describe("commands", () => {
   test("shows a chord as key caps", () => {
     expect(keyCaps("alt+7").at(-1)).toBe("7");
     expect(keyCaps("space")).toEqual(["Space"]);
+    expect(keyCaps("+")).toEqual(["+"]);
+    expect(keyCaps("shift++")).toEqual(["⇧", "+"]);
   });
 });
 
