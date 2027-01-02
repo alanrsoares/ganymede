@@ -134,6 +134,9 @@ const Playhead = ({ flight }: { flight: Flight }) => {
   );
 };
 
+/** Only the dev server can write to the source. */
+const CAN_WRITE = typeof __BUILD__ === "undefined";
+
 const write = async (stage: string, moves: readonly Move[]) => {
   const res = await fetch("/api/stages", {
     method: "POST",
@@ -209,9 +212,11 @@ const Footer = ({
           <Button $variant="outline" onClick={onUndo}>
             Undo all
           </Button>
-          <Button onClick={() => write(script.name, moves).then(say, say)}>
-            Write {moves.length} to stages.ts
-          </Button>
+          {CAN_WRITE && (
+            <Button onClick={() => write(script.name, moves).then(say, say)}>
+              Write {moves.length} to stages.ts
+            </Button>
+          )}
         </>
       )}
     </div>

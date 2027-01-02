@@ -277,7 +277,7 @@ const play = (id: LineId) => {
     CHAPTERS.find((c) => c.stage.name === line.stage.name)?.hull ??
     "fighter";
   voice?.pause();
-  voice = new Audio(`/assets/audio/voice/${clipOf(id, hull)}.ogg`);
+  voice = new Audio(`assets/audio/voice/${clipOf(id, hull)}.ogg`);
   void voice.play();
 };
 

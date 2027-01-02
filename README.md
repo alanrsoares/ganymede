@@ -326,6 +326,8 @@ so runs are fully deterministic and testable.
 | `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                            |
 
 `/gallery#lore` is a map of the lore: who and what there is, and the lines that tell it.
+The gallery is also [on the site](https://alanrsoares.github.io/ganymede/gallery). It tells the
+whole story, and there it cannot write to the source.
 
 The gallery's four stages have a timeline: drag along it to go to a point, drag a
 mark to move a formation, a base or a structure, then write the result into

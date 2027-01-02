@@ -6,7 +6,7 @@
 // through the Bun.build API with the plugin registered, then copies the runtime
 // texture assets the sim fetches from the absolute /assets path at runtime.
 
-import { $ } from "bun";
+import { $, type BuildConfig } from "bun";
 import tailwind from "bun-plugin-tailwind";
 import { buildPwa } from "./pwa";
 
@@ -28,26 +28,36 @@ const sim =
   (await $`git rev-parse HEAD:src/world`.nothrow().quiet().text()).trim() ||
   build;
 
-const result = await Bun.build({
-  entrypoints: ["src/index.html"],
-  outdir: OUT,
-  plugins: [tailwind],
-  minify: true,
-  sourcemap: "linked",
-  define: {
-    __BUILD__: JSON.stringify(build),
-    __SIM__: JSON.stringify(sim),
-  },
-});
+const bundle = async (page: string, naming?: BuildConfig["naming"]) => {
+  const result = await Bun.build({
+    entrypoints: [page],
+    outdir: OUT,
+    naming,
+    plugins: [tailwind],
+    minify: true,
+    sourcemap: "linked",
+    define: {
+      __BUILD__: JSON.stringify(build),
+      __SIM__: JSON.stringify(sim),
+    },
+  });
+  if (!result.success) {
+    for (const log of result.logs) console.error(log);
+    process.exit(1);
+  }
+  return result;
+};
 
-if (!result.success) {
-  for (const log of result.logs) console.error(log);
-  process.exit(1);
-}
+const result = await bundle("src/index.html");
+// The gallery has a folder of its own, which the service worker does not list:
+// a player must not download it. Not `gallery/`, or `/gallery` opens the folder.
+const file = "tools/[name]-[hash].[ext]";
+const gallery = await bundle("src/gallery.html", { chunk: file, asset: file });
 
 // Bun 1.4 dropped all but the first theme mix here, and every menu border went
 // solid. `bun run` prefers the Bun in node_modules, so an old one can come back.
-for (const css of result.outputs.filter((o) => o.path.endsWith(".css"))) {
+const outputs = [...result.outputs, ...gallery.outputs];
+for (const css of outputs.filter((o) => o.path.endsWith(".css"))) {
   if (/--border:\s*color-mix/.test(await css.text())) continue;
   console.error(`${css.path}: the theme colours are gone (Bun ${Bun.version})`);
   process.exit(1);

@@ -66,6 +66,7 @@ await $`bun run build`;
 await $`rm -rf ${APP}/dist`;
 await $`cp -R dist ${APP}/dist`;
 // The page never loads these in the app.
+await $`rm -rf ${APP}/dist/tools ${APP}/dist/gallery.html`;
 await $`rm -f ${APP}/dist/sw.js ${{ raw: `${APP}/dist/*.map` }}`;
 await $`bun install`.cwd(APP);
 if (mode === "pack") await pack(args);
