@@ -13,6 +13,8 @@ type Air = (
   take: Float32Array<ArrayBuffer>,
   clip: string,
   seed: number,
+  /** Which try this is. An echo is fainter in each, so that it drowns no word. */
+  link: number,
 ) => Promise<void>;
 
 interface Voice {
@@ -92,19 +94,20 @@ interface Mind {
  * say it with it, one at each ear. */
 const inTheHead =
   ({ pitch, shadows, swell }: Mind): Air =>
-  (take, clip) => {
+  (take, clip, _, link) => {
+    const faint = 0.6 ** link;
     const turned = (by: number) =>
       `asetrate=${Math.round(RATE * by)},aresample=${RATE},atempo=${(1 / by).toFixed(4)}`;
     // The echo pads the end with silence, and the next voice would wait for it.
     const long = 1 + take.length / RATE / pitch + 0.4;
     const ear = (n: number, late: number, pan: string) =>
-      `${turned(shadows[n])},adelay=${1000 + late},pan=stereo|${pan},volume=0.42`;
+      `${turned(shadows[n])},adelay=${1000 + late},pan=stereo|${pan},volume=${0.42 * faint}`;
     return ffmpeg(
       take,
       [
         `[0]highpass=f=70,asetrate=${Math.round(RATE * pitch)},aresample=${RATE},asplit=4[dry][back][a][b]`,
         // Two echoes in a row make 64 of them, which is a room.
-        `[back]apad=pad_dur=1.4,areverse,aecho=0.8:0.7:67|149|241|353|487|613|761:0.7|0.6|0.5|0.42|0.34|0.26|0.2,aecho=0.8:0.7:23|41|59|83|107|131|163:0.8|0.7|0.6|0.5|0.4|0.3|0.2,areverse,volume=${swell},pan=stereo|c0=c0|c1=c0,adelay=0|11[before]`,
+        `[back]apad=pad_dur=1.4,areverse,aecho=0.8:0.7:67|149|241|353|487|613|761:0.7|0.6|0.5|0.42|0.34|0.26|0.2,aecho=0.8:0.7:23|41|59|83|107|131|163:0.8|0.7|0.6|0.5|0.4|0.3|0.2,areverse,volume=${swell * faint},pan=stereo|c0=c0|c1=c0,adelay=0|11[before]`,
         "[dry]adelay=1000,pan=stereo|c0=c0|c1=c0[word]",
         `[a]${ear(0, 17, "c0=c0|c1=0.2*c0")}[left]`,
         `[b]${ear(1, 29, "c0=0.2*c0|c1=c0")}[right]`,
@@ -204,15 +207,23 @@ const VOICES: Record<Speaker, (hull: Archetype) => Voice> = {
 export const voiceOf = (by: Speaker, hull: Archetype): Voice =>
   VOICES[by](hull);
 
-const COUNT =
-  "zero one two three four five six seven eight nine ten eleven".split(" ");
+const COUNT: Record<string, string> = {
+  ...Object.fromEntries(
+    "zero one two three four five six seven eight nine ten eleven"
+      .split(" ")
+      .map((word, n) => [n, word]),
+  ),
+  14: "fourteen",
+  20: "twenty",
+  50: "fifty",
+};
 
 /** A line as it sounds: figures count as words, and "a sleep" is "asleep". */
 export const heardAs = (text: string): string =>
   (
     text
       .toLowerCase()
-      .replace(/\d+/g, (n) => COUNT[Number(n)] ?? n)
+      .replace(/\d+/g, (n) => COUNT[n] ?? n)
       .match(/[a-z]+/g) ?? []
   ).join("");
 
@@ -245,4 +256,6 @@ export const sayings = (text: string): string[] => [
   text.replace(/\. (?=\w)/g, "... "),
   text.replace(/\.$/, "?"),
   text.replace(" ", "... "),
+  text.replace(/, (\w)/g, (_, c: string) => `. ${c.toUpperCase()}`),
+  text.replace(/, /g, " "),
 ];
