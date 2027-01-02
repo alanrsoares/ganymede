@@ -7,7 +7,14 @@ import { lastFlight } from "~/runtime/lastFlight";
 import { memoryOf, NO_MEMORY, remember } from "~/runtime/marks";
 import { clearedStage, closeRun } from "~/runtime/report";
 import { CHAPTERS, chapterRun, reach, reached } from "~/story/relay";
-import { endingOf, type LineId, lineFor, wreckSays } from "~/ui/lines";
+import {
+  clipOf,
+  endingOf,
+  LINES,
+  type LineId,
+  lineFor,
+  wreckSays,
+} from "~/ui/lines";
 import { initArcadeWorld, STAGES, type World } from "~/world";
 
 const store = () => {
@@ -38,9 +45,10 @@ test("each pilot takes the recorder, then speaks, then hears the offer", () => {
   const order = [
     ["approach-memo-1", "relay-heavy-recorder", "relay-heavy-open"],
     [
-      "core-memo-7",
       "relay-heavy-recorder",
       "relay-interceptor-recorder",
+      "relay-interceptor-alone",
+      "relay-interceptor-seven",
       "relay-interceptor-open",
     ],
     [
@@ -48,6 +56,7 @@ test("each pilot takes the recorder, then speaks, then hears the offer", () => {
       "relay-interceptor-recorder",
       "relay-scout-lock",
       "relay-scout-recorder",
+      "relay-scout-alone",
       "relay-scout-open",
     ],
   ];
@@ -65,6 +74,19 @@ test("each pilot takes the recorder, then speaks, then hears the offer", () => {
 test("the first pilot finds nobody, and is sent for the wing", () => {
   expect(memoryOf(0).wreck).toBeNull();
   expect(cruiseOf(0).at(-1)).toBe("relay-fighter-open");
+});
+
+test("the recorder repeats what the lock said to the pilot before", () => {
+  expect(LINES["relay-scout-lock"].text).toBe(LINES["core-elder-3"].text);
+  // A memo that is said again has the words of the clip that it plays.
+  for (const line of Object.values(LINES)) {
+    if (!("clip" in line)) continue;
+    const { hull, clip } = line;
+    const from = (Object.keys(LINES) as LineId[]).find(
+      (id) => !("clip" in LINES[id]) && !!hull && clipOf(id, hull) === clip,
+    );
+    expect(from && LINES[from].text).toBe(line.text);
+  }
 });
 
 test("the stage mode keeps its own words", () => {

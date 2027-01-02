@@ -73,6 +73,8 @@ export interface Line {
   readonly hull?: Archetype;
   /** Whose voice it is, if not that of the pilot who hears it. */
   readonly voice?: Archetype;
+  /** The clip of the line that it says again at another place, in the story. */
+  readonly clip?: string;
 }
 
 const line = (
@@ -190,13 +192,33 @@ export const LINES = {
     "pilot",
     { at: -570 },
     "Jupiter is behind my shoulder now. Only cold stars ahead of the glass.",
+    "dream",
   ),
+  "relay-fighter-alone": {
+    ...told(
+      "fighter",
+      STAGE_ONE,
+      { at: -570 },
+      "Memo, not for the log. I have done this before. I came back.",
+    ),
+    clip: "trench-alone-fighter",
+  },
   "approach-memo-1e": line(
     STAGE_ONE,
     "pilot",
     { at: -370 },
     "My instruments say the channel is empty. They said that for number three.",
+    "dream",
   ),
+  "relay-fighter-alone-2": {
+    ...told(
+      "fighter",
+      STAGE_ONE,
+      { at: -370 },
+      "Nobody asked what I left down there. Nobody wants to know.",
+    ),
+    clip: "trench-alone-fighter-2",
+  },
   "approach-memo-1f": line(
     STAGE_ONE,
     "pilot",
@@ -277,7 +299,7 @@ export const LINES = {
     "seraph",
     { form: 0 },
     // It takes its wings from its face as it says this (UNVEIL, horror-pose.ts).
-    "Open your eyes, four.",
+    "Be not afraid, child.",
   ),
   "approach-seraph-2": line(
     STAGE_ONE,
@@ -495,7 +517,7 @@ export const LINES = {
     STAGE_TWO,
     "control",
     { at: 2560 },
-    "It does not move. Break it.",
+    "It only sleeps. Break it.",
   ),
   "trench-dagon": line(
     STAGE_TWO,
@@ -553,6 +575,7 @@ export const LINES = {
     "pilot",
     { at: -1170 },
     "Memo seven. I cannot tell where I end and the ship starts.",
+    "dream",
   ),
   "core-memo-7b": line(
     STAGE_THREE,
@@ -579,13 +602,33 @@ export const LINES = {
     "pilot",
     { at: -570 },
     "Two of them begged me to stop. Control did not even pause.",
+    "dream",
   ),
+  "relay-interceptor-alone": {
+    ...told(
+      "interceptor",
+      STAGE_THREE,
+      { at: -570 },
+      "Memo, not for the log. I count everything. Nobody is counting me.",
+    ),
+    clip: "trench-alone-interceptor",
+  },
   "core-memo-7e": line(
     STAGE_THREE,
     "pilot",
     { at: -370 },
     "The walls down here have no seams. They are smoother than metal.",
+    "dream",
   ),
+  "relay-interceptor-seven": {
+    ...told(
+      "interceptor",
+      STAGE_THREE,
+      { at: -370 },
+      "Memo seven. I cannot tell where I end and the ship starts.",
+    ),
+    clip: "core-memo-7-interceptor",
+  },
   "core-memo-7f": line(
     STAGE_THREE,
     "pilot",
@@ -617,13 +660,13 @@ export const LINES = {
     STAGE_THREE,
     "control",
     { at: 1112 },
-    "They are off-channel. Clear them.",
+    "They came to stop you. Do not ask why.",
   ),
   "core-squadron-mercy": line(
     STAGE_THREE,
     "control",
     { at: 1112 },
-    "Off-channel. Do not spare these.",
+    "They came to stop you. Do not spare these.",
     "mercy",
   ),
   "core-memo-10": line(
@@ -654,13 +697,13 @@ export const LINES = {
     STAGE_THREE,
     "elder",
     { form: 1 },
-    "I was here before the ice froze.",
+    "Break me, and nothing holds it.",
   ),
   "core-elder-3": line(
     STAGE_THREE,
     "elder",
     { form: 2 },
-    "Break me, and nothing holds it.",
+    "I am not the master here. I am the lock.",
   ),
   "core-elder-4": line(
     STAGE_THREE,
@@ -685,7 +728,7 @@ export const LINES = {
     "interceptor",
     STAGE_THREE,
     "last",
-    "It got away. I am one short.",
+    "I found number three. It had my voice.",
   ),
 
   "court-cruise-1": line(
@@ -731,7 +774,17 @@ export const LINES = {
     "pilot",
     { at: -570 },
     "The stars are gone behind me. There is no sky left to climb.",
+    "dream",
   ),
+  "relay-scout-alone": {
+    ...told(
+      "scout",
+      STAGE_FOUR,
+      { at: -570 },
+      "Memo, not for the log. I am afraid. I fly faster then.",
+    ),
+    clip: "trench-alone-scout",
+  },
   "court-cruise-5": line(
     STAGE_FOUR,
     "pilot",
@@ -848,6 +901,15 @@ export const LINES = {
     { form: 1 },
     "You preferred the voice with static.",
   ),
+  // Its clip is cut from zero-light and from an older clip of this mask: it has
+  // two voices, and gen-voice would give it one.
+  "relay-scout-mask-2": line(
+    STAGE_FOUR,
+    "inside",
+    { form: 1 },
+    "Valkyrie one to home. I have a thousand masks.",
+    "story",
+  ),
   "court-mask-2-listened": line(
     STAGE_FOUR,
     "inside",
@@ -859,7 +921,7 @@ export const LINES = {
     STAGE_FOUR,
     "inside",
     { form: 2 },
-    "There was never anyone in orbit.",
+    "I was never on your radio.",
   ),
   "court-mask-4": line(
     STAGE_FOUR,
@@ -980,8 +1042,10 @@ export const isFor = (id: LineId, hull: Archetype): boolean =>
   (LINES[id].hull ?? hull) === hull;
 
 /** The file that says a line to the pilot of this hull. */
-export const clipOf = (id: LineId, hull: Archetype): string =>
-  isOwn(id) && !LINES[id].hull ? `${id}-${hull}` : id;
+export const clipOf = (id: LineId, hull: Archetype): string => {
+  const { clip, hull: whose }: Line = LINES[id];
+  return clip ?? (isOwn(id) && !whose ? `${id}-${hull}` : id);
+};
 
 /** All lines of the stage of this run, in their order. */
 const linesOf = ({ stage, playerArchetype }: RunConfig) =>

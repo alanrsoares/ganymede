@@ -23,6 +23,9 @@ export const createMemoLog = (storage: Kv = kv) => {
   };
 };
 
+/** The story mode says some memos at another place, with the same clip. */
+const isAgain = (id: LineId): boolean => "clip" in LINES[id];
+
 /** The Elder recorded it, so no pilot left it. */
 const NOT_THEIRS: LineId = "core-memo-8";
 const ENDINGS = [endingOf(false), endingOf(true)];
@@ -38,6 +41,7 @@ export const recorderOf = (
   const all = (Object.keys(LINES) as LineId[]).filter(
     (id) =>
       isMemo(id) &&
+      !isAgain(id) &&
       isFor(id, hull) &&
       id !== NOT_THEIRS &&
       // Memo one has two versions, and a page has one: the first, once heard.

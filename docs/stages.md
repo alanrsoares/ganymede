@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 17 of the relay, there are 268 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 18 of the relay, there are 269 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes.
 
 ### Chapter 0: First light
 
@@ -103,7 +103,7 @@ The first ship that reached the ice. It comes once, before the first run into st
 | After the ribcage    | Pilot   | Memo three. That patrol flew our formation. I have flown it.     |
 | Before the boss      | CONTROL | That was one of ours. Break it. (now)                            |
 | The boss comes       | Seraph  | Be not afraid, child. (as it takes its wings from its eye)       |
-| Second form          | Seraph  | The name was a mask. We were always watching.                    |
+| Second form          | Seraph  | We were never yours. We were only watching.                      |
 | Third form           | Seraph  | We burn to keep it in the dark. Turn back.                       |
 | It dies              | Seraph  | Now nobody is watching.                                          |
 | Clear                | CONTROL | Good. One is open. Go down. (now)                                |
@@ -122,7 +122,7 @@ The first ship that reached the ice. It comes once, before the first run into st
 | Before the boss       | CONTROL | It only sleeps. Break it.                                   |
 | The boss comes        | Dreamer | Hush, little one. You will wake it.                         |
 | Second form           | Dreamer | We wrote it in the ice. Do not wake it.                     |
-| Third form            | Dreamer | I dream so that it will not wake.                           |
+| Third form            | Dreamer | If I stop, it remembers.                                    |
 | It dies               | Dreamer | Who will sing to it now?                                    |
 | Clear                 | CONTROL | Good. Two are open. You are growing well.                   |
 
@@ -146,8 +146,8 @@ Behind the Door each pilot records one memo that the other three do not have:
 | The last squadron        | CONTROL                     | They came to stop you. Do not ask why.                          |
 | After the fight          | Pilot                       | Memo ten. No fleet ever launched a number three. So what is it? |
 | Before the boss          | CONTROL                     | This is the last one. Break it.                                 |
-| The boss comes           | Elder                       | I have no voice. I took yours.                                  |
-| Second form              | Elder                       | I am older than this moon. I know your name.                    |
+| The boss comes           | Elder                       | Do you hear yourself?                                           |
+| Second form              | Elder                       | Break me, and nothing holds it.                                 |
 | Third form               | Elder                       | I am not the master here. I am the lock.                        |
 | It dies                  | Elder                       | Who told you to do this?                                        |
 | Clear                    | CONTROL                     | Good. It is open. Come in.                                      |
@@ -156,12 +156,12 @@ Behind the Door each pilot records one memo that the other three do not have:
 
 | When                     | Voice                 | Line                                                               |
 | ------------------------ | --------------------- | ------------------------------------------------------------------ |
-| The start                | CONTROL               | The lock is open. Walk. (now)                                      |
+| The start                | CONTROL               | It is open. Walk. (now)                                            |
 | The last gate            | Pilot                 | Memo eleven. I opened the radio. It has been dead since the bones. |
 | Before the landing       | CONTROL, in the head  | You have grown enough.                                             |
 | The landing and after it | CONTROL, in the head  | The seven lines of now, with no radio                              |
 | The boss comes           | CONTROL, in the head  | You did everything I asked.                                        |
-| Second mask              | CONTROL, in the head  | I have a thousand masks. That was the kind one.                    |
+| Second mask              | CONTROL, in the head  | You preferred the voice with static.                               |
 | Third mask               | CONTROL, in the head  | I was never on your radio.                                         |
 | It dies                  | CONTROL, in the head  | Thank you. It is awake.                                            |
 | The ending, 1            | Pilot                 | Last memo. The three were locks.                                   |
@@ -183,8 +183,14 @@ Behind the Door each pilot records one memo that the other three do not have:
 | ------- | ----------- | ---------------------------------------------------------------- | ----------------------------------------- | --------------------------------------- |
 | 1       | Fighter     | None                                                             | Your wing is down there. Go and get them. | My wing is here. I did not know them.   |
 | 2       | Heavy       | Memo one. This is number four. One, two and three do not report. | Hyperion two is alive. Go down.           | I kept the seat. Nobody is coming home. |
-| 3       | Interceptor | Memo four. This recorder says number four. So do my orders.      | Number three is down there. Find it.      | It got away. I am one short.            |
+| 3       | Interceptor | Memo four. This recorder says number four. So do my orders.      | Number three is down there. Find it.      | I found number three. It had my voice.  |
 | 4       | Scout       | I am number four. So were the last two.                          | The way out is down. Walk.                | The ending                              |
+
+The Fighter, the Interceptor and the Scout have their private memo in the cruise of their own chapter, since only the Heavy flies stage 2 there. These lines have a `clip`: they play the clip of the same words in the stage mode. The Interceptor says memo seven after the recorder is found. There is no trial card, since it plays a recorder of number three.
+
+The second mask of chapter 4 says "Valkyrie one to home. I have a thousand masks.", in two voices. Its clip is cut from two others.
+
+The last words of the Interceptor stand until the hunt is built. Then "It got away. I am one short." comes back.
 
 In chapter 4 the lock speaks before the pilot, in the voice of the Interceptor: "I am not the master here. I am the lock." The ending of the relay is `endingOf(true)` in `src/ui/lines.ts`. Home answers once in it, in a warmer colour.
 
@@ -207,7 +213,7 @@ Each of these lines takes the place of the one that comes at the same moment:
 | ----------------------- | -------------------- | --------------- | --------------------------------------------------- |
 | 1, before the fight     | CONTROL              | Bones           | You stopped. Some still move. Shoot them.           |
 | 1, the walk to the boss | CONTROL              | Mercy           | You spared the others. Do not spare this one.       |
-| 1, second form          | Seraph               | Mercy           | The name was a mask. We saw you spare them.         |
+| 1, second form          | Seraph               | Mercy           | We were never yours. We saw you spare them.         |
 | 2, after the first base | CONTROL              | Listened        | You stayed to listen. Nobody is singing. Go down.   |
 | 2, the boss comes       | Dreamer              | Listened        | You listened. Hush now. You will wake it.           |
 | 3, before the fight     | CONTROL              | Mercy           | They came to stop you. Do not spare these.          |
@@ -216,17 +222,17 @@ Each of these lines takes the place of the one that comes at the same moment:
 | 4, the walk to the boss | CONTROL, in the head | Bones           | I can see you now. You stopped for the bones.       |
 | 4, the boss comes       | CONTROL, in the head | Obeyed          | You stood where I said. You did everything I asked. |
 | 4, the boss comes       | CONTROL, in the head | Bones and Mercy | You disobeyed me twice. It opened all the same.     |
-| 4, second mask          | CONTROL, in the head | Listened        | I have a thousand masks. You listened to them all.  |
+| 4, second mask          | CONTROL, in the head | Listened        | You listened to every voice I wore.                 |
 
 Five more lines answer what the pilot did a moment ago. They take the place of no other line:
 
-| Stage | Voice   | When                                                  | Line                       |
-| ----- | ------- | ----------------------------------------------------- | -------------------------- |
-| 1     | Seraph  | The pilot holds fire as it speaks, for the first time | You heard us.              |
-| 1     | CONTROL | Right after it                                        | It lies. Break it.         |
-| 1     | Seraph  | The pilot holds fire as it speaks, once more          | You held again. Go home.   |
-| 2     | Dreamer | The water takes the pilot                             | There. Now it carries you. |
-| 2     | CONTROL | Right after it                                        | Steer. Go down.            |
+| Stage | Voice   | When                                                  | Line                        |
+| ----- | ------- | ----------------------------------------------------- | --------------------------- |
+| 1     | Seraph  | The pilot holds fire as it speaks, for the first time | You heard us.               |
+| 1     | CONTROL | Right after it                                        | Do not answer it. Break it. |
+| 1     | Seraph  | The pilot holds fire as it speaks, once more          | You held again. Go home.    |
+| 2     | Dreamer | The water takes the pilot                             | There. Now it carries you.  |
+| 2     | CONTROL | Right after it                                        | Steer. Go down.             |
 
 - The Seraph fires no shot from the start of a change to 1.8 seconds after its first word. A pilot who holds fire in that time gets the mark, and must begin before the last 0.8 seconds of it. Escorts and older shots can still hurt.
 - On a phone the thumb on the stick also fires, so a pilot there lifts the thumb for both marks.

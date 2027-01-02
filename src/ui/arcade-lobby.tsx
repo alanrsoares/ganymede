@@ -5,6 +5,7 @@
 
 import { Button } from "@ganymede/ui/components/button";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import type { Kv } from "~/drydock/env";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import { lastFall } from "~/runtime/lastFlight";
 import { placeOf } from "~/runtime/report";
@@ -41,7 +42,7 @@ import {
 } from "./flightPlan";
 import { boardOf, topScores } from "./highscores";
 import { BothPaths } from "./hullForm";
-import { metPaths, stageReached } from "./progress";
+import { metCreature, metPaths, stageReached } from "./progress";
 import { CLASS_TINT } from "./shipStats";
 
 // The hull's top-down silhouette in its class tint — the arcade picker's glyph.
@@ -181,17 +182,28 @@ const tierBlurb = (key: ArcadeDifficulty, shape: RunFormat): string => {
 };
 
 // The late subtitles give the story away, so until the pilot has been that far
-// the lobby says less. The last boss goes unnamed too.
+// the lobby says less.
 const UNFLOWN: Readonly<Record<string, string>> = {
-  [STAGE_THREE.name]: `The light is close now. It moves when you do. · ${STAGE_THREE.boss?.name}`,
+  [STAGE_THREE.name]: `The light is close now. It moves when you do.`,
   [STAGE_FOUR.name]: "No chart shows this place. You have orders for it.",
 };
 
-export const stageBlurb = (st: StageScript, reached: number): string => {
+/** A boss has no name here until the pilot has met it. */
+const endOf = ({ boss, entries }: StageScript, storage?: Kv) => {
+  if (!boss) return `${entries.length} waves`;
+  const hidden = boss.skin && !metCreature(boss.skin, storage);
+  return hidden ? undefined : boss.name;
+};
+
+export const stageBlurb = (
+  st: StageScript,
+  reached: number,
+  storage?: Kv,
+): string => {
   const unflown = STAGES.indexOf(st) >= reached ? UNFLOWN[st.name] : undefined;
-  if (unflown) return unflown;
-  const boss = st.boss?.name ?? `${st.entries.length} waves`;
-  return st.subtitle ? `${st.subtitle} · ${boss}` : boss;
+  return [unflown ?? st.subtitle, endOf(st, storage)]
+    .filter(Boolean)
+    .join(" · ");
 };
 
 const stageChoices = (reached: number): readonly Choice<string>[] =>

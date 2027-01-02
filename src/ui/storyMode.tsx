@@ -32,7 +32,7 @@ const StoryView = ({
   const rows = [
     { name: "First light", who: met ? "Valkyrie-01" : "", open: true },
     ...CHAPTERS.map(({ hull, stage }, i) => ({
-      name: stage.name,
+      name: `${i + 1}. ${stage.name}`,
       who: `The ${hull[0].toUpperCase()}${hull.slice(1)}`,
       open: met && i <= far,
     })),

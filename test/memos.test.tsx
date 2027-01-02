@@ -74,6 +74,8 @@ test("a pilot who left all of them has none of the Elder or of another", () => {
       MEMOS.filter(
         (id) =>
           !isFor(id, hull) ||
+          // It stands there once, as the stage mode says it.
+          "clip" in LINES[id] ||
           id === "core-memo-8" ||
           id === "approach-memo-1-follows",
       ),

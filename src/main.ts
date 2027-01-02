@@ -551,7 +551,9 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
       // The page keeps the run too, but a phone can end the app before it.
       c.flow.keepRun();
       startPassage(c.loopState, c.sim.world, (next) => {
-        c.flow.wayDown.show(cleared, c.toasts.take(), trialOf(world, c.audio));
+        // In the story there is one recorder, and no number three.
+        const trial = memory.story ? null : trialOf(world, c.audio);
+        c.flow.wayDown.show(cleared, c.toasts.take(), trial);
         void c.curtain.prepare(next);
       });
     };

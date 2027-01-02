@@ -392,7 +392,7 @@ const BottomGroup = ({
 }) => (
   <div className="splash-bottom">
     <Label
-      text="Story: four pilots go down, one after the other. Arcade: fly one ship against what the moon sends. Autobattle: set the fleets on each other, and watch."
+      text="Story: four pilots go down, one after the other. Arcade: take one pilot all the way down, or hold against the waves. Autobattle: set the fleets on each other, and watch."
       style={{
         maxWidth: "34rem",
         textWrap: "balance",

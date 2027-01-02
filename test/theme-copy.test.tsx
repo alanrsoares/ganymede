@@ -70,10 +70,12 @@ describe("story gates", () => {
 
   test("the lobby and the codex hold their spoilers back", () => {
     const boss = STAGE_THREE.boss?.name ?? "";
-    expect(stageBlurb(STAGE_THREE, 2)).toStartWith("The light is close now.");
-    expect(stageBlurb(STAGE_THREE, 3)).toBe(
-      `${STAGE_THREE.subtitle} · ${boss}`,
-    );
+    const blurb = (flown: number) => stageBlurb(STAGE_THREE, flown, run(flown));
+    expect(blurb(2)).toBe("The light is close now. It moves when you do.");
+    expect(blurb(3)).toBe(STAGE_THREE.subtitle ?? "");
+    expect(blurb(4)).toBe(`${STAGE_THREE.subtitle} · ${boss}`);
+    for (const stage of STAGES)
+      expect(stageBlurb(stage, 1, memory())).not.toContain(stage.boss?.name);
     const lock = FEATS.find((f) => f.id === "last-lock");
     if (!lock) throw new Error("no last-lock feat");
     expect(featName(lock, false)).toBe("No record");

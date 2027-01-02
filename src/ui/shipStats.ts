@@ -48,7 +48,7 @@ export const ARCHETYPE_INFO: Record<Archetype, ArchetypeInfo> = {
     label: "Scout",
     tagline: "fast · fragile · recon",
     blurb:
-      "Fastest cruise and the lightest hull. No heavy weapons. Nearby allies share its base-raid progress.",
+      "Fastest cruise and the lightest hull. No heavy weapons. When it strikes a base, the ships near it grow too.",
   },
   fighter: {
     label: "Fighter",
@@ -102,7 +102,7 @@ export const TIERS: readonly Tier[] = [
   {
     level: 3,
     title: "Grown over",
-    note: "squad focus fire · at the stick, any hull can throw a missile",
+    note: "the ships near it shoot at one target · at the stick, any hull can throw a missile",
     gated: [
       { archetype: "heavy", note: "proximity mines unlocked" },
       {
@@ -193,7 +193,7 @@ export const statsFor = (a: Archetype, lvl: number): ShipStats => {
     // The piloted ship never fires it.
     [carriesArc(a), at(lvl >= ARC_MIN_LEVEL, "auto chain arc", ARC_MIN_LEVEL)],
     [isCarrier(a), "refuels allies"],
-    [isRecon(a), "shares raid intel"],
+    [isRecon(a), "its raids feed the others"],
     [mod.meleeResist > 0, `${pct(mod.meleeResist)}% melee armor`],
     [mod.pierceArmor > 0, `${pct(mod.pierceArmor)}% pierce armor`],
   ];

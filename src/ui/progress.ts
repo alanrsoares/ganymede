@@ -71,12 +71,15 @@ const PEOPLE_OF: Partial<Record<HorrorId, HorrorId>> = {
 };
 
 /** What the codex shows. It holds back the commander, the mini-bosses and their
- * people until the pilot has met them. The first boss waits too, or its name
- * would say what becomes of the pilot of chapter 0. */
+ * people until the pilot has met them. The boss of a stage waits too, or its name
+ * would give the story away. */
 export const metCreature = (id: HorrorId, storage: Kv = kv): boolean => {
   if (id === "chaos") return metControl(storage);
-  if (id === "seraph")
-    return stageReached(storage) > 1 || keptIds(MET_KEY, storage).has(id);
+  const stage = STAGES.findIndex((s) => s.boss?.skin === id);
+  if (stage >= 0)
+    return (
+      stageReached(storage) > stage + 1 || keptIds(MET_KEY, storage).has(id)
+    );
   const lord = PEOPLE_OF[id] ?? id;
   return !LESSER_LORDS.includes(lord) || keptIds(MET_KEY, storage).has(lord);
 };

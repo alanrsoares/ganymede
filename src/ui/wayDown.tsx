@@ -137,7 +137,7 @@ const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
         </DialogTitle>
         <DialogDescription className="text-sm">
           {relay && next === STAGE_FOUR
-            ? "The lock is open. They were ordered to open it."
+            ? "The lock is open. They were ordered to open it. The way down goes past the bones."
             : next.subtitle}
         </DialogDescription>
       </div>
