@@ -6,8 +6,25 @@
 // The body announces the attack. A ten-way ring shooter wears ten petals, a
 // spiral shooter is a pinwheel, a cross shooter has four mouths.
 
+import {
+  type Arm,
+  between,
+  bones,
+  flesh,
+  type HandLook,
+  hand,
+  hangOn,
+  headingOf,
+  type Moves,
+  rigOf,
+  type Spot,
+  step,
+  stick,
+  talons,
+} from "./anatomy";
 import type {
   ArticulationDef,
+  JointDef,
   PaletteKey,
   PartDef,
   PrimDef,
@@ -758,6 +775,29 @@ const SEER: PartDef[] = [
   ),
 ];
 
+/** A thin arm that beats time, one after the other down the body. */
+const conducts = (
+  root: Spot,
+  heading: number,
+  long: number,
+  phase: number,
+): PartDef[] => {
+  const elbow = step(root, heading + 24, long * 0.48);
+  const arm: Arm = [root, elbow, step(elbow, heading - 36, long * 0.44, 0.06)];
+  const moves: Moves = { path: [0.08, 0.13], phase, grasp: [0.25, 0.3] };
+  return [
+    ...bones(arm, 0.13, "starved", "bone", moves),
+    ...hand(arm, moves, {
+      size: 0.34,
+      thumb: -1,
+      color: "bone",
+      nail: "ichor",
+      thick: 0.12,
+      spread: 1.2,
+    }),
+  ].map((p) => ({ ...p, mirror: true }));
+};
+
 /** Cantor: a cowl of bone over a throat, and thin arms raised to conduct. It is
  * the one small horror with no eye. */
 const CANTOR: PartDef[] = [
@@ -776,21 +816,8 @@ const CANTOR: PartDef[] = [
       mirror: true,
     }),
   ),
-  ...[62, 92, 120].flatMap((h, i) =>
-    limb({
-      at: [0.26, 0.2 - i * 0.2, 0.02],
-      heading: h,
-      curl: 9,
-      joints: 6,
-      length: 1.02 - i * 0.1,
-      width: 0.1,
-      color: "bone",
-      tip: "ichor",
-      swing: 0.2,
-      mirror: true,
-      paired: true,
-      phase: i * 0.8,
-    }),
+  ...[56, 88, 120].flatMap((h, i) =>
+    conducts([0.26, 0.2 - i * 0.2, 0.02], h, 0.86 - i * 0.08, i * 0.8),
   ),
   orb([0, -0.06, 0], [0.74, 1.04, 0.56], "carapace"),
   orb([0, 0.34, 0.08], [0.86, 0.8, 0.62], "bone"),
@@ -807,6 +834,23 @@ const CANTOR: PartDef[] = [
     orb([0, y, 0.24], [0.13, 0.1, 0.12], "ichor"),
   ),
 ];
+
+const gripping = (
+  arm: Arm,
+  look: Pick<HandLook, "size" | "heading" | "thumb">,
+): PartDef[] => {
+  const moves: Moves = { path: [0.07, 0.08], grip: 0.7, grasp: [0.35, 0.3] };
+  return [
+    ...bones(arm, 0.14, "starved", "carapace", moves),
+    ...hand(arm, moves, {
+      color: "carapace",
+      nail: "bone",
+      claw: 0.42,
+      thick: 0.13,
+      ...look,
+    }),
+  ].map((p) => ({ ...p, mirror: true }));
+};
 
 /** Night-gaunt: the one that flies for the pilot. Thin, horned and winged, with
  * a smooth blank where a face should be. It has no eye and no mouth. */
@@ -832,30 +876,23 @@ const NIGHTGAUNT: PartDef[] = [
     tip: "fang",
     swing: 0.5,
   }),
-  // Legs folded back, arms thrown forward.
-  ...limb({
-    at: [0.09, -0.36, 0.02],
-    heading: 168,
-    curl: 5,
-    joints: 4,
-    length: 0.66,
-    width: 0.12,
-    color: "carapace",
-    tip: "bone",
-    mirror: true,
-  }),
-  ...limb({
-    at: [0.17, 0.3, 0.06],
-    heading: 40,
-    curl: -15,
-    joints: 4,
-    length: 0.72,
-    width: 0.11,
-    color: "carapace",
-    tip: "bone",
-    mirror: true,
-    swing: 0.3,
-  }),
+  // Legs folded back, arms thrown forward, and hands that hold on.
+  ...gripping(
+    [
+      [0.1, -0.4, 0.02],
+      [0.32, -0.66, 0.05],
+      [0.2, -1.02, 0],
+    ],
+    { size: 0.26, thumb: 1 },
+  ),
+  ...gripping(
+    [
+      [0.17, 0.3, 0.06],
+      [0.54, 0.42, 0.1],
+      [0.5, 0.82, 0.12],
+    ],
+    { size: 0.36, heading: -12, thumb: -1 },
+  ),
   orb([0, -0.05, 0], [0.32, 0.94, 0.3], "carapace"),
   orb([0, 0.2, 0.06], [0.4, 0.4, 0.3], "flesh"),
   orb([0, 0.58, 0.08], [0.3, 0.4, 0.32], "bone"),
@@ -1371,8 +1408,6 @@ const MASK: Extra = { maxLevel: 2 };
 const MONK: Extra = { minLevel: 3, maxLevel: 4 };
 const HOWL: Extra = { minLevel: 5 };
 
-type Spot = [number, number, number];
-
 /** One bone, from joint to joint. */
 const bone = (a: Spot, b: Spot, w: number, color: PaletteKey): PartDef => {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -1386,61 +1421,52 @@ const bone = (a: Spot, b: Spot, w: number, color: PaletteKey): PartDef => {
   };
 };
 
-/** Four needles in a fan about `heading`. */
-const needles = ([x, y, z]: Spot, heading: number): PartDef[] =>
-  [-30, -10, 10, 30].map((h, i) => {
-    const a = (heading + h) * RAD;
-    const long = i % 3 ? 0.4 : 0.3;
-    return {
-      prim: HEX(0.1),
-      scale: [0.045, long, 0.045],
-      rot: [0, 0, 0 - a],
-      pos: [x + Math.sin(a) * long * 0.45, y + Math.cos(a) * long * 0.45, z],
-      color: "bone",
-    };
-  });
-
-/** Between two joints: `t` is 0 at the first and 1 at the second. */
-const between = (a: Spot, b: Spot, t: number): Spot => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-
-/** What an arm of `jointed` carries turns with it. */
-const armRig = ([from, elbow, hand]: readonly [Spot, Spot, Spot]): RigDef => {
-  const reach = ([x, y]: Spot): number => Math.hypot(x - from[0], y - from[1]);
-  return {
-    kind: "limb",
-    pivot: [from[0], from[1]],
-    length: Math.max(reach(elbow), reach(hand)),
-    phase: (from[1] * 2.7 + hand[1]) % (Math.PI * 2),
-    swing: 0.13,
-    grip: 0.3,
-    lag: 1.1,
-  };
+/** A leg of the Howler. Its foot is one more hand. */
+const stands = (leg: Arm): PartDef[] => {
+  const moves: Moves = { path: [0.04, 0.05], grip: 0.2, grasp: [0.15, 0.12] };
+  return [
+    ...bones(leg, 0.2, "starved", "pitch", moves),
+    ...hand(leg, moves, {
+      size: 0.46,
+      heading: 8,
+      thumb: -1,
+      color: "pitch",
+      nail: "ivory",
+      claw: 0.4,
+    }),
+  ].map((p) => ({ ...p, mirror: true, ...HOWL }));
 };
 
-/** A mirrored arm with an elbow, a gold cuff that no mask takes off, and a hand
- * of needles. `fingers` is their heading; without it the limb ends in a point.
- * It turns about the shoulder as a wing does, so a pair of arms makes one
- * gesture and the water does not part them. */
-const jointed = (
-  [from, elbow, hand]: readonly [Spot, Spot, Spot],
-  width: number,
-  e: Extra,
-  fingers?: number,
-): PartDef[] => {
-  const rig = armRig([from, elbow, hand]);
-  const [low, high] = [0.72, 0.94].map((t) => between(elbow, hand, t));
+/** A mirrored arm of the Howler, starved and as black as it is. No mask takes the
+ * gold cuff off. */
+const blessing = (arm: Arm, width: number, heading: number): PartDef[] => {
+  const moves: Moves = {
+    path: [0.05, 0.07],
+    grip: 0.5,
+    grasp: [0.25, 0.22],
+  };
+  const [, elbow, wrist] = arm;
   return [
-    bone(from, elbow, width, "pitch"),
-    bone(elbow, hand, width * 0.72, "pitch"),
-    orb(elbow, [width, width, width], "pitch"),
-    ...(fingers === undefined
-      ? []
-      : [bone(low, high, width * 0.95, "gold"), ...needles(hand, fingers)]),
-  ].map((p) => ({ ...p, mirror: true, rig, ...e }));
+    ...bones(arm, width, "starved", "pitch", moves),
+    ...hangOn(arm, moves, "fore", [
+      bone(
+        between(elbow, wrist, 0.76),
+        between(elbow, wrist, 0.96),
+        width * 0.95,
+        "gold",
+      ),
+    ]),
+    ...hand(arm, moves, {
+      size: 0.52,
+      heading,
+      thumb: -1,
+      color: "pitch",
+      nail: "ivory",
+      claw: 0.46,
+      thick: 0.11,
+      spread: 1.15,
+    }),
+  ].map((p) => ({ ...p, mirror: true, ...HOWL }));
 };
 
 /** A stiff cloth of gold with lapis stripes. It widens toward the pilot by
@@ -1565,7 +1591,7 @@ const runes = (): PartDef[] => {
 };
 
 /** The arms of the king: shoulder, elbow and hand of the right one. */
-const REGAL: readonly [Spot, Spot, Spot] = [
+const REGAL: Arm = [
   [0.34, 0, 0],
   [0.92, 0.26, 0.04],
   [1.2, -0.34, 0.1],
@@ -1785,6 +1811,13 @@ const robe = (): PartDef[] => [
   ),
 ];
 
+const across = (j: JointDef): JointDef => ({
+  ...j,
+  elbow: [0 - j.elbow[0], j.elbow[1]],
+  wrist: [0 - j.wrist[0], j.wrist[1]],
+  path: [0 - j.path[0], j.path[1]],
+});
+
 /** The same part on the other side of the body, alone. */
 const flipped = (p: PartDef): PartDef => {
   const [rx, ry, rz] = p.rot ?? [0, 0, 0];
@@ -1800,16 +1833,20 @@ const flipped = (p: PartDef): PartDef => {
             pivot: [0 - rig.pivot[0], rig.pivot[1]],
             swing: 0 - (rig.swing ?? 0),
             grip: 0 - (rig.grip ?? 0),
+            ...(rig.joint ? { joint: across(rig.joint) } : {}),
           },
         }
       : {}),
   };
 };
 
+/** How the arms of the king and of the monk move, and all that they carry. */
+const ROBED: Moves = { path: [0.05, 0.07], grip: 0.3, grasp: [0.2, 0.2] };
+
 /** A wide sleeve from the shoulder to `t` of the way down the forearm. Its low
  * side hangs from the arm. */
 const sleeve = (
-  arm: readonly [Spot, Spot, Spot],
+  arm: Arm,
   t: number,
   cut: Partial<Drape> & Pick<Drape, "line">,
   color: PaletteKey,
@@ -1824,7 +1861,7 @@ const sleeve = (
     { deep: 0.8, folds: 8, ...cut, length: Math.hypot(dx, dy) },
     color,
     border,
-  ).map((p) => ({ ...p, mirror: true, rig: armRig(arm) }));
+  ).map((p) => ({ ...p, mirror: true, rig: rigOf(arm, ROBED, "cloth") }));
 };
 
 /** One finger of a starved hand, from joint to joint: long thin bones, a knuckle
@@ -1845,21 +1882,16 @@ const finger = (
     return [long, orb(to, [w * knuckle, w * knuckle, w * knuckle], "ivory")];
   });
 
-/** From a spot, `far` along a heading. */
-const step = ([x, y, z]: Spot, h: number, far: number, rise = 0): Spot => [
-  x + Math.sin(h * RAD) * far,
-  y + Math.cos(h * RAD) * far,
-  z + rise,
-];
-
 /** An open hand of bone about `heading`. Each joint droops by `droop` more. */
 const openHand = (
-  wrist: Spot,
+  arm: Arm,
   heading: number,
   size: number,
   droop: number,
 ): PartDef[] => [
-  orb(wrist, [size * 0.17, size * 0.17, size * 0.17], "ivory"),
+  ...hangOn(arm, ROBED, "hand", [
+    orb(arm[2], [size * 0.17, size * 0.17, size * 0.17], "ivory"),
+  ]),
   ...(
     [
       [-52, 0.52, 0.2], // the thumb
@@ -1868,22 +1900,32 @@ const openHand = (
       [9, 0.95, 0.37],
       [23, 0.78, 0.34],
     ] as const
-  ).flatMap(([spread, long, palm]) => {
+  ).flatMap(([spread, long, palm], i) => {
     const h = heading + spread;
-    const knuckle = step(wrist, h, palm * size, 0.05);
+    const knuckle = step(arm[2], h, palm * size, 0.05);
     const second = step(knuckle, h + spread * 0.5 + droop, long * 0.4 * size);
     const third = step(second, h + droop * 2.4, long * 0.3 * size);
     const tip = step(third, h + droop * 3.6, long * 0.36 * size);
-    return finger([wrist, knuckle, second, third, tip], size * 0.085);
+    const rig = rigOf(arm, ROBED, "hand", {
+      knuckle: [knuckle[0], knuckle[1]],
+      heading: (h + droop * 2) * RAD,
+      length: long * size,
+      beat: i * 0.8,
+    });
+    const joints = [arm[2], knuckle, second, third, tip];
+    return finger(joints, size * 0.085).map((p) => ({ ...p, rig }));
   }),
 ];
 
 /** The gold cuff at the wrist. */
-const cuff = ([, elbow, hand]: readonly [Spot, Spot, Spot]): PartDef =>
-  bone(between(elbow, hand, 0.68), between(elbow, hand, 0.88), 0.14, "gold");
+const cuff = (arm: Arm): PartDef[] => {
+  const [, elbow, wrist] = arm;
+  const [low, high] = [0.68, 0.88].map((t) => between(elbow, wrist, t));
+  return hangOn(arm, ROBED, "fore", [bone(low, high, 0.14, "gold")]);
+};
 
 /** What a sleeve lets out: the two bare bones of a forearm. */
-const forearm = (arm: readonly [Spot, Spot, Spot]): PartDef[] => {
+const forearm = (arm: Arm): PartDef[] => {
   const [, [ex, ey, ez], [hx, hy, hz]] = arm;
   return [-1, 1].map((side) => ({
     ...bone(
@@ -1894,35 +1936,40 @@ const forearm = (arm: readonly [Spot, Spot, Spot]): PartDef[] => {
     ),
     prim: HEX(0.8),
     mirror: true,
-    rig: armRig(arm),
+    rig: rigOf(arm, ROBED, "fore"),
   }));
 };
 
-/** A cuff, and a hand of bone that closes round a staff. */
-const grasp = (arm: readonly [Spot, Spot, Spot]): PartDef[] => {
+/** A cuff, and a fist of bone round a staff: the back of the hand lies along it,
+ * four fingers go over it, and the thumb locks them. */
+const grasp = (arm: Arm): PartDef[] => {
   const [x, y, z] = arm[2];
-  const wrist: Spot = [x + 0.01, y + 0.24, z + 0.05];
+  const heel: Spot = [x + 0.03, y + 0.26, z + 0.02];
+  const fist = [-0.15, -0.055, 0.04, 0.125].flatMap((up, i) => {
+    const knuckle: Spot = [x + 0.13 - i * 0.008, y + up, z + 0.1];
+    const over: Spot = [x + 0.01, y + up - 0.02, z + 0.2];
+    return [
+      stick(heel, knuckle, 0.06, 0.9, "ivory"),
+      orb(knuckle, [0.09, 0.09, 0.09], "ivory"),
+      stick(knuckle, over, 0.078, 0.9, "ivory"),
+      stick(over, [x - 0.12, y + up + 0.02, z + 0.12], 0.07, 0.3, "ivory"),
+    ];
+  });
+  const thumb: Spot = [x - 0.1, y + 0.14, z + 0.14];
   return [
-    cuff(arm),
-    // Four fingers go over the staff, and the nails come back under it.
-    ...[-0.17, -0.07, 0.03, 0.12].flatMap((up, i) =>
-      finger(
-        [
-          wrist,
-          [x + 0.12, y + up, z + 0.1],
-          [x - 0.07, y + up - 0.01, z + 0.19],
-          [x - 0.16 + i * 0.012, y + up + 0.12, z + 0.1],
-        ],
-        0.075,
-        1,
-      ),
-    ),
-  ].map((p) => ({ ...p, mirror: true, rig: armRig(arm) }));
+    ...cuff(arm),
+    ...hangOn(arm, ROBED, "hand", [
+      ...fist,
+      orb(heel, [0.13, 0.13, 0.12], "ivory"),
+      stick(heel, thumb, 0.08, 0.9, "ivory"),
+      stick(thumb, [x - 0.06, y - 0.06, z + 0.22], 0.075, 0.35, "ivory"),
+    ]),
+  ].map((p) => ({ ...p, mirror: true }));
 };
 
 /** A staff through the hand, banded, and what its head is made of. */
 const staff = (
-  arm: readonly [Spot, Spot, Spot],
+  arm: Arm,
   long: number,
   head: (top: Spot) => PartDef[],
 ): PartDef[] => {
@@ -1935,10 +1982,10 @@ const staff = (
       bone(between(foot, top, t), between(foot, top, t + 0.06), 0.1, "lapis"),
     ),
     ...head(top),
-  ].map((p) => ({ ...p, rig: armRig(arm) }));
+  ].map((p) => ({ ...p, rig: rigOf(arm, ROBED, "hand") }));
 };
 
-const crook = (arm: readonly [Spot, Spot, Spot]): PartDef[] =>
+const crook = (arm: Arm): PartDef[] =>
   staff(arm, 0.62, ([x, y, z]) => {
     const r = 0.17;
     const at = (h: number): Spot => [
@@ -1952,7 +1999,7 @@ const crook = (arm: readonly [Spot, Spot, Spot]): PartDef[] =>
   });
 
 /** Three cords with a drop of lapis at the end of each. */
-const flail = (arm: readonly [Spot, Spot, Spot]): PartDef[] =>
+const flail = (arm: Arm): PartDef[] =>
   staff(arm, 0.62, ([x, y, z]) =>
     [3, 15, 27].flatMap((h, k) => {
       const at = (t: number): Spot => [
@@ -2026,7 +2073,7 @@ const hood = (): PartDef[] => [
 ];
 
 /** The arms of the monk: shoulder, elbow and hand of the right one. */
-const BLESSING: readonly [Spot, Spot, Spot] = [
+const BLESSING: Arm = [
   [0.3, 0.1, 0],
   [0.78, 0.42, 0.06],
   [1.24, 0.5, 0.14],
@@ -2115,7 +2162,7 @@ const CHAOS: PartDef[] = [
   // the other, both clear of the wheel.
   ...forearm(REGAL).map((p) => ({ ...p, ...MASK })),
   ...grasp(REGAL).map((p) => ({ ...p, ...MASK })),
-  ...sleeve(REGAL, 0.12, { line: [0.15, 0.17, 0.2], sag: 1.9 }, "silk", [
+  ...sleeve(REGAL, 0.34, { line: [0.15, 0.17, 0.2], sag: 1.9 }, "silk", [
     "gold",
     0.1,
   ]).map((p) => ({ ...p, ...MASK })),
@@ -2147,10 +2194,9 @@ const CHAOS: PartDef[] = [
   ...lamprey(-0.52, 0.06, 0.345).map((p) => ({ ...p, ...MONK })),
   orb([0, 0.5, -0.06], [0.5, 1.2, 0.34], "pitch", MONK),
   ...forearm(BLESSING).map((p) => ({ ...p, ...MONK })),
-  ...[cuff(BLESSING), ...openHand(BLESSING[2], 66, 0.6, -11)].map((p) => ({
+  ...[...cuff(BLESSING), ...openHand(BLESSING, 66, 0.6, -11)].map((p) => ({
     ...p,
     mirror: true,
-    rig: armRig(BLESSING),
     ...MONK,
   })),
   // What wriggles under the silk.
@@ -2231,55 +2277,47 @@ const CHAOS: PartDef[] = [
     }),
   ),
   // Four pairs of arms, one above the other, evenly spread.
-  ...jointed(
+  ...blessing(
     [
       [0.44, -0.04, -0.12],
       [0.84, -0.54, -0.12],
       [1.0, -0.94, 0],
     ],
     0.12,
-    HOWL,
     165,
   ),
-  ...jointed(
+  ...blessing(
     [
       [0.52, 0, -0.06],
       [1.1, -0.1, -0.06],
       [1.46, -0.52, 0.02],
     ],
     0.13,
-    HOWL,
     148,
   ),
-  ...jointed(
+  ...blessing(
     [
       [0.52, 0.06, 0],
       [1.08, 0.34, 0],
       [1.58, 0.2, 0.06],
     ],
     0.13,
-    HOWL,
     105,
   ),
-  ...jointed(
+  ...blessing(
     [
       [0.44, 0.1, 0.06],
       [0.82, 0.66, 0.06],
       [1.28, 0.9, 0.1],
     ],
     0.12,
-    HOWL,
     60,
   ),
-  ...jointed(
-    [
-      [0.11, 0.88, 0],
-      [0.25, 1.38, 0.08],
-      [0.3, 1.94, 0],
-    ],
-    0.14,
-    HOWL,
-  ),
+  ...stands([
+    [0.11, 0.88, 0],
+    [0.27, 1.3, 0.08],
+    [0.2, 1.68, 0],
+  ]),
   ...[20, 44].flatMap((h, i) =>
     limb({
       at: [0.1, 0.88, -0.14],
@@ -2419,12 +2457,9 @@ const goatLeg = (hip: Spot, knee: Spot, w: number): PartDef[] => {
   };
   const [x, y, z] = alongLimb(shank, 0.78);
   const [low] = limb({ ...shank, barbs: 0 });
-  // No lag: a lag draws rings round a limb, and a striped leg is a stocking.
-  const rig: RigDef = {
-    ...armRig([hip, knee, [x, y, z]]),
-    swing: 0.06,
-    lag: 0,
-  };
+  const leg: Arm = [hip, knee, [x, y, z]];
+  // It shifts its weight, and the hoof is put down flat.
+  const moves: Moves = { path: [0.03, 0.05], holds: true };
   const toe = (side: number): PartDef => ({
     prim: SLAB(0.55, 0.5, 0.2),
     scale: [w * 0.3, w * 0.5, w * 0.5],
@@ -2433,16 +2468,13 @@ const goatLeg = (hip: Spot, knee: Spot, w: number): PartDef[] => {
     color: "bone",
   });
   return [
-    bone(hip, knee, w * 1.2, "hide"),
-    orb(knee, [w * 0.84, w * 0.84, w * 0.84], "hide"),
-    low,
-    toe(-1),
-    toe(1),
-  ].map((p) => ({
-    ...p,
-    rig,
-    mirror: true,
-  }));
+    ...hangOn(leg, moves, "upper", [
+      bone(hip, knee, w * 1.2, "hide"),
+      orb(knee, [w * 0.84, w * 0.84, w * 0.84], "hide"),
+    ]),
+    ...hangOn(leg, moves, "fore", [low]),
+    ...hangOn(leg, moves, "hand", [toe(-1), toe(1)]),
+  ].map((p) => ({ ...p, mirror: true }));
 };
 
 /** Teeth down both sides of a mouth that is torn open from top to bottom. */
@@ -2506,6 +2538,17 @@ const DARK_YOUNG: PartDef[] = [
   ...gash(7, [0, 0.02, 0.38], [0.17, 0.36]),
 ];
 
+/** A bird's leg, held ready, and its talons. */
+const perched = (root: Spot, heading: number): PartDef[] => {
+  const knee = step(root, heading + 18, 0.3);
+  const leg: Arm = [root, knee, step(knee, heading - 62, 0.28)];
+  const moves: Moves = { path: [0.05, 0.07], grip: 0.8, grasp: [0.5, 0.2] };
+  return [
+    ...bones(leg, 0.13, "starved", "bone", moves),
+    ...talons(leg, moves, { size: 0.24, thick: 0.2 }, "fang"),
+  ].map((p) => ({ ...p, mirror: true }));
+};
+
 /** Byakhee: neither crow nor wasp. A beak, a thin waist and a hooked sting. */
 const BYAKHEE: PartDef[] = [
   ...batWings({
@@ -2539,20 +2582,7 @@ const BYAKHEE: PartDef[] = [
     tip: "fang",
     swing: 0.3,
   }),
-  ...[38, 78].flatMap((h, i) =>
-    limb({
-      at: [0.14, 0.24 - i * 0.2, 0.1],
-      heading: h,
-      curl: -26,
-      joints: 4,
-      length: 0.56,
-      width: 0.09,
-      color: "bone",
-      tip: "fang",
-      swing: 0.2,
-      mirror: true,
-    }),
-  ),
+  ...[38, 82].flatMap((h, i) => perched([0.14, 0.24 - i * 0.2, 0.1], h)),
 ];
 
 // --- Father Dagon and his people --------------------------------------------------
@@ -2560,8 +2590,6 @@ const BYAKHEE: PartDef[] = [
 /** He clings, then he swims. */
 const CLINGS: Extra = { maxLevel: 2 };
 const SWIMS: Extra = { minLevel: 3 };
-
-type Arm = readonly [Spot, Spot, Spot];
 
 interface Web {
   heading: number;
@@ -2595,10 +2623,16 @@ const web = (
     ...extra(e),
   }));
 
-/** An arm that thins from the shoulder, a fin along the forearm, and its hand. */
-const finned = (arm: Arm, w: number, hand: Web, e: Extra): PartDef[] => {
+/** A heavy arm, a fin along the forearm, and a hand with skin between its
+ * fingers. */
+const finned = (
+  arm: Arm,
+  w: number,
+  look: Pick<HandLook, "size" | "heading" | "thumb">,
+  moves: Moves,
+  e: Extra,
+): PartDef[] => {
   const [from, elbow, wrist] = arm;
-  const rig = armRig(arm);
   const out = Math.sign(elbow[0]) * w * 0.4;
   const beside = ([x, y, z]: Spot): Spot => [x + out, y, z - 0.06];
   const fin = bone(
@@ -2608,15 +2642,23 @@ const finned = (arm: Arm, w: number, hand: Web, e: Extra): PartDef[] => {
     "liver",
   );
   return [
-    ...[
+    ...bones(arm, w, "strong", "slate", moves),
+    ...hangOn(arm, moves, "upper", [
       orb(from, [w * 1.3, w * 1.3, w * 1.1], "slate"),
-      bone(from, elbow, w * 1.06, "slate"),
-      orb(elbow, [w * 0.92, w * 0.92, w * 0.86], "slate"),
-      bone(elbow, wrist, w * 0.8, "slate"),
-      { ...fin, scale: [fin.scale[0], fin.scale[1], 0.05] as Spot },
-    ].map((p) => ({ ...p, rig, ...extra(e) })),
-    ...web(wrist, hand, rig, e),
-  ];
+    ]),
+    ...hangOn(arm, moves, "fore", [
+      { ...fin, scale: [fin.scale[0], fin.scale[1], 0.05] },
+    ]),
+    ...hand(arm, moves, {
+      color: "slate",
+      nail: "bone",
+      web: "liver",
+      claw: 0.28,
+      thick: 0.115,
+      spread: 1.35,
+      ...look,
+    }),
+  ].map((p) => ({ ...p, ...extra(e) }));
 };
 
 /** Old stone that somebody cut: drums that do not quite stand on each other,
@@ -2766,12 +2808,25 @@ const DAGON: PartDef[] = [
   orb([0, 0.88, 0.2], [0.9, 0.5, 0.36], "pallor", SWIMS),
   orb([0, 0.82, 0.34], [0.72, 0.36, 0.24], "hollow", SWIMS),
   ...gape(9, [0, 0.82, 0.44], [0.34, 0.17]),
-  ...finned(HOLD, 0.34, { heading: 60, span: 0.56, spread: 110 }, CLINGS),
-  ...finned(THROW, 0.34, { heading: 8, span: 0.66, spread: 120 }, CLINGS),
+  ...finned(
+    HOLD,
+    0.36,
+    { size: 0.72, heading: 74, thumb: 1 },
+    { path: [0.02, 0.03], holds: true, grasp: [0.7, 0.12] },
+    CLINGS,
+  ),
+  ...finned(
+    THROW,
+    0.36,
+    { size: 0.84, heading: 4, thumb: -1 },
+    { path: [0.14, 0.16], grip: 0.9, grasp: [0.3, 0.16] },
+    CLINGS,
+  ),
   ...finned(
     STROKE,
-    0.3,
-    { heading: 196, span: 0.66, spread: 84 },
+    0.33,
+    { size: 0.8, heading: 190, thumb: 1 },
+    { path: [0.14, 0.2], grasp: [0.15, 0.1] },
     { ...SWIMS, mirror: true },
   ),
 ];
@@ -2790,8 +2845,9 @@ const DEEPONE: PartDef[] = [
       [0.78, 0.22, 0.04],
       [0.56, 0.84, 0.08],
     ],
-    0.2,
-    { heading: -6, span: 0.5, spread: 100 },
+    0.21,
+    { size: 0.56, heading: -10, thumb: -1 },
+    { path: [0.14, 0.14], grip: 0.8, grasp: [0.25, 0.2] },
     { mirror: true },
   ),
   ...finned(
@@ -2800,8 +2856,9 @@ const DEEPONE: PartDef[] = [
       [0.54, -0.72, 0],
       [0.26, -1.14, 0],
     ],
-    0.24,
-    { heading: 172, span: 0.46, spread: 80 },
+    0.25,
+    { size: 0.54, heading: 168, thumb: 1 },
+    { path: [0.1, 0.14], grasp: [0.1, 0.1] },
     { mirror: true },
   ),
 ];
@@ -2834,20 +2891,39 @@ const shard = (
   };
 };
 
-/** A leg of three blades that turns about its first joint. */
+/** A leg of three blades and three claws. It runs: the heel goes round and the
+ * knee follows. */
 const shank = (
   [hip, knee, heel, claw]: readonly [Spot, Spot, Spot, Spot],
   w: number,
   phase: number,
   e: Extra,
 ): PartDef[] => {
-  const rig: RigDef = { ...armRig([hip, knee, claw]), phase, swing: 0.16 };
-  const more = { ...e, rig, mirror: true };
+  const leg: Arm = [hip, knee, heel];
+  const moves: Moves = {
+    phase,
+    path: [0.05, 0.13],
+    grasp: [0.1, 0.16],
+    grip: 0.25,
+  };
+  const toes = between(heel, claw, 0.45);
+  const look = {
+    size: Math.hypot(claw[0] - toes[0], claw[1] - toes[1]) * 1.5,
+    heading: headingOf(heel, claw),
+    thick: 0.2,
+  };
   return [
-    shard(hip, between(hip, knee, 1.2), w * 1.7, "pitch", more),
-    shard(knee, heel, w, "pitch", { ...more, end: 0.4 }),
-    shard(heel, claw, w * 0.8, "bone", more),
-  ];
+    ...hangOn(leg, moves, "upper", [
+      shard(hip, between(hip, knee, 1.2), w * 1.7, "pitch"),
+    ]),
+    ...hangOn(leg, moves, "fore", [
+      shard(knee, heel, w * 1.05, "pitch", { end: 0.5 }),
+    ]),
+    ...hangOn(leg, moves, "hand", [
+      shard(heel, between(heel, claw, 0.55), w * 0.8, "pitch", { end: 0.7 }),
+    ]),
+    ...talons(leg, moves, look, "bone", toes),
+  ].map((p) => ({ ...p, ...extra(e), mirror: true }));
 };
 
 /** The Hound, at full stretch: a long head with its ears laid back, a deep chest
@@ -2948,52 +3024,54 @@ const HOUND: PartDef[] = [
 const PLAYS: Extra = { maxLevel: 2 };
 const BROKEN: Extra = { minLevel: 3 };
 
-/** A thin arm that ends in a paw of three fingers. */
-const paw = (arm: Arm, w: number, e: Extra): PartDef[] => {
-  const [from, elbow, hand] = arm;
-  const rig: RigDef = { ...armRig(arm), swing: 0.1, phase: from[1] * 5 };
-  const bone = (a: Spot, b: Spot, wide: number, end: number): PartDef => ({
-    prim: HEX(end),
-    scale: [wide, Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.08, wide],
-    rot: [0, 0, 0 - Math.atan2(b[0] - a[0], b[1] - a[1])],
-    pos: [...between(a, b, 0.5)],
-    color: "pallor",
-    rig,
-    ...extra(e),
-  });
-  const way = Math.atan2(hand[0] - elbow[0], hand[1] - elbow[1]);
-  return [
-    bone(from, elbow, w * 1.3, 0.7),
-    bone(elbow, hand, w, 0.7),
-    ...[-0.6, 0, 0.6].map((a) => {
-      const long = 0.2;
-      const tip: Spot = [
-        hand[0] + Math.sin(way + a) * long,
-        hand[1] + Math.cos(way + a) * long,
-        hand[2] + 0.04,
-      ];
-      return { ...bone(hand, tip, w * 0.6, 0.2), color: "bone" as const };
-    }),
-  ];
-};
-
-/** A paw on the flute, `y` along it. No two arms bend alike, or they make a
- * ladder. */
+/** A paw on the flute, `y` along it. Its fingers lie over the holes and play. No
+ * two arms bend alike, or they make a ladder. */
 const holds = (
   side: 1 | -1,
   y: number,
   [ex, ey]: readonly [number, number],
   root: number,
-): PartDef[] =>
-  paw(
-    [
-      [side * 0.46, root, 0.14],
-      [side * ex, ey, 0.22],
-      [side * 0.13, y, 0.36],
-    ],
-    0.13,
-    PLAYS,
-  );
+): PartDef[] => {
+  const arm: Arm = [
+    [side * 0.46, root, 0.14],
+    [side * ex, ey, 0.22],
+    [side * 0.25, y, 0.42],
+  ];
+  const moves: Moves = {
+    path: [0.015, 0.05],
+    phase: y * 5,
+    holds: true,
+    grasp: [0.75, 0.5],
+  };
+  return [
+    ...bones(arm, 0.17, "starved", "pallor", moves),
+    ...hand(arm, moves, {
+      size: 0.31,
+      heading: side * -84,
+      thumb: side,
+      color: "pallor",
+      nail: "bone",
+      thick: 0.12,
+    }),
+  ].map((p) => ({ ...p, ...PLAYS }));
+};
+
+/** What the paws do with no flute to hold: they snatch at the air. */
+const clutch = (arm: Arm): PartDef[] => {
+  const moves: Moves = { path: [0.14, 0.18], grip: 0.9, grasp: [0.4, 0.4] };
+  return [
+    ...bones(arm, 0.17, "starved", "pallor", moves),
+    ...hand(arm, moves, {
+      size: 0.5,
+      thumb: -1,
+      color: "pallor",
+      nail: "bone",
+      claw: 0.42,
+      thick: 0.11,
+      spread: 1.25,
+    }),
+  ].map((p) => ({ ...p, ...BROKEN, mirror: true }));
+};
 
 const PIPER: PartDef[] = [
   // A heap that was never meant to have a shape.
@@ -3044,7 +3122,7 @@ const PIPER: PartDef[] = [
   },
   orb([0, 2.1, 0.34], [0.3, 0.16, 0.26], "bone", PLAYS),
   ...[0.92, 1.16, 1.4, 1.64, 1.88].map((y) =>
-    orb([0, y, 0.44], [0.07, 0.09, 0.06], "gleam", PLAYS),
+    orb([0, y, 0.47], [0.09, 0.1, 0.08], "gleam", PLAYS),
   ),
   ...holds(1, 1.0, [0.74, 0.72], 0.34),
   ...holds(-1, 1.18, [1.02, 0.62], 0.3),
@@ -3086,47 +3164,80 @@ const PIPER: PartDef[] = [
       [-0.2, 1.36, -0.12, 1.7, -0.72],
     ] as const
   ).flatMap(([root, ex, ey, hx, hy]) =>
-    paw(
-      [
-        [0.5, root, 0.1],
-        [ex, ey, 0.16],
-        [hx, hy, 0.24],
-      ],
-      0.12,
-      { ...BROKEN, mirror: true },
-    ),
+    clutch([
+      [0.5, root, 0.1],
+      [ex, ey, 0.16],
+      [hx, hy, 0.24],
+    ]),
   ),
 ];
 
-/** A dancer: a thin thing with no face, thrown round by the note. */
+/** One limb of a dancer, thrown wide by the note. */
+const flung = (arm: Arm, phase: number, size: number): PartDef[] => {
+  const moves: Moves = { path: [0.2, 0.2], phase, grasp: [0.2, 0.3] };
+  return [
+    ...bones(arm, 0.17, "starved", "pallor", moves),
+    ...hand(arm, moves, {
+      size,
+      thumb: arm[1][0] > 0 ? -1 : 1,
+      color: "pallor",
+      nail: "bone",
+      thick: 0.12,
+      spread: 1.2,
+    }),
+  ];
+};
+
+/** A dancer: a thin thing with no face, thrown round by the note. One side is
+ * thrown up and the other down, so it spins. */
 const DANCER: PartDef[] = [
-  {
-    prim: HEX(0.5),
-    scale: [0.24, 1.2, 0.22],
-    pos: [0, 0, 0],
-    color: "pallor",
-  },
-  orb([0, 0.7, 0.04], [0.26, 0.44, 0.26], "bone"),
-  orb([0, 0.02, 0.06], [0.4, 0.34, 0.26], "flesh"),
-  ...[
-    [0.34, 62, -20, 1.3],
-    [-0.42, 140, 18, 1.2],
-  ].flatMap(([y, heading, curl, length], i) =>
-    [1, -1].flatMap((side) =>
-      limb({
-        at: [side * 0.08, y, 0],
-        // One side is thrown up and the other down: it spins.
-        heading: side * heading + (i ? -14 : 14),
-        curl: curl * side,
-        joints: 4,
-        length,
-        width: 0.13,
-        color: "pallor",
-        tip: "bone",
-        swing: 0.3,
-        barbs: 0,
-      }),
-    ),
+  flesh(
+    [0, -0.62, 0],
+    [0, 0.56, 0],
+    [0.1, 0.17, 0.09, 0.15, 0.2, 0.07],
+    "pallor",
+    0.8,
+  ),
+  orb([0, 0.74, 0.04], [0.25, 0.42, 0.26], "bone"),
+  orb([0, 0.12, 0.07], [0.26, 0.3, 0.2], "flesh"),
+  ...[0.02, 0.14, 0.26].map((y) =>
+    orb([0.1, y, 0.1], [0.16, 0.05, 0.08], "bone", { mirror: true }),
+  ),
+  ...flung(
+    [
+      [0.15, 0.36, 0],
+      [0.56, 0.62, 0.03],
+      [0.4, 1.06, 0.06],
+    ],
+    0,
+    0.4,
+  ),
+  ...flung(
+    [
+      [-0.15, 0.36, 0],
+      [-0.52, 0.1, 0.03],
+      [-0.92, 0.3, 0.06],
+    ],
+    2.1,
+    0.4,
+  ),
+  ...flung(
+    [
+      [0.09, -0.54, 0],
+      [0.5, -0.74, 0.03],
+      [0.5, -1.22, 0],
+    ],
+    4,
+    0.32,
+  ),
+  ...flung(
+    [
+      [-0.09, -0.54, 0],
+      [-0.3, -1, 0.03],
+      [-0.72, -1.24, 0],
+    ],
+    5.3,
+    0.32,
   ),
 ];
 
@@ -3165,6 +3276,65 @@ const skins = (w: Omit<Parameters<typeof batWings>[0], "torn">): PartDef[] =>
     tip: "pallor",
   }));
 
+/** A crab's leg, in two pieces of shell and a point. */
+const crabLeg = (
+  root: Spot,
+  heading: number,
+  long: number,
+  w: number,
+  path: number,
+): { arm: Arm; moves: Moves; parts: PartDef[] } => {
+  const elbow = step(root, heading + 14, long * 0.46, 0.08);
+  const arm: Arm = [root, elbow, step(elbow, heading - 44, long * 0.42, -0.06)];
+  const moves: Moves = { path: [path * long, path * long], grip: 0.4 };
+  return { arm, moves, parts: bones(arm, w, "shelled", "pallor", moves) };
+};
+
+const pointed = (...leg: Parameters<typeof crabLeg>): PartDef[] => {
+  const { arm, moves, parts } = crabLeg(...leg);
+  const [, heading, long, w] = leg;
+  const tip = step(arm[2], heading - 78, long * 0.32);
+  return [
+    ...parts,
+    ...hangOn(arm, moves, "hand", [stick(arm[2], tip, w * 0.42, 0.05, "bone")]),
+  ].map((p) => ({ ...p, mirror: true }));
+};
+
+/** The pair that cuts: a swollen hand with one fixed blade and one that shuts
+ * on it. */
+const pincer = (...leg: Parameters<typeof crabLeg>): PartDef[] => {
+  const { arm, moves, parts } = crabLeg(...leg);
+  const h = headingOf(arm[1], arm[2]);
+  const [, , long, w] = leg;
+  const palm = step(arm[2], h, long * 0.24);
+  const blade = (side: 1 | -1, size: number): PartDef[] =>
+    limb({
+      at: step(palm, h + side * 90, w * 0.34),
+      heading: h + side * 30,
+      curl: side * -17,
+      joints: 4,
+      length: long * size,
+      width: w * 0.95,
+      barbs: 5,
+      color: "bone",
+      tip: "fang",
+    });
+  return [
+    ...parts,
+    ...hangOn(arm, moves, "hand", [
+      flesh(
+        arm[2],
+        palm,
+        [0.2, 0.52, 0.74, 0.7, 0.4].map((r) => r * w),
+        "pallor",
+        0.7,
+      ),
+      ...blade(1, 0.44),
+      ...blade(-1, 0.34),
+    ]),
+  ].map((p) => ({ ...p, mirror: true }));
+};
+
 const MIGO: PartDef[] = [
   // The shell of a crab, in rings that get smaller to its tail.
   orb([0, 0.12, 0.06], [1.02, 0.86, 0.72], "pallor"),
@@ -3182,44 +3352,10 @@ const MIGO: PartDef[] = [
   ...feelers(0.66, 0.42, "gleam", PICKS),
   ...feelers(0.66, 0.5, "ichor", FLIES),
   // Many pairs of legs. Those in front have the wreck, and the rest are tucked.
-  ...(
-    [
-      [0.4, 0.38, 38, -13, 1.24, 0.2],
-      [0.46, 0.1, 76, -15, 1.12, 0.17],
-      [0.44, -0.24, 108, -17, 0.98, 0.15],
-      [0.36, -0.56, 136, -16, 0.8, 0.13],
-    ] as const
-  ).flatMap(([x, y, heading, curl, length, width], i) =>
-    limb({
-      at: [x, y, 0.1 - i * 0.04],
-      heading,
-      curl,
-      joints: 4,
-      length,
-      width,
-      color: "pallor",
-      tip: "bone",
-      swing: 0.16,
-      mirror: true,
-    }),
-  ),
-  // The two that cut: each ends in a claw of two blades.
-  ...[-15, 19].flatMap((off, i) =>
-    limb({
-      at: [0.86, 1.02, 0.2],
-      heading: 4 + off,
-      curl: i ? -14 : 12,
-      joints: 3,
-      length: 0.56,
-      width: 0.15,
-      barbs: 0,
-      color: "bone",
-      tip: "fang",
-      swing: 0.2,
-      mirror: true,
-      ...PICKS,
-    }),
-  ),
+  ...pincer([0.4, 0.34, 0.1], 44, 1.16, 0.3, 0.07),
+  ...pointed([0.46, 0.08, 0.06], 78, 1.14, 0.22, 0.06),
+  ...pointed([0.44, -0.24, 0.02], 108, 1.0, 0.19, 0.07),
+  ...pointed([0.36, -0.56, -0.02], 136, 0.84, 0.16, 0.08),
   ...skins({
     at: [0.1, 0.1, -0.16],
     heading: 150,
@@ -3256,19 +3392,7 @@ const BUD: PartDef[] = [
   orb([0, -0.42, 0], [0.46, 0.5, 0.36], "slate"),
   ...feelers(0.5, 0.34, "gleam", {}),
   ...[52, 92, 130].flatMap((heading, i) =>
-    limb({
-      at: [0.3, 0.2 - i * 0.24, 0],
-      heading,
-      curl: -20,
-      joints: 3,
-      length: 0.76,
-      width: 0.14,
-      barbs: 0,
-      color: "pallor",
-      tip: "bone",
-      swing: 0.3,
-      mirror: true,
-    }),
+    pointed([0.3, 0.2 - i * 0.24, 0], heading, 0.8, 0.18, 0.12),
   ),
   ...skins({
     at: [0.06, 0, -0.12],

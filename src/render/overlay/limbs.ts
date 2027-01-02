@@ -15,12 +15,14 @@ import type { HullTier } from "~/hull/catalog";
 import type { HullId } from "~/hull/ids";
 import { hullLimbs, type LimbRest } from "~/hull/limbs";
 import type { LightCycle } from "~/world";
+import { armRow } from "./arms";
 import type { HorrorPose } from "./horror-pose";
 import type { Pull } from "./pulls";
 
 /** Joints of a limb, evenly spaced from just past its root to its tip. */
 export const JOINTS = 15; // mirror: ship.wgsl
-/** One limb's row: how far it is stretched, then the angle of each joint. */
+/** One limb's row: how far it is stretched, then the angle of each joint. A limb
+ * with bones fills it in its own way (arms.ts). */
 export const LIMB_FLOATS = JOINTS + 1;
 export const MAX_LIMBS = 1024;
 
@@ -144,7 +146,7 @@ const stretchOf = (l: LimbRest, k: Stroke, clench: number): number => {
 };
 
 /** What the water does to a limb. */
-interface Water {
+export interface Water {
   /** It runs this way past the body, ship-local. */
   readonly flow: readonly [number, number];
   /** Change of `flow` since the last frame. */
@@ -158,7 +160,7 @@ interface Water {
 }
 
 /** A chain of joints: how far each is off its pose, and how fast it turns. */
-interface Chain {
+export interface Chain {
   readonly bend: Float32Array;
   readonly rate: Float32Array;
 }
@@ -409,11 +411,20 @@ const writeLimb = (
   i: LimbInput,
 ): void => {
   const c = body.chains.get(l.key) as Chain;
+  const settles = steps < 0;
+  if (l.joint) {
+    const count = settles ? SETTLE_STEPS : steps;
+    const damping = settles ? 1 : DAMPING;
+    const due = { count, size: STEP, damping };
+    const at = { water: body.water, clench: i.pose.clench, clock: i.clock };
+    rows.set(armRow(l, l.joint, c, { ...at, steps: due }), o);
+    return;
+  }
   const k = strokeAt(l.phase, i.clock);
   const bent = poseOf(l);
   for (let j = 0; j < JOINTS; j++) pose[j] = bent(l, k, i.clock, along[j]);
   load(l, c, pose, body.water);
-  if (steps < 0) swim(c, SETTLE_STEPS, 1);
+  if (settles) swim(c, SETTLE_STEPS, 1);
   else swim(c, steps, DAMPING);
   rows[o] = stretchOf(l, k, i.pose.clench);
   const veil = l.veil * i.pose.veil;

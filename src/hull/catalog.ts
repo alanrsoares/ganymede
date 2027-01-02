@@ -146,6 +146,30 @@ export const PALETTE_KEYS = Object.keys(PALETTE) as readonly PaletteKey[];
  * and played back by ship.wgsl `vsRigged`; limbs.ts in render/overlay says how
  * far each limb bends.
  */
+/** A limb with bones: two that keep their length, and a hand or a foot. The hand
+ * goes to a place and the elbow follows (render/overlay/arms.ts). */
+export interface JointDef {
+  /** Ship-local xy of the elbow and of the wrist at rest. */
+  elbow: readonly [number, number];
+  wrist: readonly [number, number];
+  /** What carries this part. Cloth hangs from both bones of the arm. */
+  on: "upper" | "fore" | "hand" | "cloth";
+  /** How far the wrist goes either way, across the body and along it. */
+  path: readonly [number, number];
+  /** It has hold of something: the wrist does not turn and no water moves it. */
+  holds?: boolean;
+  /** Radians its fingers are bent at rest, and how much more as they drum. */
+  grasp?: readonly [number, number];
+  /** One finger, which bends up from its knuckle. `heading` in radians. */
+  finger?: {
+    knuckle: readonly [number, number];
+    heading: number;
+    length: number;
+    /** Its place in the drumming. */
+    beat: number;
+  };
+}
+
 export interface RigDef {
   /** limb: bends from its root. jaw: closes toward its root. eye: looks, blinks. */
   kind: "limb" | "jaw" | "eye" | "throat";
@@ -168,6 +192,8 @@ export interface RigDef {
   /** limb: the rest curve of a boneless arm, so its centre line can bend. `heading` and `curl` in radians. Unset: the part turns as a blade.
    * `girth`, the width at the root, makes it a tentacle with suckers. */
   arm?: { heading: number; curl: number; length: number; girth?: number };
+  /** limb: it has an elbow and a wrist. Unset: no joints. */
+  joint?: JointDef;
 }
 
 export interface PartDef {

@@ -4,6 +4,7 @@
 
 import {
   type HullTier,
+  type JointDef,
   type PartDef,
   type RigDef,
   TIER_LEVELS,
@@ -27,6 +28,11 @@ export interface LimbRest {
   readonly boneless: boolean;
   /** An octopus's arm, not a claw or a horn. */
   readonly tentacle: boolean;
+  /** It has an elbow and a wrist. */
+  readonly joint?: Pick<
+    JointDef,
+    "elbow" | "wrist" | "path" | "holds" | "grasp"
+  >;
 }
 
 /** Rigs with the same key are one limb: a wing's bones and its skin, or an arm
@@ -39,23 +45,41 @@ export const limbKey = (rig: RigDef, mx: number): string =>
     rig.swing,
     rig.grip,
     (rig.arm?.heading ?? 0) * mx,
+    rig.joint?.wrist,
     mx,
   ].join();
 
-const atRest = ({ rot }: PartDef, rig: RigDef, mx: number): LimbRest => ({
-  key: limbKey(rig, mx),
-  root: [rig.pivot[0] * mx, rig.pivot[1]],
-  heading: (rig.arm?.heading ?? 0 - (rot?.[2] ?? 0)) * mx,
-  curl: (rig.arm?.curl ?? 0) * mx,
-  length: rig.arm?.length ?? rig.length,
-  phase: rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
-  swing: (rig.swing ?? 0) * mx,
-  grip: (rig.grip ?? 0) * mx,
-  lag: rig.lag ?? 0,
-  veil: (rig.veil ?? 0) * mx,
-  boneless: rig.arm !== undefined,
-  tentacle: rig.arm?.girth !== undefined,
+const jointAt = (
+  { elbow, wrist, path, holds, grasp }: JointDef,
+  mx: number,
+): Pick<LimbRest, "joint"> => ({
+  joint: {
+    elbow: [elbow[0] * mx, elbow[1]],
+    wrist: [wrist[0] * mx, wrist[1]],
+    path: [path[0] * mx, path[1]],
+    holds,
+    grasp,
+  },
 });
+
+const atRest = ({ rot }: PartDef, rig: RigDef, mx: number): LimbRest => {
+  const { arm, joint, swing = 0, grip = 0, lag = 0, veil = 0 } = rig;
+  return {
+    key: limbKey(rig, mx),
+    root: [rig.pivot[0] * mx, rig.pivot[1]],
+    heading: (arm?.heading ?? 0 - (rot?.[2] ?? 0)) * mx,
+    curl: (arm?.curl ?? 0) * mx,
+    length: arm?.length ?? rig.length,
+    phase: rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
+    swing: swing * mx,
+    grip: grip * mx,
+    lag,
+    veil: veil * mx,
+    boneless: arm !== undefined,
+    tentacle: arm?.girth !== undefined,
+    ...(joint && jointAt(joint, mx)),
+  };
+};
 
 export const limbsOf = (parts: readonly PartDef[]): readonly LimbRest[] => {
   const all = parts.flatMap((p) => {

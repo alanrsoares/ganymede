@@ -220,6 +220,11 @@ Stage creatures live in `src/hull/horrors.ts` and shade through `horrorSkin` in
   suckers, rings enough to coil, and a rolled tip. Leave it off for claws, horns
   and legs. `src/render/overlay/limbs.ts` bends every limb as a chain of joints
   that the water drags, so judge one in motion (`bun run look`), not at rest.
+- An arm or a leg has bones, so never build one from `limb` or from bare prims. Use
+  `src/hull/anatomy.ts`: `bones` for the two bones, `hand` or `talons` for the end,
+  and `hangOn` for what a bone carries. `Moves` says how the wrist travels, if it
+  `holds` something, and how the fingers bend. `src/render/overlay/arms.ts` puts the
+  elbow where the bones let it. `limb` stays for tentacles, horns and wings.
 
 ## The pilot's hull: gear
 

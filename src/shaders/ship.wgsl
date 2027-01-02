@@ -38,6 +38,7 @@ struct RigIn {
   @location(9) root: vec4f,
   @location(10) play: vec4f, // [phase, swing, grip, lag, or 4 and up on a tentacle: finishOf]
   @location(12) arm: vec4f, // [heading, curl, length or 0 for a blade, its place among the limbs]
+  // A limb with bones has below 0 in `arm.z`, and other things in the rest: `onBone`.
 }
 
 // Spine articulation: a travelling lateral wave nose→tail plus a parabolic
@@ -76,6 +77,32 @@ fn turnAt(row: i32, s: f32) -> f32 {
   let x = clamp(s, 0.0, 1.0) * f32(JOINTS);
   let i = min(i32(x), JOINTS - 1);
   return mix(joint(row, i), joint(row, i + 1), x - f32(i));
+}
+
+/** A limb with bones (render/overlay/arms.ts). Its row is the turn and the shift
+ * of the upper arm, the forearm and the hand, then how its fingers bend: by how
+ * much, and how much more as they drum. */
+fn onBone(row: i32, rig: RigIn, clock: f32, v: VSIn) -> VSIn {
+  var out = v;
+  if (row < 0) { return out; }
+  let grasp = limbs[row * 4 + 3];
+  if (rig.arm.y > 0.0) {
+    // A finger bends up from its knuckle along an arc of its own length.
+    let f = max(grasp.x + grasp.y * sin(clock * 2.0 - rig.play.z), 0.02);
+    let p = rig.arm.y;
+    let ahead = vec2f(sin(rig.arm.x), cos(rig.arm.x));
+    let c = cos(f * p); let s = sin(f * p);
+    out.pos = v.pos + rig.play.y * vec3f(ahead * (s / f - p), (1.0 - c) / f);
+    let n = dot(v.nrm.xy, ahead);
+    out.nrm = vec3f(v.nrm.xy + ahead * (n * (c - 1.0) - v.nrm.z * s), n * s + v.nrm.z * c);
+  }
+  let b = -1.0 - rig.arm.z;
+  let i = min(i32(b), 1);
+  let m = mix(limbs[row * 4 + i], limbs[row * 4 + i + 1], b - f32(i));
+  let turn = mat2x2f(m.x, -m.y, m.y, m.x);
+  out.pos = vec3f(turn * out.pos.xy + m.zw, out.pos.z);
+  out.nrm = vec3f(turn * out.nrm.xy, out.nrm.z);
+  return out;
 }
 
 @vertex
@@ -121,6 +148,13 @@ fn vsRigged(in: VSIn, rig: RigIn) -> VSOut {
     // Where this is on the arm: along it in its own radii, and round it.
     let a = rig.arm.x + rig.arm.y * pow(rig.root.z, 1.35);
     side = vec2f(rig.play.w, dot(in.nrm.xy, vec2f(cos(a), -sin(a))) * select(-1.0, 1.0, rig.arm.y >= 0.0));
+  } else if (limb && rig.arm.z < 0.0) {
+    moved = onBone(row, rig, clock, in);
+    // It comes folded to the body, and is folded there as it goes.
+    let th = 0.5 * furl * select(-1.0, 1.0, rig.root.x >= 0.0);
+    let m = mat2x2f(cos(th), sin(th), -sin(th), cos(th));
+    moved.pos = vec3f(rig.root.xy + m * (moved.pos.xy - rig.root.xy), moved.pos.z);
+    moved.nrm = vec3f(m * moved.nrm.xy, moved.nrm.z);
   } else if (limb) {
     let th = rig.root.z * furl * select(-1.0, 1.0, rig.play.z >= 0.0) - turnAt(row, rig.root.z);
     let c = cos(th); let s = sin(th);

@@ -8,6 +8,7 @@ import { type Mesh, RIG_FLOATS, type Span } from "~/render/mesh";
 import {
   boundPrim,
   CLASS_SLOT,
+  type JointDef,
   PALETTE,
   type PartDef,
   type PrimDef,
@@ -489,8 +490,10 @@ const drapeNormal = (d: DrapeDef, u: number, s: number): V3 => {
 };
 
 const drape = (d: DrapeDef): Prim => {
-  const across = Math.max(32, d.folds * 4);
-  const rows = Math.max(2, Math.ceil(DRAPE_ROWS * (d.to - d.from)));
+  // The flesh of an arm is smooth and a few pixels wide.
+  const thin = d.folds === 0 && Math.max(...d.line) < 0.25;
+  const across = thin ? 10 : Math.max(32, d.folds * 4);
+  const rows = thin ? 7 : Math.max(2, Math.ceil(DRAPE_ROWS * (d.to - d.from)));
   const at = Array.from(
     { length: (across + 1) * (rows + 1) },
     (_, i): [number, number] => [
@@ -672,6 +675,37 @@ const formRow = (limbs: readonly LimbRest[] = []): RowOf<FormPart> => {
 const armRow = ({ arm }: RigDef, mx: number): number[] =>
   arm ? [arm.heading * mx, arm.curl * mx, arm.length] : [0, 0, 0];
 
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+
+/** Which bone a vertex turns with: 0 the upper arm, 1 the forearm, 2 the hand.
+ * Cloth goes over from one to the next round the elbow. */
+const boneAt = ({ pivot, joint }: Jointed, [x, y]: V3): number => {
+  const { elbow, wrist, on } = joint;
+  if (on !== "cloth") return { upper: 0, fore: 1, hand: 2 }[on];
+  const [ax, ay] = [elbow[0] - pivot[0], elbow[1] - pivot[1]];
+  const [bx, by] = [wrist[0] - elbow[0], wrist[1] - elbow[1]];
+  const [a, b] = [Math.hypot(ax, ay), Math.hypot(bx, by)];
+  const past =
+    (x - elbow[0]) * (ax / a + bx / b) + (y - elbow[1]) * (ay / a + by / b);
+  return clamp01(0.5 + past / Math.min(a, b));
+};
+
+type Jointed = RigDef & { joint: JointDef };
+
+/** The 8 floats of a limb with bones, in `play` and `arm`: see `onBone` in
+ * ship.wgsl. `v` is a vertex of the right-hand copy. */
+const jointRow = (rig: Jointed, mx: number, v: V3): number[] => {
+  const { finger } = rig.joint;
+  const bone = -1 - boneAt(rig, v);
+  if (!finger) return [rig.phase, 0, 0, 0, 0, 0, bone];
+  const { knuckle, heading, length, beat } = finger;
+  const past =
+    (v[0] - knuckle[0]) * Math.sin(heading) +
+    (v[1] - knuckle[1]) * Math.cos(heading);
+  const along = Math.max(0, past / length);
+  return [rig.phase, length, beat, 0, heading * mx, along, bone];
+};
+
 /** The last float of `play`. A tentacle puts its length in root radii there, at
  * least 4, so that ship.wgsl can set its suckers. */
 const finishOf = ({ lag = 0, arm }: RigDef): number =>
@@ -691,15 +725,23 @@ const rigRow = (
     rig.pivot[1],
     rig.kind === "eye" || rig.kind === "throat"
       ? rig.length
-      : (reach ?? Math.min(1, far)),
+      : rig.joint
+        ? Math.max(0.01, Math.min(1, far))
+        : (reach ?? Math.min(1, far)),
     RIG_KIND[rig.kind],
-    rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
-    (rig.swing ?? 0) * mx,
-    (rig.grip ?? 0) * (rig.kind === "limb" ? mx : 1),
-    finishOf(rig),
-    ...armRow(rig, mx),
+    ...(rig.joint
+      ? jointRow(rig as Jointed, mx, [v[0] * mx, v[1], v[2]])
+      : playRow(rig, mx)),
   ];
 };
+
+const playRow = (rig: RigDef, mx: number): number[] => [
+  rig.phase + (mx < 0 ? (rig.stagger ?? 0) : 0),
+  (rig.swing ?? 0) * mx,
+  (rig.grip ?? 0) * (rig.kind === "limb" ? mx : 1),
+  finishOf(rig),
+  ...armRow(rig, mx),
+];
 
 /** Part colour, faded toward `tip` over the far half; only the end burns. */
 const partColor = (def: PartDef, reach: number): V3 => {
