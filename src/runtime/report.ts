@@ -103,7 +103,7 @@ export const clearedStage = (
   const at = chapterOn(next);
   return {
     ...cleared,
-    said: lastOf(world.config.run?.stage),
+    said: lastOf(world.config.run?.stage, told),
     // Another pilot goes down, so the page asks that one.
     paths: next.choice === undefined ? [] : pathsOf(CHAPTERS[at].hull),
     relay: { stays: CHAPTERS[at - 1].hull, next: CHAPTERS[at].hull },

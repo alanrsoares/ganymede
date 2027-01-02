@@ -311,12 +311,14 @@ export const handleArcadeEnd = (
   ui: Ui,
   state: LoopState,
   close: (world: World) => () => void,
-  story = false,
+  told: Told = NO_MEMORY,
 ) => {
   if (!world.run?.over || state.resetScheduled) return;
+  const { story } = told;
   state.resetScheduled = true;
   const show = close(world);
-  const last = story && world.winner ? lastOf(world.config.run?.stage) : null;
+  const last =
+    story && world.winner ? lastOf(world.config.run?.stage, told) : null;
   state.wait = {
     ms: last ? LAST_WORDS_DELAY_MS : RESULTS_DELAY_MS,
     run: () => {

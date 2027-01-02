@@ -65,7 +65,7 @@ Rules for a line: ten words or fewer when shots fly, and a memo only in a quiet 
 
 ## The lines
 
-"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 18 of the relay, there are 269 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes. `bun run plot` prints them all as one pilot hears them, and a test checks that the tables below quote the game.
+"Now" marks a line that is in the game today. The other 39 are new, and two lines of now were never recorded, and all are recorded. The lines of the pilot, the Elder and number three have one clip for each hull. With the 17 lines for what a pilot did, the memo of a pilot who follows another, the four memos of one pilot alone and the three lines of the trial card, all below, the cruises, the eleven lines of chapter 0 and the 20 of the relay, there are 271 clips. Seven lines of stage 4 were recorded again without the radio. `src/ui/lines.ts` says at which cell or moment each line comes. `bun run plot` prints them all as one pilot hears them, and a test checks that the tables below quote the game.
 
 ### Chapter 0: First light
 
@@ -179,7 +179,7 @@ Behind the Door each pilot records one memo that the other three do not have:
 - In the cruise of the next chapter the old ship drifts by. Close to it the recorder plays, or at the latest 120 cells after the ship comes. The screen marks its words with "RECORDER:".
 - A pilot who falls flies the same chapter again, without the cruise. After the ending, "Fly again" flies the whole chapter. The relay leaves no wreck for the stage mode.
 - A chapter has no grade and no score to beat. The feats still count.
-- Last words that depend on a choice wait for the choices.
+- A Fighter who lets the whole lost patrol live says "My wing is here. They kept my place." Other last words that depend on a choice wait for the choices.
 
 | Chapter | Pilot       | The recorder                                                     | The new pilot                             | The last words                          |
 | ------- | ----------- | ---------------------------------------------------------------- | ----------------------------------------- | --------------------------------------- |

@@ -608,13 +608,7 @@ const stepResult = (c: LiveCtx, dt: number) => {
   const { world } = c.sim;
   if (isZero(world)) stepZero(c, dt);
   else if (world.run)
-    handleArcadeEnd(
-      world,
-      c.ui,
-      c.loopState,
-      closeAndShow(c),
-      c.sim.memory.story,
-    );
+    handleArcadeEnd(world, c.ui, c.loopState, closeAndShow(c), c.sim.memory);
   else handleMatchEnd(world, c.ui, c.loopState, c.flow.setup);
 };
 

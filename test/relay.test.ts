@@ -13,6 +13,7 @@ import {
   endingOf,
   LINES,
   type LineId,
+  lastOf,
   lineFor,
   wreckSays,
 } from "~/ui/lines";
@@ -154,6 +155,14 @@ test("the page after a lock says who stays and who goes down", () => {
     const asks = STAGES[i + 1].choice !== undefined;
     expect(cleared?.paths).toEqual(asks ? pathsOf(CHAPTERS[i + 1].hull) : []);
   }
+});
+
+test("a Fighter who spares the whole patrol ends with other words", () => {
+  const told = memoryOf(0);
+  expect(lastOf(STAGES[0], told)).toBe("relay-fighter-last");
+  const spared = { ...told, marks: { mercy: null } };
+  expect(lastOf(STAGES[0], spared)).toBe("relay-fighter-last-mercy");
+  expect(lastOf(STAGES[3], spared)).toBeNull();
 });
 
 test("a chapter has a shorter cruise, and is still the stage of the roster", () => {

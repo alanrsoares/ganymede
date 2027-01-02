@@ -365,6 +365,15 @@ export const LINES = {
     "last",
     "My wing is here. I did not know them.",
   ),
+  "relay-fighter-last-mercy": {
+    ...told(
+      "fighter",
+      STAGE_ONE,
+      "last",
+      "My wing is here. They kept my place.",
+    ),
+    needs: ["story", "mercy"],
+  },
   "approach-recorder": line(
     STAGE_ONE,
     "three",
@@ -647,15 +656,12 @@ export const LINES = {
     "The walls down here have no seams. They are smoother than metal.",
     "dream",
   ),
-  "relay-interceptor-seven": {
-    ...told(
-      "interceptor",
-      STAGE_THREE,
-      { at: -340 },
-      "Memo seven. I cannot tell where I end and the ship starts.",
-    ),
-    clip: "core-memo-7-interceptor",
-  },
+  "relay-interceptor-seven": told(
+    "interceptor",
+    STAGE_THREE,
+    { at: -340 },
+    "Memo seven. I do not remember the first six.",
+  ),
   "core-memo-7f": line(
     STAGE_THREE,
     "pilot",
@@ -1048,11 +1054,6 @@ export const isIn = (id: LineId, story: boolean): boolean => {
 export const endingOf = (story: boolean): readonly LineId[] =>
   ENDING.filter((id) => isIn(id, story));
 
-/** The last words of the pilot of a chapter. */
-export const lastOf = (stage?: StageScript): LineId | null =>
-  ALL.find(([, l]) => l.when === "last" && l.stage.name === stage?.name)?.[0] ??
-  null;
-
 /** What is said once the door of chapter 0 is broken, one after the other. */
 export const DOOR_WORDS: readonly LineId[] = ALL.filter(
   ([, l]) => l.when === "door",
@@ -1249,17 +1250,31 @@ export const pick = (
 ): LineId | null => {
   const last = (fits: (needs: readonly Need[]) => boolean) =>
     up.findLast((id) => isIn(id, story) && fits(LINES[id].needs));
-  // In the story its own line always wins over what the marks would change.
-  const own = last((needs) => needs.includes("story"));
-  if (own) return own;
   const plain = last((needs) => needs.every((n) => n === "dream"));
   const counts = (need: Need) =>
     need === "dream" ||
     (need === "follows"
       ? follows
       : need !== "story" && need in marks && marks[need] !== plain);
-  return last((needs) => needs.every(counts)) ?? null;
+  // In the story its own line always wins over what the marks would change.
+  const own = last(
+    (needs) =>
+      needs.includes("story") && needs.every((n) => n === "story" || counts(n)),
+  );
+  return own ?? last((needs) => needs.every(counts)) ?? null;
 };
+
+/** The last words of the pilot of a chapter, as this run hears them. */
+export const lastOf = (
+  stage: StageScript | undefined,
+  told: Told,
+): LineId | null =>
+  pick(
+    ALL.filter(
+      ([, l]) => l.when === "last" && l.stage.name === stage?.name,
+    ).map(([id]) => id),
+    told,
+  );
 
 /** The line that somebody says now, to a run that remembers this. */
 export const lineFor = (world: World, told: Told = UNTOLD): LineId | null => {

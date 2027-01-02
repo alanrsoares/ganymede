@@ -110,6 +110,11 @@ export const LINKS: Partial<Record<LineId, readonly Link[]>> = {
       "relay-fighter-open": "Your wing is down there.",
     }),
   ],
+  "relay-fighter-last-mercy": [
+    knows("My wing is here.", {
+      "relay-fighter-open": "Your wing is down there.",
+    }),
+  ],
   "approach-recorder-played": [
     knows("never reported", {
       "approach-memo-1": "three do not report",
@@ -336,7 +341,9 @@ const isHeard = ({ when }: Line, { story, marks }: Route): boolean => {
  * for a moment are said one after the other. */
 const momentOf = (id: LineId): string => {
   const { when }: Line = LINES[id];
-  return typeof when === "string" ? id : JSON.stringify(when);
+  return typeof when === "string" && when !== "last"
+    ? id
+    : JSON.stringify(when);
 };
 
 const linesIn = (
