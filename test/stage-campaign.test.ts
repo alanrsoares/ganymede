@@ -476,3 +476,18 @@ test("winning a retried stage keeps stage identity and advances to the next stag
   expect(next.config.run?.skipCruise).toBeUndefined();
   expect(next.scrollY).toBe(STAGE_TWO.cruise ?? 0);
 });
+
+test("a weapon core still owed at the clear is owed on the next stage", () => {
+  const drop = { ids: [7], x: 1, y: 2 };
+  const next = update(
+    { kind: "nextStage" },
+    {
+      ...cleared(STAGE_ONE),
+      stageDrops: [
+        { ...drop, kind: 13 }, // CORE_KIND
+        { ...drop, kind: 1 },
+      ],
+    },
+  );
+  expect(next.stageDrops).toEqual([{ ...drop, kind: 13, ids: [] }]);
+});

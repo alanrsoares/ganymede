@@ -59,13 +59,25 @@ export const gateAt = (
 export const beamAngle = (world: World, { at }: Standing): number =>
   (-world.scrollY - at) * PULSAR_SPIN;
 
+/** Cells before the boss over which a pulsar burns out. */
+const BURN_OUT = 30;
+
+/** The share of its size that a pulsar still has. A tall screen shows it for so
+ * long that it would fire into the boss fight. */
+export const pulsarGlow = (world: World): number => {
+  const end = world.config.run?.stage?.length ?? Infinity;
+  return Math.min(1, Math.max(0, (end + world.scrollY) / BURN_OUT));
+};
+
 /** Does the pulsar's heart, or one of its beams, lie on `(x, y)`? */
 export const inBeam = (
   world: World,
   pulsar: Standing,
   { x, y }: { readonly x: number; readonly y: number },
 ): boolean => {
-  const [dx, dy] = [x - pulsar.x, y - pulsar.y];
+  const glow = pulsarGlow(world);
+  if (glow === 0) return false;
+  const [dx, dy] = [(x - pulsar.x) / glow, (y - pulsar.y) / glow];
   if (Math.hypot(dx, dy) < PULSAR_CORE) return true;
   const a = beamAngle(world, pulsar);
   const share =

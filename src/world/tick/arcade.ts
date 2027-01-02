@@ -8,6 +8,7 @@ import { nextRange } from "~/engine/rng";
 import { bakeCaps, pilotMods, rollOffer } from "~/world/augments";
 import { rollShip } from "~/world/factory";
 import { initArcadeWorld, pilotStart } from "~/world/init";
+import { owed } from "~/world/stage";
 import { nextStage } from "~/world/stages";
 import {
   activeTeams,
@@ -23,6 +24,7 @@ import {
 } from "~/world/tuning";
 import {
   baseByName,
+  CORE_KIND,
   type LightCycle,
   MAX_LEVEL,
   type RunConfig,
@@ -180,6 +182,10 @@ export function startNextStage(world: World): World {
     ...fresh,
     ships: empty(),
     score: world.score,
+    // A core that the last stage still owes is paid on this one.
+    stageDrops: world.stageDrops
+      .filter((d) => d.kind === CORE_KIND)
+      .map(({ fort: _, ...d }) => owed(d)),
     // Keys held through the clear are still held: no new key event is coming.
     controlKeys: world.controlKeys,
     controlModel: world.controlModel,

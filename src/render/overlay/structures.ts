@@ -9,6 +9,7 @@ import {
   beamAngle,
   isSpent,
   PULSAR_CORE,
+  pulsarGlow,
   STAR_CORE,
   STRUCTURE_REACH,
   type Standing,
@@ -69,7 +70,8 @@ export const drawStructures = (
 ): void => {
   for (const bone of bonesOn(world)) if (!bone.ship) drawBone(push, cell, bone);
   for (const s of standing(world)) {
-    const size = wardSize(STRUCTURE_REACH[s.kind], cell);
+    const glow = s.kind === "pulsar" ? pulsarGlow(world) : 1;
+    const size = wardSize(STRUCTURE_REACH[s.kind], cell) * glow;
     const [shape, tint, layer, angle = 0] = LOOKS[s.kind](world, s);
     const [x, y] = [(s.x + 0.5) * cell, (s.y + 0.5) * cell];
     push(x, y, size, size, angle, shape, tint, layer);

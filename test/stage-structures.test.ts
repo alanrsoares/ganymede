@@ -128,6 +128,22 @@ test("the elder gate mends the pilot and turns enemy shots, once", () => {
   expect(beside.run?.gate).toBeUndefined();
 });
 
+test("a pulsar is out when the boss comes", () => {
+  const at = -100 - STRUCTURE_REACH.pulsar;
+  const hurt = (length?: number) => {
+    const script: StageScript = {
+      name: "test",
+      length,
+      entries: [],
+      structures: [{ at, x: 240, kind: "pulsar" }],
+    };
+    const w = near(0, 0, script); // the pilot stands in its heart
+    return pilotOf(tick(w, 1, 0)).hp < pilotOf(w).hp;
+  };
+  expect(hurt()).toBe(true);
+  expect(hurt(-near(0, 0, { name: "test", entries: [] }).scrollY)).toBe(false);
+});
+
 test("a pulsar's beam burns whoever it sweeps, once a pass", () => {
   const script: StageScript = {
     name: "test",
