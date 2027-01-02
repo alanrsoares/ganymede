@@ -4,7 +4,8 @@
 import { TooltipProvider } from "@ganymede/ui/components/tooltip";
 import type { ReactElement } from "react";
 import { view } from "~/drydock/store";
-import { CommandPalette } from "./commands";
+import { NoGpu } from "~/workbench/ui";
+import { CommandSheets } from "./commands";
 import { useDrydock } from "./hooks";
 import { Outliner } from "./Outliner";
 import { Properties } from "./Properties";
@@ -12,19 +13,15 @@ import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
 import { Viewport } from "./Viewport";
 
-const NoGpu = ({ reason }: { reason: string }): ReactElement => (
-  <div className="grid h-dvh place-content-center gap-2 p-8 text-center text-sm">
-    <h1 className="text-base font-semibold">The drydock needs WebGPU</h1>
-    <p className="text-muted-foreground">
-      Open it in a current Chrome, Edge or Safari. The browser said: {reason}
-    </p>
-  </div>
-);
-
 /** `stage` holds the canvas and the gizmo, which the scene draws. */
 export const App = ({ stage }: { stage: HTMLElement }): ReactElement => {
   useDrydock();
-  if (view.gpuError) return <NoGpu reason={view.gpuError} />;
+  if (view.gpuError)
+    return (
+      <div className="h-dvh">
+        <NoGpu tool="drydock" reason={view.gpuError} />
+      </div>
+    );
   return (
     <TooltipProvider delay={400}>
       <div className="flex h-dvh flex-col bg-background text-foreground">
@@ -40,7 +37,7 @@ export const App = ({ stage }: { stage: HTMLElement }): ReactElement => {
         </div>
         <StatusBar />
       </div>
-      <CommandPalette />
+      <CommandSheets />
     </TooltipProvider>
   );
 };

@@ -1,13 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import {
-  AXIS_VIEWS,
-  frame,
-  HOME,
-  poseOf,
-  project,
-  viewLabel,
-  zoomAt,
-} from "~/drydock/camera";
 import { COMMANDS } from "~/drydock/commands";
 import { mulV } from "~/drydock/mat3";
 import {
@@ -29,7 +20,17 @@ import {
   undo,
   undoLabel,
 } from "~/drydock/store";
-import { chordOf, keyCaps } from "~/ui/chords";
+import {
+  AXIS_VIEWS,
+  frame,
+  HOME,
+  poseOf,
+  project,
+  viewLabel,
+  zoomAt,
+  zoomBy,
+} from "~/workbench/camera";
+import { chordOf, keyCaps } from "~/workbench/chords";
 
 const press = (e: Partial<KeyboardEvent>) => ({
   key: "",
@@ -65,6 +66,7 @@ describe("commands", () => {
   test("shows a chord as key caps", () => {
     expect(keyCaps("alt+7").at(-1)).toBe("7");
     expect(keyCaps("space")).toEqual(["Space"]);
+    expect(["num7", "numdecimal"].flatMap(keyCaps)).toEqual(["Num 7", "Num ."]);
     expect(keyCaps("+")).toEqual(["+"]);
     expect(keyCaps("shift++")).toEqual(["⇧", "+"]);
   });
@@ -98,6 +100,16 @@ describe("camera", () => {
     expect((at.y - after.cy) / after.radius).toBeCloseTo(
       (at.y - before.cy) / before.radius,
     );
+  });
+
+  test("a zoom key keeps the middle of the view still", () => {
+    const cam = { ...HOME, panX: 0.2, panY: -0.1 };
+    const { zoom, panX, panY } = { ...cam, ...zoomBy(cam, 1.5) };
+    expect([zoom, panX / zoom, panY / zoom]).toEqual([
+      1.5,
+      expect.closeTo(0.2),
+      expect.closeTo(-0.1),
+    ]);
   });
 
   test("framing a box puts its middle in the middle", () => {

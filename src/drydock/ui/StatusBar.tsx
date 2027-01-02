@@ -4,6 +4,7 @@
 import type { ReactElement } from "react";
 import { running } from "~/drydock/modal";
 import { sel, view } from "~/drydock/store";
+import { POINTER } from "~/workbench/pointer";
 
 type HintList = readonly (readonly [keys: string, does: string])[];
 
@@ -26,20 +27,8 @@ const HINTS = {
     ["H", "hide"],
     [".", "zoom to it"],
   ],
-  idle: [
-    ["Click", "select"],
-    ["⇧ click", "add to selection"],
-    ["Drag", "turn"],
-    ["⇧ drag", "pan"],
-    ["Scroll", "zoom"],
-  ],
-  flight: [
-    ["Drag", "turn"],
-    ["⇧ drag", "pan"],
-    ["Scroll", "zoom"],
-    ["Space", "pause"],
-    ["P", "back to editing"],
-  ],
+  idle: [["Click", "select"], ["⇧ click", "add to selection"], ...POINTER],
+  flight: [...POINTER, ["Space", "pause"], ["P", "back to editing"]],
 } as const satisfies Record<string, HintList>;
 
 const hints = (): HintList => {

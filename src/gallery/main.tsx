@@ -1,11 +1,8 @@
 // The gallery: every asset of the game, one at a time, in the game's renderer,
 // and the map of its lore.
 
-import { Button } from "@ganymede/ui/components/button";
 import { Slider } from "@ganymede/ui/components/slider";
 import {
-  type Dispatch,
-  type SetStateAction,
   useEffect,
   useMemo,
   useRef,
@@ -21,14 +18,22 @@ import {
 import { acquireGpu } from "~/render/gpu-context";
 import { createOverlay } from "~/render/overlay";
 import { createQualityStore } from "~/render/quality";
-import { chordOf, isTaken } from "~/ui/chords";
+import { type Camera, ZOOM_LIMITS, zoomBy } from "~/workbench/camera";
+import {
+  type Command,
+  commandIn,
+  listen,
+  type Sheet,
+} from "~/workbench/commands";
+import { wireView } from "~/workbench/pointer";
+import { KeyButton, NoGpu, Sheets } from "~/workbench/ui";
 import { setOrbitPhase } from "~/world";
-import { Bar, KeySheet, Keys, List, Palette } from "./browse";
+import { Bar, List } from "./browse";
 import {
   type Acts,
   ALL,
-  type Command,
   commandsFor,
+  findable,
   groupFrom,
   matching,
   PLACES,
@@ -39,32 +44,23 @@ import type { Exhibit } from "./exhibits";
 import { FLIGHTS } from "./flights";
 import { chapterOn, isLore, Lore } from "./lore";
 import { seekTo, Timeline } from "./timeline";
-import { type Turn, turnFrame } from "./turn";
+import { turnFrame } from "./turn";
 
 const HIT_MS = 260;
-const ZOOM = { min: 0.25, max: 6, step: 1.15 } as const;
 /** The share of a stage that one key press flies over. */
 const SEEK = 0.02;
 
-interface View {
+/** The camera turns the asset from the way it lies in play. */
+interface View extends Camera {
   exhibit: Exhibit;
   dial: number;
-  zoom: number;
-  /** How far the view has been dragged, in cells, so a zoom keeps its place. */
-  pan: readonly [number, number];
-  turn: Turn;
   paused: boolean;
   /** Hold the clock here, in ms, so a frame can be drawn again exactly. */
   still: number | null;
   hitAt: number;
 }
 
-const UNMOVED = {
-  zoom: 1,
-  pan: [0, 0],
-  turn: { yaw: 0, pitch: 0 },
-} as const;
-const TURN_RATE = 0.008; // radians per pixel, as in the drydock
+const UNMOVED: Camera = { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 };
 
 /** `#elder`, or `#elder/0.5/1200` for its dial halfway at 1.2 s, held still. */
 const fromHash = () => {
@@ -87,32 +83,6 @@ const lastStop = ({ dial }: Exhibit): number => (dial?.steps ?? 2) - 1;
 
 const flightOf = (exhibit: Exhibit) => FLIGHTS.find((f) => f === exhibit);
 
-/** Canvas pixels per world cell. */
-const cellSize = (canvas: HTMLCanvasElement, { exhibit, zoom }: View): number =>
-  (Math.min(canvas.width, canvas.height) / (exhibit.span || 200)) * zoom;
-
-/** The view after a drag of (dx, dy) CSS pixels: it turns the asset, or with
- * Shift moves it, as in the drydock. */
-const dragged = (
-  canvas: HTMLCanvasElement,
-  view: View,
-  dx: number,
-  dy: number,
-  pan: boolean,
-): View => {
-  if (!pan) {
-    const { yaw, pitch } = view.turn;
-    return {
-      ...view,
-      turn: { yaw: yaw - dx * TURN_RATE, pitch: pitch - dy * TURN_RATE },
-    };
-  }
-  const cells =
-    canvas.width / canvas.clientWidth / Math.max(1e-6, cellSize(canvas, view));
-  const [x, y] = view.pan;
-  return { ...view, pan: [x - dx * cells, y - dy * cells] };
-};
-
 /** Draw whatever `view` holds, every frame, until the returned stop is called. */
 const startLoop = async (
   canvas: HTMLCanvasElement,
@@ -130,7 +100,7 @@ const startLoop = async (
   let last = performance.now();
   let raf = 0;
   const draw = (t: number) => {
-    const { exhibit, dial, pan, turn, paused, still, hitAt } = view.current;
+    const { exhibit, dial, paused, still, hitAt } = view.current;
     if (still !== null) clock = still;
     else if (!paused) clock += t - last;
     last = t;
@@ -140,10 +110,12 @@ const startLoop = async (
       hit: t - hitAt < HIT_MS,
     });
     setOrbitPhase(world.age);
-    const cellPx = cellSize(canvas, view.current);
+    const { zoom, panX, panY } = view.current;
+    const side = Math.min(canvas.width, canvas.height);
+    const cellPx = (side / (exhibit.span || 200)) * zoom;
     renderer.setCamera(
-      (x + pan[0] + 0.5) * cellPx - canvas.width / 2,
-      (y + pan[1] + 0.5) * cellPx - canvas.height / 2,
+      (x + 0.5) * cellPx - canvas.width / 2 - panX * side,
+      (y + 0.5) * cellPx - canvas.height / 2 - panY * side,
     );
     const frame = overlay.build({
       cellPx,
@@ -152,7 +124,7 @@ const startLoop = async (
       passage,
       showHp: false,
     });
-    turnFrame(frame, turn);
+    turnFrame(frame, view.current);
     renderer.render(frame, clock / 1000, CAMERA_IDENTITY);
     raf = requestAnimationFrame(draw);
   };
@@ -160,18 +132,12 @@ const startLoop = async (
   return () => cancelAnimationFrame(raf);
 };
 
-const zoomed = (zoom: number): number =>
-  Math.min(ZOOM.max, Math.max(ZOOM.min, zoom));
-
 const Controls = ({
   state: { exhibit, dial, zoom, paused },
   set,
   acts,
-}: {
-  state: View;
-  set: (patch: Partial<View>) => void;
-  acts: Acts;
-}) => {
+  command,
+}: Pick<Desk, "state" | "set" | "acts" | "command">) => {
   const last = lastStop(exhibit);
   return (
     <section
@@ -195,25 +161,21 @@ const Controls = ({
       )}
       <Slider
         label="Zoom"
-        min={ZOOM.min}
-        max={ZOOM.max}
+        min={ZOOM_LIMITS[0]}
+        max={ZOOM_LIMITS[1]}
         step={0.05}
         value={zoom}
         format={(v) => `${v.toFixed(2)}×`}
-        onValueChange={(v) => set({ zoom: v })}
+        onValueChange={(v) => acts.zoom(v / zoom)}
       />
       <div className="flex gap-2">
-        <Button $variant="outline" $size="sm" onClick={acts.play}>
-          {paused ? "Play" : "Pause"} <Keys chord="space" />
-        </Button>
+        <KeyButton command={command("play")}>
+          {paused ? "Play" : "Pause"}
+        </KeyButton>
         {exhibit.hittable && (
-          <Button $variant="outline" $size="sm" onClick={acts.hit}>
-            Hit <Keys chord="h" />
-          </Button>
+          <KeyButton command={command("hit")}>Hit</KeyButton>
         )}
-        <Button $variant="outline" $size="sm" onClick={acts.reset}>
-          Reset <Keys chord="0" />
-        </Button>
+        <KeyButton command={command("home")}>Reset</KeyButton>
       </div>
     </section>
   );
@@ -221,23 +183,32 @@ const Controls = ({
 
 interface Desk {
   state: View;
-  setState: Dispatch<SetStateAction<View>>;
+  /** The state of this moment, also between two renders. */
+  view: { readonly current: View };
   set: (patch: Partial<View>) => void;
   acts: Acts;
+  command: (id: string) => Command;
 }
 
-const Assets = ({ state, setState, set, acts }: Desk) => {
+const Assets = ({ state, view, set, acts, command }: Desk) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
-  const view = useRef(state);
-  view.current = state;
+  const latest = useRef(set);
+  latest.current = set;
 
   useEffect(() => {
     if (!canvas.current) return;
     const loop = startLoop(canvas.current, view);
     loop.catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    return () => void loop.then((stop) => stop()).catch(() => {});
-  }, []);
+    const letGo = wireView(canvas.current, {
+      camera: () => view.current,
+      move: (patch) => latest.current(patch),
+    });
+    return () => {
+      letGo();
+      void loop.then((stop) => stop()).catch(() => {});
+    };
+  }, [view]);
 
   const flight = flightOf(state.exhibit);
   return (
@@ -246,31 +217,16 @@ const Assets = ({ state, setState, set, acts }: Desk) => {
         <div className="relative min-h-0 flex-1">
           <canvas
             ref={canvas}
-            className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
-            onPointerDown={(e) =>
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }
-            onPointerMove={(e) => {
-              const el = e.currentTarget;
-              const { movementX: dx, movementY: dy, shiftKey } = e;
-              if (el.hasPointerCapture(e.pointerId))
-                setState((s) => dragged(el, s, dx, dy, shiftKey));
-            }}
-            onDoubleClick={acts.reset}
-            onWheel={({ deltaY }) =>
-              setState((s) => ({
-                ...s,
-                zoom: zoomed(s.zoom * Math.exp(-deltaY * 0.002)),
-              }))
-            }
+            className="absolute inset-0 h-full w-full cursor-grab touch-none data-dragging:cursor-grabbing"
+            onDoubleClick={acts.home}
           />
           {error && (
-            <p role="alert" className="absolute inset-x-0 top-1/2 text-center">
-              {error}
-            </p>
+            <div className="absolute inset-0">
+              <NoGpu tool="gallery" reason={error} />
+            </div>
           )}
         </div>
-        <Controls state={state} set={set} acts={acts} />
+        <Controls state={state} set={set} acts={acts} command={command} />
       </div>
       {flight && (
         <Timeline key={flight.id} flight={flight} start={state.dial} />
@@ -286,18 +242,24 @@ const useView = () => {
     ...UNMOVED,
     hitAt: Number.NEGATIVE_INFINITY,
   }));
+  const view = useRef(state);
+  // Two drags can come before one render, and the second needs the first.
+  const set = (patch: Partial<View>) => {
+    view.current = { ...view.current, ...patch };
+    setState(view.current);
+    // A copied link, or a reload, opens at the same stop.
+    if (patch.dial !== undefined)
+      history.replaceState(null, "", dialHash(view.current, patch.dial));
+  };
   useEffect(() => {
-    const onHash = () => setState((s) => ({ ...s, ...fromHash(), ...UNMOVED }));
+    const onHash = () => {
+      view.current = { ...view.current, ...fromHash(), ...UNMOVED };
+      setState(view.current);
+    };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
-  const set = (patch: Partial<View>) => {
-    setState((s) => ({ ...s, ...patch }));
-    // A copied link, or a reload, opens at the same stop.
-    if (patch.dial !== undefined)
-      history.replaceState(null, "", dialHash(state, patch.dial));
-  };
-  return { state, setState, set };
+  return { state, view, set };
 };
 
 const stepDial = ({ state, set }: Pick<Desk, "state" | "set">, by: 1 | -1) => {
@@ -311,17 +273,14 @@ const stepDial = ({ state, set }: Pick<Desk, "state" | "set">, by: 1 | -1) => {
   }
 };
 
-type Sheet = "palette" | "keys" | null;
-
 const useDesk = (active: string) => {
-  const { state, setState, set } = useView();
+  const { state, view, set } = useView();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [query, setQuery] = useState("");
   const shown = useMemo(() => matching(query), [query]);
   const field = useRef<HTMLInputElement>(null);
   // A step leaves no entry behind, so Back goes to the last place picked.
   const walk = (to: Place | undefined) => to && location.replace(`#${to.id}`);
-  const find = () => setSheet((s) => (s === "palette" ? null : "palette"));
   const acts: Acts = {
     go(id) {
       setQuery("");
@@ -332,37 +291,20 @@ const useDesk = (active: string) => {
     stepDial: (by) =>
       active === "lore"
         ? location.replace(chapterOn(location.hash, by))
-        : stepDial({ state, set }, by),
-    stepZoom: (by) =>
-      setState((s) => ({ ...s, zoom: zoomed(s.zoom * ZOOM.step ** by) })),
-    play: () => set({ paused: !state.paused, still: null }),
+        : stepDial({ state: view.current, set }, by),
+    zoom: (factor) => set(zoomBy(view.current, factor)),
+    play: () => set({ paused: !view.current.paused, still: null }),
     hit: () => set({ hitAt: performance.now() }),
-    reset: () => set(UNMOVED),
-    find,
+    home: () => set(UNMOVED),
+    show: setSheet,
     // A phone shows no list.
     filter: () =>
-      field.current?.checkVisibility() ? field.current.focus() : find(),
-    help: () => setSheet("keys"),
+      field.current?.checkVisibility()
+        ? field.current.focus()
+        : setSheet("palette"),
   };
   const filter = { field, query, set: setQuery };
-  return { state, setState, set, acts, sheet, setSheet, shown, filter };
-};
-
-/** One listener for all the keys. An element that used the key has said so. */
-const useKeys = (commands: readonly Command[]) => {
-  const latest = useRef(commands);
-  latest.current = commands;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const chord = chordOf(e);
-      const command = latest.current.find((c) => c.keys?.includes(chord));
-      if (!command || e.defaultPrevented || isTaken(e, command.always)) return;
-      e.preventDefault();
-      if (!command.off && (command.repeats || !e.repeat)) command.run();
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, []);
+  return { state, view, set, acts, sheet, setSheet, shown, filter };
 };
 
 const dialOf = (lore: boolean, exhibit: Exhibit): string | undefined => {
@@ -374,6 +316,8 @@ const watchHash = (changed: () => void) => {
   addEventListener("hashchange", changed);
   return () => removeEventListener("hashchange", changed);
 };
+
+const HINTS = [["Double-click", "reset the view"]] as const;
 
 const App = () => {
   const hash = useSyncExternalStore(watchHash, () => location.hash);
@@ -392,23 +336,27 @@ const App = () => {
     },
     acts,
   );
-  useKeys(commands);
+  const latest = useRef(commands);
+  latest.current = commands;
+  useEffect(() => listen(() => latest.current), []);
+  const command = (id: string) => commandIn(commands, id);
+  const [find, help] = [command("palette"), command("help")];
   const place = PLACES.find((p) => p.id === active);
   useEffect(() => {
     document.title = `${place?.name} · ${place?.group} — Ganymede gallery`;
   }, [place]);
-  const dialog = (name: Sheet) => ({
-    open: sheet === name,
-    onOpenChange: (open: boolean) => setSheet(open ? name : null),
-    commands,
-  });
   return (
     <div className="flex h-full w-full phone:flex-col">
-      <List active={active} shown={shown} filter={filter} acts={acts} />
-      <Bar place={place} acts={acts} />
-      {lore ? <Lore hash={hash} /> : <Assets {...desk} />}
-      <Palette {...dialog("palette")} go={acts.go} />
-      <KeySheet {...dialog("keys")} />
+      <List {...{ active, shown, filter, acts, find, help }} />
+      <Bar place={place} acts={acts} find={find} />
+      {lore ? <Lore hash={hash} /> : <Assets {...desk} command={command} />}
+      <Sheets
+        sheet={sheet}
+        onSheet={setSheet}
+        commands={commands}
+        found={findable(commands, acts.go)}
+        hints={HINTS}
+      />
     </div>
   );
 };

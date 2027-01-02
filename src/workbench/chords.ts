@@ -46,6 +46,7 @@ const SYMBOLS: Record<string, string> = {
   delete: "Del",
   backspace: "⌫",
   home: "Home",
+  numdecimal: "Num .",
   arrowup: "↑",
   arrowdown: "↓",
   arrowleft: "←",
@@ -59,7 +60,9 @@ const SYMBOLS: Record<string, string> = {
 /** The keys of a chord, as they are printed on the keyboard. */
 export const keyCaps = (chord: string): string[] =>
   // A plus at either end is the key itself.
-  chord.split(/(?<=.)\+(?=.)/).map((k) => SYMBOLS[k] ?? k.toUpperCase());
+  chord
+    .split(/(?<=.)\+(?=.)/)
+    .map((k) => SYMBOLS[k] ?? k.toUpperCase().replace(/^NUM/, "Num "));
 
 /** A field reads every key. A slider reads only the ones that move it, so the
  * letters still work after a drag on it. */

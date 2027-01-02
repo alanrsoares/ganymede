@@ -3,6 +3,7 @@
 
 import { partRotMat } from "~/hull/bake";
 import type { V3 } from "~/hull/catalog";
+import type { V2 } from "~/workbench/camera";
 import { about, type Mat3, matMul, mulV, partAngles, transpose } from "./mat3";
 
 export type TransformOp = "move" | "rotate" | "scale";
@@ -14,11 +15,6 @@ export const AXIS_NAME = ["X", "Y", "Z"] as const;
 export interface Lock {
   readonly axis: Axis;
   readonly plane: boolean;
-}
-
-export interface V2 {
-  readonly x: number;
-  readonly y: number;
 }
 
 export interface Placement {

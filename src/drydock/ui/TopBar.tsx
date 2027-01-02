@@ -15,7 +15,7 @@ import {
   ToggleGroupItem,
 } from "@ganymede/ui/components/toggle-group";
 import { Fragment, type ReactElement } from "react";
-import { commandById, shortcutOf } from "~/drydock/commands";
+import { commandById } from "~/drydock/commands";
 import {
   isDirty,
   saveHulls,
@@ -26,6 +26,7 @@ import {
 } from "~/drydock/store";
 import { SHIP_CLASSES, type ShipClass } from "~/hull/catalog";
 import { hullSilhouettePath } from "~/hull/silhouette";
+import { KeyButton } from "~/workbench/ui";
 import { CommandItem } from "./commands";
 
 /** Command ids by menu. A null draws a line. */
@@ -39,7 +40,16 @@ const MENUS: Record<string, readonly (string | null)[]> = {
     "copy-hull",
     "paste-hull",
   ],
-  Edit: ["undo", "redo", null, "select-all", "select-none", null, "palette"],
+  Edit: [
+    "undo",
+    "redo",
+    null,
+    "select-all",
+    "select-none",
+    null,
+    "palette",
+    "help",
+  ],
   Add: ["add-slab", "add-hex", "add-orb", "add-tube", "add-wing", "add-drape"],
   Part: [
     "move",
@@ -58,6 +68,8 @@ const MENUS: Record<string, readonly (string | null)[]> = {
   View: [
     "frame",
     "home",
+    "zoom-in",
+    "zoom-out",
     null,
     "view+y",
     "view-y",
@@ -137,7 +149,6 @@ const ModePicker = (): ReactElement => (
 );
 
 export const TopBar = (): ReactElement => {
-  const find = commandById("palette");
   return (
     <header className="flex h-10 min-w-0 items-center gap-3 px-2">
       <h1 className="pl-1 text-xs font-semibold">Drydock</h1>
@@ -156,15 +167,10 @@ export const TopBar = (): ReactElement => {
       </div>
       <RankPicker />
       <ModePicker />
-      <button
-        type="button"
-        onClick={find.run}
-        className="flex h-7 cursor-pointer items-center gap-2 rounded-md border bg-background px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
-      >
+      <KeyButton command={commandById("palette")}>
         <SearchIcon />
         <span className="max-lg:sr-only">Find</span>
-        <span className="opacity-70 max-lg:hidden">{shortcutOf(find)}</span>
-      </button>
+      </KeyButton>
       <Button
         $size="sm"
         $variant={isDirty() ? "default" : "outline"}

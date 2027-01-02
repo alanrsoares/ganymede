@@ -38,8 +38,8 @@ import {
   rockWGSL,
   shipWGSL,
 } from "~/shaders";
+import { HOME, type Pose } from "~/workbench/camera";
 import { TEAMS } from "~/world/types";
-import { HOME, type Pose } from "./camera";
 import { outlineMesh } from "./outline";
 import {
   getVersion,

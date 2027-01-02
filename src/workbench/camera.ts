@@ -1,7 +1,7 @@
-// Where the hull sits in the viewport. Scene, picking and gizmo all read the
-// same pose, or a handle drifts off the mesh while the view turns.
+// How the drydock and the gallery look at a thing. In the drydock the scene,
+// the picking and the gizmo all read the same pose, or a handle drifts off the
+// mesh while the view turns.
 
-import type { V3 } from "~/hull/catalog";
 import {
   type Mat3,
   matMul,
@@ -9,14 +9,16 @@ import {
   shipAngles,
   shipMat,
   turntable,
-} from "./mat3";
-import type { V2 } from "./transform";
+} from "~/drydock/mat3";
+import type { V3 } from "~/hull/catalog";
+
+export type V2 = { x: number; y: number };
 
 export interface Camera {
   yaw: number;
   pitch: number;
   zoom: number;
-  /** Hull centre, off the viewport centre, as a share of its short side. */
+  /** Its centre, off the viewport centre, as a share of its short side. */
   panX: number;
   panY: number;
 }
@@ -33,7 +35,7 @@ export interface Pose {
 
 /** One hull unit at zoom 1, as a share of the viewport's short side. */
 const UNIT = 0.27;
-const ZOOM_LIMITS = [0.3, 10] as const;
+export const ZOOM_LIMITS = [0.3, 10] as const;
 
 /** Nose up, leaned like the hulls in play. */
 export const HOME: Camera = {
@@ -99,6 +101,10 @@ export const zoomAt = (
     panY: y - (y - cam.panY) * grown,
   };
 };
+
+/** Zoom on the middle of the view. */
+export const zoomBy = (cam: Camera, factor: number): Partial<Camera> =>
+  zoomAt(cam, factor, { x: 0.5, y: 0.5 }, 1, 1);
 
 /** Centre a box in the view, and fill about two thirds of it. */
 export const frame = (

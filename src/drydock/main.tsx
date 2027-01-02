@@ -4,9 +4,11 @@
 
 import { createRoot } from "react-dom/client";
 import { App } from "~/drydock/ui/App";
+import { listen } from "~/workbench/commands";
 import { startAgentBridge } from "./agent-bridge";
+import { COMMANDS } from "./commands";
 import { createGizmo } from "./gizmo";
-import { wireKeys } from "./keys";
+import { transformKey } from "./modal";
 import { startScene } from "./scene";
 import { installUnloadGuard, setGpuError } from "./store";
 import { wireViewport } from "./viewport";
@@ -16,7 +18,8 @@ const canvas = document.getElementById("gpu-canvas") as HTMLCanvasElement;
 const uiRoot = document.getElementById("ui-root") as HTMLElement;
 
 wireViewport(stage);
-wireKeys();
+// A running transform gets every key first.
+listen(() => COMMANDS, transformKey);
 installUnloadGuard();
 const drawGizmo = createGizmo(stage);
 createRoot(uiRoot).render(<App stage={stage} />);

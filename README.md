@@ -321,6 +321,7 @@ so runs are fully deterministic and testable.
 | `src/hull/`           | Procedural 3D hull catalog, flat-shaded mesh baker, and spine articulation                                       |
 | `src/drydock/`        | 3D hull editor: run `bun run dev`, then open `/drydock`                                                          |
 | `src/gallery/`        | Viewer for every asset: run `bun run dev`, then open `/gallery`. ⌘K or Ctrl+K finds anything, `?` lists the keys |
+| `src/workbench/`      | What the drydock and the gallery share: commands and keys, palette, camera, pointer, theme                       |
 | `src/render/overlay/` | Pure view that turns a `World` into GPU instance buffers                                                         |
 | `src/render/gpu.ts`   | WebGPU renderer (raw WebGPU + `vgpu` bloom pass + `typegpu/data` layouts)                                        |
 | `src/runtime/`        | Imperative edges: DOM input and the fixed-timestep loop                                                          |

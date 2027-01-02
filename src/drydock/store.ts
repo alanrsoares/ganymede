@@ -12,7 +12,15 @@ import {
   type PrimDef,
   type ShipClass,
 } from "~/hull/catalog";
-import { type Camera, frame, HOME, type Pose, poseOf, turnTo } from "./camera";
+import {
+  type Camera,
+  frame,
+  HOME,
+  type Pose,
+  poseOf,
+  turnTo,
+} from "~/workbench/camera";
+import type { Sheet } from "~/workbench/commands";
 import { hullToCatalogTs } from "./codegen";
 import { createDraft, type HullDef, type UndoResult } from "./draft";
 import { kv, prefersReducedMotion } from "./env";
@@ -34,7 +42,7 @@ export const view = {
   tool: "move" as Tool,
   grid: true,
   sidebar: true,
-  palette: false,
+  sheet: null as Sheet,
   bank: false,
   mono: false,
   paused: prefersReducedMotion(),

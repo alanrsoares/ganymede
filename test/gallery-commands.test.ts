@@ -9,6 +9,7 @@ import {
   type Scene,
   stepFrom,
 } from "~/gallery/commands";
+import { isEnabled } from "~/workbench/commands";
 
 const scene: Scene = {
   lore: false,
@@ -22,13 +23,12 @@ const acts: Acts = {
   step: nothing,
   stepGroup: nothing,
   stepDial: nothing,
-  stepZoom: nothing,
+  zoom: nothing,
   play: nothing,
   hit: nothing,
-  reset: nothing,
-  find: nothing,
+  home: nothing,
   filter: nothing,
-  help: nothing,
+  show: nothing,
 };
 const ids = (query: string) => matching(query).map((p) => p.id);
 
@@ -51,7 +51,9 @@ describe("gallery commands", () => {
 
   test("the palette leaves out what does nothing here", () => {
     const found = (s: Scene) =>
-      findable(commandsFor(s, acts), nothing).map((c) => c.id);
+      findable(commandsFor(s, acts), nothing)
+        .filter(isEnabled)
+        .map((c) => c.id);
     expect(found(scene)).toContain("hit");
     expect(found({ ...scene, hittable: false })).not.toContain("hit");
   });

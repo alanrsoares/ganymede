@@ -1,10 +1,20 @@
-// Every action in the drydock, once. The keyboard, the menus, the context menu,
-// the tool shelf and the command palette all read this list, so a key shown is
-// always the key that works.
+// Every action in the drydock, once: the keys, the menus, the tool shelf and
+// the palette all read this list (src/workbench/commands.ts).
 
 import { type PrimDef, SHIP_CLASSES } from "~/hull/catalog";
-import { chordOf, here, keyCaps } from "~/ui/chords";
-import { AXIS_VIEWS, type AxisView, HOME, viewLabel } from "./camera";
+import {
+  AXIS_VIEWS,
+  type AxisView,
+  HOME,
+  viewLabel,
+  zoomBy,
+} from "~/workbench/camera";
+import {
+  type Command,
+  commandIn,
+  sheetCommands,
+  viewCommands,
+} from "~/workbench/commands";
 import { startTransform } from "./modal";
 import { PRIM_KINDS, primLabel } from "./ops";
 import {
@@ -21,6 +31,7 @@ import {
   importHull,
   isDirty,
   isolate,
+  moveCamera,
   redo,
   redoLabel,
   resetClass,
@@ -41,22 +52,6 @@ import {
   undoLabel,
   view,
 } from "./store";
-
-export type Group = "File" | "Edit" | "Add" | "Part" | "View" | "Hull";
-
-export interface Command {
-  readonly id: string;
-  readonly group: Group;
-  readonly label: string;
-  /** Chords that run it, the one to show first. */
-  readonly keys?: readonly string[];
-  /** Works while typing in a field too. */
-  readonly always?: boolean;
-  readonly enabled?: () => boolean;
-  /** On or off, for commands that switch something. */
-  readonly checked?: () => boolean;
-  readonly run: () => void;
-}
 
 const editing = (): boolean => view.design;
 const picked = (): boolean => view.design && sel.part >= 0;
@@ -132,14 +127,7 @@ const edit: Command[] = [
     enabled: picked,
     run: () => selectPart(-1),
   },
-  {
-    id: "palette",
-    group: "Edit",
-    label: "Find a command",
-    keys: ["mod+k", "f3", "?"],
-    always: true,
-    run: () => setView({ palette: true }),
-  },
+  ...sheetCommands("Edit", (next) => setView({ sheet: next(view.sheet) })),
 ];
 
 const add = PRIM_KINDS.map(
@@ -261,13 +249,12 @@ const views = (Object.keys(AXIS_VIEWS) as AxisView[]).map((axis): Command => {
 });
 
 const look: Command[] = [
-  {
-    id: "home",
-    group: "View",
-    label: "Reset the view",
-    keys: ["home"],
-    run: () => flyTo(HOME),
-  },
+  ...viewCommands({
+    playing: () => !view.paused,
+    play: () => toggle("paused"),
+    home: () => flyTo(HOME),
+    zoom: (factor) => moveCamera(zoomBy(view, factor)),
+  }),
   {
     id: "frame",
     group: "View",
@@ -283,14 +270,6 @@ const look: Command[] = [
     keys: ["p"],
     checked: () => !view.design,
     run: () => setDesign(!view.design),
-  },
-  {
-    id: "play",
-    group: "View",
-    label: "Play animation",
-    keys: ["space"],
-    checked: () => !view.paused,
-    run: () => toggle("paused"),
   },
   {
     id: "spin",
@@ -368,28 +347,6 @@ export const COMMANDS: readonly Command[] = [
   ...hull,
 ];
 
-export const commandById = (id: string): Command => {
-  const hit = COMMANDS.find((c) => c.id === id);
-  if (!hit) throw new Error(`no command: ${id}`);
-  return hit;
-};
-
-export const isEnabled = (c: Command): boolean => c.enabled?.() ?? true;
+export const commandById = (id: string): Command => commandIn(COMMANDS, id);
 
 export const setTool = (tool: Tool): void => setView({ tool });
-
-// --- chords -------------------------------------------------------------------
-
-const byChord = new Map(
-  COMMANDS.flatMap((c) =>
-    (c.keys ?? []).map((chord) => [here(chord), c] as const),
-  ),
-);
-
-export const commandFor = (
-  e: Parameters<typeof chordOf>[0],
-): Command | undefined => byChord.get(chordOf(e));
-
-/** The keys to show next to a command. */
-export const shortcutOf = ({ keys }: Command): string | undefined =>
-  keys && keyCaps(keys[0]).join(" ");

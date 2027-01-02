@@ -4,12 +4,18 @@
 // and the View menu, so it is hidden from assistive technology.
 
 import type { V3 } from "~/hull/catalog";
-import { type AxisView, type Pose, project, viewLabel } from "./camera";
+import {
+  type AxisView,
+  type Pose,
+  project,
+  type V2,
+  viewLabel,
+} from "~/workbench/camera";
 import { lookOrFlip } from "./commands";
 import { mulV } from "./mat3";
 import { pivotOf, running } from "./modal";
 import { selection, view, viewPose } from "./store";
-import { AXES, AXIS_NAME, type Axis, type Lock, type V2 } from "./transform";
+import { AXES, AXIS_NAME, type Axis, type Lock } from "./transform";
 import { grabHandle, type Handle } from "./viewport";
 
 const SVG = "http://www.w3.org/2000/svg";

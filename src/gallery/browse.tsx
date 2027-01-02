@@ -1,36 +1,13 @@
-// The ways round the gallery: the list with its filter, the bar that stands in
-// for it on a phone, the palette, and the sheet of keys.
+// The ways round the gallery: the list with its filter, and the bar that stands
+// in for it on a phone.
 
 import { Button } from "@ganymede/ui/components/button";
-import { CommandDialog } from "@ganymede/ui/components/command";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@ganymede/ui/components/dialog";
 import { ChevronIcon, SearchIcon } from "@ganymede/ui/components/icons";
-import { Kbd } from "@ganymede/ui/components/kbd";
 import tw from "@styled-cva/react";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-} from "react";
-import { keyCaps } from "~/ui/chords";
-import { type Acts, type Command, findable, type Place } from "./commands";
-
-/** A chord, one cap for each key. Nothing on a screen that has no keys. */
-export const Keys = ({ chord }: { chord: string }) => (
-  <span className="inline-flex gap-0.5 normal-case pointer-coarse:hidden">
-    {keyCaps(chord).map((cap) => (
-      <Kbd key={cap}>{cap}</Kbd>
-    ))}
-  </span>
-);
+import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
+import type { Command } from "~/workbench/commands";
+import { KeyButton, Keys } from "~/workbench/ui";
+import type { Acts, Place } from "./commands";
 
 // --- The list ---------------------------------------------------------------
 const Entry = tw.a`
@@ -60,6 +37,8 @@ interface ListProps {
   shown: readonly Place[];
   filter: Filter;
   acts: Acts;
+  find: Command;
+  help: Command;
 }
 
 /** What a key does in the filter. False leaves the key to the field. */
@@ -98,7 +77,7 @@ const FilterField = (props: ListProps) => {
 };
 
 export const List = (props: ListProps) => {
-  const { active, shown, filter, acts } = props;
+  const { active, shown, filter, find, help } = props;
   const list = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mark moves with them
   useEffect(() => {
@@ -131,17 +110,10 @@ export const List = (props: ListProps) => {
         </p>
       </div>
       <div className="flex gap-2 border-t p-3">
-        <Button
-          $variant="outline"
-          $size="sm"
-          className="flex-1"
-          onClick={acts.find}
-        >
-          Find <Keys chord="mod+k" />
-        </Button>
-        <Button $variant="outline" $size="sm" onClick={acts.help}>
-          Keys <Keys chord="?" />
-        </Button>
+        <KeyButton command={find} className="flex-1">
+          Find
+        </KeyButton>
+        <KeyButton command={help}>Keys</KeyButton>
       </div>
     </nav>
   );
@@ -151,9 +123,11 @@ export const List = (props: ListProps) => {
 export const Bar = ({
   place,
   acts,
+  find,
 }: {
   place: Place | undefined;
   acts: Acts;
+  find: Command;
 }) => (
   <nav
     aria-label="Assets"
@@ -169,7 +143,7 @@ export const Bar = ({
     </Button>
     <button
       type="button"
-      onClick={acts.find}
+      onClick={find.run}
       className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
     >
       <SearchIcon />
@@ -187,93 +161,4 @@ export const Bar = ({
       <ChevronIcon className="-rotate-90" />
     </Button>
   </nav>
-);
-
-// --- The dialogs ------------------------------------------------------------
-interface SheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  commands: readonly Command[];
-}
-
-export const Palette = ({
-  commands,
-  go,
-  ...dialog
-}: SheetProps & { go: Acts["go"] }) => (
-  <CommandDialog
-    {...dialog}
-    label="Find anything"
-    placeholder="A name, a group or an action"
-    items={findable(commands, go)}
-    itemText={(c) => `${c.group} ${c.label} ${c.id}`}
-    onRun={(command) => {
-      dialog.onOpenChange(false);
-      command.run();
-    }}
-  >
-    {(command) => (
-      <>
-        <span className="w-28 shrink-0 truncate opacity-60">
-          {command.group}
-        </span>
-        <span className="truncate">{command.label}</span>
-        <span className="ml-auto">
-          {command.keys && <Keys chord={command.keys[0]} />}
-        </span>
-      </>
-    )}
-  </CommandDialog>
-);
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <li className="flex items-center justify-between gap-4 py-1 text-xs">
-    {label}
-    <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
-      {children}
-    </span>
-  </li>
-);
-
-const POINTER = {
-  Turn: "Drag",
-  Move: "Shift and drag",
-  Zoom: "Wheel",
-  "Reset the view": "Double-click",
-} as const;
-
-export const KeySheet = ({ commands, ...dialog }: SheetProps) => (
-  <Dialog {...dialog}>
-    <DialogContent $size="wide">
-      <DialogHeader>
-        <DialogTitle>Keys</DialogTitle>
-      </DialogHeader>
-      <DialogBody $columns>
-        {[...Map.groupBy(commands, (c) => c.group)].map(([group, all]) => (
-          <section key={group}>
-            <h3 className="mb-1 text-xs text-muted-foreground">{group}</h3>
-            <ul>
-              {all.map(({ id, label, keys = [] }) => (
-                <Row key={id} label={label}>
-                  {keys.map((chord) => (
-                    <Keys key={chord} chord={chord} />
-                  ))}
-                </Row>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <section>
-          <h3 className="mb-1 text-xs text-muted-foreground">Pointer</h3>
-          <ul>
-            {Object.entries(POINTER).map(([label, how]) => (
-              <Row key={label} label={label}>
-                {how}
-              </Row>
-            ))}
-          </ul>
-        </section>
-      </DialogBody>
-    </DialogContent>
-  </Dialog>
 );

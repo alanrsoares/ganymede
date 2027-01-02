@@ -1,6 +1,6 @@
-// The command list as controls: menu entries, icon buttons and the palette.
+// The command list as controls: menu entries, icon buttons and the
+// dialogs.
 
-import { CommandDialog } from "@ganymede/ui/components/command";
 import {
   MenuCheckboxItem,
   MenuItem,
@@ -9,13 +9,10 @@ import {
 import { Tooltip } from "@ganymede/ui/components/tooltip";
 import tw from "@styled-cva/react";
 import type { ReactElement, ReactNode } from "react";
-import {
-  COMMANDS,
-  commandById,
-  isEnabled,
-  shortcutOf,
-} from "~/drydock/commands";
+import { COMMANDS, commandById } from "~/drydock/commands";
 import { setView, view } from "~/drydock/store";
+import { isEnabled, shortcutOf } from "~/workbench/commands";
+import { Sheets } from "~/workbench/ui";
 
 export const CommandItem = ({ id }: { id: string }): ReactElement => {
   const command = commandById(id);
@@ -84,31 +81,21 @@ export const CommandButton = ({
 
 // The first row runs on a bare Enter, so the ones that replace a hull go last.
 const FOUND = [
-  ...COMMANDS.filter((c) => c.group !== "File" && c.id !== "palette"),
+  ...COMMANDS.filter((c) => c.group !== "File"),
   ...COMMANDS.filter((c) => c.group === "File"),
 ];
 
-export const CommandPalette = (): ReactElement => (
-  <CommandDialog
-    open={view.palette}
-    onOpenChange={(palette) => setView({ palette })}
-    label="Find a command"
-    placeholder="Type what you want to do"
-    items={FOUND.filter(isEnabled)}
-    itemText={(c) => `${c.group} ${c.label}`}
-    onRun={(command) => {
-      setView({ palette: false });
-      command.run();
-    }}
-  >
-    {(command) => (
-      <>
-        <span className="w-9 opacity-60">{command.group}</span>
-        {command.label}
-        <span className="ml-auto text-2xs tracking-wide opacity-60">
-          {shortcutOf(command)}
-        </span>
-      </>
-    )}
-  </CommandDialog>
+const HINTS = [
+  ["Click", "select"],
+  ["⇧ click", "add to selection"],
+] as const;
+
+export const CommandSheets = (): ReactElement => (
+  <Sheets
+    sheet={view.sheet}
+    onSheet={(sheet) => setView({ sheet })}
+    commands={COMMANDS}
+    found={FOUND}
+    hints={HINTS}
+  />
 );

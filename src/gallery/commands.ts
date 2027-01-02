@@ -1,9 +1,14 @@
-// Every place in the gallery and every action on it, once. The keyboard, the
-// palette and the sheet of keys all read this list, so a key shown is always
-// the key that works.
+// Every place in the gallery and every action on it, once: the keys, the
+// buttons and the palette all read them (src/workbench/commands.ts).
 
 import { hasWords } from "@ganymede/ui/lib/utils";
 import { THINGS, type ThingId } from "~/story/lore";
+import {
+  type Command,
+  type Sheet,
+  sheetCommands,
+  viewCommands,
+} from "~/workbench/commands";
 import { EXHIBITS, type Exhibit } from "./exhibits";
 import { FLIGHTS } from "./flights";
 
@@ -48,20 +53,6 @@ export const groupFrom = (
   return stepFrom(firsts, mine?.id ?? "", by);
 };
 
-export interface Command {
-  readonly id: string;
-  readonly group: string;
-  readonly label: string;
-  /** Chords that run it, the one to show first. */
-  readonly keys?: readonly string[];
-  /** Works while typing in a field too. */
-  readonly always?: boolean;
-  /** Runs again while the key is down. */
-  readonly repeats?: boolean;
-  readonly off?: boolean;
-  readonly run: () => void;
-}
-
 /** What is open, as far as the commands need to know. */
 export interface Scene {
   readonly lore: boolean;
@@ -76,22 +67,27 @@ export interface Acts {
   step(by: 1 | -1): void;
   stepGroup(by: 1 | -1): void;
   stepDial(by: 1 | -1): void;
-  stepZoom(by: 1 | -1): void;
+  zoom(factor: number): void;
   play(): void;
   hit(): void;
-  reset(): void;
-  find(): void;
+  home(): void;
   filter(): void;
-  help(): void;
+  show(next: (now: Sheet) => Sheet): void;
 }
 
-const GO = "Go";
-const VIEW = "View";
+type Arrows = (...keys: string[]) => string[];
 
-const moves = (acts: Acts, arrows: (...keys: string[]) => string[]) => [
+const moves = (acts: Acts, arrows: Arrows): readonly Command[] => [
+  {
+    id: "filter",
+    group: "Go",
+    label: "Filter the list",
+    keys: ["/"],
+    run: acts.filter,
+  },
   {
     id: "next",
-    group: GO,
+    group: "Go",
     label: "Next",
     keys: [...arrows("arrowdown"), "j"],
     repeats: true,
@@ -99,7 +95,7 @@ const moves = (acts: Acts, arrows: (...keys: string[]) => string[]) => [
   },
   {
     id: "previous",
-    group: GO,
+    group: "Go",
     label: "Previous",
     keys: [...arrows("arrowup"), "k"],
     repeats: true,
@@ -107,116 +103,68 @@ const moves = (acts: Acts, arrows: (...keys: string[]) => string[]) => [
   },
   {
     id: "next-group",
-    group: GO,
+    group: "Go",
     label: "Next group",
     keys: [...arrows("shift+arrowdown"), "shift+j"],
     run: () => acts.stepGroup(1),
   },
   {
     id: "previous-group",
-    group: GO,
+    group: "Go",
     label: "Previous group",
     keys: [...arrows("shift+arrowup"), "shift+k"],
     run: () => acts.stepGroup(-1),
   },
 ];
 
-const views = (
-  { lore, dial, hittable, paused }: Scene,
+const changes = (
+  { dial, hittable }: Scene,
   acts: Acts,
-  arrows: (...keys: string[]) => string[],
-): Command[] => [
-  {
-    id: "play",
-    group: VIEW,
-    label: paused ? "Play" : "Pause",
-    keys: ["space"],
-    off: lore,
-    run: acts.play,
-  },
+  arrows: Arrows,
+): readonly Command[] => [
   {
     id: "hit",
-    group: VIEW,
+    group: "View",
     label: "Hit",
     keys: ["h"],
-    off: !hittable,
+    enabled: () => hittable,
     run: acts.hit,
   },
   {
     id: "dial-up",
-    group: VIEW,
+    group: "View",
     label: `${dial ?? "Dial"}: one step up`,
     keys: [...arrows("arrowright"), "]"],
     repeats: true,
-    off: !dial,
+    enabled: () => !!dial,
     run: () => acts.stepDial(1),
   },
   {
     id: "dial-down",
-    group: VIEW,
+    group: "View",
     label: `${dial ?? "Dial"}: one step down`,
     keys: [...arrows("arrowleft"), "["],
     repeats: true,
-    off: !dial,
+    enabled: () => !!dial,
     run: () => acts.stepDial(-1),
-  },
-  {
-    id: "zoom-in",
-    group: VIEW,
-    label: "Zoom in",
-    keys: ["+", "="],
-    repeats: true,
-    off: lore,
-    run: () => acts.stepZoom(1),
-  },
-  {
-    id: "zoom-out",
-    group: VIEW,
-    label: "Zoom out",
-    keys: ["-"],
-    repeats: true,
-    off: lore,
-    run: () => acts.stepZoom(-1),
-  },
-  {
-    id: "reset",
-    group: VIEW,
-    label: "Reset the view",
-    keys: ["0", "home"],
-    off: lore,
-    run: acts.reset,
   },
 ];
 
 /** What the keys do here. */
 export const commandsFor = (scene: Scene, acts: Acts): readonly Command[] => {
   // The text of the lore scrolls with the arrows.
-  const arrows = (...keys: string[]) => (scene.lore ? [] : keys);
+  const arrows: Arrows = (...keys) => (scene.lore ? [] : keys);
   return [
-    {
-      id: "find",
-      group: GO,
-      label: "Find anything",
-      keys: ["mod+k"],
-      always: true,
-      run: acts.find,
-    },
-    {
-      id: "filter",
-      group: GO,
-      label: "Filter the list",
-      keys: ["/"],
-      run: acts.filter,
-    },
+    ...sheetCommands("Go", acts.show),
     ...moves(acts, arrows),
-    ...views(scene, acts, arrows),
-    {
-      id: "help",
-      group: GO,
-      label: "Show the keys",
-      keys: ["?"],
-      run: acts.help,
-    },
+    ...viewCommands({
+      playing: () => !scene.paused,
+      play: acts.play,
+      home: acts.home,
+      zoom: acts.zoom,
+      enabled: () => !scene.lore,
+    }),
+    ...changes(scene, acts, arrows),
   ];
 };
 
@@ -231,5 +179,5 @@ export const findable = (
     label: name,
     run: () => go(id),
   })),
-  ...commands.filter((c) => !c.off && c.id !== "find" && c.id !== "filter"),
+  ...commands.filter((c) => c.id !== "filter"),
 ];

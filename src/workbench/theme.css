@@ -1,0 +1,40 @@
+@import "../../packages/ui/src/styles.css";
+
+/* The skin of the drydock and the gallery on the design system: neutral
+   graphite, so the thing on show is the only one with color, and orange for
+   what is selected. */
+:root {
+  --radius: 0.625rem;
+  --background: #17181b;
+  --foreground: #e8e9ec;
+  --card: #232529;
+  --popover: #2b2d32;
+  --primary: #f0923c;
+  --primary-foreground: #1c1003;
+  --secondary: #2f3237;
+  --muted: #3a3d44;
+  --muted-foreground: #a4a8b1;
+  --accent: rgb(255 255 255 / 8%);
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 22%);
+  --input-fill: #34373d;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  background: var(--background);
+}
+
+/* Quieter than the arcade: no capitals on the buttons. */
+[data-slot="button"] {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* What is on show stays in sight behind the command search. */
+[data-slot="dialog-backdrop"] {
+  background: rgb(0 0 0 / 30%);
+  backdrop-filter: none;
+}

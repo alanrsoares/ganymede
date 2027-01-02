@@ -3,7 +3,7 @@
 // The hull shows every step, but history gets one step, and only on confirm.
 
 import type { PartDef, V3 } from "~/hull/catalog";
-import { project } from "./camera";
+import { project, type V2 } from "~/workbench/camera";
 import {
   hulls,
   partsLabel,
@@ -26,7 +26,6 @@ import {
   readGesture,
   type TransformOp,
   typeKey,
-  type V2,
 } from "./transform";
 
 interface Start {
