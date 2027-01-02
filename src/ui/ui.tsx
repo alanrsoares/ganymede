@@ -53,13 +53,13 @@ const createUiSignals = () => ({
   /** The line of the ending on screen now. */
   epilogue: signal<LineId | "">(""),
   /** Centered monologue line during an enemy-free cruise. */
-  cruise: signal<LineId | "">(""),
+  cruise: signal(""),
   /** Ends chapter 0 and goes on, while it plays. */
   skip: signal<(() => void) | null>(null),
   /** How far the light of its door fills the screen, 0..1. */
   light: signal(0),
   /** The line that somebody says in flight. */
-  spoken: signal<LineId | "">(""),
+  spoken: signal(""),
   cockpit: signal<CockpitHud | null>(null),
   run: signal<RunHud | null>(null),
   objective: signal<ObjectiveHud | null>(null),

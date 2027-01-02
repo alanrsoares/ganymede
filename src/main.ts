@@ -35,6 +35,7 @@ import {
   panTo,
   type Sim,
   skipLine,
+  stepDark,
   stepDeploy,
   stepDoor,
   stepShut,
@@ -57,7 +58,7 @@ import {
   watchSkips,
 } from "~/runtime/passage";
 import { createRecorder, type Recorder } from "~/runtime/replay";
-import { clearedStage, closeRun } from "~/runtime/report";
+import { type ClearedStage, clearedStage, closeRun } from "~/runtime/report";
 import { clearRun, loadRun, saveRun } from "~/runtime/savedRun";
 import { createSession, type Session } from "~/runtime/session";
 import {
@@ -68,7 +69,7 @@ import {
   titleWorld,
   watchBoss,
 } from "~/runtime/title";
-import { wreckClip } from "~/runtime/wreck";
+import { goneDark, wreckClip } from "~/runtime/wreck";
 import { chapterOn, chapterRun, reach } from "~/story/relay";
 import { isZero, unharmed, zeroIsDue } from "~/story/zero";
 import { type Lobby, mountArcadeLobby } from "~/ui/arcade-lobby";
@@ -77,7 +78,7 @@ import { createCoach } from "~/ui/coach";
 import { type ControlsMenu, mountControls } from "~/ui/controls";
 import { createAnnouncer, createFeatQueue, type FeatQueue } from "~/ui/events";
 import type { Feat } from "~/ui/feats";
-import { lineFor, wreckSays } from "~/ui/lines";
+import { lineFor, NEXT_ORDER, saidNow } from "~/ui/lines";
 import { createLoader } from "~/ui/loader";
 import { createMemoLog } from "~/ui/memos";
 import { isTouchPrimary, mountMobileControls } from "~/ui/mobileControls";
@@ -234,11 +235,14 @@ const wireLaunches = (
     config: MatchConfig,
   ) => {
     // A retry drops straight into the fight instead of replaying a silent cruise.
-    // In chapter 0 that fight is still to come.
-    replayLast = () =>
-      start(isZero(rt.sim.world) ? config : withoutCruise(config));
+    // In chapter 0 that fight is still to come, and a chapter that is won is
+    // flown again from its start.
+    replayLast = () => {
+      const { world, memory } = rt.sim;
+      const whole = isZero(world) || (memory.story && world.winner !== null);
+      start(whole ? config : withoutCruise(config));
+    };
     launched = config;
-    rt.ui.chromeHidden.val = false;
   };
   const remember =
     (start: (config: MatchConfig) => void) => (config: MatchConfig) => {
@@ -287,17 +291,24 @@ const wireStory = (
   quit: () => void,
 ) => {
   /** With `first`, chapter 0 comes before it. */
-  const startChapter = (chapter: number, first = false) => {
+  const startChapter = (
+    chapter: number,
+    first = false,
+    path: PathId | null = null,
+  ) => {
     const go = () => {
       audio.hush();
-      remember(starters.startChapter)(chapterRun(chapter));
+      // A retry keeps the path that was chosen on the page.
+      remember((config) => starters.startChapter(config, path))(
+        chapterRun(chapter),
+      );
     };
     if (first) starters.startZero(go);
     else go();
   };
   const goOn = (path?: PathId) => {
     const next = nextStage(sim.world);
-    if (sim.memory.story && next) startChapter(chapterOn(next));
+    if (sim.memory.story && next) startChapter(chapterOn(next), false, path);
     else goDown(sim, loopState, dispatch, path);
   };
   const story = mountStoryMode({ onChapter: startChapter, onClose: quit });
@@ -539,6 +550,13 @@ interface LiveCtx extends Runtime {
 const hands = () =>
   inputMode.val === "keys" && isTouchPrimary() ? "touch" : inputMode.val;
 
+/** The page between two pilots: no feats, one recorder and no number three. */
+const openRelay = ({ flow, toasts, audio }: LiveCtx, cleared: ClearedStage) => {
+  toasts.take();
+  flow.wayDown.show(cleared, [], null);
+  audio.recall(NEXT_ORDER);
+};
+
 // Bank the run now; open its results once the last blast has played out. A run
 // that goes on has nothing to bank: it goes down, and the page opens there. The
 // next boss is built behind the page, which hides the frames that it costs.
@@ -550,18 +568,25 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
     return () => {
       // The page keeps the run too, but a phone can end the app before it.
       c.flow.keepRun();
-      startPassage(c.loopState, c.sim.world, (next) => {
-        // In the story there is one recorder, and no number three.
-        const trial = memory.story ? null : trialOf(world, c.audio);
-        c.flow.wayDown.show(cleared, c.toasts.take(), trial);
+      const open = (next: World) => {
+        if (memory.story) openRelay(c, cleared);
+        else
+          c.flow.wayDown.show(
+            cleared,
+            c.toasts.take(),
+            trialOf(world, c.audio),
+          );
         void c.curtain.prepare(next);
-      });
+      };
+      // The pilot of a chapter stays, so nobody flies down.
+      startPassage(c.loopState, c.sim.world, open, memory.story || undefined);
     };
   const report = closeRun(world, c.flow.startedIn(), memory);
   clearRun();
   return () => {
     if (!c.flow.inMatch()) return;
     c.flow.pause.close();
+    c.toasts.take(); // the results say them
     c.flow.results.show(report, c.juice.feats());
   };
 };
@@ -569,6 +594,7 @@ const closeAndShow = (c: LiveCtx) => (world: World) => {
 /** What comes after the last tick of a run. */
 const stepEnd = ({ loopState, audio }: LiveCtx, dt: number) => {
   stepWait(loopState, dt);
+  stepDark(loopState, dt);
   if (stepShut(loopState, dt)) audio.chime("gate");
 };
 
@@ -639,7 +665,9 @@ const drawScene = (c: LiveCtx, now: number, beats: number) => {
   const { sim, ui, loopState } = c;
   const { passage } = loopState;
   const title = isTitle(sim.world);
-  const shown = passage ? passageWorld(passage) : sim.world;
+  const live =
+    loopState.dark === null ? sim.world : goneDark(sim.world, loopState.dark);
+  const shown = passage ? passageWorld(passage) : live;
   buildAndRender(
     c.overlay,
     c.renderer,
@@ -694,9 +722,8 @@ const presentFrame = (
 /** The epilogue holds the scene, so its lines come from there. */
 const sayLine = ({ audio, sim, ui, noteMemo, flow }: LiveCtx) => {
   const { run } = sim.world.config;
-  const flown = lineFor(sim.world, sim.memory);
-  const line = ui.epilogue.val || flown;
-  ui.spoken.val = flown ?? wreckSays(sim.world, sim.memory) ?? "";
+  const line = ui.epilogue.val || lineFor(sim.world, sim.memory);
+  ui.spoken.val = saidNow(sim.world, sim.memory);
   // Both say lines of their own. The one that is up must not cut them off.
   if (!run || flow.codex.isOpen() || flow.wayDown.speaks()) return;
   audio.say({ line, run });
@@ -805,7 +832,7 @@ const startRuntime = (core: Core, welcome: Welcome): Session => {
     if (cue === "focus") gamepad.rumble(0, 0.15, 25);
     else gamepad.rumble(0.15, 0.35, 45);
   });
-  const toasts = createFeatQueue(ui.feat);
+  const toasts = createFeatQueue(ui.feat, () => sim.world.run?.over === true);
   const live: LiveCtx = {
     ...rt,
     advanceSim: createAccumulator(() => sim.simRate),

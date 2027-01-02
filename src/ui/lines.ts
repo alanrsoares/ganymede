@@ -75,6 +75,9 @@ export interface Line {
   readonly voice?: Archetype;
   /** The clip of the line that it says again at another place, in the story. */
   readonly clip?: string;
+  /** The cell at which the story says it, if not that of the stage mode. A
+   * chapter has a shorter cruise, and its pilots say some memos later. */
+  readonly inStory?: number;
 }
 
 const line = (
@@ -163,12 +166,15 @@ export const LINES = {
   ),
   "zero-seraph": line(STAGE_ZERO, "seraph", "door", "Be not afraid, child."),
   "zero-order": line(STAGE_ZERO, "control", "door", "Number four. Go down."),
-  "approach-memo-1": line(
-    STAGE_ONE,
-    "pilot",
-    { at: -1170 },
-    "Memo one. This is number four. One, two and three do not report.",
-  ),
+  "approach-memo-1": {
+    ...line(
+      STAGE_ONE,
+      "pilot",
+      { at: -1170 },
+      "Memo one. This is number four. One, two and three do not report.",
+    ),
+    inStory: -690,
+  },
   "approach-memo-1-follows": line(
     STAGE_ONE,
     "pilot",
@@ -181,12 +187,14 @@ export const LINES = {
     "pilot",
     { at: -970 },
     "The corridor is dark for fifty miles. Nothing on radar, only drift.",
+    "dream",
   ),
   "approach-memo-1c": line(
     STAGE_ONE,
     "pilot",
     { at: -770 },
     "Whatever met the first three is still down here. Waiting.",
+    "dream",
   ),
   "approach-memo-1d": line(
     STAGE_ONE,
@@ -199,7 +207,7 @@ export const LINES = {
     ...told(
       "fighter",
       STAGE_ONE,
-      { at: -570 },
+      { at: -440 },
       "Memo, not for the log. I have done this before. I came back.",
     ),
     clip: "trench-alone-fighter",
@@ -215,7 +223,7 @@ export const LINES = {
     ...told(
       "fighter",
       STAGE_ONE,
-      { at: -370 },
+      { at: 500 },
       "Nobody asked what I left down there. Nobody wants to know.",
     ),
     clip: "trench-alone-fighter-2",
@@ -285,13 +293,13 @@ export const LINES = {
   "approach-boss": line(
     STAGE_ONE,
     "control",
-    { at: 2150 },
+    { at: 2215 },
     "That was one of ours. Break it.",
   ),
   "approach-boss-mercy": line(
     STAGE_ONE,
     "control",
-    { at: 2150 },
+    { at: 2215 },
     "You spared the others. Do not spare this one.",
     "mercy",
   ),
@@ -400,7 +408,7 @@ export const LINES = {
   "relay-heavy-recorder": told(
     "heavy",
     STAGE_TWO,
-    { at: -740 },
+    { at: -440 },
     "Memo four. This recorder says number four. So do my orders.",
   ),
   "trench-memo-4d": line(
@@ -408,19 +416,33 @@ export const LINES = {
     "pilot",
     { at: -570 },
     "The trenches are too straight for ice. Someone cut them in the dark.",
+    "dream",
   ),
   "trench-memo-4e": line(
     STAGE_TWO,
     "pilot",
     { at: -370 },
     "Frost is crawling across the canopy. Even the thrusters sound muffled here.",
+    "dream",
   ),
-  "trench-memo-4f": line(
-    STAGE_TWO,
-    "pilot",
-    { at: -180 },
-    "The water ahead is moving on its own. Something is waking up.",
-  ),
+  "trench-memo-4f": {
+    ...line(
+      STAGE_TWO,
+      "pilot",
+      { at: -180 },
+      "The water ahead is moving on its own. Something is waking up.",
+    ),
+    inStory: 560,
+  },
+  "relay-heavy-alone": {
+    ...told(
+      "heavy",
+      STAGE_TWO,
+      { at: -290 },
+      "Memo, not for the log. I keep one seat empty. Somebody is coming home.",
+    ),
+    clip: "trench-alone-heavy",
+  },
   "trench-open": line(
     STAGE_TWO,
     "control",
@@ -486,10 +508,14 @@ export const LINES = {
     "fighter",
     "Memo, not for the log. I have done this before. I came back.",
   ),
-  "trench-alone-heavy": alone(
-    "heavy",
-    "Memo, not for the log. I keep one seat empty. Somebody is coming home.",
-  ),
+  // The story says it before "Hyperion two is alive."
+  "trench-alone-heavy": {
+    ...alone(
+      "heavy",
+      "Memo, not for the log. I keep one seat empty. Somebody is coming home.",
+    ),
+    needs: ["dream"],
+  },
   "trench-alone-interceptor": alone(
     "interceptor",
     "Memo, not for the log. I count everything. Nobody is counting me.",
@@ -595,7 +621,7 @@ export const LINES = {
   "relay-interceptor-recorder": told(
     "interceptor",
     STAGE_THREE,
-    { at: -740 },
+    { at: -440 },
     "I am number four. So were the last two.",
   ),
   "core-memo-7d": line(
@@ -609,7 +635,7 @@ export const LINES = {
     ...told(
       "interceptor",
       STAGE_THREE,
-      { at: -570 },
+      { at: 380 },
       "Memo, not for the log. I count everything. Nobody is counting me.",
     ),
     clip: "trench-alone-interceptor",
@@ -625,7 +651,7 @@ export const LINES = {
     ...told(
       "interceptor",
       STAGE_THREE,
-      { at: -370 },
+      { at: -340 },
       "Memo seven. I cannot tell where I end and the ship starts.",
     ),
     clip: "core-memo-7-interceptor",
@@ -660,20 +686,20 @@ export const LINES = {
   "core-squadron": line(
     STAGE_THREE,
     "control",
-    { at: 1112 },
+    { at: 1030 },
     "They came to stop you. Do not ask why.",
   ),
   "core-squadron-mercy": line(
     STAGE_THREE,
     "control",
-    { at: 1112 },
+    { at: 1030 },
     "They came to stop you. Do not spare these.",
     "mercy",
   ),
   "core-memo-10": line(
     STAGE_THREE,
     "pilot",
-    { at: 1205 },
+    { at: 1545 },
     "Memo ten. No fleet ever launched a number three. So what is it?",
   ),
   "core-boss": line(
@@ -737,6 +763,7 @@ export const LINES = {
     "pilot",
     { at: -1170 },
     "Memo. The three are gone. The way down is wide open.",
+    "dream",
   ),
   "court-cruise-2": line(
     STAGE_FOUR,
@@ -752,24 +779,24 @@ export const LINES = {
     "Control is still talking. I cannot remember when it last gave a reason.",
     "dream",
   ),
+  "relay-scout-recorder": told(
+    "scout",
+    STAGE_FOUR,
+    { at: -480 },
+    "They were all number four.",
+  ),
   // The Elder said it to the Interceptor, whose recorder has it.
   "relay-scout-lock": {
     ...line(
       STAGE_FOUR,
       "elder",
-      { at: -860 },
+      { at: -385 },
       "I am not the master here. I am the lock.",
       "story",
     ),
     hull: "scout",
     voice: "interceptor",
   },
-  "relay-scout-recorder": told(
-    "scout",
-    STAGE_FOUR,
-    { at: -740 },
-    "They were all number four.",
-  ),
   "court-cruise-4": line(
     STAGE_FOUR,
     "pilot",
@@ -781,7 +808,7 @@ export const LINES = {
     ...told(
       "scout",
       STAGE_FOUR,
-      { at: -570 },
+      { at: -255 },
       "Memo, not for the log. I am afraid. I fly faster then.",
     ),
     clip: "trench-alone-scout",
@@ -791,13 +818,17 @@ export const LINES = {
     "pilot",
     { at: -370 },
     "Every ship we sent came down this road. Not one turned back.",
+    "dream",
   ),
-  "court-cruise-6": line(
-    STAGE_FOUR,
-    "pilot",
-    { at: -180 },
-    "The pillars ahead are lit from within. Something is waiting at the end.",
-  ),
+  "court-cruise-6": {
+    ...line(
+      STAGE_FOUR,
+      "pilot",
+      { at: -180 },
+      "The pillars ahead are lit from within. Something is waiting at the end.",
+    ),
+    inStory: 505,
+  },
   "court-open": line(STAGE_FOUR, "control", { at: 0 }, "It is open. Walk."),
   "relay-scout-open": line(
     STAGE_FOUR,
@@ -840,13 +871,13 @@ export const LINES = {
   "court-last": line(
     STAGE_FOUR,
     "inside",
-    { landed: 975 },
+    { landed: 1010 },
     "That was the last order.",
   ),
   "court-last-obeyed": line(
     STAGE_FOUR,
     "inside",
-    { landed: 975 },
+    { landed: 1010 },
     "You obey well. That was the last order.",
     "obeyed",
   ),
@@ -854,7 +885,7 @@ export const LINES = {
   "court-last-disobeyed": line(
     STAGE_FOUR,
     "inside",
-    { landed: 975 },
+    { landed: 1010 },
     "That was the last order.",
     "obeyed",
     "bones",
@@ -1055,17 +1086,25 @@ const linesOf = ({ stage, playerArchetype }: RunConfig) =>
   );
 
 /** The clips that a run on this stage may need. */
-export const clipsOf = (run: RunConfig): string[] =>
-  linesOf(run).map(([id]) => clipOf(id, run.playerArchetype));
+export const clipsOf = (run: RunConfig): string[] => [
+  // The two modes can say the same clip at another time.
+  ...new Set(linesOf(run).map(([id]) => clipOf(id, run.playerArchetype))),
+];
 
 /** They all have the same name on the screen, so that the text does not show when
  * one takes the place of another. */
 const ON_RADIO: readonly Speaker[] = ["control", "home", "fading", "clear"];
 
-/** What the screen shows. Only the radio gives a name: a memo says what it is,
- * and a voice in the head does not say. */
+/** Does it come from the recorder of somebody else? */
+export const isRecorded = (id: LineId): boolean => "voice" in LINES[id];
+
+const fromRecorder = (text: string): string => `RECORDER: ${text}`;
+
+/** What the screen shows. Only the radio and a recorder give a name: a memo says
+ * what it is, and a voice in the head does not say. */
 export const shown = (id: LineId): string => {
   const { by, text } = LINES[id];
+  if (isRecorded(id)) return fromRecorder(text);
   return ON_RADIO.includes(by) ? `CONTROL: ${text}` : text;
 };
 
@@ -1138,8 +1177,22 @@ const answeredFor = (
 ): number =>
   when.reply === reply?.to ? age - (reply.at ?? Infinity) - when.from : -1;
 
+/** The cell of the stage at which a line comes in this mode, if a cell it is. */
+export const cellIn = (
+  { when, inStory }: Line,
+  story: boolean,
+): number | null => {
+  if (typeof when === "string" || !("at" in when)) return null;
+  return (story ? inStory : undefined) ?? when.at;
+};
+
 /** Gens since this line came on, below 0 before it does. */
-const since = (world: World, when: When, reply: Told["reply"]): number => {
+const since = (
+  world: World,
+  line: Line,
+  { reply, story }: Pick<Told, "reply" | "story">,
+): number => {
+  const { when } = line;
   if (typeof when === "string") return -1;
   if ("dying" in when) return dyingFor(world) - when.dying;
   if ("form" in when) return spokenFor(world, when.form);
@@ -1147,13 +1200,20 @@ const since = (world: World, when: When, reply: Told["reply"]): number => {
   if ("reply" in when) return answeredFor(world, when, reply);
   if (world.boss) return -1;
   if ("landed" in when) return (world.landed ?? -1) - when.landed;
-  return flownFor(world, when.at);
+  return flownFor(world, cellIn(line, story) ?? when.at);
 };
 
 /** Is it said to a pilot for what they did a moment ago? */
 export const isReply = (id: LineId): boolean => {
   const { when }: Line = LINES[id];
   return typeof when !== "string" && "reply" in when;
+};
+
+/** A boss does not wait for its last words to end: it has changed, or is dead. */
+export const cutsIn = (id: LineId): boolean => {
+  const { when }: Line = LINES[id];
+  if (typeof when === "string") return false;
+  return "form" in when || ("dying" in when && when.dying === 0);
 };
 
 /** Gens that the text stays up. */
@@ -1174,11 +1234,11 @@ const FIRST_SAID: Partial<Record<LineId, number>> = {
 
 /** Has this line said enough for an answer to break into it? */
 export const givesWay = (world: World, id: LineId): boolean =>
-  since(world, LINES[id].when, null) >= (FIRST_SAID[id] ?? Infinity);
+  since(world, LINES[id], UNTOLD) >= (FIRST_SAID[id] ?? Infinity);
 
-const isUp = (world: World, { when }: Line, reply: Told["reply"]): boolean => {
-  const gens = since(world, when, reply);
-  const most = lasts(when);
+const isUp = (world: World, line: Line, told: Told): boolean => {
+  const gens = since(world, line, told);
+  const most = lasts(line.when);
   return gens >= 0 && (gens < most || most === Infinity);
 };
 
@@ -1205,7 +1265,7 @@ export const pick = (
 export const lineFor = (world: World, told: Told = UNTOLD): LineId | null => {
   const { run } = world.config;
   if (!run?.stage || isLost(world)) return null;
-  const up = linesOf(run).filter(([, l]) => isUp(world, l, told.reply));
+  const up = linesOf(run).filter(([, l]) => isUp(world, l, told));
   return pick(
     up.map(([id]) => id),
     told,
@@ -1218,4 +1278,15 @@ export const wreckSays = (world: World, { wreck }: Told): LineId | null => {
   const { memo = null, at = null } = wreck ?? {};
   const speaks = at !== null && world.age - at < UP_GENS && !isLost(world);
   return speaks ? memo : null;
+};
+
+/** CONTROL sends each pilot of the story down with the words of chapter 0. */
+export const NEXT_ORDER = "zero-order" satisfies LineId;
+
+/** What the screen shows now of what is said, or "". */
+export const saidNow = (world: World, told?: Told): string => {
+  const line = lineFor(world, told);
+  if (line) return shown(line);
+  const memo = told && wreckSays(world, told);
+  return memo ? fromRecorder(shown(memo)) : "";
 };

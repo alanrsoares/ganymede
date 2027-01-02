@@ -174,9 +174,11 @@ Behind the Door each pilot records one memo that the other three do not have:
 
 "Story" on the title flies chapter 0 and then the four stages, each with its own pilot. `src/story/relay.ts` holds the order, and a chapter stays open once it is reached. The stage mode keeps its own lines: a line with the need `story` is only for the relay, and one with `dream` is only for the stage mode.
 
-- A pilot who breaks the lock stays there. The last words come over the scene and on "The way down", which also shows who goes down next.
-- In the cruise of the next chapter the old ship drifts by. Close to it the recorder plays, or at the latest 190 cells after the ship comes.
-- A pilot who falls flies the same chapter again. The relay leaves no wreck for the stage mode.
+- A pilot who breaks the lock stays there. The light of the ship goes out with the last words, and nobody flies down. "The way down" says that this pilot is grown over, shows who goes down next, and asks that pilot for a path where the next stage has one. CONTROL then gives the order of chapter 0 again: "Number four. Go down."
+- The cruise of a chapter is 499 cells shorter than that of the stage mode. That is four breaths, so the water of stage 2 keeps its time. A line can have a cell of its own in the story (`inStory` in `src/ui/lines.ts`).
+- In the cruise of the next chapter the old ship drifts by. Close to it the recorder plays, or at the latest 120 cells after the ship comes. The screen marks its words with "RECORDER:".
+- A pilot who falls flies the same chapter again, without the cruise. After the ending, "Fly again" flies the whole chapter. The relay leaves no wreck for the stage mode.
+- A chapter has no grade and no score to beat. The feats still count.
 - Last words that depend on a choice wait for the choices.
 
 | Chapter | Pilot       | The recorder                                                     | The new pilot                             | The last words                          |
@@ -186,13 +188,13 @@ Behind the Door each pilot records one memo that the other three do not have:
 | 3       | Interceptor | Memo four. This recorder says number four. So do my orders.      | Number three is down there. Find it.      | I found number three. It had my voice.  |
 | 4       | Scout       | I am number four. So were the last two.                          | The way out is down. Walk.                | The ending                              |
 
-The Fighter, the Interceptor and the Scout have their private memo in the cruise of their own chapter, since only the Heavy flies stage 2 there. These lines have a `clip`: they play the clip of the same words in the stage mode. The Interceptor says memo seven after the recorder is found. There is no trial card, since it plays a recorder of number three.
+Each pilot has a private memo in the own chapter: the Heavy and the Scout in the cruise, the Interceptor in the stage, and the Fighter in both. These lines have a `clip`: they play the clip of the same words in the stage mode. The Interceptor says memo seven after the recorder is found. There is no trial card, since it plays a recorder of number three.
 
 The second mask of chapter 4 says "Valkyrie one to home. I have a thousand masks.", in two voices. Its clip is cut from two others.
 
 The last words of the Interceptor stand until the hunt is built. Then "It got away. I am one short." comes back.
 
-In chapter 4 the lock speaks before the pilot, in the voice of the Interceptor: "I am not the master here. I am the lock." The ending of the relay is `endingOf(true)` in `src/ui/lines.ts`. Home answers once in it, in a warmer colour.
+In chapter 4 the recorder plays twice. After the answer of the Scout the lock speaks from it, in the voice of the Interceptor: "I am not the master here. I am the lock." The ending of the relay is `endingOf(true)` in `src/ui/lines.ts`. Home answers once in it, in a warmer colour.
 
 ### Lines for a pilot with a mark
 

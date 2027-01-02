@@ -38,13 +38,18 @@ export interface FeatQueue {
   take: () => readonly Feat[];
 }
 
-/** Shows feats one after another, so two at once are both read. */
-export const createFeatQueue = (slot: Signal<Feat | null>): FeatQueue => {
+/** Shows feats one after another, so two at once are both read. Nothing new comes
+ * up while `held`: the last words have the screen, and the page after them has
+ * the feats. */
+export const createFeatQueue = (
+  slot: Signal<Feat | null>,
+  held: () => boolean = () => false,
+): FeatQueue => {
   const waiting: Feat[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const show = () => {
     clearTimeout(timer);
-    slot.val = waiting[0] ?? null;
+    slot.val = held() ? null : (waiting[0] ?? null);
     if (!slot.val) return;
     timer = setTimeout(() => {
       waiting.shift();
@@ -119,13 +124,13 @@ export const EpilogueLine = memo(function EpilogueLine({
 export const CruiseLine = memo(function CruiseLine({
   line,
 }: {
-  line: Signal<LineId | "">;
+  line: Signal<string>;
 }) {
-  const id = useSignal(line);
-  if (!id) return null;
+  const text = useSignal(line);
+  if (!text) return null;
   return (
-    <p key={id} aria-hidden="true" className="hud-cruise text-mint">
-      {shown(id)}
+    <p key={text} aria-hidden="true" className="hud-cruise text-mint">
+      {text}
     </p>
   );
 });
@@ -135,12 +140,12 @@ export const CruiseLine = memo(function CruiseLine({
 export const SpokenLine = memo(function SpokenLine({
   line,
 }: {
-  line: Signal<LineId | "">;
+  line: Signal<string>;
 }) {
-  const id = useSignal(line);
+  const text = useSignal(line);
   return (
     <p role="status" className="sr-only">
-      {id && shown(id)}
+      {text}
     </p>
   );
 });

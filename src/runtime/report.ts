@@ -49,6 +49,8 @@ export interface RunReport {
   readonly newBest: boolean;
   readonly grade: string | null;
   readonly rows: readonly (readonly [label: string, value: string])[];
+  /** A chapter of the story has no score to beat. */
+  readonly isChapter: boolean;
   /** Set for a stage run, which shows the pilot in place of the rows. */
   readonly left?: WhatIsLeft;
 }
@@ -102,8 +104,8 @@ export const clearedStage = (
   return {
     ...cleared,
     said: lastOf(world.config.run?.stage),
-    // Another pilot goes down, so the stage itself asks that one for a path.
-    paths: [],
+    // Another pilot goes down, so the page asks that one.
+    paths: next.choice === undefined ? [] : pathsOf(CHAPTERS[at].hull),
     relay: { stays: CHAPTERS[at - 1].hull, next: CHAPTERS[at].hull },
   };
 };
@@ -193,8 +195,9 @@ export const closeRun = (
     best,
     // A first run beats nobody, and a run with no kill is not one to boast of.
     newBest: best > 0 && score > best && (world.run?.kills ?? 0) > 0,
-    grade: won ? stageRank(world) : null,
+    grade: won && !memory.story ? stageRank(world) : null,
     rows: rowsFor(world),
+    isChapter: memory.story,
     left,
   };
 };

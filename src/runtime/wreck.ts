@@ -28,9 +28,9 @@ export interface Wreck {
 /** The cell of each stage at which it comes on. Nobody speaks for most of the
  * time that it is on the screen, and few enemies come. */
 const COMES = [300, 380, 130, 100];
-export const RELAY_COMES = -1130;
+export const RELAY_COMES = -700;
 /** Its recorder plays by itself this far down, to a pilot who stays away. */
-export const RELAY_PLAYS = 190;
+export const RELAY_PLAYS = 120;
 /** Clear of the gates, and on a phone still in sight of who flies in the middle. */
 const SIDE = 325;
 /** How far it drifts to the middle and turns, for each cell of the stage. */
@@ -40,6 +40,7 @@ const HEADING = 0.7;
 /** Cells over each edge at which nothing of it shows. */
 const EDGE = 20;
 const CLOSE = 60;
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Cells of the stage since it came on, below 0 before that. */
 const gone = ({ config, scrollY }: World, { relay }: Wreck): number => {
@@ -75,7 +76,7 @@ export const wreckBody = (
   return { ...ship, ...placeOf(world, wreck), color: DARK, fuel: 0 };
 };
 
-/** Does it begin to speak now? That of the relay waits for nobody. */
+/** Does it begin to speak now? That of the relay does not wait for long. */
 const begins = (
   world: World,
   wreck: Wreck,
@@ -84,9 +85,30 @@ const begins = (
 ): boolean => {
   const { x, y } = placeOf(world, wreck);
   const close = Math.hypot(pilot.x - x, pilot.y - y) < CLOSE;
-  return wreck.relay
-    ? close || gone(world, wreck) > RELAY_PLAYS
-    : close && quiet();
+  const late = wreck.relay && gone(world, wreck) > RELAY_PLAYS;
+  return late || (close && quiet());
+};
+
+/** The pilot who stays, as the light of the ship goes out: 0..1. */
+export const goneDark = (world: World, share: number): World => {
+  const stays = (s: LightCycle): LightCycle =>
+    s.id === world.controlledShipId
+      ? {
+          ...s,
+          color: [
+            mix(s.color[0], DARK[0], share),
+            mix(s.color[1], DARK[1], share),
+            mix(s.color[2], DARK[2], share),
+          ],
+          fuel: 0,
+          shield: s.shield * (1 - share),
+        }
+      : s;
+  return {
+    ...world,
+    controlledShipId: null, // the ring of who flies goes out at once
+    ships: { ...world.ships, items: world.ships.items.map(stays) },
+  };
 };
 
 /** The wreck after a tick. It speaks to a pilot who is close, once nobody else

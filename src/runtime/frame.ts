@@ -47,6 +47,7 @@ import {
   type World,
 } from "~/world";
 import { BOSS_BURST_GENS, BREAK_MAX_CHARGE } from "~/world/tuning";
+import { chapterWorld } from "./chapter";
 import { updateGridDimensions } from "./input";
 import { lastFlight } from "./lastFlight";
 import { type Memory, memoryAfter, memoryOf, NO_MEMORY } from "./marks";
@@ -81,6 +82,8 @@ export interface LoopState {
   passage: Crossing | null;
   /** How far the gate has shut round the pilot who stays, 0..1. */
   shut: number | null;
+  /** How far the light of the ship that stays has gone out, 0..1. */
+  dark: number | null;
   shake: number;
   flash: number;
   hitstopUntil: number;
@@ -107,6 +110,7 @@ export const initLoopState = (): LoopState => ({
   wait: null,
   passage: null,
   shut: null,
+  dark: null,
   shake: 0,
   flash: 0,
   hitstopUntil: 0,
@@ -195,6 +199,7 @@ export const endWait = (state: LoopState): void => {
   state.wait = null;
   state.passage = null;
   state.shut = null;
+  state.dark = null;
 };
 
 // Match end: show the winner banner once, then reopen the setup screen so the
@@ -225,6 +230,8 @@ export const handleMatchEnd = (
 
 /** The last blast plays out before the results cover it. */
 const RESULTS_DELAY_MS = 1500;
+/** In the story CONTROL ends its sentence before the pilot has the last word. */
+const LAST_WORDS_DELAY_MS = 4000;
 /** As long as the animation of .hud-epilogue, and longer than any of its clips. */
 export const EPILOGUE_LINE_MS = 5400;
 
@@ -232,6 +239,7 @@ export const EPILOGUE_LINE_MS = 5400;
 const STAYS: readonly LineId[] = ["end-3", "relay-end-3"];
 /** Its horns meet as the clip says so. */
 const SHUT_MS = 4400;
+const DARK_MS = 3600;
 
 /** Shuts the gate a little more. True on the step that its horns meet. */
 export const stepShut = (state: LoopState, dt: number): boolean => {
@@ -239,6 +247,12 @@ export const stepShut = (state: LoopState, dt: number): boolean => {
   if (shut === null) return false;
   state.shut = Math.min(1, shut + (dt * 1000) / SHUT_MS);
   return shut < HORNS_MEET && state.shut >= HORNS_MEET;
+};
+
+/** The light of a ship that stays goes out with its pilot's last words. */
+export const stepDark = (state: LoopState, dt: number): void => {
+  if (state.dark === null) return;
+  state.dark = Math.min(1, state.dark + (dt * 1000) / DARK_MS);
 };
 
 /** Says the lines one by one over the held scene, then goes on. */
@@ -302,17 +316,19 @@ export const handleArcadeEnd = (
   if (!world.run?.over || state.resetScheduled) return;
   state.resetScheduled = true;
   const show = close(world);
+  const last = story && world.winner ? lastOf(world.config.run?.stage) : null;
   state.wait = {
-    ms: RESULTS_DELAY_MS,
+    ms: last ? LAST_WORDS_DELAY_MS : RESULTS_DELAY_MS,
     run: () => {
-      const last = story && world.winner && lastOf(world.config.run?.stage);
       if (world.winner && !nextStage(world))
         sayThen(endingOf(story), ui, state, () => {
           kv.setItem(endingKey(story), "1");
           show();
         });
-      else if (last) sayThen([last], ui, state, show);
-      else show();
+      else if (last) {
+        state.dark = 0;
+        sayThen([last], ui, state, show);
+      } else show();
     },
   };
 };
@@ -561,6 +577,7 @@ export const createStarters = (
     // open on the one this format starts with (see syncControlModel).
     ui.directOn.val = sim.world.controlModel === "direct";
     clearScene(ui, loopState);
+    ui.chromeHidden.val = false;
     loopState.best = bestScore(sim.world);
   };
   const startMatch = (cfg: MatchConfig) => {
@@ -591,8 +608,10 @@ export const createStarters = (
     const seed = cfg.run?.daily ?? Date.now();
     fly({ world: initArcadeWorld(seed, cfg), launched: cfg, memory });
   };
-  const startChapter = (cfg: MatchConfig) =>
-    startArcadeMatch(cfg, memoryOf(chapterOn(cfg.run?.stage)));
+  const startChapter = (cfg: MatchConfig, path: PathId | null = null) => {
+    const memory = { ...memoryOf(chapterOn(cfg.run?.stage)), path };
+    fly({ world: chapterWorld(cfg), launched: cfg, memory });
+  };
   /** Fly a kept run on, slowly at first: it can open in the middle of a fight. */
   const resumeRun = (run: SavedRun) => {
     fly(run);

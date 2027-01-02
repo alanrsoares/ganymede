@@ -15,6 +15,7 @@ import { CHAPTERS } from "~/story/relay";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { readBossHud, readCruise, readObjective } from "~/ui/hudState";
 import {
+  cellIn,
   clipOf,
   clipsOf,
   endingOf,
@@ -161,9 +162,9 @@ const heard = (told: Told): LineId[] => {
     seen.add(line);
     const boss = readBossHud(world, told)?.says;
     const cruise = readCruise(world, told);
-    expect(
-      boss ?? (cruise ? shown(cruise) : readObjective(world, told)?.note),
-    ).toBe(shown(line));
+    expect(boss ?? (cruise || readObjective(world, told)?.note)).toBe(
+      shown(line),
+    );
   }
   return [...seen, ...endingOf(false)];
 };
@@ -198,7 +199,7 @@ test("each pilot has its own alone memos, and the others neither hear nor load t
 
 test("mercy has three lines of its own, and one that needs the bones too", () => {
   const news = (...marks: Mark[]) =>
-    heard(having(marks)).filter((id) => LINES[id].needs.includes("mercy"));
+    heard(having(marks)).filter((id) => needsOf(id).includes("mercy"));
   const own: LineId[] = [
     "approach-boss-mercy",
     "approach-seraph-2-mercy",
@@ -340,9 +341,9 @@ const CELLS = 52 * SCROLL_RATE; // a second
 /** The lines of the walk through a stage, and the cells that each one takes. */
 const walked = (stage: StageScript, story: boolean) =>
   IDS.filter((id) => isIn(id, story)).flatMap((id) => {
-    const { when, by, stage: of } = LINES[id];
-    if (of !== stage || typeof when === "string" || !("at" in when)) return [];
-    return [{ id, by, at: when.at, end: when.at + longest(id) * CELLS }];
+    const at = cellIn(LINES[id], story);
+    if (LINES[id].stage !== stage || at === null) return [];
+    return [{ id, by: LINES[id].by, at, end: at + longest(id) * CELLS }];
   });
 
 test("each text stays up for as long as its clip", () => {
@@ -506,6 +507,32 @@ test("a reply breaks into a line but not into a reply, and a line into both", as
   expect(hushed).toEqual([
     [0, 11],
     [0, 14],
+  ]);
+});
+
+test("a run from the start says all again, and a retry does not", async () => {
+  using it = await listener(STAGE_ONE);
+  const { starts, say, fly } = it;
+  const run = runOf(STAGE_ONE);
+  say(10, "approach-bones");
+  await fly({ ...run, skipCruise: true });
+  say(20, "approach-bones");
+  expect(starts).toEqual([10]);
+  await fly({ ...run });
+  say(30, "approach-bones");
+  expect(starts.at(-1)).toBe(30);
+});
+
+test("a boss that changes or dies does not wait for its last words", async () => {
+  using it = await listener(STAGE_ONE);
+  const { starts, hushed, say } = it;
+  say(10, "approach-seraph-1");
+  say(11, "approach-seraph-2");
+  say(12, "approach-seraph-4");
+  expect(starts).toEqual([10, 11, 12]);
+  expect(hushed).toEqual([
+    [0, 11],
+    [0, 12],
   ]);
 });
 

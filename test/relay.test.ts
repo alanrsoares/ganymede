@@ -2,7 +2,7 @@
 // to hand.
 
 import { expect, test } from "bun:test";
-import { chapterStart } from "~/runtime/chapter";
+import { chapterStart, chapterWorld } from "~/runtime/chapter";
 import { lastFlight } from "~/runtime/lastFlight";
 import { memoryOf, NO_MEMORY, remember } from "~/runtime/marks";
 import { clearedStage, closeRun } from "~/runtime/report";
@@ -16,7 +16,14 @@ import {
   lineFor,
   wreckSays,
 } from "~/ui/lines";
-import { initArcadeWorld, STAGES, type World } from "~/world";
+import {
+  initArcadeWorld,
+  pathsOf,
+  SCROLL_RATE,
+  STAGES,
+  type World,
+} from "~/world";
+import { BREATH_GENS } from "~/world/breath";
 
 const store = () => {
   const kept = new Map<string, string>();
@@ -30,7 +37,7 @@ const store = () => {
  * stays in the corner and never flies close to the ship. */
 const cruiseOf = (chapter: number): LineId[] => {
   const said: LineId[] = [];
-  let world: World = initArcadeWorld(1, chapterRun(chapter));
+  let world: World = chapterWorld(chapterRun(chapter));
   let memory = memoryOf(chapter);
   for (let y = -world.scrollY; y < 20; y += 2) {
     const next = { ...world, scrollY: -y, age: world.age + 5 };
@@ -44,19 +51,22 @@ const cruiseOf = (chapter: number): LineId[] => {
 
 test("each pilot takes the recorder, then speaks, then hears the offer", () => {
   const order = [
-    ["approach-memo-1", "relay-heavy-recorder", "relay-heavy-open"],
+    [
+      "approach-memo-1",
+      "relay-heavy-recorder",
+      "relay-heavy-alone",
+      "relay-heavy-open",
+    ],
     [
       "relay-heavy-recorder",
       "relay-interceptor-recorder",
-      "relay-interceptor-alone",
       "relay-interceptor-seven",
       "relay-interceptor-open",
     ],
     [
-      "court-cruise-1",
       "relay-interceptor-recorder",
-      "relay-scout-lock",
       "relay-scout-recorder",
+      "relay-scout-lock",
       "relay-scout-alone",
       "relay-scout-open",
     ],
@@ -140,6 +150,27 @@ test("the page after a lock says who stays and who goes down", () => {
     expect(cleared?.next).toBe(STAGES[i + 1]);
     expect(cleared?.relay).toEqual({ stays: hull, next: CHAPTERS[i + 1].hull });
     expect(cleared?.said).toBe(`relay-${hull}-last` as LineId);
+    // The page asks the pilot who goes down, before the recorder plays.
+    const asks = STAGES[i + 1].choice !== undefined;
+    expect(cleared?.paths).toEqual(asks ? pathsOf(CHAPTERS[i + 1].hull) : []);
+  }
+});
+
+test("a chapter has a shorter cruise, and is still the stage of the roster", () => {
+  for (const [i, { stage }] of CHAPTERS.entries()) {
+    const near = chapterWorld(chapterRun(i));
+    const far = initArcadeWorld(1, chapterRun(i));
+    expect(near.scrollY).toBeLessThan(far.scrollY);
+    expect(near.config.run?.stage).toBe(stage);
+    // The water keeps its time: cell 0 comes at the same place of a breath.
+    const breaths = (far.scrollY - near.scrollY) / SCROLL_RATE / BREATH_GENS;
+    expect(breaths).toBeCloseTo(Math.round(breaths));
+    const again = { ...chapterRun(i) };
+    const retry = {
+      ...again,
+      run: again.run && { ...again.run, skipCruise: true },
+    };
+    expect(chapterWorld(retry).scrollY).toBe(initArcadeWorld(1, retry).scrollY);
   }
 });
 

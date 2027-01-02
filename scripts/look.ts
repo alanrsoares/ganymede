@@ -23,7 +23,7 @@
 //   bun run look 1:600 --set=ganymede.hud.safe-colours:shown  # with a setting
 //   bun run look 4:landed+990 --marks=bones,obeyed  # with marks of the pilot
 //   bun run look 1:420c --marks=wreck           # a run that comes after a lost one
-//   bun run look scout-4/4:-1000c --marks=story    # a chapter of the story mode
+//   bun run look scout-4/4:-600c --marks=story     # a chapter of the story mode
 //
 // scripts/lib/moment.ts lists the moments. The pictures go to dist/look/, with
 // all of them on dist/look/sheet.png, or on sheet-1.png and so on. Needs a GPU and belt-webdriver, as

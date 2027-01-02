@@ -7,6 +7,7 @@ import { RELAY_COMES } from "~/runtime/wreck";
 import { CHAPTERS } from "~/story/relay";
 import { STAGE_ZERO } from "~/story/zero";
 import {
+  cellIn,
   isFor,
   isIn,
   LINES,
@@ -70,9 +71,7 @@ export const LINKS: Partial<Record<LineId, readonly Link[]>> = {
   "approach-memo-1c": [knows("the first three", THREE_BEFORE)],
   "relay-fighter-alone-2": [
     knows("what I left down there", { "relay-fighter-alone": "I came back." }),
-  ],
-  "relay-fighter-open": [
-    knows("down there", { "relay-fighter-alone-2": "what I left down there" }),
+    knows("down there", { "relay-fighter-open": "down there" }),
   ],
   "approach-move": [knows("Some still move.", BONES)],
   "approach-move-bones": [knows("You stopped.", BONES)],
@@ -146,6 +145,7 @@ export const LINKS: Partial<Record<LineId, readonly Link[]>> = {
   "relay-heavy-last": [
     knows("I kept the seat. Nobody is coming home.", {
       "trench-alone-heavy": "I keep one seat empty. Somebody is coming home.",
+      "relay-heavy-alone": "I keep one seat empty. Somebody is coming home.",
     }),
   ],
 
@@ -301,20 +301,25 @@ const EARNED: Record<Mark, (stage: StageScript) => boolean> = {
 const AFTER = 1e6;
 /** The cell at which a line comes. One that waits for something else comes after
  * the line that stands before it. */
-const cellOf = ({ when, stage }: Line, before: number): number => {
+const cellOf = (line: Line, before: number, story: boolean): number => {
+  const { when, stage } = line;
+  const cell = cellIn(line, story);
+  if (cell !== null) return cell;
   if (typeof when === "string") return AFTER;
-  if ("at" in when) return when.at;
   if ("form" in when || "dying" in when) return AFTER;
   if (!("mini" in when)) return before;
   const beats = [...stage.entries, ...(stage.flips ?? [])];
   return beats.find((b) => b.mini)?.at ?? before;
 };
 
-const inTurn = (ids: readonly LineId[]): { id: LineId; cell: number }[] => {
+const inTurn = (
+  ids: readonly LineId[],
+  story: boolean,
+): { id: LineId; cell: number }[] => {
   let cell = Number.NEGATIVE_INFINITY;
   return ids
     .map((id) => {
-      cell = cellOf(LINES[id], cell);
+      cell = cellOf(LINES[id], cell, story);
       return { id, cell };
     })
     .sort((a, b) => a.cell - b.cell);
@@ -379,9 +384,10 @@ export const walk = (route: Route): Said[] => {
     const marks = route.marks.filter((m) => flown.some(EARNED[m]));
     const hull = route.story ? CHAPTERS[n - 1]?.hull : route.hull;
     const pilot = n === 0 ? null : hull;
-    const lines = inTurn(linesIn(stage, pilot, { ...route, marks })).map(
-      (l) => ({ ...l, by: LINES[l.id].by }),
-    );
+    const lines = inTurn(
+      linesIn(stage, pilot, { ...route, marks }),
+      route.story,
+    ).map((l) => ({ ...l, by: LINES[l.id].by }));
     return [...(route.story && n > 0 ? besides(n - 1) : []), ...lines]
       .sort((a, b) => (a.cell < b.cell ? -1 : a.cell > b.cell ? 1 : 0))
       .map(({ id, by }) => ({

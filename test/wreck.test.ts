@@ -9,7 +9,7 @@ import { type FrameInstances, SHIP_LAYOUT } from "~/render/overlay/frame";
 import { stageWindow } from "~/render/view";
 import type { LastFlight } from "~/runtime/lastFlight";
 import { type Memory, memoryAfter, NO_MEMORY, remember } from "~/runtime/marks";
-import { wreckBody, wreckClip } from "~/runtime/wreck";
+import { goneDark, wreckBody, wreckClip } from "~/runtime/wreck";
 import { buildRunConfig } from "~/ui/arcade-lobby";
 import { readObjective } from "~/ui/hudState";
 import {
@@ -63,7 +63,8 @@ const steer = (world: World, [x, y]: Goal): [before: World, after: World] => {
 const look = (world: World, memory: Memory) => {
   const says = wreckSays(world, memory);
   if (says) expect(lineFor(world, memory)).toBeNull();
-  if (says) expect(readObjective(world, memory)?.note).toBe(shown(says));
+  if (says)
+    expect(readObjective(world, memory)?.note).toBe(`RECORDER: ${shown(says)}`);
   return { seen: wreckBody(world, memory.wreck) !== null, says: says !== null };
 };
 
@@ -201,4 +202,18 @@ test("the wreck is a bare hull with its light out, and no part of the world", ()
   const { r, g, b } = SHIP_LAYOUT.idx;
   for (const at of [r, g, b])
     expect(frame.ships.instances.heavy[tier][at]).toBeLessThan(0);
+});
+
+test("only the ship of the pilot who stays goes dark", () => {
+  const world = initArcadeWorld(1, buildRunConfig("heavy", "normal", "stage"));
+  const other = { ...world.ships.items[0], id: 99 };
+  const both = {
+    ...world,
+    ships: { ...world.ships, items: [...world.ships.items, other] },
+  };
+  const [me, them] = goneDark(both, 1).ships.items;
+  expect(goneDark(both, 1).controlledShipId).toBeNull();
+  expect(me).toMatchObject({ fuel: 0, shield: 0 });
+  expect(Math.max(...me.color)).toBeLessThan(0);
+  expect(them).toBe(other);
 });

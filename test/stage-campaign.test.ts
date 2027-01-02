@@ -164,6 +164,7 @@ const runtime = (stage: StageScript) => {
     skip: signal(null),
     light: signal(0),
     directOn: signal(false),
+    chromeHidden: signal(true),
   } as unknown as Ui;
   const state = initLoopState();
   const recorder = createRecorder();

@@ -114,7 +114,7 @@ test.each([undefined, PHONE])(
 );
 
 test("the light falls on the pilot, narrows, burns, and goes out", () => {
-  let w = start({ ...EMPTY, looks: [{ at: 20, warn: 60 }] });
+  let w = start({ ...EMPTY, looks: [{ at: 170, warn: 60 }] });
   while (!w.looks) w = fly(w);
   const [born] = w.looks;
   expect(born.x).toBe(pilotOf(w).x);

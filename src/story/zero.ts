@@ -37,7 +37,7 @@ export const isZero = ({ config }: Pick<World, "config">): boolean =>
 /** Gens on the landing when the door begins to show, and when it is there. Its
  * line is over by then. */
 export const DOOR_SHOWS = 500;
-const DOOR_STANDS = 680;
+const DOOR_STANDS = 600;
 
 /** Where the door stands: of the window down, and in cells from its middle. */
 export const ZERO_DOOR = { deep: 0.25, reach: 26 } as const;

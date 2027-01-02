@@ -18,6 +18,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { hullSilhouettePath } from "~/hull/silhouette";
 import type { ClearedStage } from "~/runtime/report";
 import { isPath, type PathId, STAGE_FOUR } from "~/world";
+import { PERSON } from "./arcade-lobby";
 import {
   ARM_MS,
   createFreshPresses,
@@ -32,7 +33,7 @@ import {
   useDialogOpen,
 } from "./dialog";
 import type { Feat } from "./feats";
-import { shown } from "./lines";
+import { NEXT_ORDER, shown } from "./lines";
 import { PadHints } from "./padPrompts";
 import { type Signal, signal, useSignal } from "./signal";
 import { type Trial, TrialCard } from "./trialCard";
@@ -44,7 +45,7 @@ export interface WayDown {
     trial: Trial | null,
   ) => void;
   isOpen: () => boolean;
-  /** Does the trial card speak, now that it has its answer? */
+  /** Does the page speak: the trial card with its answer, or CONTROL? */
   speaks: () => boolean;
 }
 
@@ -100,7 +101,8 @@ const Hand = tw.p("grid justify-items-center gap-1", {
   variants: { $goes: { true: "text-signal", false: "text-frost/40" } },
 });
 
-/** The ship that stops here, with its light out, and the one that goes on. */
+/** The ship that stops here, with its light out, and the one that goes on. The
+ * reason is that of the codex: who stays too long is grown over. */
 const Relay = ({ stays, next }: NonNullable<ClearedStage["relay"]>) => (
   <div className="flex items-center justify-center gap-6 text-sm">
     {[stays, next].map((hull) => (
@@ -115,6 +117,9 @@ const Relay = ({ stays, next }: NonNullable<ClearedStage["relay"]>) => (
         <span className="text-frost">
           The <span className="capitalize">{hull}</span>{" "}
           {hull === next ? "goes down" : "stays"}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {hull === next ? PERSON[hull] : "Grown over."}
         </span>
       </Hand>
     ))}
@@ -131,6 +136,7 @@ const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
       <Eye locks={locks} tight={paths.length > 0 || trial !== null} />
       {said && <p className="text-base text-mint">{shown(said)}</p>}
       {relay && <Relay {...relay} />}
+      {relay && <p className="text-base text-gold">{shown(NEXT_ORDER)}</p>}
       <div className="grid gap-1">
         <DialogTitle className="text-2xl leading-tight short:text-xl">
           {next.name}
@@ -141,7 +147,7 @@ const Words = ({ cleared, feats, trial }: Omit<Page, "since">) => {
             : next.subtitle}
         </DialogDescription>
       </div>
-      <div className="grid gap-1">
+      <div className={relay ? "hidden" : "grid gap-1"}>
         <p className="text-muted-foreground tabular-nums">
           <span className="max-sm:hidden">Stage clear · </span>
           Grade <b className="text-gold">{grade}</b> · {score.toLocaleString()}
@@ -301,6 +307,9 @@ export const mountWayDown = (opts: WayDownOpts): WayDown => {
       store.open();
     },
     isOpen: store.isOpen,
-    speaks: () => store.isOpen() && !!page.val?.trial?.said.val.length,
+    speaks: () => {
+      const { trial, cleared } = page.val ?? {};
+      return store.isOpen() && (!!cleared?.relay || !!trial?.said.val.length);
+    },
   };
 };

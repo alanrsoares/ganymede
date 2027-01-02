@@ -27,14 +27,7 @@ import {
   NOVA_FUEL_COST,
 } from "~/world/tuning";
 import { ABILITIES, type AbilityState } from "./abilities";
-import {
-  isMemo,
-  type LineId,
-  lineFor,
-  shown,
-  type Told,
-  wreckSays,
-} from "./lines";
+import { isMemo, isRecorded, lineFor, saidNow, type Told } from "./lines";
 
 export interface CockpitHud {
   readonly archetype: Archetype;
@@ -239,20 +232,15 @@ const fightNote = ({ flip, ships }: World): string => {
   return left > 0 ? `${flip.banner.toLowerCase()}: ${left} left` : "";
 };
 
-/** What somebody says now, as text. */
-const lineNote = (world: World, told?: Told): string => {
-  const line = lineFor(world, told) ?? (told && wreckSays(world, told));
-  return line ? shown(line) : "";
-};
-
-/** Pilot monologue shown centered during an enemy-free calm cruise. In chapter 0
- * each line is. */
-export const readCruise = (world: World, told?: Told): LineId | "" => {
+/** A memo, or the old recorder, shown centered during an enemy-free calm cruise.
+ * In chapter 0 each line is. */
+export const readCruise = (world: World, told?: Told): string => {
   if (!isCalm(world) || world.run?.over) return "";
   const team = world.config.run?.playerTeam;
   if (world.ships.items.some((s) => s.colorName !== team)) return "";
   const line = lineFor(world, told);
-  return line && (isMemo(line) || isZero(world)) ? line : "";
+  const isRadio = line && !isMemo(line) && !isRecorded(line) && !isZero(world);
+  return isRadio ? "" : saidNow(world, told);
 };
 
 const stageObjective = (world: World, told?: Told): ObjectiveHud | null => {
@@ -262,9 +250,9 @@ const stageObjective = (world: World, told?: Told): ObjectiveHud | null => {
   return {
     title: stage.name,
     note:
+      (readCruise(world, told) ? "" : saidNow(world, told)) ||
       fightNote(world) ||
       gazeNote(world) ||
-      (readCruise(world, told) ? "" : lineNote(world, told)) ||
       riteNote(world) ||
       fortNote(world) ||
       structureNote(world),
@@ -354,6 +342,6 @@ export const readBossHud = (world: World, told?: Told): BossHudState | null => {
     form: form > 0 ? spec.forms?.[form] : undefined,
     marks: formMarks(spec),
     moulting,
-    says: lineNote(world, told),
+    says: saidNow(world, told),
   };
 };

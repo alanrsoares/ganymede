@@ -108,7 +108,7 @@ test("only a door that has come can break", () => {
   };
   const door = ZERO_DOOR.deep * ARENA.h;
   expect(doorComes(at(DOOR_SHOWS, door))).toBe(0);
-  expect(touchesDoor(at(DOOR_SHOWS + 100, door))).toBe(false);
+  expect(touchesDoor(at(DOOR_SHOWS + 50, door))).toBe(false);
   expect(touchesDoor(at(900, door))).toBe(true);
   expect(touchesDoor(at(900, door + 60))).toBe(false);
 });
@@ -116,7 +116,7 @@ test("only a door that has come can break", () => {
 test("it shows its words in the middle, and no score and no goal", () => {
   const w = FLIGHT.find((f) => lineFor(f, NO_MEMORY) === "zero-hear") as World;
   expect(isZero(w)).toBe(true);
-  expect(readCruise(w, NO_MEMORY)).toBe("zero-hear");
+  expect(readCruise(w, NO_MEMORY)).toBe(shown("zero-hear"));
   expect(readObjective(w)).toBeNull();
   expect(readRunHud(w, 0)).toBeNull();
 });

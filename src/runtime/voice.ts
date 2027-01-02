@@ -1,6 +1,13 @@
 // The voices of the story: plays the clip of a line once, and any clip that is
 // asked for by name as often as it is. It holds the rest down while it speaks.
-import { clipOf, clipsOf, ENDING, isReply, type LineId } from "~/ui/lines";
+import {
+  clipOf,
+  clipsOf,
+  cutsIn,
+  ENDING,
+  isReply,
+  type LineId,
+} from "~/ui/lines";
 import type { RunConfig } from "~/world";
 import { fetchDecode } from "./music";
 
@@ -74,24 +81,31 @@ export const createVoice = (
   // Those of one stage and one pilot. All of them, decoded, are 60 MB.
   let clips = new Map<string, AudioBuffer | null>();
   let flown: RunConfig | undefined;
-  // A retry flies the same stage again, so a line is said once a visit.
+  // A retry drops into the same fight again, and its lines were just heard.
   const said = new Set<string>();
   const mouth = createMouth(ctx, out, ducks);
   /** The clip that was asked for and still loads. */
   let due: symbol | null = null;
 
+  const fetchFor = (clip: string) =>
+    fetchClip(ctx, clip).then(
+      (b) => clips.has(clip) && clips.set(clip, b),
+      () => {}, // the HUD still shows the line
+    );
+
+  /** A run from its start says all again, and the end is told to each run. */
+  const forget = ({ skipCruise, playerArchetype }: RunConfig) => {
+    if (!skipCruise) said.clear();
+    for (const id of ENDING) said.delete(clipOf(id, playerArchetype));
+  };
+
   const load = (run: RunConfig) => {
     if (run === flown) return;
     flown = run;
-    for (const id of ENDING) said.delete(clipOf(id, run.playerArchetype));
+    forget(run);
     const held = clips;
     clips = new Map(clipsOf(run).map((c) => [c, held.get(c) ?? null]));
-    for (const [clip, buf] of clips)
-      if (!buf)
-        fetchClip(ctx, clip).then(
-          (b) => clips.has(clip) && clips.set(clip, b),
-          () => {}, // the HUD still shows the line
-        );
+    for (const [clip, buf] of clips) if (!buf) fetchFor(clip);
   };
 
   /** Ends what is said now, and what was to come. */
@@ -119,11 +133,11 @@ export const createVoice = (
   };
 
   /** Says a line once, as soon as the mouth is free for it. */
-  const say = (clip: string, reply: boolean) => {
+  const say = (clip: string, reply: boolean, cuts: boolean) => {
     const buf = clips.get(clip);
     if (!buf || said.has(clip)) return;
     // An answer breaks into a line of the stage, but not into another answer.
-    if (reply && !mouth.yields()) mouth.stop();
+    if (cuts || (reply && !mouth.yields())) mouth.stop();
     if (!mouth.isFree()) return;
     said.add(clip);
     mouth.speak(buf, reply);
@@ -135,7 +149,7 @@ export const createVoice = (
     if (!line) return;
     const reply = isReply(line);
     if (!reply) cutOff();
-    say(clipOf(line, run.playerArchetype), reply);
+    say(clipOf(line, run.playerArchetype), reply, cutsIn(line));
   };
   return { hear, recall, stop };
 };

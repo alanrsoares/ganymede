@@ -194,6 +194,7 @@ const Worth = ({
   feats: readonly Feat[];
 }) => {
   const shown = useCountUp(report.score, 0);
+  if (report.isChapter) return null; // the story has no score to beat
   return (
     <section className="grid gap-1 border-t border-border/50 pt-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -214,6 +215,12 @@ const Worth = ({
       )}
     </section>
   );
+};
+
+/** Where the lobby button leads. */
+const backTo = ({ isChapter, left }: RunReport): string => {
+  if (isChapter) return "Chapters";
+  return left ? "Change pilot" : "Change ship";
 };
 
 const ResultsView = ({
@@ -285,7 +292,7 @@ const ResultsView = ({
           </Button>
         )}
         <Button $variant="outline" onClick={leaveTo(onLobby)}>
-          {left ? "Change pilot" : "Change ship"}
+          {backTo(run)}
         </Button>
         <Button $variant="outline" onClick={leaveTo(onQuit)}>
           Quit to title

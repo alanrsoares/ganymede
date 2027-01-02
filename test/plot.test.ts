@@ -49,7 +49,7 @@ test("a pilot who missed it leaves a loose end, and so does a lost line", () => 
   // Another pilot is not enough where the speaker must know it.
   const other = story.map((l) => ({
     ...l,
-    pilot: l.id === "trench-alone-heavy" ? ("scout" as const) : l.pilot,
+    pilot: l.id === "relay-heavy-alone" ? ("scout" as const) : l.pilot,
   }));
   expect(looseEnds(other).join()).toContain("relay-heavy-last");
 });
